@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { generateNextQuestion } from "@/lib/geminiText";
+import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
+import { isValidId, MAX_CONTENT_LENGTH } from "@/lib/validation";
+import type { TurnData } from "@/types";
+
+export async function POST(
+  request: Request,
+  { params }: { params: { interviewId: string } }
+) {
+  try {
+    if (!isValidId(params.interviewId)) {
+      return NextResponse.json(
+        { success: false, error: "無効なIDです" },
+        { status: 400 }
+      );
+    }
+
+    const { content } = (await request.json()) as { content: string };
+
+    if (!content || content.trim().length === 0) {
+      return NextResponse.json(
+        { success: false, error: "回答を入力してください" },
+        { status: 400 }
+      );
+    }
+
+    if (content.trim().length > MAX_CONTENT_LENGTH) {
+      return NextResponse.json(
+        { success: false, error: `回答は${MAX_CONTENT_LENGTH}文字以内でお願いします` },
+        { status: 400 }
+      );
+    }
+
+    const interview = await prisma.interview.findUnique({
+      where: { id: params.interviewId },
+      include: { turns: { orderBy: { turnIndex: "asc" } } },
+    });
+
+    if (!interview) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    if (interview.status !== "active") {
+      return NextResponse.json(
+        { success: false, error: "このインタビューはすでに完了しています" },
+        { status: 400 }
+      );
+    }
+
+    const nextIndex = interview.turns.length;
+
+    // Save user's answer
+    const userTurn = await prisma.interviewTurn.create({
+      data: {
+        interviewId: params.interviewId,
+        turnIndex: nextIndex,
+        role: "user",
+        content: content.trim(),
+      },
+    });
+
+    // Check if interview is complete (user answered all questions)
+    const questionCount = Math.floor((nextIndex + 1) / 2);
+    const isComplete = questionCount >= INTERVIEW_MAX_TURNS;
+
+    if (isComplete) {
+      await prisma.interview.update({
+        where: { id: params.interviewId },
+        data: { status: "completed" },
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          userTurn: { id: userTurn.id, turnIndex: userTurn.turnIndex, role: userTurn.role, content: userTurn.content },
+          assistantTurn: null,
+          isComplete: true,
+        },
+      });
+    }
+
+    // Generate next question
+    const allTurns: TurnData[] = [
+      ...interview.turns.map((t) => ({
+        id: t.id,
+        turnIndex: t.turnIndex,
+        role: t.role as "assistant" | "user",
+        content: t.content,
+      })),
+      { id: userTurn.id, turnIndex: userTurn.turnIndex, role: "user" as const, content: userTurn.content },
+    ];
+
+    const nextQuestion = await generateNextQuestion(allTurns);
+
+    const assistantTurn = await prisma.interviewTurn.create({
+      data: {
+        interviewId: params.interviewId,
+        turnIndex: nextIndex + 1,
+        role: "assistant",
+        content: nextQuestion,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        userTurn: { id: userTurn.id, turnIndex: userTurn.turnIndex, role: userTurn.role, content: userTurn.content },
+        assistantTurn: { id: assistantTurn.id, turnIndex: assistantTurn.turnIndex, role: assistantTurn.role, content: assistantTurn.content },
+        isComplete: false,
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(
+  _request: Request,
+  { params }: { params: { interviewId: string } }
+) {
+  try {
+    const turns = await prisma.interviewTurn.findMany({
+      where: { interviewId: params.interviewId },
+      orderBy: { turnIndex: "asc" },
+    });
+
+    return NextResponse.json({ success: true, data: { turns } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500 }
+    );
+  }
+}

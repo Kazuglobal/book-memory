@@ -1,0 +1,82 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { isValidId } from "@/lib/validation";
+import * as fs from "fs";
+import * as path from "path";
+
+export async function GET(
+  _request: Request,
+  { params }: { params: { bookId: string } }
+) {
+  try {
+    if (!isValidId(params.bookId)) {
+      return NextResponse.json(
+        { success: false, error: "無効なIDです" },
+        { status: 400 }
+      );
+    }
+
+    const book = await prisma.book.findUnique({
+      where: { id: params.bookId },
+      include: {
+        pages: { orderBy: { pageIndex: "asc" } },
+      },
+    });
+
+    if (!book) {
+      return NextResponse.json(
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true, data: book });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: { bookId: string } }
+) {
+  try {
+    if (!isValidId(params.bookId)) {
+      return NextResponse.json(
+        { success: false, error: "無効なIDです" },
+        { status: 400 }
+      );
+    }
+
+    const book = await prisma.book.findUnique({
+      where: { id: params.bookId },
+    });
+
+    if (!book) {
+      return NextResponse.json(
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    // Delete image files
+    const bookDir = path.join(process.cwd(), "public", "books", params.bookId);
+    if (fs.existsSync(bookDir)) {
+      fs.rmSync(bookDir, { recursive: true });
+    }
+
+    await prisma.book.delete({ where: { id: params.bookId } });
+
+    return NextResponse.json({ success: true, data: { deleted: true } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500 }
+    );
+  }
+}

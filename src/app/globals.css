@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN",
+    "Meiryo", sans-serif;
+  font-size: 18px;
+  line-height: 1.8;
+}
+
+/* --- Page Flip Animation --- */
+.book-page {
+  perspective: 1200px;
+}
+
+.page-flip-enter {
+  animation: flipIn 0.6s ease-out forwards;
+  transform-origin: left center;
+}
+
+.page-flip-exit {
+  animation: flipOut 0.6s ease-in forwards;
+  transform-origin: left center;
+}
+
+@keyframes flipIn {
+  from { transform: rotateY(-90deg); opacity: 0; }
+  to { transform: rotateY(0deg); opacity: 1; }
+}
+
+@keyframes flipOut {
+  from { transform: rotateY(0deg); opacity: 1; }
+  to { transform: rotateY(90deg); opacity: 0; }
+}
+
+/* --- Buttons --- */
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2
+    px-8 py-4 text-lg font-bold
+    text-white rounded-full
+    active:scale-95
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-candy focus-visible:ring-offset-2
+    transition-all duration-200
+    min-h-[44px] min-w-[44px];
+  background: linear-gradient(135deg, #FF6B9D, #FF8A65);
+  box-shadow: 0 4px 16px rgba(255, 107, 157, 0.35);
+}
+.btn-primary:hover {
+  box-shadow: 0 6px 24px rgba(255, 107, 157, 0.45);
+  transform: translateY(-2px);
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2
+    px-6 py-3 text-base font-bold
+    bg-white text-lavender-dark rounded-full
+    active:scale-95
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender/30 focus-visible:ring-offset-2
+    transition-all duration-200
+    min-h-[44px] min-w-[44px]
+    border-2 border-lavender-light;
+}
+.btn-secondary:hover {
+  @apply bg-lavender-light text-white border-lavender;
+}
+
+/* --- Chat bubbles --- */
+.bubble-assistant {
+  @apply text-charcoal rounded-2xl rounded-bl-sm
+    px-5 py-3 max-w-[85%];
+  background: linear-gradient(135deg, rgba(107,203,119,0.15), rgba(79,195,247,0.1));
+  border: 1px solid rgba(107,203,119,0.2);
+}
+
+.bubble-user {
+  @apply text-charcoal rounded-2xl rounded-br-sm
+    px-5 py-3 max-w-[85%];
+  background: linear-gradient(135deg, rgba(185,131,255,0.15), rgba(255,107,157,0.1));
+  border: 1px solid rgba(185,131,255,0.2);
+}
+
+/* --- Loading dots --- */
+.loading-dots::after {
+  content: "";
+  animation: dots 1.5s steps(4, end) infinite;
+}
+
+@keyframes dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}
+
+/* --- Narration highlight --- */
+.narration-active {
+  @apply rounded px-1 transition-colors duration-300;
+  background: rgba(255, 107, 157, 0.2);
+}
+
+/* --- Card lift hover --- */
+.card-lift {
+  @apply transition-all duration-300;
+  transition-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.card-lift:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 12px 40px rgba(185, 131, 255, 0.2);
+}
+
+/* --- Background pattern --- */
+.bg-dots {
+  background-image: radial-gradient(circle, rgba(255, 107, 157, 0.1) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* --- Rainbow progress bar --- */
+.progress-rainbow {
+  background: linear-gradient(90deg, #FF6B9D, #FFD93D, #6BCB77, #4FC3F7, #B983FF);
+  background-size: 200% 100%;
+  animation: rainbow-bg 3s ease infinite;
+}
+
+@keyframes rainbow-bg {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}

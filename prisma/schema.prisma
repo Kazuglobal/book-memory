@@ -1,0 +1,66 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Interview {
+  id        String          @id @default(cuid())
+  status    String          @default("active") // active | completed | abandoned
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  turns     InterviewTurn[]
+  book      Book?
+}
+
+model InterviewTurn {
+  id          String    @id @default(cuid())
+  interviewId String
+  turnIndex   Int
+  role        String // assistant | user
+  content     String
+  createdAt   DateTime  @default(now())
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, turnIndex])
+}
+
+model Book {
+  id                String      @id @default(cuid())
+  interviewId       String      @unique
+  title             String
+  illustrationStyle String      @default("watercolor") // watercolor | storybook | showa_retro
+  status            String      @default("generating") // generating | completed | failed
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  interview         Interview   @relation(fields: [interviewId], references: [id])
+  pages             Page[]
+  shareLinks        ShareLink[]
+}
+
+model Page {
+  id          String   @id @default(cuid())
+  bookId      String
+  pageIndex   Int
+  text        String
+  narration   String
+  imagePath   String?
+  imageStatus String   @default("pending") // pending | generating | completed | failed
+  createdAt   DateTime @default(now())
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, pageIndex])
+}
+
+model ShareLink {
+  id        String   @id @default(cuid())
+  bookId    String
+  uuid      String   @unique @default(uuid())
+  isPublic  Boolean  @default(true)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}

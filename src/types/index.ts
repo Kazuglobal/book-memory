@@ -1,0 +1,87 @@
+// --- API Response ---
+export type ApiResponse<T> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+// --- Interview ---
+export type InterviewStatus = "active" | "completed" | "abandoned";
+export type TurnRole = "assistant" | "user";
+
+export interface InterviewWithTurns {
+  id: string;
+  status: InterviewStatus;
+  createdAt: string;
+  turns: TurnData[];
+}
+
+export interface TurnData {
+  id: string;
+  turnIndex: number;
+  role: TurnRole;
+  content: string;
+}
+
+// --- Book ---
+export type BookStatus = "generating" | "completed" | "partial" | "failed";
+export type IllustrationStyle = "watercolor" | "storybook" | "showa_retro";
+export type ImageStatus = "pending" | "generating" | "completed" | "failed";
+
+export interface BookWithPages {
+  id: string;
+  title: string;
+  illustrationStyle: IllustrationStyle;
+  status: BookStatus;
+  createdAt: string;
+  pages: PageData[];
+}
+
+export interface PageData {
+  id: string;
+  pageIndex: number;
+  text: string;
+  narration: string;
+  imagePath: string | null;
+  imageStatus: ImageStatus;
+}
+
+export interface BookSummary {
+  id: string;
+  title: string;
+  illustrationStyle: IllustrationStyle;
+  status: BookStatus;
+  createdAt: string;
+  coverImagePath: string | null;
+}
+
+// --- Share ---
+export interface ShareData {
+  uuid: string;
+  isPublic: boolean;
+  expiresAt: string;
+  book: BookWithPages;
+}
+
+// --- Generation ---
+export interface BookContent {
+  title: string;
+  pages: GeneratedPage[];
+}
+
+export interface GeneratedPage {
+  text: string;
+  narration: string;
+  imagePrompt: string;
+}
+
+// --- Gemini Image ---
+export interface GeminiImageRequest {
+  prompt: string;
+  outputPath: string;
+  aspectRatio?: "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
+}
+
+export interface GeminiImageResult {
+  success: boolean;
+  imagePath?: string;
+  error?: string;
+}
