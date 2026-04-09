@@ -178,3 +178,26 @@ describe("Checkout redirect target", () => {
     expect(await getCheckoutRedirectTarget({})).toBeNull();
   });
 });
+
+describe("Checkout success page status mapping", () => {
+  async function getCheckoutSuccessPageStatus(paymentStatus: string): Promise<string> {
+    const { getCheckoutSuccessPageStatus: getStatus } = await import(
+      "@/lib/checkout"
+    );
+    return getStatus(paymentStatus);
+  }
+
+  it("should treat refunded payment as refunded UI state", async () => {
+    expect(await getCheckoutSuccessPageStatus("refunded")).toBe("refunded");
+  });
+
+  it("should treat generation failure as a distinct UI state", async () => {
+    expect(await getCheckoutSuccessPageStatus("paid_generation_failed")).toBe(
+      "generation_failed"
+    );
+  });
+
+  it("should keep pending payments in processing UI state", async () => {
+    expect(await getCheckoutSuccessPageStatus("pending")).toBe("processing");
+  });
+});

@@ -2,8 +2,12 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import {
+  getCheckoutSuccessPageStatus,
+  type CheckoutSuccessPageStatus,
+} from "@/lib/checkout";
 
-type PageStatus = "checking" | "processing" | "done" | "error" | "refunded";
+type PageStatus = "checking" | "done" | CheckoutSuccessPageStatus;
 
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
@@ -35,19 +39,21 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        if (json.success && (json.data.status === "processing" || json.data.status === "pending")) {
-          setStatus("processing");
-          attempts++;
-          if (attempts < maxAttempts) {
-            setTimeout(poll, 2000);
-          } else {
-            setStatus("error");
-          }
-          return;
-        }
+        if (json.success) {
+          const nextStatus = getCheckoutSuccessPageStatus(json.data.status);
 
-        if (json.success && (json.data.status === "refunded" || json.data.status === "paid_generation_failed")) {
-          setStatus("refunded");
+          if (nextStatus === "processing") {
+            setStatus("processing");
+            attempts++;
+            if (attempts < maxAttempts) {
+              setTimeout(poll, 2000);
+            } else {
+              setStatus("error");
+            }
+            return;
+          }
+
+          setStatus(nextStatus);
           return;
         }
 
@@ -105,6 +111,24 @@ function CheckoutSuccessContent() {
             className="btn-primary"
           >
             トップに戻る
+          </button>
+        </>
+      ) : status === "generation_failed" ? (
+        <>
+          <div className="text-5xl">⚠️</div>
+          <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
+            絵本の生成に失敗しました。<br />
+            返金状況を確認しています。
+          </p>
+          <p className="text-sm text-center opacity-70">
+            しばらく待っても表示が変わらない場合は、時間を置いてから確認するか<br />
+            サポートへお問い合わせください。
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="btn-primary"
+          >
+            もう一度確認する
           </button>
         </>
       ) : (

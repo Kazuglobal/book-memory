@@ -54,3 +54,27 @@ export function getCheckoutRedirectTarget(data?: {
 
   return data?.checkoutUrl ?? null;
 }
+
+export type CheckoutSuccessPageStatus =
+  | "processing"
+  | "refunded"
+  | "generation_failed"
+  | "error";
+
+export function getCheckoutSuccessPageStatus(
+  paymentStatus: string
+): CheckoutSuccessPageStatus {
+  if (paymentStatus === "processing" || paymentStatus === "pending") {
+    return "processing";
+  }
+
+  if (paymentStatus === "refunded") {
+    return "refunded";
+  }
+
+  if (paymentStatus === "paid_generation_failed") {
+    return "generation_failed";
+  }
+
+  return "error";
+}
