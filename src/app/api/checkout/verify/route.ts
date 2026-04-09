@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { shouldProcessWebhook } from "@/lib/checkout";
+import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 
 export async function GET(request: Request) {
   try {
@@ -37,9 +38,35 @@ export async function GET(request: Request) {
     // Check with Stripe directly (fallback for delayed webhook)
     if (shouldProcessWebhook(payment.status)) {
       const stripe = getStripe();
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ["payment_intent"],
+      });
 
       if (session.payment_status === "paid") {
+        // Webhook hasn't arrived yet — trigger book generation as fallback.
+        // processPaymentAndGenerateBook is idempotent: only one invocation
+        // proceeds when status is still "pending".
+        const stripePaymentIntentId =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : (session.payment_intent as { id: string } | null)?.id ?? null;
+
+        const bookId = await processPaymentAndGenerateBook({
+          paymentId: payment.id,
+          stripePaymentIntentId,
+          interviewId: payment.interviewId,
+          illustrationStyle: payment.illustrationStyle,
+          plan: payment.plan,
+          pageCount: payment.pageCount,
+        });
+
+        if (bookId) {
+          return NextResponse.json({
+            success: true,
+            data: { status: "paid", bookId },
+          });
+        }
+
         return NextResponse.json({
           success: true,
           data: { status: "processing", paymentId: payment.id },

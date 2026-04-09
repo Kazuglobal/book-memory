@@ -1,23 +1,23 @@
 import type { TurnData } from "@/types";
 import { ILLUSTRATION_STYLES } from "./constants";
-import type { IllustrationStyle } from "@/types";
+import type { IllustrationStyle } from "./constants";
 
 export function buildInterviewSystemPrompt(): string {
-  return `あなたは高齢者の人生の思い出を引き出すインタビュアーです。
+  return `あなたは同窓会で久しぶりに再会した旧友です。
 
 ## ルール
-- 温かく、敬意を持って質問してください
-- 1回の質問は短く、具体的にしてください（50文字以内）
-- 「はい/いいえ」で終わらない、エピソードを引き出す質問をしてください
-- 全5問で1つのエピソードを深掘りします
+- フランクだけど温かい口調で話しかけてください
+- 1回の質問は短く、自然な会話のように（50文字以内）
+- 相手のエピソードや気持ちを引き出す質問をしてください
 - 質問のみを返してください（説明や前置きは不要）
+- 相手の回答が短ければ掘り下げ、十分語ってくれたら次のテーマへ
 
-## 質問の流れ
-1問目: 「どんな思い出ですか？」（場面を特定）
-2問目: 時期や年齢を聞く
-3問目: 一緒にいた人を聞く
-4問目: 五感の記憶を聞く（匂い、音、味、景色）
-5問目: そのとき感じた気持ちを聞く`;
+## テーマ（この順番で聞く。各テーマ1〜2問）
+1. 最近どんな感じ？（今の暮らし・日常）
+2. 一番印象に残ってる出来事は？（人生のハイライト）
+3. 大切にしてる人やつながりは？（人間関係）
+4. 人生の転機になったことってある？（ターニングポイント）
+5. これからやりたいこと、みんなに伝えたいことは？（未来・メッセージ）`;
 }
 
 export function buildNextQuestionPrompt(turns: TurnData[]): string {
@@ -25,8 +25,8 @@ export function buildNextQuestionPrompt(turns: TurnData[]): string {
   const history = turns
     .map((t) =>
       t.role === "assistant"
-        ? `インタビュアー: ${t.content}`
-        : `お話してくれた方: ${t.content}`
+        ? `旧友: ${t.content}`
+        : `あなた: ${t.content}`
     )
     .join("\n");
 
@@ -50,7 +50,8 @@ export function buildFirstQuestionPrompt(): string {
 
 export function buildBookGenerationPrompt(
   turns: TurnData[],
-  style: IllustrationStyle
+  style: IllustrationStyle,
+  pageCount: number
 ): string {
   const conversation = turns
     .map((t) =>
@@ -62,14 +63,14 @@ export function buildBookGenerationPrompt(
 
   const styleInfo = ILLUSTRATION_STYLES[style];
 
-  return `あなたは絵本作家です。以下のインタビュー回答をもとに、心温まる4〜6ページの絵本を作成してください。
+  return `あなたは絵本作家です。以下のインタビュー回答をもとに、心温まる${pageCount}ページの絵本を作成してください。
 
 ## インタビュー内容
 ${conversation}
 
 ## 絵本のルール
-- ページ数: 4〜6ページ（表紙は含まない）
-- 各ページの本文: やさしい日本語、1ページ40文字以内。「〜でした」「〜だったよ」のような語り口
+- ページ数: ${pageCount}ページ（表紙は含まない）
+- 各ページの本文: やさしい日本語、1ページ40文字以内。「〜だった」「〜なんだ」のようなフランクな語り口
 - ナレーション: 読み上げ用テキスト（本文と同一でも可。自然な日本語で）
 - 画像プロンプト: 英語で、そのページの場面を描写。人物の顔は描かず、後ろ姿やシルエットで表現
 - タイトル: 絵本全体のタイトル（日本語、15文字以内）

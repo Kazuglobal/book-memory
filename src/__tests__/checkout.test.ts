@@ -1,0 +1,147 @@
+import { describe, it, expect } from "vitest";
+import { PRICING_PLANS } from "@/lib/constants";
+import type { PricingPlan } from "@/lib/constants";
+
+/**
+ * Tests for checkout/payment logic (pure functions only, no DB/Stripe calls).
+ * These validate the business rules that the checkout API enforces.
+ */
+
+// --- Business logic helpers that will be implemented in src/lib/checkout.ts ---
+
+describe("Checkout business logic", () => {
+  // Creates the checkout request validation result
+  async function validateCheckoutRequest(params: {
+    interviewId: string;
+    illustrationStyle: string;
+    plan: string;
+    email: string;
+  }): Promise<{ valid: boolean; error?: string }> {
+    const { validateCheckoutRequest: validate } = await import(
+      "@/lib/checkout"
+    );
+    return validate(params);
+  }
+
+  it("should accept valid checkout request", async () => {
+    const result = await validateCheckoutRequest({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(true);
+  });
+
+  it("should reject invalid plan", async () => {
+    const result = await validateCheckoutRequest({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "ultra",
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+    expect(result.error).toBeTruthy();
+  });
+
+  it("should reject invalid illustration style", async () => {
+    const result = await validateCheckoutRequest({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "ghibli",
+      plan: "light",
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+  });
+
+  it("should reject invalid email", async () => {
+    const result = await validateCheckoutRequest({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "light",
+      email: "",
+    });
+    expect(result.valid).toBe(false);
+  });
+
+  it("should reject invalid interviewId", async () => {
+    const result = await validateCheckoutRequest({
+      interviewId: "invalid",
+      illustrationStyle: "watercolor",
+      plan: "light",
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+  });
+});
+
+describe("Page count resolution", () => {
+  async function getPageCountForPlan(
+    plan: string
+  ): Promise<number | null> {
+    const { getPageCountForPlan: resolve } = await import("@/lib/checkout");
+    return resolve(plan);
+  }
+
+  it("should return 4 for light plan", async () => {
+    expect(await getPageCountForPlan("light")).toBe(4);
+  });
+
+  it("should return 6 for standard plan", async () => {
+    expect(await getPageCountForPlan("standard")).toBe(6);
+  });
+
+  it("should return 10 for premium plan", async () => {
+    expect(await getPageCountForPlan("premium")).toBe(10);
+  });
+
+  it("should return null for invalid plan", async () => {
+    expect(await getPageCountForPlan("free")).toBeNull();
+  });
+});
+
+describe("Webhook idempotency logic", () => {
+  async function shouldProcessWebhook(
+    paymentStatus: string
+  ): Promise<boolean> {
+    const { shouldProcessWebhook: check } = await import("@/lib/checkout");
+    return check(paymentStatus);
+  }
+
+  it("should process pending payment", async () => {
+    expect(await shouldProcessWebhook("pending")).toBe(true);
+  });
+
+  it("should NOT re-process already paid payment", async () => {
+    expect(await shouldProcessWebhook("paid")).toBe(false);
+  });
+
+  it("should NOT re-process refunded payment", async () => {
+    expect(await shouldProcessWebhook("refunded")).toBe(false);
+  });
+
+  it("should NOT re-process failed payment", async () => {
+    expect(await shouldProcessWebhook("failed")).toBe(false);
+  });
+});
+
+describe("Plan recommendation", () => {
+  async function recommendPlan(
+    answerCount: number
+  ): Promise<PricingPlan> {
+    const { recommendPlan: rec } = await import("@/lib/checkout");
+    return rec(answerCount);
+  }
+
+  it("should recommend light for 3 answers", async () => {
+    expect(await recommendPlan(3)).toBe("light");
+  });
+
+  it("should recommend standard for 6 answers", async () => {
+    expect(await recommendPlan(6)).toBe("standard");
+  });
+
+  it("should recommend premium for 9 answers", async () => {
+    expect(await recommendPlan(9)).toBe("premium");
+  });
+});

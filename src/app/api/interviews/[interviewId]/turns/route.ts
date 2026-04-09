@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateNextQuestion } from "@/lib/geminiText";
 import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
+import type { IllustrationStyle } from "@/lib/constants";
 import { isValidId, MAX_CONTENT_LENGTH } from "@/lib/validation";
 import type { TurnData } from "@/types";
 

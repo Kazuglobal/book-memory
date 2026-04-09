@@ -1,3 +1,6 @@
+// --- Re-export from constants (Single Source of Truth) ---
+export type { IllustrationStyle, PricingPlan } from "@/lib/constants";
+
 // --- API Response ---
 export type ApiResponse<T> =
   | { success: true; data: T }
@@ -23,13 +26,12 @@ export interface TurnData {
 
 // --- Book ---
 export type BookStatus = "generating" | "completed" | "partial" | "failed";
-export type IllustrationStyle = "watercolor" | "storybook" | "showa_retro";
 export type ImageStatus = "pending" | "generating" | "completed" | "failed";
 
 export interface BookWithPages {
   id: string;
   title: string;
-  illustrationStyle: IllustrationStyle;
+  illustrationStyle: string;
   status: BookStatus;
   createdAt: string;
   pages: PageData[];
@@ -47,7 +49,7 @@ export interface PageData {
 export interface BookSummary {
   id: string;
   title: string;
-  illustrationStyle: IllustrationStyle;
+  illustrationStyle: string;
   status: BookStatus;
   createdAt: string;
   coverImagePath: string | null;
@@ -85,3 +87,11 @@ export interface GeminiImageResult {
   imagePath?: string;
   error?: string;
 }
+
+// --- Payment ---
+export type PaymentStatus =
+  | "pending"
+  | "paid"
+  | "paid_generation_failed"
+  | "failed"
+  | "refunded";

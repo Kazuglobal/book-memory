@@ -46,14 +46,12 @@ export default function BookCard({ book }: Props) {
         if (isReady) router.push(`/book/${book.id}`);
         else if (book.status === "generating") router.push(`/generate/${book.id}`);
       }}
-      className={`bg-white rounded-3xl overflow-hidden card-lift shadow-book
+      className={`bg-white rounded-3xl overflow-hidden card-lift shadow-book border border-white/80
         ${isReady ? "cursor-pointer" : "cursor-default"}`}
     >
-      {/* Colorful top accent */}
-      <div className={`h-1.5 bg-gradient-to-r ${CARD_ACCENTS[accentIndex]}`} />
-
-      {/* Cover image */}
-      <div className="aspect-[4/3] bg-gradient-to-b from-lavender/10 to-sky/10 relative">
+      {/* Cover image with gradient accent */}
+      <div className="aspect-[4/3] relative overflow-hidden">
+        <div className={`absolute inset-0 bg-gradient-to-br ${CARD_ACCENTS[accentIndex]} opacity-20`} />
         {book.coverImagePath ? (
           <img
             src={book.coverImagePath}
@@ -61,34 +59,44 @@ export default function BookCard({ book }: Props) {
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <BookOpenIcon className="w-12 h-12 text-lavender/40" />
+          <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${CARD_ACCENTS[accentIndex]} opacity-10`}>
+            <BookOpenIcon className="w-14 h-14 text-lavender/50" />
           </div>
         )}
+        {/* Status badge */}
         {book.status === "generating" && (
           <div className="absolute inset-0 bg-charcoal/50 flex items-center justify-center backdrop-blur-sm">
-            <span className="text-white text-lg font-bold animate-pulse">
-              作成中...
+            <span className="text-white text-base font-bold bg-white/10 px-4 py-2 rounded-full border border-white/20 animate-pulse">
+              ✨ 作成中...
             </span>
           </div>
         )}
+        {isReady && (
+          <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-lavender">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </div>
+        )}
+        {/* Bottom gradient overlay */}
+        <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white/80 to-transparent" />
       </div>
 
       {/* Info */}
-      <div className="p-4">
-        <h3 className="text-lg font-bold text-charcoal truncate">{book.title}</h3>
+      <div className="px-4 pb-4 pt-2">
+        <h3 className="text-base font-bold text-charcoal truncate">{book.title}</h3>
         <div className="flex items-center justify-between mt-2">
-          <span className="text-base text-charcoal-light">{date}</span>
-          <span className="text-sm bg-lavender/10 text-lavender-dark px-3 py-1 rounded-full font-bold">
+          <span className="text-xs text-charcoal-light">{date}</span>
+          <span className="text-xs bg-lavender/10 text-lavender-dark px-2.5 py-1 rounded-full font-bold">
             {style?.label ?? book.illustrationStyle}
           </span>
         </div>
         <button
           onClick={handleDelete}
           disabled={deleting}
-          className="mt-3 flex items-center gap-1 text-sm text-candy/60 hover:text-candy transition-colors"
+          className="mt-2.5 flex items-center gap-1 text-xs text-charcoal-light/50 hover:text-candy transition-colors"
         >
-          <TrashIcon className="w-4 h-4" />
+          <TrashIcon className="w-3.5 h-3.5" />
           {deleting ? "削除中..." : "削除"}
         </button>
       </div>

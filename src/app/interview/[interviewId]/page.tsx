@@ -25,10 +25,10 @@ export default async function InterviewPage({ params }: Props) {
   return (
     <div className="py-4">
       <h1 className="text-2xl font-bold text-sumi mb-2">
-        あなたの思い出を聞かせてください
+        あなたの人生を絵本にしよう
       </h1>
       <p className="text-sumi-light mb-6">
-        5つの質問に答えるだけで、すてきな絵本ができあがります。
+        久しぶりに会った友達に話すように、気軽に答えてみてください。
       </p>
       <InterviewChat
         interviewId={interview.id}

@@ -52,65 +52,91 @@ export default function Home() {
   ];
 
   return (
-    <div className="flex flex-col items-center gap-10 py-12 bg-dots">
+    <div className="flex flex-col items-center gap-14 py-10">
       {/* Hero */}
-      <div className="text-center space-y-5">
-        <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-candy/20 to-lavender/20 animate-float">
-          <BookOpenIcon className="w-12 h-12 text-candy" />
+      <div className="relative w-full text-center space-y-6 pt-4">
+        {/* Decorative blobs */}
+        <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-72 h-72 bg-gradient-to-br from-candy/15 via-lavender/10 to-sky/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative inline-flex items-center justify-center w-28 h-28 rounded-3xl bg-gradient-to-br from-candy/20 via-lavender/15 to-sky/10 border border-white shadow-book animate-float">
+          <div className="absolute inset-1 rounded-2xl bg-white/60 backdrop-blur-sm" />
+          <BookOpenIcon className="relative w-14 h-14 text-candy" />
         </div>
-        <h1 className="text-3xl font-bold text-charcoal leading-relaxed">
-          あなたの思い出を、<br />
-          <span className="bg-gradient-to-r from-candy via-lavender to-sky bg-clip-text text-transparent">
-            世界にひとつだけの絵本
-          </span>
-          にします
-        </h1>
-        <p className="text-charcoal-light text-lg max-w-md mx-auto">
-          むかしの思い出を教えてください。<br />
-          AIがやさしい絵本にしてお届けします。
-        </p>
+
+        <div className="space-y-3">
+          <h1 className="text-3xl sm:text-4xl font-bold text-charcoal leading-snug">
+            あなたの思い出を、<br />
+            <span className="bg-gradient-to-r from-candy via-lavender to-sky bg-clip-text text-transparent">
+              世界にひとつだけの絵本
+            </span>
+            にします
+          </h1>
+          <p className="text-charcoal-light text-base sm:text-lg max-w-sm mx-auto leading-relaxed">
+            むかしの思い出を教えてください。<br />
+            AIがやさしい絵本にしてお届けします。
+          </p>
+        </div>
       </div>
 
       {/* How it works */}
-      <div className="flex flex-col sm:flex-row gap-6 w-full max-w-lg">
-        {steps.map((item) => (
-          <div
-            key={item.step}
-            className={`flex-1 bg-gradient-to-b ${item.color} rounded-3xl p-5 text-center border ${item.border} card-lift shadow-book`}
-          >
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white shadow-sm mb-3">
-              {item.icon}
+      <div className="relative w-full max-w-lg">
+        {/* Connecting line (desktop) */}
+        <div className="absolute top-12 left-[calc(16.7%+28px)] right-[calc(16.7%+28px)] h-0.5 bg-gradient-to-r from-candy/30 via-sunshine/30 to-mint/30 hidden sm:block" />
+
+        <div className="flex flex-col sm:flex-row gap-4">
+          {steps.map((item) => (
+            <div
+              key={item.step}
+              className={`flex-1 relative bg-gradient-to-b ${item.color} rounded-3xl p-5 text-center border ${item.border} card-lift shadow-book`}
+            >
+              <div className="relative inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white shadow-sm mb-3">
+                {item.icon}
+                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-lavender text-white text-[10px] font-bold flex items-center justify-center">
+                  {item.step}
+                </span>
+              </div>
+              <p className="text-base font-bold text-charcoal whitespace-pre-line leading-snug">
+                {item.text}
+              </p>
             </div>
-            <div className="text-xs font-bold text-lavender mb-1">STEP {item.step}</div>
-            <p className="text-base font-bold text-charcoal whitespace-pre-line">
-              {item.text}
-            </p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* CTA */}
-      <button
-        onClick={startInterview}
-        disabled={loading}
-        className="btn-primary text-xl disabled:opacity-50"
-      >
-        {loading ? "準備しています..." : "思い出を絵本にする"}
-      </button>
+      <div className="flex flex-col items-center gap-4">
+        <button
+          onClick={startInterview}
+          disabled={loading}
+          className="btn-primary text-xl disabled:opacity-50 px-10"
+        >
+          {loading ? (
+            <span className="flex items-center gap-2">
+              <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+              </svg>
+              準備しています...
+            </span>
+          ) : "思い出を絵本にする ✨"}
+        </button>
 
-      {error && (
-        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-base border border-candy/20">
-          {error}
-        </div>
-      )}
+        {error && (
+          <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-base border border-candy/20">
+            {error}
+          </div>
+        )}
 
-      {/* Library link */}
-      <a
-        href="/library"
-        className="text-charcoal-light hover:text-candy transition-colors text-base underline decoration-dotted underline-offset-4"
-      >
-        作った絵本を見る（マイライブラリ）
-      </a>
+        <a
+          href="/library"
+          className="flex items-center gap-1.5 text-sm text-charcoal-light hover:text-lavender transition-colors"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          作った絵本を見る（マイライブラリ）
+        </a>
+      </div>
     </div>
   );
 }

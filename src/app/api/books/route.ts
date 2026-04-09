@@ -2,14 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateBookContent } from "@/lib/geminiText";
 import { generateBookImages } from "@/lib/geminiImage";
-import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
-import type { TurnData, IllustrationStyle } from "@/types";
+import { isValidId, isValidIllustrationStyle, isValidPricingPlan } from "@/lib/validation";
+import { PRICING_PLANS } from "@/lib/constants";
+import type { TurnData } from "@/types";
+import type { IllustrationStyle, PricingPlan } from "@/lib/constants";
 
 export async function POST(request: Request) {
   try {
-    const { interviewId, illustrationStyle } = (await request.json()) as {
+    const { interviewId, illustrationStyle, plan = "standard" } = (await request.json()) as {
       interviewId: string;
       illustrationStyle: string;
+      plan?: string;
     };
 
     if (!interviewId || !illustrationStyle) {
@@ -64,8 +67,12 @@ export async function POST(request: Request) {
       content: t.content,
     }));
 
+    // Determine page count from plan
+    const validPlan = isValidPricingPlan(plan) ? plan : "standard";
+    const pageCount = PRICING_PLANS[validPlan as PricingPlan].pages;
+
     // Generate book text
-    const bookContent = await generateBookContent(turns, illustrationStyle);
+    const bookContent = await generateBookContent(turns, illustrationStyle as IllustrationStyle, pageCount);
 
     // Create book and pages in DB
     const book = await prisma.book.create({

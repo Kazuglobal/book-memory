@@ -109,6 +109,15 @@ body {
   box-shadow: 0 12px 40px rgba(185, 131, 255, 0.2);
 }
 
+/* --- Glass header --- */
+.header-glass {
+  background: rgba(255, 245, 250, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 107, 157, 0.1);
+  box-shadow: 0 1px 20px rgba(185, 131, 255, 0.08);
+}
+
 /* --- Background pattern --- */
 .bg-dots {
   background-image: radial-gradient(circle, rgba(255, 107, 157, 0.1) 1px, transparent 1px);
