@@ -3,11 +3,13 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
+type PageStatus = "checking" | "processing" | "done" | "error" | "refunded";
+
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const sessionId = searchParams.get("session_id");
-  const [status, setStatus] = useState<"checking" | "processing" | "done" | "error">("checking");
+  const [status, setStatus] = useState<PageStatus>("checking");
 
   useEffect(() => {
     if (!sessionId) {
@@ -24,7 +26,6 @@ function CheckoutSuccessContent() {
         const json = await res.json();
 
         if (json.success && json.data.status === "paid" && json.data.bookId) {
-          // Save bookId to localStorage for recovery
           localStorage.setItem(
             `ehon_book_${json.data.bookId}`,
             JSON.stringify({ bookId: json.data.bookId, ts: Date.now() })
@@ -42,6 +43,11 @@ function CheckoutSuccessContent() {
           } else {
             setStatus("error");
           }
+          return;
+        }
+
+        if (json.success && (json.data.status === "refunded" || json.data.status === "paid_generation_failed")) {
+          setStatus("refunded");
           return;
         }
 
@@ -82,6 +88,24 @@ function CheckoutSuccessContent() {
         <>
           <div className="text-5xl">✨</div>
           <p className="text-lg font-bold text-mint">リダイレクト中...</p>
+        </>
+      ) : status === "refunded" ? (
+        <>
+          <div className="text-5xl">💸</div>
+          <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
+            決済は処理されましたが、絵本の生成に失敗したため<br />
+            自動的に返金されました。
+          </p>
+          <p className="text-sm text-center opacity-70">
+            返金はカード会社の処理により数日かかる場合があります。<br />
+            お手数ですが、最初からやり直してください。
+          </p>
+          <button
+            onClick={() => router.push("/")}
+            className="btn-primary"
+          >
+            トップに戻る
+          </button>
         </>
       ) : (
         <>
