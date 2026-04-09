@@ -1,5 +1,7 @@
-import type { TurnData, BookContent, IllustrationStyle } from "@/types";
+import type { TurnData, BookContent } from "@/types";
+import type { IllustrationStyle } from "@/lib/constants";
 import { generateText, generateTextWithJson } from "./geminiClient";
+import { BookContentSchema } from "./schemas";
 import {
   buildFirstQuestionPrompt,
   buildNextQuestionPrompt,
@@ -20,25 +22,29 @@ export async function generateNextQuestion(
 
 export async function generateBookContent(
   turns: TurnData[],
-  style: IllustrationStyle
+  style: IllustrationStyle,
+  pageCount: number
 ): Promise<BookContent> {
-  const prompt = buildBookGenerationPrompt(turns, style);
-  const result = await generateTextWithJson<BookContent>(prompt);
+  const prompt = buildBookGenerationPrompt(turns, style, pageCount);
+  const raw = await generateTextWithJson<unknown>(prompt);
 
-  if (!result.title || !Array.isArray(result.pages) || result.pages.length === 0) {
-    throw new Error("Invalid book content structure from Gemini");
+  const parsed = BookContentSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid book content from Gemini: ${parsed.error.issues.map((i) => i.message).join(", ")}`
+    );
   }
 
-  const validPages = result.pages.filter(
+  const validPages = parsed.data.pages.filter(
     (p) => p.text && p.narration && p.imagePrompt
   );
 
-  if (validPages.length < 4) {
+  if (validPages.length < 3) {
     throw new Error(`Too few valid pages: ${validPages.length}`);
   }
 
   return {
-    title: result.title,
-    pages: validPages.slice(0, 6),
+    title: parsed.data.title,
+    pages: validPages.slice(0, pageCount),
   };
 }

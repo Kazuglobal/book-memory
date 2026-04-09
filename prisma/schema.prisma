@@ -4,7 +4,8 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
 }
 
 model Interview {
@@ -39,6 +40,7 @@ model Book {
   interview         Interview   @relation(fields: [interviewId], references: [id])
   pages             Page[]
   shareLinks        ShareLink[]
+  payment           Payment?
 }
 
 model Page {
@@ -53,6 +55,23 @@ model Page {
   book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@unique([bookId, pageIndex])
+}
+
+model Payment {
+  id                  String   @id @default(cuid())
+  interviewId         String
+  email               String
+  illustrationStyle   String
+  plan                String   // light | standard | premium
+  pageCount           Int
+  amountYen           Int
+  stripeSessionId     String   @unique
+  stripePaymentIntent String?
+  status              String   @default("pending") // pending | paid | paid_generation_failed | failed | refunded
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  book                Book?    @relation(fields: [bookId], references: [id])
+  bookId              String?  @unique
 }
 
 model ShareLink {

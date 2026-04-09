@@ -1,23 +1,5 @@
-import type { IllustrationStyle } from "@/types";
-
-// --- Color Palette ---
-export const COLORS = {
-  washi: "#F5F0E8",
-  washiDark: "#E8E0D0",
-  shu: "#C0392B",
-  shuLight: "#E74C3C",
-  sumi: "#2C2C2C",
-  sumiLight: "#4A4A4A",
-  rokusho: "#4A7C59",
-  rokushoLight: "#5D9A6E",
-  cream: "#FFF8F0",
-} as const;
-
-// --- Illustration Styles ---
-export const ILLUSTRATION_STYLES: Record<
-  IllustrationStyle,
-  { label: string; description: string; promptModifier: string }
-> = {
+// --- Illustration Styles (Single Source of Truth) ---
+export const ILLUSTRATION_STYLES = {
   watercolor: {
     label: "水彩画",
     description: "やわらかなタッチの水彩イラスト",
@@ -36,8 +18,90 @@ export const ILLUSTRATION_STYLES: Record<
     promptModifier:
       "Japanese Showa-era retro illustration, nostalgic warm tones, vintage Japanese aesthetic, 1960s illustration style",
   },
-};
+  ukiyoe: {
+    label: "浮世絵風",
+    description: "和風の浮世絵タッチ",
+    promptModifier:
+      "Japanese ukiyo-e woodblock print style, bold outlines, flat colors, Edo-period aesthetic",
+  },
+  manga: {
+    label: "マンガ風",
+    description: "日本のマンガスタイル",
+    promptModifier:
+      "Japanese manga illustration, clean ink lines, screen tones, expressive composition",
+  },
+  oil_painting: {
+    label: "油絵風",
+    description: "重厚な油彩タッチ",
+    promptModifier:
+      "rich oil painting, textured brushstrokes, deep warm palette, classical realism",
+  },
+  pencil_sketch: {
+    label: "鉛筆スケッチ",
+    description: "やさしい鉛筆画",
+    promptModifier:
+      "gentle pencil sketch, soft graphite shading, hand-drawn feel, delicate line work",
+  },
+  pixel_art: {
+    label: "ドット絵",
+    description: "レトロゲーム風ドット絵",
+    promptModifier:
+      "pixel art, retro 16-bit game aesthetic, limited color palette, crisp pixels",
+  },
+  anime_fantasy: {
+    label: "ファンタジーアニメ調",
+    description: "幻想的なアニメスタイル",
+    promptModifier:
+      "fantasy anime style, lush nature backgrounds, soft lighting, dreamy atmosphere",
+  },
+  ink_wash: {
+    label: "水墨画",
+    description: "墨と和紙の風合い",
+    promptModifier:
+      "East Asian ink wash painting, sumi-e style, monochrome gradients, rice paper texture",
+  },
+  crayon: {
+    label: "クレヨン画",
+    description: "こどもが描いたような温かみ",
+    promptModifier:
+      "crayon drawing style, childlike warmth, bold colorful strokes, textured paper",
+  },
+  pop_art: {
+    label: "ポップアート",
+    description: "カラフルでポップ",
+    promptModifier:
+      "bold pop art style, vibrant colors, halftone dots, graphic composition",
+  },
+} as const satisfies Record<
+  string,
+  { label: string; description: string; promptModifier: string }
+>;
+
+export type IllustrationStyle = keyof typeof ILLUSTRATION_STYLES;
+
+// --- Pricing Plans ---
+export const PRICING_PLANS = {
+  light: { label: "ライト", pages: 4, priceYen: 300 },
+  standard: { label: "スタンダード", pages: 6, priceYen: 500 },
+  premium: { label: "プレミアム", pages: 10, priceYen: 980 },
+} as const;
+
+export type PricingPlan = keyof typeof PRICING_PLANS;
+
+// --- Color Palette ---
+export const COLORS = {
+  washi: "#F5F0E8",
+  washiDark: "#E8E0D0",
+  shu: "#C0392B",
+  shuLight: "#E74C3C",
+  sumi: "#2C2C2C",
+  sumiLight: "#4A4A4A",
+  rokusho: "#4A7C59",
+  rokushoLight: "#5D9A6E",
+  cream: "#FFF8F0",
+} as const;
 
 // --- Interview Config ---
-export const INTERVIEW_MAX_TURNS = 5;
+export const INTERVIEW_MIN_TURNS = 3;
+export const INTERVIEW_MAX_TURNS = 10;
 export const SHARE_EXPIRY_DAYS = 30;
