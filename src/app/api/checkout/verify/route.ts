@@ -27,11 +27,18 @@ export async function GET(request: Request) {
       );
     }
 
-    // Already processed
-    if (payment.status === "paid" && payment.bookId) {
+    // Already processed or still linking the generated book
+    if (payment.status === "paid") {
+      if (payment.bookId) {
+        return NextResponse.json({
+          success: true,
+          data: { status: "paid", bookId: payment.bookId },
+        });
+      }
+
       return NextResponse.json({
         success: true,
-        data: { status: "paid", bookId: payment.bookId },
+        data: { status: "processing", paymentId: payment.id },
       });
     }
 

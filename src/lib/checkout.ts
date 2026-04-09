@@ -43,3 +43,14 @@ export function recommendPlan(answerCount: number): PricingPlan {
   if (answerCount <= 7) return "standard";
   return "premium";
 }
+
+export function getCheckoutRedirectTarget(data?: {
+  bookId?: string;
+  checkoutUrl?: string;
+}): string | null {
+  if (data?.bookId) {
+    return `/book/${data.bookId}`;
+  }
+
+  return data?.checkoutUrl ?? null;
+}

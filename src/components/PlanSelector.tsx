@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PRICING_PLANS } from "@/lib/constants";
-import { recommendPlan } from "@/lib/checkout";
+import { getCheckoutRedirectTarget, recommendPlan } from "@/lib/checkout";
 import type { PricingPlan } from "@/lib/constants";
 
 interface Props {
@@ -43,12 +43,14 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
       });
 
       const json = await res.json();
+      const redirectTarget = getCheckoutRedirectTarget(json.data);
+
+      if (redirectTarget) {
+        window.location.href = redirectTarget;
+        return;
+      }
 
       if (!json.success) {
-        if (json.data?.bookId) {
-          window.location.href = `/book/${json.data.bookId}`;
-          return;
-        }
         setError(json.error || "決済開始に失敗しました");
         setLoading(false);
         return;
@@ -60,7 +62,8 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         JSON.stringify({ interviewId, plan: selected, email: email.trim(), ts: Date.now() })
       );
 
-      window.location.href = json.data.checkoutUrl;
+      setError("決済URLの取得に失敗しました");
+      setLoading(false);
     } catch {
       setError("通信エラーが発生しました");
       setLoading(false);

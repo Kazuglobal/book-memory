@@ -145,3 +145,36 @@ describe("Plan recommendation", () => {
     expect(await recommendPlan(9)).toBe("premium");
   });
 });
+
+describe("Checkout redirect target", () => {
+  async function getCheckoutRedirectTarget(data?: {
+    bookId?: string;
+    checkoutUrl?: string;
+  }): Promise<string | null> {
+    const { getCheckoutRedirectTarget: getTarget } = await import(
+      "@/lib/checkout"
+    );
+    return getTarget(data);
+  }
+
+  it("should prioritize an existing generated book over a checkout URL", async () => {
+    expect(
+      await getCheckoutRedirectTarget({
+        bookId: "book_123",
+        checkoutUrl: "https://checkout.stripe.com/session",
+      })
+    ).toBe("/book/book_123");
+  });
+
+  it("should return the checkout URL when no existing book is available", async () => {
+    expect(
+      await getCheckoutRedirectTarget({
+        checkoutUrl: "https://checkout.stripe.com/session",
+      })
+    ).toBe("https://checkout.stripe.com/session");
+  });
+
+  it("should return null when neither redirect target exists", async () => {
+    expect(await getCheckoutRedirectTarget({})).toBeNull();
+  });
+});
