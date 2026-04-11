@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   getCheckoutSuccessPageStatus,
+  getCheckoutSuccessProcessingMessage,
   type CheckoutSuccessPageStatus,
 } from "@/lib/checkout";
 
@@ -13,7 +14,9 @@ function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const sessionId = searchParams.get("session_id");
+  const isRegenerate = searchParams.get("regen") === "true";
   const [status, setStatus] = useState<PageStatus>("checking");
+  const processingMessage = getCheckoutSuccessProcessingMessage(isRegenerate);
 
   useEffect(() => {
     if (!sessionId) {
@@ -76,9 +79,8 @@ function CheckoutSuccessContent() {
       {status === "checking" || status === "processing" ? (
         <>
           <div className="text-5xl animate-bounce-gentle">🎨</div>
-          <p className="text-lg font-bold text-mint text-center">
-            決済が完了しました！<br />
-            絵本を準備しています...
+          <p className="text-lg font-bold text-mint text-center whitespace-pre-line">
+            {processingMessage}
           </p>
           <div className="flex gap-1">
             {[0, 1, 2].map((i) => (

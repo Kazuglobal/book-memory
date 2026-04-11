@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  interviewFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(),
+  redirect: vi.fn(),
+  notFound: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    interview: {
+      findUnique: mocks.interviewFindUnique,
+    },
+    book: {
+      findFirst: mocks.bookFindFirst,
+    },
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: mocks.redirect,
+  notFound: mocks.notFound,
+}));
+
+vi.mock("@/components/StyleSelector", () => ({
+  default: () => null,
+}));
+
+describe("style select page", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("does not redirect to a failed latest book", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.bookFindFirst.mockResolvedValue(null);
+
+    const StyleSelectPage = (await import("@/app/style-select/[interviewId]/page")).default;
+    await StyleSelectPage({ params: { interviewId: "clxinterviewabcdefghij" } });
+
+    expect(mocks.bookFindFirst).toHaveBeenCalledWith({
+      where: {
+        interviewId: "clxinterviewabcdefghij",
+        isLatest: true,
+        status: { in: ["generating", "completed", "partial"] },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});

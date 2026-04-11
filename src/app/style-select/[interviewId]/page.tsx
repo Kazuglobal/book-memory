@@ -18,8 +18,13 @@ export default async function StyleSelectPage({ params }: Props) {
   }
 
   // Check if book already exists for this interview
-  const existingBook = await prisma.book.findUnique({
-    where: { interviewId: params.interviewId },
+  const existingBook = await prisma.book.findFirst({
+    where: {
+      interviewId: params.interviewId,
+      isLatest: true,
+      status: { in: ["generating", "completed", "partial"] },
+    },
+    orderBy: { createdAt: "desc" },
   });
 
   if (existingBook) {

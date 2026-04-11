@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareDialog from "@/components/ShareDialog";
+import RegenerateCheckoutCard from "@/components/RegenerateCheckoutCard";
 import type { PageData } from "@/types";
 
 interface Props {
@@ -21,6 +22,10 @@ export default async function BookPage({ params }: Props) {
 
   if (book.status === "generating") {
     redirect(`/generate/${params.bookId}`);
+  }
+
+  if (book.status === "failed") {
+    notFound();
   }
 
   const pages: PageData[] = book.pages.map((p) => ({
@@ -45,6 +50,14 @@ export default async function BookPage({ params }: Props) {
       <div className="mt-6">
         <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />
       </div>
+      {book.isLatest && (book.status === "completed" || book.status === "partial") && (
+        <div className="mt-6">
+          <RegenerateCheckoutCard
+            bookId={book.id}
+            illustrationStyle={book.illustrationStyle}
+          />
+        </div>
+      )}
     </div>
   );
 }

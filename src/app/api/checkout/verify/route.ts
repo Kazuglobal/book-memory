@@ -65,6 +65,8 @@ export async function GET(request: Request) {
           illustrationStyle: payment.illustrationStyle,
           plan: payment.plan,
           pageCount: payment.pageCount,
+          type: (payment.type as "initial" | "regenerate" | null) ?? "initial",
+          sourceBookId: payment.sourceBookId,
         });
 
         if (bookId) {

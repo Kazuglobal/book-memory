@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isValidUuid } from "@/lib/validation";
 
 export async function GET(
   _request: Request,
   { params }: { params: { uuid: string } }
 ) {
   try {
+    if (!isValidUuid(params.uuid)) {
+      return NextResponse.json(
+        { success: false, error: "共有リンクが見つかりません" },
+        { status: 404 }
+      );
+    }
+
     const shareLink = await prisma.shareLink.findUnique({
       where: { uuid: params.uuid },
       include: {

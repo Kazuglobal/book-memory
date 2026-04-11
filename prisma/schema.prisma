@@ -11,10 +11,13 @@ generator client {
 model Interview {
   id        String          @id @default(cuid())
   status    String          @default("active") // active | completed | abandoned
+  shelfId   String?
+  authorName String?
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   turns     InterviewTurn[]
-  book      Book?
+  shelf     Shelf?          @relation(fields: [shelfId], references: [id])
+  books     Book[]
 }
 
 model InterviewTurn {
@@ -31,8 +34,10 @@ model InterviewTurn {
 
 model Book {
   id                String      @id @default(cuid())
-  interviewId       String      @unique
+  interviewId       String
   title             String
+  authorName        String?
+  isLatest          Boolean     @default(true)
   illustrationStyle String      @default("watercolor") // watercolor | storybook | showa_retro
   status            String      @default("generating") // generating | completed | failed
   createdAt         DateTime    @default(now())
@@ -41,6 +46,7 @@ model Book {
   pages             Page[]
   shareLinks        ShareLink[]
   payment           Payment?
+  shelfBooks        ShelfBook[]
 }
 
 model Page {
@@ -61,17 +67,41 @@ model Payment {
   id                  String   @id @default(cuid())
   interviewId         String
   email               String
+  type                String   @default("initial")
   illustrationStyle   String
   plan                String   // light | standard | premium
   pageCount           Int
   amountYen           Int
   stripeSessionId     String   @unique
   stripePaymentIntent String?
+  sourceBookId        String?
   status              String   @default("pending") // pending | paid | paid_generation_failed | failed | refunded
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   book                Book?    @relation(fields: [bookId], references: [id])
   bookId              String?  @unique
+}
+
+model Shelf {
+  id         String      @id @default(cuid())
+  name       String
+  joinToken  String      @unique @default(uuid())
+  shareUuid  String      @unique @default(uuid())
+  createdAt  DateTime    @default(now())
+  interviews Interview[]
+  books      ShelfBook[]
+}
+
+model ShelfBook {
+  id        String   @id @default(cuid())
+  shelfId   String
+  bookId    String
+  createdAt DateTime @default(now())
+  shelf     Shelf    @relation(fields: [shelfId], references: [id])
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([shelfId, bookId])
+  @@index([shelfId])
 }
 
 model ShareLink {

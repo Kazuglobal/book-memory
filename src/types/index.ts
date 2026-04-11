@@ -49,10 +49,31 @@ export interface PageData {
 export interface BookSummary {
   id: string;
   title: string;
+  authorName: string | null;
+  isLatest: boolean;
   illustrationStyle: string;
   status: BookStatus;
   createdAt: string;
   coverImagePath: string | null;
+}
+
+export interface Shelf {
+  id: string;
+  name: string;
+  joinToken: string;
+  shareUuid: string;
+  createdAt: string;
+}
+
+export interface ShelfBook {
+  id: string;
+  shelfId: string;
+  bookId: string;
+  createdAt: string;
+}
+
+export interface ShelfWithBooks extends Shelf {
+  books: BookSummary[];
 }
 
 // --- Share ---
@@ -95,3 +116,12 @@ export type PaymentStatus =
   | "paid_generation_failed"
   | "failed"
   | "refunded";
+
+export interface CheckoutRequest {
+  interviewId?: string;
+  illustrationStyle: string;
+  plan: string;
+  email: string;
+  type?: "initial" | "regenerate";
+  bookId?: string;
+}

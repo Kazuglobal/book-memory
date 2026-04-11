@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export default function ShelfJoinForm({
+  shelfName,
+  joinToken,
+}: {
+  shelfName: string;
+  joinToken: string;
+}) {
+  const router = useRouter();
+  const [authorName, setAuthorName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/interviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shelfToken: joinToken,
+          authorName,
+        }),
+      });
+      const json = await response.json();
+
+      if (!json.success) {
+        setError(json.error || "参加の開始に失敗しました");
+        return;
+      }
+
+      router.push(`/interview/${json.data.interviewId}`);
+    } catch {
+      setError("通信エラーが発生しました");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleStart} className="bg-white rounded-3xl border border-lavender/20 shadow-book p-6 flex flex-col gap-5">
+      <div className="space-y-1">
+        <p className="text-sm font-bold text-charcoal-light">参加する本棚</p>
+        <h2 className="text-2xl font-bold text-charcoal">{shelfName}</h2>
+        <p className="text-sm text-charcoal-light">
+          名前を入力すると、この本棚にあなたの絵本が自動で並びます。
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <label htmlFor="author-name" className="text-sm font-bold text-charcoal">
+          表示する名前
+        </label>
+        <input
+          id="author-name"
+          value={authorName}
+          onChange={(event) => setAuthorName(event.target.value)}
+          placeholder="例: 山田 太郎"
+          className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+        />
+      </div>
+
+      {error && (
+        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+          {error}
+        </div>
+      )}
+
+      <button type="submit" disabled={loading || !authorName.trim()} className="btn-primary disabled:opacity-50 self-start">
+        {loading ? "インタビューを準備しています..." : "この名前で参加する"}
+      </button>
+    </form>
+  );
+}

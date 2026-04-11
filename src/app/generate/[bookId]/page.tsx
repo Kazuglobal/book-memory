@@ -13,7 +13,7 @@ export default async function GeneratePage({ params }: Props) {
 
   if (!book) notFound();
 
-  if (book.status === "completed") {
+  if (book.status === "completed" || book.status === "partial") {
     redirect(`/book/${params.bookId}`);
   }
 

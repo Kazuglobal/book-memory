@@ -38,9 +38,12 @@ export default function GenerationProgress({ bookId }: Props) {
         setStatus(json.data.status);
         setPages(json.data.pages);
 
-        if (json.data.status === "completed" || json.data.status === "partial" || json.data.status === "failed") {
+        if (json.data.status === "completed" || json.data.status === "partial") {
           clearInterval(interval);
           setTimeout(() => router.push(`/book/${bookId}`), 1500);
+        } else if (json.data.status === "failed") {
+          clearInterval(interval);
+          // 生成失敗時はページ遷移せず、エラーメッセージをそのまま表示する
         }
       } catch {
         setError("通信エラーが発生しました");

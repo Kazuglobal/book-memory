@@ -37,8 +37,15 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const metadata = session.metadata;
+    const checkoutType = metadata?.type === "regenerate" ? "regenerate" : "initial";
 
-    if (!metadata?.interviewId || !metadata?.illustrationStyle || !metadata?.plan || !metadata?.pageCount) {
+    if (
+      !metadata?.illustrationStyle ||
+      !metadata?.plan ||
+      !metadata?.pageCount ||
+      (checkoutType === "initial" && !metadata?.interviewId) ||
+      (checkoutType === "regenerate" && !metadata?.bookId)
+    ) {
       return NextResponse.json({ received: true });
     }
 
@@ -75,10 +82,12 @@ export async function POST(request: Request) {
     await processPaymentAndGenerateBook({
       paymentId: payment.id,
       stripePaymentIntentId,
-      interviewId: metadata.interviewId,
+      interviewId: metadata.interviewId ?? payment.interviewId,
       illustrationStyle: metadata.illustrationStyle,
       plan: metadata.plan,
       pageCount: expectedPageCount,
+      type: checkoutType,
+      sourceBookId: metadata.bookId ?? payment.sourceBookId,
     });
   }
 

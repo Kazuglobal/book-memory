@@ -2,9 +2,14 @@ import { prisma } from "@/lib/prisma";
 import BookCard from "@/components/BookCard";
 import { BookStackIcon } from "@/components/Icons";
 import type { BookSummary } from "@/types";
+import { getShelfRows } from "@/lib/bookLayout";
 
 export default async function LibraryPage() {
   const books = await prisma.book.findMany({
+    where: {
+      isLatest: true,
+      status: { in: ["completed", "partial", "generating"] },
+    },
     orderBy: { createdAt: "desc" },
     include: {
       pages: {
@@ -17,11 +22,14 @@ export default async function LibraryPage() {
   const bookSummaries: BookSummary[] = books.map((b) => ({
     id: b.id,
     title: b.title,
+    authorName: b.authorName,
+    isLatest: b.isLatest,
     illustrationStyle: b.illustrationStyle as BookSummary["illustrationStyle"],
     status: b.status as BookSummary["status"],
     createdAt: b.createdAt.toISOString(),
     coverImagePath: b.pages[0]?.imagePath ?? null,
   }));
+  const shelfRows = getShelfRows(bookSummaries, 4);
 
   return (
     <div className="py-4">
@@ -36,9 +44,14 @@ export default async function LibraryPage() {
             </p>
           )}
         </div>
-        <a href="/" className="btn-secondary text-sm">
-          ＋ 新しく作る
-        </a>
+        <div className="flex items-center gap-3">
+          <a href="/shelf/new" className="btn-secondary text-sm">
+            共有本棚をつくる
+          </a>
+          <a href="/" className="btn-secondary text-sm">
+            ＋ 新しく作る
+          </a>
+        </div>
       </div>
 
       {bookSummaries.length === 0 ? (
@@ -55,9 +68,17 @@ export default async function LibraryPage() {
           </a>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {bookSummaries.map((book) => (
-            <BookCard key={book.id} book={book} />
+        <div className="bookshelf-scene flex flex-col gap-8">
+          {shelfRows.map((row, rowIndex) => (
+            <section key={`shelf-row-${rowIndex}`} className="bookshelf-row">
+              <div className="bookshelf-row__back" />
+              <div className="bookshelf-row__grid">
+                {row.map((book) => (
+                  <BookCard key={book.id} book={book} />
+                ))}
+              </div>
+              <div className="bookshelf-row__plank" />
+            </section>
           ))}
         </div>
       )}
