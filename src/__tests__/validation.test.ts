@@ -3,6 +3,7 @@ import {
   isValidIllustrationStyle,
   isValidPricingPlan,
   isValidId,
+  isValidUuid,
 } from "@/lib/validation";
 
 describe("isValidIllustrationStyle", () => {
@@ -49,5 +50,17 @@ describe("isValidId", () => {
     expect(isValidId("")).toBe(false);
     expect(isValidId("123")).toBe(false);
     expect(isValidId("not-a-cuid")).toBe(false);
+  });
+});
+
+describe("isValidUuid", () => {
+  it("should accept valid uuid", () => {
+    expect(isValidUuid("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+  });
+
+  it("should reject invalid uuid", () => {
+    expect(isValidUuid("")).toBe(false);
+    expect(isValidUuid("not-a-uuid")).toBe(false);
+    expect(isValidUuid("clx1234567890abcdefghij")).toBe(false);
   });
 });

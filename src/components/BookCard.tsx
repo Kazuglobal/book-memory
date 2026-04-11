@@ -85,6 +85,9 @@ export default function BookCard({ book }: Props) {
       {/* Info */}
       <div className="px-4 pb-4 pt-2">
         <h3 className="text-base font-bold text-charcoal truncate">{book.title}</h3>
+        {book.authorName && (
+          <p className="text-xs text-charcoal-light mt-1">作者: {book.authorName}</p>
+        )}
         <div className="flex items-center justify-between mt-2">
           <span className="text-xs text-charcoal-light">{date}</span>
           <span className="text-xs bg-lavender/10 text-lavender-dark px-2.5 py-1 rounded-full font-bold">

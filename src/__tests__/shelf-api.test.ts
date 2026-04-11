@@ -1,0 +1,288 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  shelfCreate: vi.fn(),
+  shelfFindUnique: vi.fn(),
+  shareLinkFindUnique: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    shelf: {
+      create: mocks.shelfCreate,
+      findUnique: mocks.shelfFindUnique,
+    },
+    shareLink: {
+      findUnique: mocks.shareLinkFindUnique,
+    },
+  },
+}));
+
+describe("shelf APIs", () => {
+  afterEach(async () => {
+    vi.clearAllMocks();
+    const { resetShelfCreationRateLimit } = await import("@/lib/rateLimit");
+    resetShelfCreationRateLimit();
+    vi.resetModules();
+  });
+
+  it("creates a shelf and returns join/share URLs", async () => {
+    mocks.shelfCreate.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+    });
+
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfCreate).toHaveBeenCalledWith({
+      data: { name: "同期会 2026" },
+    });
+    expect(json).toEqual({
+      success: true,
+      data: {
+        shelf: {
+          id: "shelf_1",
+          name: "同期会 2026",
+          joinToken: "550e8400-e29b-41d4-a716-446655440000",
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+          createdAt: "2026-04-10T00:00:00.000Z",
+        },
+      },
+    });
+  });
+
+  it("rejects an empty shelf name", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "   " }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚名を入力してください",
+    });
+  });
+
+  it("rate limits repeated shelf creation from the same client", async () => {
+    mocks.shelfCreate.mockImplementation(async () => ({
+      id: crypto.randomUUID(),
+      name: "同期会 2026",
+      joinToken: crypto.randomUUID(),
+      shareUuid: crypto.randomUUID(),
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+    }));
+
+    const { POST } = await import("@/app/api/shelves/route");
+    const makeRequest = () =>
+      POST(
+        new Request("http://localhost/api/shelves", {
+          method: "POST",
+          headers: { "x-forwarded-for": "203.0.113.50" },
+          body: JSON.stringify({ name: "同期会 2026" }),
+        })
+      );
+
+    expect((await makeRequest()).status).toBe(200);
+    expect((await makeRequest()).status).toBe(200);
+    expect((await makeRequest()).status).toBe(200);
+
+    const blocked = await makeRequest();
+    const json = await blocked.json();
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚を作成しすぎています。少し待ってから再度お試しください",
+    });
+  });
+
+  it("resolves a valid join token to shelf metadata", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      data: {
+        shelf: {
+          id: "shelf_1",
+          name: "同期会 2026",
+          joinToken: "550e8400-e29b-41d4-a716-446655440000",
+        },
+      },
+    });
+  });
+
+  it("rejects an invalid join token before querying the database", async () => {
+    const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { joinToken: "invalid-token" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚が見つかりません",
+    });
+  });
+
+  it("returns only latest completed and partial books for a public shelf", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+      books: [
+        {
+          book: {
+            id: "book_completed",
+            title: "完成版",
+            authorName: "山田太郎",
+            isLatest: true,
+            illustrationStyle: "watercolor",
+            status: "completed",
+            createdAt: new Date("2026-04-10T01:00:00.000Z"),
+            pages: [{ imagePath: "/books/book_completed/page-00.png" }],
+          },
+        },
+        {
+          book: {
+            id: "book_partial",
+            title: "一部失敗版",
+            authorName: "佐藤花子",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "partial",
+            createdAt: new Date("2026-04-10T02:00:00.000Z"),
+            pages: [],
+          },
+        },
+      ],
+    });
+
+    const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { shareUuid: "660e8400-e29b-41d4-a716-446655440000" },
+      include: {
+        books: {
+          where: {
+            book: {
+              isLatest: true,
+              status: { in: ["completed", "partial"] },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+          include: {
+            book: {
+              include: {
+                pages: {
+                  where: { pageIndex: 0 },
+                  select: { imagePath: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    expect(json).toEqual({
+      success: true,
+      data: {
+        shelf: {
+          id: "shelf_1",
+          name: "同期会 2026",
+          joinToken: undefined,
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+          createdAt: "2026-04-10T00:00:00.000Z",
+          books: [
+            {
+              id: "book_completed",
+              title: "完成版",
+              authorName: "山田太郎",
+              isLatest: true,
+              illustrationStyle: "watercolor",
+              status: "completed",
+              createdAt: "2026-04-10T01:00:00.000Z",
+              coverImagePath: "/books/book_completed/page-00.png",
+            },
+            {
+              id: "book_partial",
+              title: "一部失敗版",
+              authorName: "佐藤花子",
+              isLatest: true,
+              illustrationStyle: "storybook",
+              status: "partial",
+              createdAt: "2026-04-10T02:00:00.000Z",
+              coverImagePath: null,
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("rejects invalid public shelf UUIDs", async () => {
+    const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { uuid: "shelf" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚が見つかりません",
+    });
+  });
+
+  it("rejects invalid individual share UUIDs before querying", async () => {
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { uuid: "shelf" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(mocks.shareLinkFindUnique).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "共有リンクが見つかりません",
+    });
+  });
+});

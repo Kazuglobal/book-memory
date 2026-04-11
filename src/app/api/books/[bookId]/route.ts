@@ -23,7 +23,7 @@ export async function GET(
       },
     });
 
-    if (!book) {
+    if (!book || book.status === "failed") {
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
         { status: 404 }

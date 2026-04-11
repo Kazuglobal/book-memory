@@ -5,6 +5,7 @@ import {
   buildFirstQuestionPrompt,
   buildBookGenerationPrompt,
 } from "@/lib/prompts";
+import { buildAnchoredImagePrompts } from "@/lib/geminiImage";
 import type { TurnData } from "@/types";
 
 describe("buildInterviewSystemPrompt", () => {
@@ -88,5 +89,36 @@ describe("buildBookGenerationPrompt", () => {
   it("should request JSON output", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
     expect(prompt).toContain("JSON");
+  });
+});
+
+describe("buildAnchoredImagePrompts", () => {
+  it("should keep page 0 prompt unchanged and inject it into later pages", () => {
+    const prompts = buildAnchoredImagePrompts([
+      { pageIndex: 0, imagePrompt: "storybook cover anchor" },
+      { pageIndex: 1, imagePrompt: "child running through the park" },
+      { pageIndex: 2, imagePrompt: "family eating dinner together" },
+    ]);
+
+    expect(prompts[0].finalPrompt).toBe("storybook cover anchor");
+    expect(prompts[1].finalPrompt).toContain("[Style reference – established in page 0]");
+    expect(prompts[1].finalPrompt).toContain("storybook cover anchor");
+    expect(prompts[1].finalPrompt).toContain("This is page 2 of 3.");
+    expect(prompts[2].finalPrompt).toContain("storybook cover anchor");
+    expect(prompts[2].finalPrompt).toContain("This is page 3 of 3.");
+  });
+
+  it("should leave a single-page book unchanged", () => {
+    const prompts = buildAnchoredImagePrompts([
+      { pageIndex: 0, imagePrompt: "single image prompt" },
+    ]);
+
+    expect(prompts).toEqual([
+      {
+        pageIndex: 0,
+        imagePrompt: "single image prompt",
+        finalPrompt: "single image prompt",
+      },
+    ]);
   });
 });

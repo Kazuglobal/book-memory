@@ -136,6 +136,15 @@ export default function Home() {
           </svg>
           作った絵本を見る（マイライブラリ）
         </a>
+        <a
+          href="/shelf/new"
+          className="flex items-center gap-1.5 text-sm text-charcoal-light hover:text-lavender transition-colors"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 7.5h18"/><path d="M6 7.5V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1.5"/><path d="M5 7.5h14l-1 11a2 2 0 0 1-2 1.5H8a2 2 0 0 1-2-1.5z"/><path d="M12 11v6"/><path d="M9 14h6"/>
+          </svg>
+          同期会や家族用の共有本棚をつくる
+        </a>
       </div>
     </div>
   );

@@ -12,10 +12,12 @@ import type { PricingPlan } from "@/lib/constants";
 describe("Checkout business logic", () => {
   // Creates the checkout request validation result
   async function validateCheckoutRequest(params: {
-    interviewId: string;
+    interviewId?: string;
     illustrationStyle: string;
     plan: string;
     email: string;
+    type?: "initial" | "regenerate";
+    bookId?: string;
   }): Promise<{ valid: boolean; error?: string }> {
     const { validateCheckoutRequest: validate } = await import(
       "@/lib/checkout"
@@ -72,6 +74,28 @@ describe("Checkout business logic", () => {
       email: "test@example.com",
     });
     expect(result.valid).toBe(false);
+  });
+
+  it("should accept regenerate request with a source book id", async () => {
+    const result = await validateCheckoutRequest({
+      illustrationStyle: "watercolor",
+      plan: "premium",
+      email: "test@example.com",
+      type: "regenerate",
+      bookId: "clx1234567890abcdefghij",
+    });
+    expect(result.valid).toBe(true);
+  });
+
+  it("should reject regenerate request without a source book id", async () => {
+    const result = await validateCheckoutRequest({
+      illustrationStyle: "watercolor",
+      plan: "premium",
+      email: "test@example.com",
+      type: "regenerate",
+    });
+    expect(result.valid).toBe(false);
+    expect(result.error).toBe("無効な再生成元の絵本IDです");
   });
 });
 
@@ -199,5 +223,26 @@ describe("Checkout success page status mapping", () => {
 
   it("should keep pending payments in processing UI state", async () => {
     expect(await getCheckoutSuccessPageStatus("pending")).toBe("processing");
+  });
+});
+
+describe("Checkout success copy", () => {
+  async function getCheckoutSuccessProcessingMessage(isRegenerate: boolean): Promise<string> {
+    const { getCheckoutSuccessProcessingMessage: getMessage } = await import(
+      "@/lib/checkout"
+    );
+    return getMessage(isRegenerate);
+  }
+
+  it("should show the initial generation message by default", async () => {
+    expect(await getCheckoutSuccessProcessingMessage(false)).toBe(
+      "決済が完了しました！\n絵本を準備しています..."
+    );
+  });
+
+  it("should show the regenerate message when regen=true", async () => {
+    expect(await getCheckoutSuccessProcessingMessage(true)).toBe(
+      "決済が完了しました！\n絵本を再生成しています..."
+    );
   });
 });

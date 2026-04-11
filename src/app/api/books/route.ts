@@ -15,6 +15,10 @@ export async function POST() {
 export async function GET() {
   try {
     const books = await prisma.book.findMany({
+      where: {
+        isLatest: true,
+        status: { in: ["completed", "partial", "generating"] },
+      },
       orderBy: { createdAt: "desc" },
       include: {
         pages: {
@@ -27,6 +31,8 @@ export async function GET() {
     const data = books.map((b) => ({
       id: b.id,
       title: b.title,
+      authorName: b.authorName,
+      isLatest: b.isLatest,
       illustrationStyle: b.illustrationStyle,
       status: b.status,
       createdAt: b.createdAt.toISOString(),
