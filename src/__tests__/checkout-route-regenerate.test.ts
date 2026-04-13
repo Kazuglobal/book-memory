@@ -25,6 +25,13 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: () => "http://localhost:3000",
+  getRequestOrigin: (requestUrl: string) => {
+    const url = new URL(requestUrl);
+    if (url.hostname === "localhost") {
+      url.hostname = "127.0.0.1";
+    }
+    return url.origin;
+  },
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -62,7 +69,7 @@ describe("checkout route regenerate flow", () => {
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
-      new Request("http://localhost/api/checkout", {
+      new Request("http://localhost:3000/api/checkout", {
         method: "POST",
         body: JSON.stringify({
           type: "regenerate",
@@ -100,8 +107,8 @@ describe("checkout route regenerate flow", () => {
         bookId: "clxsourcebookabcdefghijk",
       },
       success_url:
-        "http://localhost:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
-      cancel_url: "http://localhost:3000/book/clxsourcebookabcdefghijk",
+        "http://127.0.0.1:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
+      cancel_url: "http://127.0.0.1:3000/book/clxsourcebookabcdefghijk",
     });
     expect(mocks.paymentCreate).toHaveBeenCalledWith({
       data: {
@@ -123,6 +130,78 @@ describe("checkout route regenerate flow", () => {
     });
   });
 
+  it("prefers the incoming request origin over NEXT_PUBLIC_BASE_URL for redirect URLs", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_regen",
+      url: "https://checkout.stripe.com/regenerate",
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://127.0.0.1:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url:
+          "http://127.0.0.1:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
+        cancel_url: "http://127.0.0.1:3000/book/clxsourcebookabcdefghijk",
+      })
+    );
+  });
+
+  it("normalizes localhost redirect URLs to 127.0.0.1 in development", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_regen",
+      url: "https://checkout.stripe.com/regenerate",
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url:
+          "http://127.0.0.1:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
+        cancel_url: "http://127.0.0.1:3000/book/clxsourcebookabcdefghijk",
+      })
+    );
+  });
+
   it("blocks duplicate regenerate payments for the same source book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxsourcebookabcdefghijk",
@@ -136,7 +215,7 @@ describe("checkout route regenerate flow", () => {
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
-      new Request("http://localhost/api/checkout", {
+      new Request("http://localhost:3000/api/checkout", {
         method: "POST",
         body: JSON.stringify({
           type: "regenerate",
@@ -163,7 +242,7 @@ describe("checkout route regenerate flow", () => {
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
-      new Request("http://localhost/api/checkout", {
+      new Request("http://localhost:3000/api/checkout", {
         method: "POST",
         body: JSON.stringify({
           type: "regenerate",

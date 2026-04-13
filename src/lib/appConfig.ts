@@ -60,3 +60,20 @@ export function getStripeWebhookSecret(): string {
 export function getBaseUrl(): string {
   return process.env.NEXT_PUBLIC_BASE_URL?.trim() || "http://localhost:3000";
 }
+
+function normalizeLoopbackHost(url: URL): URL {
+  if (process.env.NODE_ENV !== "development") {
+    return url;
+  }
+
+  if (url.hostname === "localhost" || url.hostname === "::1" || url.hostname === "[::1]") {
+    url.hostname = "127.0.0.1";
+  }
+
+  return url;
+}
+
+export function getRequestOrigin(requestUrl: string): string {
+  const parsed = normalizeLoopbackHost(new URL(requestUrl));
+  return parsed.origin;
+}
