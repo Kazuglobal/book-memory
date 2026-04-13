@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getBaseUrl, getRequestOrigin } from "@/lib/appConfig";
+import { getBaseUrl } from "@/lib/appConfig";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { PRICING_PLANS } from "@/lib/constants";
 import { validateCheckoutRequest, getPageCountForPlan } from "@/lib/checkout";
@@ -25,13 +25,7 @@ export async function POST(request: Request) {
     const pageCount = getPageCountForPlan(plan)!;
     const priceId = getStripePrices()[planKey];
     const stripe = getStripe();
-    const baseUrl = (() => {
-      try {
-        return getRequestOrigin(request.url);
-      } catch {
-        return getBaseUrl();
-      }
-    })();
+    const baseUrl = getBaseUrl(request.url);
     let interviewId: string;
     let successUrl = `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
     let cancelUrl: string;

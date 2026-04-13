@@ -79,6 +79,49 @@ describe("appConfig", () => {
     expect(() => getStripePrices()).toThrow(/STRIPE_PRICE_STANDARD/);
   });
 
+  it("getBaseUrl returns NEXT_PUBLIC_BASE_URL when configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://app.example.com");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(getBaseUrl()).toBe("https://app.example.com");
+    expect(getBaseUrl("http://attacker.example.com/api/checkout")).toBe(
+      "https://app.example.com"
+    );
+  });
+
+  it("getBaseUrl falls back to request origin when NEXT_PUBLIC_BASE_URL is not set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "");
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(getBaseUrl("http://localhost:3000/api/checkout")).toBe(
+      "http://127.0.0.1:3000"
+    );
+  });
+
+  it("getBaseUrl returns localhost default when no env var and no requestUrl (development)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "");
+    vi.stubEnv("NODE_ENV", "development");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(getBaseUrl()).toBe("http://localhost:3000");
+  });
+
+  it("getBaseUrl throws in non-development when NEXT_PUBLIC_BASE_URL is not set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "");
+    vi.stubEnv("NODE_ENV", "production");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(() => getBaseUrl()).toThrow("NEXT_PUBLIC_BASE_URL");
+    expect(() => getBaseUrl("http://attacker.example.com/api/checkout")).toThrow(
+      "NEXT_PUBLIC_BASE_URL"
+    );
+  });
+
   it("renders the legal page using configured disclosure values", async () => {
     stubRequiredEnv();
 

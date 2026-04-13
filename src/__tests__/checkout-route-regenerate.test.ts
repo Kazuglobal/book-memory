@@ -6,6 +6,16 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   bookFindUnique: vi.fn(),
   checkoutCreate: vi.fn(),
+  // Default: simulates development (no NEXT_PUBLIC_BASE_URL configured).
+  // Use mockReturnValueOnce to override for production-URL tests.
+  getBaseUrl: vi.fn((requestUrl?: string) => {
+    if (requestUrl) {
+      const url = new URL(requestUrl);
+      if (url.hostname === "localhost") url.hostname = "127.0.0.1";
+      return url.origin;
+    }
+    return "http://localhost:3000";
+  }),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -24,14 +34,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 vi.mock("@/lib/appConfig", () => ({
-  getBaseUrl: () => "http://localhost:3000",
-  getRequestOrigin: (requestUrl: string) => {
-    const url = new URL(requestUrl);
-    if (url.hostname === "localhost") {
-      url.hostname = "127.0.0.1";
-    }
-    return url.origin;
-  },
+  getBaseUrl: mocks.getBaseUrl,
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -130,7 +133,7 @@ describe("checkout route regenerate flow", () => {
     });
   });
 
-  it("prefers the incoming request origin over NEXT_PUBLIC_BASE_URL for redirect URLs", async () => {
+  it("uses request origin as base URL when NEXT_PUBLIC_BASE_URL is not configured (development)", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
@@ -198,6 +201,45 @@ describe("checkout route regenerate flow", () => {
         success_url:
           "http://127.0.0.1:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
         cancel_url: "http://127.0.0.1:3000/book/clxsourcebookabcdefghijk",
+      })
+    );
+  });
+
+  it("uses NEXT_PUBLIC_BASE_URL ignoring request origin when configured (production)", async () => {
+    // Simulate production: NEXT_PUBLIC_BASE_URL is set, so getBaseUrl returns it
+    // regardless of the incoming request host.
+    mocks.getBaseUrl.mockReturnValueOnce("https://app.example.com");
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_prod_regen",
+      url: "https://checkout.stripe.com/prod",
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://attacker.example.com/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url:
+          "https://app.example.com/checkout/success?session_id={CHECKOUT_SESSION_ID}&regen=true",
+        cancel_url: "https://app.example.com/book/clxsourcebookabcdefghijk",
       })
     );
   });
