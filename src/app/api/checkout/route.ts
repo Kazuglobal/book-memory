@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const pageCount = getPageCountForPlan(plan)!;
     const priceId = getStripePrices()[planKey];
     const stripe = getStripe();
-    const baseUrl = getBaseUrl();
+    const baseUrl = getBaseUrl(request.url);
     let interviewId: string;
     let successUrl = `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
     let cancelUrl: string;

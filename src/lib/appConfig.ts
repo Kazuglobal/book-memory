@@ -57,6 +57,38 @@ export function getStripeWebhookSecret(): string {
   return requireEnv("STRIPE_WEBHOOK_SECRET");
 }
 
-export function getBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_BASE_URL?.trim() || "http://localhost:3000";
+/**
+ * Returns the canonical base URL for building absolute URLs (e.g., Stripe redirect URLs).
+ *
+ * In development (NODE_ENV === "development"), falls back to the request origin
+ * (with loopback normalization) or http://localhost:3000 when NEXT_PUBLIC_BASE_URL is unset.
+ *
+ * In all other environments, NEXT_PUBLIC_BASE_URL is required. If it is missing,
+ * this function throws to prevent Host-header spoofing via open redirect.
+ */
+export function getBaseUrl(requestUrl?: string): string {
+  const configured = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+  if (configured) {
+    return configured;
+  }
+  if (process.env.NODE_ENV !== "development") {
+    throw new Error("Missing required environment variable: NEXT_PUBLIC_BASE_URL");
+  }
+  // Development fallback: derive origin from request URL with loopback normalization.
+  if (requestUrl) {
+    try {
+      const url = new URL(requestUrl);
+      if (
+        url.hostname === "localhost" ||
+        url.hostname === "::1" ||
+        url.hostname === "[::1]"
+      ) {
+        url.hostname = "127.0.0.1";
+      }
+      return url.origin;
+    } catch {
+      // fall through to default
+    }
+  }
+  return "http://localhost:3000";
 }
