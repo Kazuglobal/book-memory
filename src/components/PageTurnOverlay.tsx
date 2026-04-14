@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import CoverFace from "./CoverFace";
 import type { PageData } from "@/types";
 import type { ViewerTurnFace, ViewerTurnSpec } from "@/lib/bookLayout";
 
@@ -45,39 +46,7 @@ function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
 }
 
 function renderCoverFace(title: string, coverImagePath: string | null) {
-  return (
-    <div className="picture-book-cover min-h-[420px] sm:min-h-[560px] p-6 sm:p-10">
-      <div className="picture-book-cover__frame flex h-full flex-col items-center justify-between gap-6 rounded-[28px] p-6 sm:p-10">
-        <div className="self-start rounded-full bg-white/55 px-4 py-1 text-xs font-bold tracking-[0.2em] text-charcoal-light">
-          OMOIDE EHON
-        </div>
-        <div className="flex flex-col items-center gap-6 text-center">
-          {coverImagePath ? (
-            <img
-              src={coverImagePath}
-              alt="表紙"
-              className="h-52 w-52 sm:h-64 sm:w-64 object-cover rounded-[28px] border-4 border-white/80 shadow-book"
-            />
-          ) : (
-            <div className="flex h-52 w-52 sm:h-64 sm:w-64 items-center justify-center rounded-[28px] border-4 border-white/70 bg-white/40 text-charcoal-light">
-              表紙イラストを準備中
-            </div>
-          )}
-          <div className="space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-bold text-charcoal text-center leading-tight">
-              {title}
-            </h2>
-            <p className="inline-flex rounded-full bg-white/70 px-4 py-1 text-sm font-bold text-charcoal-light">
-              たいせつな思い出を絵本に
-            </p>
-          </div>
-        </div>
-        <div className="self-end text-xs font-bold tracking-[0.15em] text-charcoal-light/80">
-          OPEN THE STORY
-        </div>
-      </div>
-    </div>
-  );
+  return <CoverFace title={title} coverImagePath={coverImagePath} />;
 }
 
 function renderInsideCoverFace() {

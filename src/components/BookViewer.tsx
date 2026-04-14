@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useState } from "react";
+import CoverFace from "./CoverFace";
 import NarrationPlayer from "./NarrationPlayer";
 import PageTurnOverlay from "./PageTurnOverlay";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
@@ -121,40 +122,10 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
       >
         <div className="min-h-[420px] sm:min-h-[560px]">
           {visibleIsOnCover ? (
-            <div className="picture-book-cover min-h-[420px] sm:min-h-[560px] p-6 sm:p-10">
-              <div className="picture-book-cover__frame flex h-full flex-col items-center justify-between gap-6 rounded-[28px] p-6 sm:p-10">
-                <div className="self-start rounded-full bg-white/55 px-4 py-1 text-xs font-bold tracking-[0.2em] text-charcoal-light">
-                  OMOIDE EHON
-                </div>
-                <div className="flex flex-col items-center gap-6 text-center">
-                  {pages[0]?.imagePath ? (
-                    <img
-                      src={pages[0].imagePath}
-                      alt="表紙"
-                      className="h-52 w-52 sm:h-64 sm:w-64 object-cover rounded-[28px] border-4 border-white/80 shadow-book"
-                    />
-                  ) : (
-                    <div className="flex h-52 w-52 sm:h-64 sm:w-64 items-center justify-center rounded-[28px] border-4 border-white/70 bg-white/40 text-charcoal-light">
-                      表紙イラストを準備中
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    <h2 className="text-3xl sm:text-4xl font-bold text-charcoal text-center leading-tight">
-                      {title}
-                    </h2>
-                    <p className="inline-flex rounded-full bg-white/70 px-4 py-1 text-sm font-bold text-charcoal-light">
-                      たいせつな思い出を絵本に
-                    </p>
-                  </div>
-                </div>
-                <div className="self-end text-xs font-bold tracking-[0.15em] text-charcoal-light/80">
-                  OPEN THE STORY
-                </div>
-              </div>
-            </div>
+            <CoverFace title={title} coverImagePath={pages[0]?.imagePath ?? null} />
           ) : primaryPage ? (
             <div
-              className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""}`}
+              className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""} min-h-[420px] sm:min-h-[560px]`}
             >
               {!isMobile && <div className="picture-book-gutter" />}
               {[leftPage, rightPage]
@@ -174,11 +145,11 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
                         </div>
                       )}
                     </div>
-                    <div className="picture-book-sheet__body">
+                    <div className="picture-book-sheet__body flex h-full flex-col">
                       <p className="text-lg sm:text-xl leading-relaxed text-charcoal">
                         {page.text}
                       </p>
-                      <div className="mt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">
+                      <div className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">
                         PAGE {page.pageIndex + 1}
                       </div>
                     </div>
