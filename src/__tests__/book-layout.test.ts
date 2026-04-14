@@ -6,6 +6,7 @@ import {
   getNextViewerPage,
   getPrevViewerPage,
   getSpreadNarrationText,
+  getViewerTurnSpec,
 } from "@/lib/bookLayout";
 
 describe("Book viewer desktop spreads", () => {
@@ -93,5 +94,60 @@ describe("Spread narration", () => {
       "みぎだけ"
     );
     expect(getSpreadNarrationText({ narration: "" }, { narration: "" })).toBe("");
+  });
+});
+
+describe("Viewer turn specs", () => {
+  it("defines the forward desktop overlay as the current right page turning into the next left page", () => {
+    expect(getViewerTurnSpec(0, 2, 6, false)).toEqual({
+      kind: "forward",
+      overlaySide: "right",
+      commitPage: 2,
+      underlayPage: 2,
+      frontFace: { kind: "page", pageIndex: 1, layout: "right" },
+      backFace: { kind: "page", pageIndex: 2, layout: "left" },
+    });
+  });
+
+  it("defines the backward desktop overlay as the current left page turning into the previous right page", () => {
+    expect(getViewerTurnSpec(2, 0, 6, false)).toEqual({
+      kind: "backward",
+      overlaySide: "left",
+      commitPage: 0,
+      underlayPage: 0,
+      frontFace: { kind: "page", pageIndex: 2, layout: "left" },
+      backFace: { kind: "page", pageIndex: 1, layout: "right" },
+    });
+  });
+
+  it("defines mobile turns as single-page overlays", () => {
+    expect(getViewerTurnSpec(2, 3, 6, true)).toEqual({
+      kind: "forward",
+      overlaySide: "full",
+      commitPage: 3,
+      underlayPage: 3,
+      frontFace: { kind: "page", pageIndex: 2, layout: "single" },
+      backFace: { kind: "page", pageIndex: 3, layout: "single" },
+    });
+  });
+
+  it("defines cover opening and closing transitions explicitly", () => {
+    expect(getViewerTurnSpec(-1, 0, 6, false)).toEqual({
+      kind: "cover-open",
+      overlaySide: "full",
+      commitPage: 0,
+      underlayPage: 0,
+      frontFace: { kind: "cover" },
+      backFace: { kind: "inside-cover" },
+    });
+
+    expect(getViewerTurnSpec(0, -1, 6, false)).toEqual({
+      kind: "cover-close",
+      overlaySide: "full",
+      commitPage: -1,
+      underlayPage: 0,
+      frontFace: { kind: "inside-cover" },
+      backFace: { kind: "cover" },
+    });
   });
 });

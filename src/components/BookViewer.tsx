@@ -1,7 +1,9 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useCallback, useEffect, useState } from "react";
 import NarrationPlayer from "./NarrationPlayer";
+import PageTurnOverlay from "./PageTurnOverlay";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import type { PageData } from "@/types";
 import {
@@ -10,6 +12,8 @@ import {
   getSpreadNarrationText,
   getViewerPageLabel,
   getViewerSpread,
+  getViewerTurnSpec,
+  type ViewerTurnSpec,
 } from "@/lib/bookLayout";
 
 interface Props {
@@ -20,9 +24,8 @@ interface Props {
 }
 
 export default function BookViewer({ title, pages, showShareButton = true, bookId }: Props) {
-  const [currentPage, setCurrentPage] = useState(-1); // -1 = cover
-  const [animating, setAnimating] = useState(false);
-  const [animDir, setAnimDir] = useState<"enter" | "exit" | null>(null);
+  const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
+  const [turnSpec, setTurnSpec] = useState<ViewerTurnSpec | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -34,43 +37,65 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
   }, []);
 
   const totalPages = pages.length;
-  const spread = getViewerSpread(currentPage, totalPages, isMobile);
-  const isOnCover = spread.kind === "cover";
-  const leftPage = spread.kind === "spread" ? pages[spread.leftIndex] : null;
+  const visiblePage = turnSpec ? turnSpec.underlayPage : displayPage;
+  const displaySpread = getViewerSpread(displayPage, totalPages, isMobile);
+  const visibleSpread = getViewerSpread(visiblePage, totalPages, isMobile);
+  const isOnCover = displaySpread.kind === "cover";
+  const visibleIsOnCover = visibleSpread.kind === "cover";
+  const leftPage =
+    visibleSpread.kind === "spread" ? pages[visibleSpread.leftIndex] : null;
   const rightPage =
-    spread.kind === "spread" && spread.rightIndex !== null
-      ? pages[spread.rightIndex]
+    visibleSpread.kind === "spread" && visibleSpread.rightIndex !== null
+      ? pages[visibleSpread.rightIndex]
       : null;
   const primaryPage = leftPage ?? rightPage ?? null;
-  const pageLabel = getViewerPageLabel(currentPage, totalPages, isMobile);
-  const narrationText = getSpreadNarrationText(leftPage, rightPage);
+  const displayLeftPage =
+    displaySpread.kind === "spread" ? pages[displaySpread.leftIndex] : null;
+  const displayRightPage =
+    displaySpread.kind === "spread" && displaySpread.rightIndex !== null
+      ? pages[displaySpread.rightIndex]
+      : null;
+  const pageLabel = getViewerPageLabel(displayPage, totalPages, isMobile);
+  const narrationText = getSpreadNarrationText(displayLeftPage, displayRightPage);
 
   const goToPage = useCallback(
     (newPage: number) => {
-      if (animating) return;
-      setAnimating(true);
-      setAnimDir("exit");
+      if (turnSpec) {
+        return;
+      }
 
-      setTimeout(() => {
-        setCurrentPage(newPage);
-        setAnimDir("enter");
-      }, 300);
+      const nextTurnSpec = getViewerTurnSpec(
+        displayPage,
+        newPage,
+        totalPages,
+        isMobile
+      );
 
-      setTimeout(() => {
-        setAnimating(false);
-        setAnimDir(null);
-      }, 600);
+      if (!nextTurnSpec) {
+        return;
+      }
+
+      setTurnSpec(nextTurnSpec);
     },
-    [animating]
+    [displayPage, isMobile, totalPages, turnSpec]
   );
 
+  const handleTurnComplete = useCallback(() => {
+    setTurnSpec((activeTurnSpec) => {
+      if (activeTurnSpec) {
+        setDisplayPage(activeTurnSpec.commitPage);
+      }
+      return null;
+    });
+  }, []);
+
   const goNext = () => {
-    const nextPage = getNextViewerPage(currentPage, totalPages, isMobile);
-    if (nextPage !== currentPage) goToPage(nextPage);
+    const nextPage = getNextViewerPage(displayPage, totalPages, isMobile);
+    if (nextPage !== displayPage) goToPage(nextPage);
   };
   const goPrev = () => {
-    const prevPage = getPrevViewerPage(currentPage, isMobile);
-    if (prevPage !== currentPage) goToPage(prevPage);
+    const prevPage = getPrevViewerPage(displayPage, isMobile);
+    if (prevPage !== displayPage) goToPage(prevPage);
   };
 
   // Touch swipe
@@ -90,19 +115,12 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
     <div className="flex flex-col gap-6">
       <div
         className="book-page picture-book-shell overflow-hidden"
+        style={{ "--page-edge-opacity": visibleIsOnCover ? "0" : "1" } as CSSProperties}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div
-          className={`min-h-[420px] sm:min-h-[560px] ${
-            animDir === "enter"
-              ? "page-flip-enter"
-              : animDir === "exit"
-              ? "page-flip-exit"
-              : ""
-          }`}
-        >
-          {isOnCover ? (
+        <div className="min-h-[420px] sm:min-h-[560px]">
+          {visibleIsOnCover ? (
             <div className="picture-book-cover min-h-[420px] sm:min-h-[560px] p-6 sm:p-10">
               <div className="picture-book-cover__frame flex h-full flex-col items-center justify-between gap-6 rounded-[28px] p-6 sm:p-10">
                 <div className="self-start rounded-full bg-white/55 px-4 py-1 text-xs font-bold tracking-[0.2em] text-charcoal-light">
@@ -135,7 +153,9 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
               </div>
             </div>
           ) : primaryPage ? (
-            <div className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""}`}>
+            <div
+              className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""}`}
+            >
               {!isMobile && <div className="picture-book-gutter" />}
               {[leftPage, rightPage]
                 .filter((page): page is PageData => Boolean(page))
@@ -185,12 +205,21 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
             </div>
           ) : null}
         </div>
+        {turnSpec && (
+          <PageTurnOverlay
+            spec={turnSpec}
+            title={title}
+            pages={pages}
+            isMobile={isMobile}
+            onComplete={handleTurnComplete}
+          />
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={goPrev}
-          disabled={isOnCover || animating}
+          disabled={isOnCover || turnSpec !== null}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
           <ChevronLeftIcon className="w-5 h-5" />
@@ -203,7 +232,7 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
 
         <button
           onClick={goNext}
-          disabled={currentPage >= totalPages - 1 || animating || totalPages === 0}
+          disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
           つぎ
