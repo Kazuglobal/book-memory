@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   bookFindUnique: vi.fn(),
   checkoutCreate: vi.fn(),
+  assertCanEditBook: vi.fn(),
+  createCheckoutClaimToken: vi.fn(),
+  createCheckoutClaimCookie: vi.fn(),
   // Default: simulates development (no NEXT_PUBLIC_BASE_URL configured).
   // Use mockReturnValueOnce to override for production-URL tests.
   getBaseUrl: vi.fn((requestUrl?: string) => {
@@ -37,6 +40,12 @@ vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: mocks.getBaseUrl,
 }));
 
+vi.mock("@/lib/bookOwnership", () => ({
+  assertCanEditBook: mocks.assertCanEditBook,
+  createCheckoutClaimToken: mocks.createCheckoutClaimToken,
+  createCheckoutClaimCookie: mocks.createCheckoutClaimCookie,
+}));
+
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({
     checkout: {
@@ -63,11 +72,19 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+    });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
     });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -88,7 +105,7 @@ describe("checkout route regenerate flow", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookFindUnique).toHaveBeenCalledWith({
       where: { id: "clxsourcebookabcdefghijk" },
-      select: { id: true, interviewId: true, status: true },
+      select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
     });
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
       where: {
@@ -123,10 +140,14 @@ describe("checkout route regenerate flow", () => {
         pageCount: 10,
         amountYen: 980,
         stripeSessionId: "cs_test_regen",
+        ownerClaimToken: expect.any(String),
         status: "pending",
         sourceBookId: "clxsourcebookabcdefghijk",
       },
     });
+    expect(response.headers.get("set-cookie")).toContain(
+      "ehon_checkout_claim_cs_test_regen=claim-token"
+    );
     expect(json).toEqual({
       success: true,
       data: { checkoutUrl: "https://checkout.stripe.com/regenerate" },
@@ -138,11 +159,19 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+    });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
     });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -174,11 +203,19 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+    });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
     });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -213,11 +250,19 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_prod_regen",
       url: "https://checkout.stripe.com/prod",
+    });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_prod_regen",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
     });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -249,7 +294,9 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.paymentFindFirst.mockResolvedValue({
       id: "pay_existing",
       status: "pending",
@@ -303,5 +350,41 @@ describe("checkout route regenerate flow", () => {
       success: false,
       error: "再生成元の絵本が見つかりません",
     });
+  });
+
+  it("rejects regenerate checkout when the requester does not own the source book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+        headers: {
+          cookie: "ehon_owner_clxsourcebookabcdefghijk=invalid",
+        },
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "この絵本を編集する権限がありません",
+    });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });

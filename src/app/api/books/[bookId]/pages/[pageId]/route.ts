@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
 
@@ -31,6 +32,19 @@ export async function PATCH(
       return NextResponse.json(
         { success: false, error: "生成中の絵本は編集できません" },
         { status: 400 }
+      );
+    }
+
+    const canEdit = await assertCanEditBook(
+      request,
+      params.bookId,
+      page.book.ownerTokenSalt
+    );
+
+    if (!canEdit) {
+      return NextResponse.json(
+        { success: false, error: "この絵本を編集する権限がありません" },
+        { status: 403 }
       );
     }
 

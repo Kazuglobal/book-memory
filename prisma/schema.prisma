@@ -37,6 +37,7 @@ model Book {
   interviewId       String
   title             String
   authorName        String?
+  ownerTokenSalt    String?
   isLatest          Boolean     @default(true)
   illustrationStyle String      @default("watercolor") // watercolor | storybook | showa_retro
   status            String      @default("generating") // generating | completed | failed
@@ -74,6 +75,7 @@ model Payment {
   amountYen           Int
   stripeSessionId     String   @unique
   stripePaymentIntent String?
+  ownerClaimToken     String?
   sourceBookId        String?
   status              String   @default("pending") // pending | paid | paid_generation_failed | failed | refunded
   createdAt           DateTime @default(now())

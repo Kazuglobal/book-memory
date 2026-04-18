@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/appConfig";
+import {
+  assertCanEditBook,
+  createCheckoutClaimCookie,
+  createCheckoutClaimToken,
+} from "@/lib/bookOwnership";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { PRICING_PLANS } from "@/lib/constants";
 import { validateCheckoutRequest, getPageCountForPlan } from "@/lib/checkout";
@@ -60,13 +65,26 @@ export async function POST(request: Request) {
       const sourceBookId = body.bookId!;
       const sourceBook = await prisma.book.findUnique({
         where: { id: sourceBookId },
-        select: { id: true, interviewId: true, status: true },
+        select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
       });
 
       if (!sourceBook) {
         return NextResponse.json(
           { success: false, error: "再生成元の絵本が見つかりません" },
           { status: 404 }
+        );
+      }
+
+      const canEditSourceBook = await assertCanEditBook(
+        request,
+        sourceBookId,
+        sourceBook.ownerTokenSalt
+      );
+
+      if (!canEditSourceBook) {
+        return NextResponse.json(
+          { success: false, error: "この絵本を編集する権限がありません" },
+          { status: 403 }
         );
       }
 
@@ -170,17 +188,25 @@ export async function POST(request: Request) {
       cancel_url: cancelUrl,
     });
 
+    const ownerClaimToken = createCheckoutClaimToken();
+
     await prisma.payment.create({
       data: {
         ...paymentData,
         stripeSessionId: session.id,
+        ownerClaimToken,
       },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { checkoutUrl: session.url },
     });
+
+    const claimCookie = createCheckoutClaimCookie(session.id, ownerClaimToken);
+    response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
+
+    return response;
   } catch (error) {
     return NextResponse.json(
       { success: false, error: getCheckoutErrorMessage(error) },

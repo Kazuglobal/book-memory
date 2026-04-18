@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
   bookUpdate: vi.fn(),
+  bookDelete: vi.fn(),
+  assertCanEditBook: vi.fn(),
+  existsSync: vi.fn(),
+  rmSync: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -10,13 +14,18 @@ vi.mock("@/lib/prisma", () => ({
     book: {
       findUnique: mocks.bookFindUnique,
       update: mocks.bookUpdate,
+      delete: mocks.bookDelete,
     },
   },
 }));
 
+vi.mock("@/lib/bookOwnership", () => ({
+  assertCanEditBook: mocks.assertCanEditBook,
+}));
+
 vi.mock("fs", () => ({
-  existsSync: vi.fn(() => false),
-  rmSync: vi.fn(),
+  existsSync: mocks.existsSync,
+  rmSync: mocks.rmSync,
 }));
 
 describe("book route", () => {
@@ -78,6 +87,32 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     vi.resetModules();
   });
 
+  it("returns 403 when the requester does not own the book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      status: "completed",
+      title: "元のタイトル",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { PATCH } = await import("@/app/api/books/[bookId]/route");
+    const response = await PATCH(
+      new Request("http://localhost", {
+        method: "PATCH",
+        body: JSON.stringify({ title: "新しいタイトル" }),
+      }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "この絵本を編集する権限がありません",
+    });
+    expect(mocks.bookUpdate).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for invalid bookId", async () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
@@ -119,6 +154,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
       status: "completed",
       title: "元のタイトル",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
@@ -134,6 +170,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
       status: "completed",
       title: "元のタイトル",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
@@ -149,6 +186,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
       status: "completed",
       title: "元のタイトル",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.bookUpdate.mockResolvedValue({
       id: "clxcompletedbookabcdef",
       title: "新しいタイトル",
@@ -164,5 +202,35 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     expect(response.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.data.title).toBe("新しいタイトル");
+  });
+});
+
+describe("DELETE /api/books/[bookId]", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("returns 403 when the requester does not own the book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE" }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "この絵本を編集する権限がありません",
+    });
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+    expect(mocks.rmSync).not.toHaveBeenCalled();
   });
 });

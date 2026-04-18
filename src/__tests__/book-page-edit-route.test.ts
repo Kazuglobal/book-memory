@@ -4,6 +4,7 @@ import { MAX_PAGE_TEXT_LENGTH } from "@/lib/validation";
 const mocks = vi.hoisted(() => ({
   pageFindFirst: vi.fn(),
   pageUpdate: vi.fn(),
+  assertCanEditBook: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -13,6 +14,10 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.pageUpdate,
     },
   },
+}));
+
+vi.mock("@/lib/bookOwnership", () => ({
+  assertCanEditBook: mocks.assertCanEditBook,
 }));
 
 const VALID_BOOK_ID = "clxbookidvalidabcde12345";
@@ -101,6 +106,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
   it("returns 400 for empty text", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "" }), {
@@ -111,6 +117,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
   it("returns 400 for whitespace-only text", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "   " }), {
@@ -119,8 +126,27 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     expect(response.status).toBe(400);
   });
 
+  it("returns 403 when the requester does not own the book", async () => {
+    mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
+    const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
+      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "この絵本を編集する権限がありません",
+    });
+    expect(mocks.pageUpdate).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for text exceeding max length", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(
@@ -132,6 +158,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
   it("updates text and auto-syncs narration when not provided", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",
@@ -155,6 +182,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
   it("updates text with explicit narration when provided", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
+    mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",
@@ -182,6 +210,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
       ...validPage,
       book: { ...completedBook, status: "partial" },
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",

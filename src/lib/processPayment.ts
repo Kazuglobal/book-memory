@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma";
 import { PRICING_PLANS } from "./constants";
 import { generateBookContent } from "./geminiText";
@@ -176,6 +177,7 @@ export async function processPaymentAndGenerateBook(params: {
         interviewId: targetInterviewId,
         title: bookContent.title,
         authorName: targetAuthorName ?? null,
+        ownerTokenSalt: randomUUID(),
         isLatest: type === "regenerate" ? false : true,
         illustrationStyle,
         status: "generating",
