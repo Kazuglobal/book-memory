@@ -1,5 +1,5 @@
-import { ILLUSTRATION_STYLES, PRICING_PLANS } from "./constants";
-import type { IllustrationStyle } from "./constants";
+import { ILLUSTRATION_STYLES, PRICING_PLANS, CUSTOM_PLAN_CONFIG, isCustomPlan } from "./constants";
+import type { IllustrationStyle, CheckoutPlan } from "./constants";
 import type { PricingPlan } from "./constants";
 
 // cuid format: starts with 'c', followed by lowercase alphanumeric
@@ -23,6 +23,25 @@ export function isValidIllustrationStyle(
 
 export function isValidPricingPlan(plan: string): plan is PricingPlan {
   return plan in PRICING_PLANS;
+}
+
+export function isValidCheckoutPlan(plan: string): plan is CheckoutPlan {
+  return isValidPricingPlan(plan) || isCustomPlan(plan);
+}
+
+export function isValidCustomPageCount(n: unknown): n is number {
+  return (
+    typeof n === "number" &&
+    Number.isInteger(n) &&
+    n >= CUSTOM_PLAN_CONFIG.minPages &&
+    n <= CUSTOM_PLAN_CONFIG.maxPages
+  );
+}
+
+export type PaymentType = "initial" | "regenerate";
+
+export function isValidPaymentType(t: string | null | undefined): t is PaymentType {
+  return t === "initial" || t === "regenerate";
 }
 
 export const MAX_CONTENT_LENGTH = 500;

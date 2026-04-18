@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma";
-import { PRICING_PLANS } from "./constants";
 import { generateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
+import { isValidIllustrationStyle } from "./validation";
 import type { TurnData } from "@/types";
-import type { IllustrationStyle, PricingPlan } from "./constants";
 import type { GenerationStatus } from "./geminiImage";
 
 function buildShelfBookUpsertInput(shelfId: string, bookId: string) {
@@ -166,11 +165,13 @@ export async function processPaymentAndGenerateBook(params: {
       content: t.content,
     }));
 
-    const style = illustrationStyle as IllustrationStyle;
-    const planKey = plan as PricingPlan;
-    const resolvedPageCount = PRICING_PLANS[planKey]?.pages ?? pageCount;
+    if (!isValidIllustrationStyle(illustrationStyle)) {
+      await handleGenerationFailure(paymentId);
+      return null;
+    }
 
-    const bookContent = await generateBookContent(turns, style, resolvedPageCount);
+    const style = illustrationStyle;
+    const bookContent = await generateBookContent(turns, style, pageCount);
 
     const book = await prisma.book.create({
       data: {

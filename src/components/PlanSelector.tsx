@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PRICING_PLANS } from "@/lib/constants";
+import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget, recommendPlan } from "@/lib/checkout";
-import type { PricingPlan } from "@/lib/constants";
+import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 interface Props {
   interviewId: string;
@@ -11,14 +11,16 @@ interface Props {
   answerCount: number;
 }
 
-const PLAN_COLORS: Record<PricingPlan, { bg: string; border: string; badge: string }> = {
+const PLAN_COLORS: Record<CheckoutPlan, { bg: string; border: string; badge: string }> = {
   light: { bg: "from-mint/20 to-mint/5", border: "border-mint", badge: "bg-mint" },
   standard: { bg: "from-sky/20 to-sky/5", border: "border-sky", badge: "bg-sky" },
   premium: { bg: "from-lavender/20 to-lavender/5", border: "border-lavender", badge: "bg-lavender" },
+  custom: { bg: "from-candy/20 to-candy/5", border: "border-candy", badge: "bg-candy" },
 };
 
 export default function PlanSelector({ interviewId, illustrationStyle, answerCount }: Props) {
-  const [selected, setSelected] = useState<PricingPlan | null>(null);
+  const [selected, setSelected] = useState<CheckoutPlan | null>(null);
+  const [customPageCount, setCustomPageCount] = useState(CUSTOM_PLAN_CONFIG.minPages);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,15 +33,21 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
     setError(null);
 
     try {
+      const body: Record<string, unknown> = {
+        interviewId,
+        illustrationStyle,
+        plan: selected,
+        email: email.trim(),
+      };
+
+      if (selected === "custom") {
+        body.customPageCount = customPageCount;
+      }
+
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          interviewId,
-          illustrationStyle,
-          plan: selected,
-          email: email.trim(),
-        }),
+        body: JSON.stringify(body),
       });
 
       const json = await res.json();
@@ -56,7 +64,6 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         return;
       }
 
-      // Save to localStorage for URL recovery
       localStorage.setItem(
         `ehon_checkout_${interviewId}`,
         JSON.stringify({ interviewId, plan: selected, email: email.trim(), ts: Date.now() })
@@ -72,7 +79,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {(Object.entries(PRICING_PLANS) as [PricingPlan, (typeof PRICING_PLANS)[PricingPlan]][]).map(
           ([key, plan]) => {
             const colors = PLAN_COLORS[key];
@@ -106,6 +113,51 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
             );
           }
         )}
+
+        {/* Custom plan card */}
+        {(() => {
+          const colors = PLAN_COLORS.custom;
+          const isSelected = selected === "custom";
+          const price = calculateCustomPriceYen(customPageCount);
+
+          return (
+            <button
+              onClick={() => setSelected("custom")}
+              className={`relative flex flex-col items-center gap-3 p-6 rounded-3xl border-3 transition-all
+                bg-gradient-to-b ${colors.bg}
+                ${isSelected
+                  ? `${colors.border} shadow-book-hover scale-105`
+                  : "border-transparent hover:shadow-book-hover"
+                }`}
+            >
+              <span className="text-2xl font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label}</span>
+              <span className="text-4xl font-bold text-charcoal">
+                ¥{price.toLocaleString()}
+              </span>
+              <span className="text-base text-charcoal-light">
+                {customPageCount}ページの絵本
+              </span>
+              {isSelected && (
+                <div
+                  className="w-full flex flex-col gap-1 mt-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="range"
+                    min={CUSTOM_PLAN_CONFIG.minPages}
+                    max={CUSTOM_PLAN_CONFIG.maxPages}
+                    value={customPageCount}
+                    onChange={(e) => setCustomPageCount(Number(e.target.value))}
+                    className="w-full accent-candy"
+                  />
+                  <span className="text-xs text-charcoal-light text-center">
+                    {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ
+                  </span>
+                </div>
+              )}
+            </button>
+          );
+        })()}
       </div>
 
       {selected && (

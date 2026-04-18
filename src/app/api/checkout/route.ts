@@ -7,8 +7,12 @@ import {
   createCheckoutClaimToken,
 } from "@/lib/bookOwnership";
 import { getStripe, getStripePrices } from "@/lib/stripe";
-import { PRICING_PLANS } from "@/lib/constants";
-import { validateCheckoutRequest, getPageCountForPlan } from "@/lib/checkout";
+import { isCustomPlan } from "@/lib/constants";
+import {
+  validateCheckoutRequest,
+  getPageCountForPlan,
+  getPriceYenForPlan,
+} from "@/lib/checkout";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
@@ -39,9 +43,23 @@ export async function POST(request: Request) {
 
     const checkoutType = body.type ?? "initial";
     const { illustrationStyle, plan, email } = body;
-    const planKey = plan as PricingPlan;
-    const pageCount = getPageCountForPlan(plan)!;
-    const priceId = getStripePrices()[planKey];
+
+    const pageCount = getPageCountForPlan(plan, body.customPageCount);
+    if (pageCount === null) {
+      return NextResponse.json(
+        { success: false, error: "ページ数の解決に失敗しました" },
+        { status: 400 }
+      );
+    }
+
+    const amountYen = getPriceYenForPlan(plan, pageCount);
+    if (amountYen === null) {
+      return NextResponse.json(
+        { success: false, error: "料金の計算に失敗しました" },
+        { status: 400 }
+      );
+    }
+
     const stripe = getStripe();
     const baseUrl = getBaseUrl(request.url);
     let interviewId: string;
@@ -122,7 +140,7 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount,
-        amountYen: PRICING_PLANS[planKey].priceYen,
+        amountYen,
         status: "pending",
         sourceBookId,
       };
@@ -166,6 +184,7 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount: String(pageCount),
+        type: "initial",
       };
       paymentData = {
         interviewId,
@@ -174,15 +193,29 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount,
-        amountYen: PRICING_PLANS[planKey].priceYen,
+        amountYen,
         status: "pending",
       };
     }
 
+    const lineItem = isCustomPlan(plan)
+      ? {
+          price_data: {
+            currency: "jpy",
+            unit_amount: amountYen,
+            product_data: {
+              name: `おもいで絵本 カスタム (${pageCount}ページ)`,
+              description: "ご指定ページ数で生成",
+            },
+          },
+          quantity: 1 as const,
+        }
+      : { price: getStripePrices()[plan as PricingPlan], quantity: 1 as const };
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: email,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [lineItem],
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,

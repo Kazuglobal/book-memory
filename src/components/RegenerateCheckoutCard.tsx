@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { PRICING_PLANS } from "@/lib/constants";
+import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
-import type { PricingPlan } from "@/lib/constants";
+import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
-const PLAN_COLORS: Record<PricingPlan, string> = {
+const PLAN_COLORS: Record<CheckoutPlan, string> = {
   light: "border-mint bg-mint/10",
   standard: "border-sky bg-sky/10",
   premium: "border-lavender bg-lavender/10",
+  custom: "border-candy bg-candy/10",
 };
 
 export default function RegenerateCheckoutCard({
@@ -18,7 +19,8 @@ export default function RegenerateCheckoutCard({
   bookId: string;
   illustrationStyle: string;
 }) {
-  const [selected, setSelected] = useState<PricingPlan>("standard");
+  const [selected, setSelected] = useState<CheckoutPlan>("standard");
+  const [customPageCount, setCustomPageCount] = useState(CUSTOM_PLAN_CONFIG.minPages);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,16 +30,22 @@ export default function RegenerateCheckoutCard({
     setError(null);
 
     try {
+      const body: Record<string, unknown> = {
+        type: "regenerate",
+        bookId,
+        illustrationStyle,
+        plan: selected,
+        email: email.trim(),
+      };
+
+      if (selected === "custom") {
+        body.customPageCount = customPageCount;
+      }
+
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "regenerate",
-          bookId,
-          illustrationStyle,
-          plan: selected,
-          email: email.trim(),
-        }),
+        body: JSON.stringify(body),
       });
       const json = await response.json();
       const redirectTarget = getCheckoutRedirectTarget(json.data);
@@ -65,7 +73,7 @@ export default function RegenerateCheckoutCard({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {(Object.entries(PRICING_PLANS) as [PricingPlan, (typeof PRICING_PLANS)[PricingPlan]][]).map(
           ([key, plan]) => (
             <button
@@ -82,6 +90,43 @@ export default function RegenerateCheckoutCard({
             </button>
           )
         )}
+
+        {/* Custom plan card */}
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => setSelected("custom")}
+            className={`rounded-2xl border px-4 py-4 text-left transition-all ${
+              selected === "custom"
+                ? `${PLAN_COLORS.custom} shadow-sm`
+                : "border-charcoal/10 bg-white"
+            }`}
+          >
+            <p className="text-sm font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label}</p>
+            <p className="text-xl font-bold text-charcoal mt-1">
+              ¥{calculateCustomPriceYen(customPageCount).toLocaleString()}
+            </p>
+            <p className="text-xs text-charcoal-light mt-1">{customPageCount}ページ</p>
+          </button>
+          {selected === "custom" && (
+            <div
+              className="flex flex-col gap-1 px-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <input
+                type="range"
+                min={CUSTOM_PLAN_CONFIG.minPages}
+                max={CUSTOM_PLAN_CONFIG.maxPages}
+                value={customPageCount}
+                onChange={(e) => setCustomPageCount(Number(e.target.value))}
+                className="w-full accent-candy"
+              />
+              <span className="text-xs text-charcoal-light text-center">
+                {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">

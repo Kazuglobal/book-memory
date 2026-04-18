@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStripe, getStripeWebhookSecret } from "@/lib/stripe";
-import { PRICING_PLANS } from "@/lib/constants";
-import { shouldProcessWebhook } from "@/lib/checkout";
+import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/checkout";
+import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
-import type { PricingPlan } from "@/lib/constants";
 
 export async function POST(request: Request) {
   // Read raw body FIRST — can only be read once
@@ -37,14 +36,11 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const metadata = session.metadata;
-    const checkoutType = metadata?.type === "regenerate" ? "regenerate" : "initial";
 
     if (
       !metadata?.illustrationStyle ||
       !metadata?.plan ||
-      !metadata?.pageCount ||
-      (checkoutType === "initial" && !metadata?.interviewId) ||
-      (checkoutType === "regenerate" && !metadata?.bookId)
+      !metadata?.pageCount
     ) {
       return NextResponse.json({ received: true });
     }
@@ -62,16 +58,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // Validate metadata consistency
-    const planKey = metadata.plan as PricingPlan;
-    const expectedPageCount = PRICING_PLANS[planKey]?.pages;
-    const metadataPageCount = parseInt(metadata.pageCount, 10);
-
-    if (expectedPageCount !== metadataPageCount) {
-      console.error(
-        `[WEBHOOK] Page count mismatch: metadata=${metadataPageCount}, plan=${expectedPageCount}`
+    // Validate payment row matches Stripe session
+    const matchResult = assertPaymentMatchesStripeSession(payment, session, metadata);
+    if (!matchResult.ok) {
+      console.error(`[WEBHOOK] Payment mismatch: reason=${matchResult.reason}`);
+      return NextResponse.json(
+        { error: `Payment integrity check failed: ${matchResult.reason}` },
+        { status: 400 }
       );
-      return NextResponse.json({ received: true }, { status: 400 });
+    }
+
+    if (!isValidPaymentType(payment.type)) {
+      return NextResponse.json(
+        { error: "Invalid payment type in DB" },
+        { status: 400 }
+      );
     }
 
     const stripePaymentIntentId =
@@ -82,12 +83,12 @@ export async function POST(request: Request) {
     await processPaymentAndGenerateBook({
       paymentId: payment.id,
       stripePaymentIntentId,
-      interviewId: metadata.interviewId ?? payment.interviewId,
-      illustrationStyle: metadata.illustrationStyle,
-      plan: metadata.plan,
-      pageCount: expectedPageCount,
-      type: checkoutType,
-      sourceBookId: metadata.bookId ?? payment.sourceBookId,
+      interviewId: payment.interviewId,
+      illustrationStyle: payment.illustrationStyle,
+      plan: payment.plan,
+      pageCount: payment.pageCount,
+      type: payment.type,
+      sourceBookId: payment.sourceBookId,
     });
   }
 

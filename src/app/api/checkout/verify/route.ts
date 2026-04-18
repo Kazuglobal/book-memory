@@ -6,7 +6,11 @@ import {
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
 import { getStripe } from "@/lib/stripe";
-import { shouldProcessWebhook } from "@/lib/checkout";
+import {
+  shouldProcessWebhook,
+  assertPaymentMatchesStripeSession,
+} from "@/lib/checkout";
+import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 
 export async function GET(request: Request) {
@@ -104,6 +108,30 @@ export async function GET(request: Request) {
       });
 
       if (session.payment_status === "paid") {
+        // Validate integrity before processing
+        const matchResult = assertPaymentMatchesStripeSession(
+          payment,
+          session,
+          session.metadata
+        );
+
+        if (!matchResult.ok) {
+          console.error(`[VERIFY] Payment mismatch: reason=${matchResult.reason}`);
+          // Return error status but do NOT update payment.status
+          // so the Webhook retry path remains viable
+          return NextResponse.json({
+            success: true,
+            data: { status: "error" },
+          });
+        }
+
+        if (!isValidPaymentType(payment.type)) {
+          return NextResponse.json({
+            success: true,
+            data: { status: "error" },
+          });
+        }
+
         // Webhook hasn't arrived yet — trigger book generation as fallback.
         // processPaymentAndGenerateBook is idempotent: only one invocation
         // proceeds when status is still "pending".
@@ -119,7 +147,7 @@ export async function GET(request: Request) {
           illustrationStyle: payment.illustrationStyle,
           plan: payment.plan,
           pageCount: payment.pageCount,
-          type: (payment.type as "initial" | "regenerate" | null) ?? "initial",
+          type: payment.type,
           sourceBookId: payment.sourceBookId,
         });
 

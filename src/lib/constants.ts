@@ -88,6 +88,27 @@ export const PRICING_PLANS = {
 
 export type PricingPlan = keyof typeof PRICING_PLANS;
 
+// --- Custom Plan ---
+export const CUSTOM_PLAN_KEY = "custom" as const;
+export type CustomPlanKey = typeof CUSTOM_PLAN_KEY;
+export type CheckoutPlan = PricingPlan | CustomPlanKey;
+
+export const CUSTOM_PLAN_CONFIG = {
+  label: "カスタム",
+  minPages: 4,
+  maxPages: 30,
+  basePriceYen: 300,
+  perPagePriceYen: 80,
+} as const;
+
+export function calculateCustomPriceYen(pageCount: number): number {
+  return CUSTOM_PLAN_CONFIG.basePriceYen + CUSTOM_PLAN_CONFIG.perPagePriceYen * pageCount;
+}
+
+export function isCustomPlan(plan: string): plan is CustomPlanKey {
+  return plan === CUSTOM_PLAN_KEY;
+}
+
 // --- Color Palette ---
 export const COLORS = {
   washi: "#F5F0E8",

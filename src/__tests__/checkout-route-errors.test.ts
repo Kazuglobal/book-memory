@@ -83,3 +83,108 @@ describe("checkout route Stripe configuration errors", () => {
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("checkout route - custom plan validation", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("returns 400 when custom plan is missing customPageCount", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          email: "test@example.com",
+        }),
+      })
+    );
+    expect(response.status).toBe(400);
+    const json = await response.json();
+    expect(json.success).toBe(false);
+  });
+
+  it("returns 400 when customPageCount is out of range (31)", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 31,
+          email: "test@example.com",
+        }),
+      })
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("returns 400 when customPageCount is out of range (3)", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 3,
+          email: "test@example.com",
+        }),
+      })
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("creates checkout with price_data and unit_amount for custom plan (15 pages)", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_custom", url: "https://checkout.stripe.com/custom" });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 15,
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              unit_amount: 1500,
+            }),
+          }),
+        ],
+      })
+    );
+    expect(mocks.paymentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          plan: "custom",
+          pageCount: 15,
+          amountYen: 1500,
+        }),
+      })
+    );
+  });
+});

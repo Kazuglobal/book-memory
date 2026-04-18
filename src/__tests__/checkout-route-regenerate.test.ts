@@ -388,3 +388,71 @@ describe("checkout route regenerate flow", () => {
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("checkout route - regenerate custom plan", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("creates checkout with price_data for custom regenerate (20 pages)", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+      ownerTokenSalt: "salt",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_custom_regen",
+      url: "https://checkout.stripe.com/custom_regen",
+    });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_regen" });
+    mocks.createCheckoutClaimToken.mockReturnValue("claim_token");
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_cs_custom_regen",
+      value: "claim_token",
+      options: {},
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 20,
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              unit_amount: 1900,
+            }),
+          }),
+        ],
+      })
+    );
+    expect(mocks.paymentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          plan: "custom",
+          pageCount: 20,
+          amountYen: 1900,
+          type: "regenerate",
+        }),
+      })
+    );
+  });
+});

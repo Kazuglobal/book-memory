@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   constructEvent: vi.fn(),
   paymentFindUnique: vi.fn(),
   shouldProcessWebhook: vi.fn(),
+  assertPaymentMatchesStripeSession: vi.fn(),
+  isValidPaymentType: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
 }));
 
@@ -26,11 +28,46 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/checkout", () => ({
   shouldProcessWebhook: mocks.shouldProcessWebhook,
+  assertPaymentMatchesStripeSession: mocks.assertPaymentMatchesStripeSession,
+}));
+
+vi.mock("@/lib/validation", () => ({
+  isValidPaymentType: mocks.isValidPaymentType,
 }));
 
 vi.mock("@/lib/processPayment", () => ({
   processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
 }));
+
+function makePayment(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "pay_test",
+    interviewId: "clxinterviewabcdefghij",
+    sourceBookId: null,
+    status: "pending",
+    plan: "standard",
+    pageCount: 6,
+    amountYen: 500,
+    illustrationStyle: "watercolor",
+    type: "initial",
+    ...overrides,
+  };
+}
+
+function makeSession(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "cs_test",
+    metadata: {
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: "6",
+      type: "initial",
+    },
+    payment_intent: "pi_test",
+    amount_total: 500,
+    ...overrides,
+  };
+}
 
 describe("stripe webhook route", () => {
   afterEach(() => {
@@ -38,30 +75,16 @@ describe("stripe webhook route", () => {
     vi.resetModules();
   });
 
-  it("accepts regenerate metadata without interviewId and forwards sourceBookId", async () => {
+  it("processes initial payment when all checks pass", async () => {
+    const payment = makePayment();
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
-      data: {
-        object: {
-          id: "cs_regen",
-          metadata: {
-            type: "regenerate",
-            bookId: "source_book",
-            illustrationStyle: "storybook",
-            plan: "premium",
-            pageCount: "10",
-          },
-          payment_intent: "pi_regen",
-        },
-      },
+      data: { object: makeSession() },
     });
-    mocks.paymentFindUnique.mockResolvedValue({
-      id: "pay_regen",
-      interviewId: "clxinterviewabcdefghij",
-      sourceBookId: "source_book",
-      status: "pending",
-    });
+    mocks.paymentFindUnique.mockResolvedValue(payment);
     mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: true });
+    mocks.isValidPaymentType.mockReturnValue(true);
 
     const { POST } = await import("@/app/api/webhooks/stripe/route");
     const response = await POST(
@@ -71,7 +94,59 @@ describe("stripe webhook route", () => {
         body: JSON.stringify({ fake: true }),
       })
     );
-    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith({
+      paymentId: "pay_test",
+      stripePaymentIntentId: "pi_test",
+      interviewId: "clxinterviewabcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: 6,
+      type: "initial",
+      sourceBookId: null,
+    });
+  });
+
+  it("accepts regenerate payment and forwards payment.* data", async () => {
+    const payment = makePayment({
+      id: "pay_regen",
+      plan: "premium",
+      pageCount: 10,
+      amountYen: 980,
+      illustrationStyle: "storybook",
+      type: "regenerate",
+      sourceBookId: "source_book",
+    });
+    const session = makeSession({
+      id: "cs_regen",
+      metadata: {
+        illustrationStyle: "storybook",
+        plan: "premium",
+        pageCount: "10",
+        type: "regenerate",
+        bookId: "source_book",
+      },
+      payment_intent: "pi_regen",
+      amount_total: 980,
+    });
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: { object: session },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(payment);
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: true });
+    mocks.isValidPaymentType.mockReturnValue(true);
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
 
     expect(response.status).toBe(200);
     expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith({
@@ -84,21 +159,103 @@ describe("stripe webhook route", () => {
       type: "regenerate",
       sourceBookId: "source_book",
     });
-    expect(json).toEqual({ received: true });
   });
 
-  it("ignores regenerate sessions that are missing source book metadata", async () => {
+  it("returns 400 and does not process when assertPaymentMatchesStripeSession fails (amount mismatch)", async () => {
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: { object: makeSession() },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(makePayment());
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({
+      ok: false,
+      reason: "amount",
+    });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when metadata.type does not match payment.type", async () => {
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: { object: makeSession() },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(makePayment({ type: "regenerate" }));
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({
+      ok: false,
+      reason: "type",
+    });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when sourceBookId mismatch for regenerate", async () => {
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: {
+        object: makeSession({
+          metadata: {
+            illustrationStyle: "watercolor",
+            plan: "standard",
+            pageCount: "6",
+            type: "regenerate",
+            bookId: "wrong_book",
+          },
+        }),
+      },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(
+      makePayment({ type: "regenerate", sourceBookId: "correct_book" })
+    );
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({
+      ok: false,
+      reason: "sourceBook",
+    });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("ignores sessions without required metadata fields", async () => {
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
       data: {
         object: {
-          id: "cs_regen_invalid",
-          metadata: {
-            type: "regenerate",
-            illustrationStyle: "storybook",
-            plan: "premium",
-            pageCount: "10",
-          },
+          id: "cs_incomplete",
+          metadata: { type: "initial" },
+          payment_intent: "pi_test",
         },
       },
     });
@@ -111,11 +268,52 @@ describe("stripe webhook route", () => {
         body: JSON.stringify({ fake: true }),
       })
     );
-    const json = await response.json();
 
     expect(response.status).toBe(200);
     expect(mocks.paymentFindUnique).not.toHaveBeenCalled();
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
-    expect(json).toEqual({ received: true });
+  });
+
+  it("processes custom plan payment with pageCount from payment row", async () => {
+    const payment = makePayment({
+      plan: "custom",
+      pageCount: 15,
+      amountYen: 1500,
+    });
+    const session = makeSession({
+      metadata: {
+        illustrationStyle: "watercolor",
+        plan: "custom",
+        pageCount: "15",
+        type: "initial",
+      },
+      amount_total: 1500,
+    });
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: { object: session },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(payment);
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: true });
+    mocks.isValidPaymentType.mockReturnValue(true);
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plan: "custom",
+        pageCount: 15,
+        illustrationStyle: "watercolor",
+      })
+    );
   });
 });
