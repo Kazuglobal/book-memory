@@ -86,6 +86,12 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).not.toContain("高齢者");
   });
 
+  it("should instruct 100〜150文字程度 per page, not 40文字以内", () => {
+    const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
+    expect(prompt).toContain("100〜150文字程度");
+    expect(prompt).not.toContain("40文字以内");
+  });
+
   it("should request JSON output", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
     expect(prompt).toContain("JSON");

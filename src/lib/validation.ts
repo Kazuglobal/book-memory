@@ -27,3 +27,7 @@ export function isValidPricingPlan(plan: string): plan is PricingPlan {
 
 export const MAX_CONTENT_LENGTH = 500;
 export const MIN_CONTENT_LENGTH = 1;
+
+export const MAX_PAGE_TEXT_LENGTH = 180;
+export const MAX_PAGE_NARRATION_LENGTH = 240;
+export const MAX_TITLE_LENGTH = 30;

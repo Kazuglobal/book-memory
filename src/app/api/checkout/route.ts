@@ -7,6 +7,19 @@ import { validateCheckoutRequest, getPageCountForPlan } from "@/lib/checkout";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
+function getCheckoutErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "Unknown error";
+
+  if (
+    /No such price:/i.test(message) &&
+    /similar object exists in (test|live) mode/i.test(message)
+  ) {
+    return "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。";
+  }
+
+  return message;
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as CheckoutRequest;
@@ -169,9 +182,8 @@ export async function POST(request: Request) {
       data: { checkoutUrl: session.url },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, error: getCheckoutErrorMessage(error) },
       { status: 500 }
     );
   }

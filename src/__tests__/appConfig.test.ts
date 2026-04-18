@@ -90,6 +90,22 @@ describe("appConfig", () => {
     );
   });
 
+  it("getBaseUrl rejects a configured Windows path", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "C:\\Users\\s1598\\edosaki");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(() => getBaseUrl()).toThrow(/NEXT_PUBLIC_BASE_URL/);
+  });
+
+  it("getBaseUrl rejects a configured value without http scheme", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "localhost:3000");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(() => getBaseUrl()).toThrow(/NEXT_PUBLIC_BASE_URL/);
+  });
+
   it("getBaseUrl falls back to request origin when NEXT_PUBLIC_BASE_URL is not set", async () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_URL", "");
     vi.stubEnv("NODE_ENV", "development");

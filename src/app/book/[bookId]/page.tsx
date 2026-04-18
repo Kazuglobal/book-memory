@@ -46,6 +46,7 @@ export default async function BookPage({ params }: Props) {
         pages={pages}
         showShareButton={true}
         bookId={book.id}
+        editable={true}
       />
       <div className="mt-6">
         <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />

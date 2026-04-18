@@ -1,365 +1,333 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
+import Image from "next/image";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   ChatBubbleIcon,
-  PaintbrushIcon,
   BookCompletedIcon,
-  BookOpenIcon,
   BookStackIcon,
+  LinkIcon,
 } from "@/components/Icons";
-import { PRICING_PLANS } from "@/lib/constants";
+import PageTurnBook from "@/components/PageTurnBook";
+import HeroVisual from "@/components/lp/HeroVisual";
+import ShowcaseGrid from "@/components/lp/ShowcaseGrid";
+import PricingTable from "@/components/lp/PricingTable";
+import TestimonialRow from "@/components/lp/TestimonialRow";
+import Faq from "@/components/lp/Faq";
 
-const IsometricScene = dynamic(
-  () => import("@/components/IsometricScene"),
-  { ssr: false }
-);
+function stepImage(name: string): string | null {
+  const abs = path.join(process.cwd(), `public/lp/${name}.png`);
+  try {
+    if (fs.existsSync(abs)) return `/lp/${name}.png`;
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export default function Home() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const startInterview = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/interviews", { method: "POST" });
-      const json = await res.json();
-      if (!json.success) {
-        setError(json.error || "開始に失敗しました");
-        setLoading(false);
-        return;
-      }
-      router.push(`/interview/${json.data.interviewId}`);
-    } catch {
-      setError("通信エラーが発生しました");
-      setLoading(false);
-    }
-  };
-
-  const steps = [
+  const quickSteps = [
     {
-      step: "1",
-      icon: <ChatBubbleIcon className="w-8 h-8 text-candy" />,
-      text: "5つの質問に\n答えるだけ",
-      color: "from-candy/20 to-candy/5",
-      border: "border-candy/30",
+      step: "01",
+      title: "無料で本棚をつくる",
+      text: "同期会の名前を入れるだけで、幹事用の本棚と招待URLを発行できます。",
+      icon: <BookStackIcon className="h-7 w-7" />,
+      illusKey: "step-01",
     },
     {
-      step: "2",
-      icon: <PaintbrushIcon className="w-8 h-8 text-sunshine-dark" />,
-      text: "絵のスタイルを\n選ぶ",
-      color: "from-sunshine/20 to-sunshine/5",
-      border: "border-sunshine/30",
+      step: "02",
+      title: "URLをみんなに送る",
+      text: "参加者は受け取ったURLから入り、5つの質問に答えるだけで絵本を作れます。",
+      icon: <LinkIcon className="h-7 w-7" />,
+      illusKey: "step-02",
     },
     {
-      step: "3",
-      icon: <BookCompletedIcon className="w-8 h-8 text-mint" />,
-      text: "絵本の\nできあがり",
-      color: "from-mint/20 to-mint/5",
-      border: "border-mint/30",
+      step: "03",
+      title: "本棚に人生が集まる",
+      text: "当日までに一冊ずつ集まり、再会前からみんなの今を読める状態になります。",
+      icon: <BookCompletedIcon className="h-7 w-7" />,
+      illusKey: "step-03",
     },
   ];
 
-  const problemItems = [
-    "「元気にやってるよ」で終わってしまう近況報告",
-    "聞きたいことはあるのに、なんとなく聞けない",
-    "帰り道に「もっと話せばよかった」と思う",
-  ];
-
-  const solutionItems = [
+  const benefits = [
     {
-      icon: <ChatBubbleIcon className="w-7 h-7 text-candy" />,
-      title: "AIが優しくインタビュー",
-      desc: "5つの問いを、会話形式で丁寧に聞き出します",
-      color: "from-candy/15 to-candy/5",
-      border: "border-candy/25",
+      number: "1",
+      title: "会う前から、みんなの人生を読める。",
+      desc: "最近の仕事、家族、大切にしていることが絵本になるから、再会前から会話の糸口が増えます。",
+      bullets: ["浅い近況確認で終わりにくい", "話しかけるきっかけが自然に見つかる"],
     },
     {
-      icon: <BookOpenIcon className="w-7 h-7 text-lavender" />,
-      title: "人生の核心を言葉にする",
-      desc: "仕事、家族、大切にしてきたことが絵本のページになります",
-      color: "from-lavender/15 to-lavender/5",
-      border: "border-lavender/25",
+      number: "2",
+      title: "当日の会話が、思い出話だけで終わらない。",
+      desc: "あの頃の話に加えて、いま何を大事にしているかまで見えるので、再会が一段深くなります。",
+      bullets: ["幹事が場を回しやすい", "参加者同士の会話も広がる"],
     },
     {
-      icon: <BookStackIcon className="w-7 h-7 text-mint" />,
-      title: "同期みんなの絵本が本棚に並ぶ",
-      desc: "一冊一冊が集まって、名簿より大切なものが生まれます",
-      color: "from-mint/15 to-mint/5",
-      border: "border-mint/25",
+      number: "3",
+      title: "その日で終わらず、同期の本棚として残る。",
+      desc: "名簿や写真共有だけでは残らない、その人らしさが本棚に蓄積されます。次の再会まで資産として残せます。",
+      bullets: ["当日の記念になる", "次回の声掛けや案内にも活かせる"],
     },
   ];
 
-  const useCases = [
+  const practicalFlow = [
     {
-      icon: <BookStackIcon className="w-8 h-8 text-lavender" />,
-      label: "同窓会・同期会",
-      desc: "グループで作れば、再会がもっと深くなる",
-      color: "from-lavender/15 to-sky/10",
-      border: "border-lavender/25",
+      title: "幹事が本棚をつくる",
+      desc: "会の名前を入力すると、本棚と参加用URLがその場で発行されます。",
     },
     {
-      icon: <BookOpenIcon className="w-8 h-8 text-sunshine-dark" />,
-      label: "家族（祖父母の人生）",
-      desc: "おじいちゃんおばあちゃんの歩んだ道を絵本に",
-      color: "from-sunshine/15 to-coral/10",
-      border: "border-sunshine/30",
+      title: "参加者が絵本をつくる",
+      desc: "URLから入り、5つの質問に答えるだけ。写真や長文の準備は要りません。",
     },
     {
-      icon: <BookCompletedIcon className="w-8 h-8 text-mint" />,
-      label: "子どもの成長記録",
-      desc: "生まれた日からの奇跡を、永遠の一冊に",
-      color: "from-mint/15 to-sky/10",
-      border: "border-mint/25",
+      title: "当日は本棚を見ながら話せる",
+      desc: "再会前に読んでも、当日に開いてもいい。話したい相手が自然に見つかります。",
     },
   ];
-
-  const spinnerSvg = (
-    <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-    </svg>
-  );
 
   return (
-    <div className="flex flex-col items-center gap-14 py-10">
-
-      {/* ① Hero */}
-      <div className="relative w-full">
-        <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-96 h-72 bg-gradient-to-br from-candy/15 via-lavender/10 to-sky/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative flex flex-col sm:flex-row items-center gap-8">
-          <div className="flex-1 text-center sm:text-left space-y-6">
-            <div className="space-y-3">
-              <h1 className="text-3xl sm:text-4xl font-bold text-charcoal leading-snug">
-                あの人、今どんな人生を
-                <br />
-                <span className="bg-gradient-to-r from-candy via-lavender to-sky bg-clip-text text-transparent">
-                  生きているんだろう。
-                </span>
-              </h1>
-              <p className="text-charcoal-light text-base sm:text-lg leading-relaxed max-w-sm mx-auto sm:mx-0">
-                同窓会で久しぶりに会っても、時間はあっという間。
-                本当のことは、なかなか聞けない。
-                <br /><br />
-                5つの質問に答えるだけで、あなたの人生がやさしい絵本になります。
-                同期みんなで作れば、名簿より大切なものが生まれます。
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3">
-              <button
-                onClick={startInterview}
-                disabled={loading}
-                className="btn-primary text-xl disabled:opacity-50 px-10"
-              >
-                {loading ? (
-                  <span className="flex items-center gap-2">
-                    {spinnerSvg}
-                    準備しています...
-                  </span>
-                ) : "自分の人生を絵本にする"}
-              </button>
-              <a href="/shelf/new" className="btn-secondary text-sm">
-                グループで作る（幹事の方はこちら）
+    <div className="lp-full-bleed">
+      <section className="lp-section lp-section--hero">
+        <div className="lp-container lp-hero">
+          <div className="lp-hero__copy">
+            <p className="lp-kicker">同窓会幹事のための、おもいでえほん</p>
+            <h1 className="lp-hero__title">
+              同窓会が、
+              <br />
+              近況報告だけで終わらなくなる。
+            </h1>
+            <p className="lp-hero__lead">
+              幹事が無料で本棚をつくり、招待URLを送るだけ。
+              <br />
+              参加者の人生が一冊ずつ絵本になって集まり、会う前から会話が始まります。
+            </p>
+            <div className="lp-cta-row">
+              <a href="/shelf/new" className="btn-primary text-base sm:text-lg px-8">
+                無料で本棚を作る
+              </a>
+              <a href="#participant-guide" className="btn-secondary text-sm">
+                参加URLを受け取った方はこちら
               </a>
             </div>
-            {error && (
-              <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-base border border-candy/20 max-w-sm mx-auto sm:mx-0">
-                {error}
-              </div>
-            )}
+            <ul className="lp-hero__notes">
+              <li>幹事の準備は最小限</li>
+              <li>会う前から、みんなの人生を読める</li>
+              <li>その日で終わらず、本棚として残る</li>
+            </ul>
           </div>
-          <div className="w-full sm:w-80 h-64 sm:h-80 flex-shrink-0">
-            <IsometricScene />
-          </div>
-        </div>
-      </div>
-
-      {/* ② Problem（共感） */}
-      <div className="w-full">
-        <div className="bg-gradient-to-b from-lavender/10 to-sky/5 rounded-3xl p-6 sm:p-8 space-y-5">
-          <p className="text-center text-sm font-bold text-lavender-dark tracking-widest">
-            こんな経験、ありませんか？
-          </p>
-          <ul className="space-y-4 max-w-md mx-auto">
-            {problemItems.map((item) => (
-              <li key={item} className="flex items-start gap-3 text-charcoal text-base leading-relaxed">
-                <span className="mt-0.5 text-lavender font-bold flex-shrink-0">—</span>
-                <span>「{item}」</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* ③ Solution（解決策） */}
-      <div className="w-full space-y-5">
-        <div className="text-center space-y-1">
-          <p className="text-sm font-bold text-candy tracking-widest">
-            だから、絵本で語ってもらう。
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal">
-            あなたの人生を、みんなの絵本に。
-          </h2>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-4">
-          {solutionItems.map((item) => (
-            <div
-              key={item.title}
-              className={`flex-1 bg-gradient-to-b ${item.color} rounded-3xl p-5 border ${item.border} card-lift shadow-book`}
-            >
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white shadow-sm mb-3">
-                {item.icon}
-              </div>
-              <p className="font-bold text-charcoal text-base mb-1">{item.title}</p>
-              <p className="text-charcoal-light text-sm leading-relaxed">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ④ Steps（使い方） */}
-      <div className="w-full space-y-5">
-        <div className="text-center space-y-1">
-          <p className="text-sm font-bold text-mint-dark tracking-widest">
-            3ステップで完成
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal">
-            使い方はとてもかんたん
-          </h2>
-        </div>
-        <div className="relative max-w-lg mx-auto">
-          <div className="absolute top-12 left-[calc(16.7%+28px)] right-[calc(16.7%+28px)] h-0.5 bg-gradient-to-r from-candy/30 via-sunshine/30 to-mint/30 hidden sm:block" />
-          <div className="flex flex-col sm:flex-row gap-4">
-            {steps.map((item) => (
-              <div
-                key={item.step}
-                className={`flex-1 relative bg-gradient-to-b ${item.color} rounded-3xl p-5 text-center border ${item.border} card-lift shadow-book`}
-              >
-                <div className="relative inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white shadow-sm mb-3">
-                  {item.icon}
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-lavender text-white text-[10px] font-bold flex items-center justify-center">
-                    {item.step}
-                  </span>
-                </div>
-                <p className="text-base font-bold text-charcoal whitespace-pre-line leading-snug">
-                  {item.text}
-                </p>
-              </div>
-            ))}
+          <div className="lp-hero__visual">
+            <HeroVisual />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ⑤ Pricing（料金） */}
-      <div className="w-full space-y-5">
-        <div className="text-center space-y-1">
-          <p className="text-sm font-bold text-sunshine-dark tracking-widest">
-            料金プラン
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal">
-            あなたの人生の長さに合わせて
-          </h2>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-4 items-stretch">
-          {(Object.entries(PRICING_PLANS) as Array<[string, { label: string; pages: number; priceYen: number }]>).map(
-            ([key, plan]) => {
-              const isRecommended = key === "standard";
-              return (
-                <div
-                  key={key}
-                  className={`flex-1 relative rounded-3xl p-6 flex flex-col gap-3 card-lift transition-all duration-300 ${
-                    isRecommended
-                      ? "bg-gradient-to-b from-candy/20 to-lavender/10 border-2 border-candy shadow-book-hover sm:scale-105"
-                      : "bg-gradient-to-b from-snow to-white border border-lavender/25 shadow-book"
-                  }`}
-                >
-                  {isRecommended && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-candy to-coral text-white text-xs font-bold rounded-full shadow-sm whitespace-nowrap">
-                      おすすめ
+      <section className="lp-section">
+        <div className="lp-container">
+          <div className="lp-simple-panel">
+            <p className="lp-kicker">幹事の準備はたった3ステップ</p>
+            <h2 className="lp-section__title">幹事がやることは3つだけ</h2>
+            <div className="lp-steps-grid">
+              {quickSteps.map((step) => {
+                const illus = stepImage(step.illusKey);
+                return (
+                  <article key={step.step} className="lp-step-card">
+                    <div className="lp-step-card__illus">
+                      {illus ? (
+                        <Image
+                          src={illus}
+                          alt=""
+                          width={320}
+                          height={320}
+                          sizes="(min-width: 768px) 320px, 100vw"
+                        />
+                      ) : (
+                        <div className="lp-step-card__illus-placeholder">
+                          {step.icon}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <p className="font-bold text-charcoal text-lg">{plan.label}</p>
-                  <p className="text-3xl font-bold text-charcoal">
-                    ¥{plan.priceYen.toLocaleString()}
-                    <span className="text-sm font-normal text-charcoal-light ml-1">/ 一冊</span>
-                  </p>
-                  <p className="text-charcoal-light text-sm">{plan.pages}ページの絵本</p>
-                  <button
-                    onClick={startInterview}
-                    disabled={loading}
-                    className={`mt-auto w-full rounded-full py-3 font-bold text-sm transition-all duration-200 disabled:opacity-50 ${
-                      isRecommended ? "btn-primary py-3 text-base" : "btn-secondary"
-                    }`}
-                  >
-                    このプランで始める
-                  </button>
-                </div>
-              );
-            }
-          )}
-        </div>
-        <p className="text-center text-xs text-charcoal-light">
-          プランはインタビュー後の画面でも選べます
-        </p>
-      </div>
-
-      {/* ⑥ Use Cases（ユースケース） */}
-      <div className="w-full space-y-5">
-        <div className="text-center space-y-1">
-          <p className="text-sm font-bold text-sky-dark tracking-widest">
-            こんな方に使われています
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal">
-            どんな人生も、絵本になる
-          </h2>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-4">
-          {useCases.map((uc) => (
-            <div
-              key={uc.label}
-              className={`flex-1 bg-gradient-to-b ${uc.color} rounded-3xl p-5 border ${uc.border} card-lift shadow-book text-center`}
-            >
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white shadow-sm mb-3">
-                {uc.icon}
-              </div>
-              <p className="font-bold text-charcoal text-base mb-1">{uc.label}</p>
-              <p className="text-charcoal-light text-sm leading-relaxed">{uc.desc}</p>
+                    <p className="lp-step-card__number">{step.step}</p>
+                    <h3 className="lp-step-card__title">{step.title}</h3>
+                    <p className="lp-step-card__body">{step.text}</p>
+                  </article>
+                );
+              })}
             </div>
-          ))}
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* ⑦ Final CTA */}
-      <div className="relative w-full text-center py-8 space-y-6">
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-48 bg-gradient-to-br from-candy/10 via-lavender/8 to-sky/8 rounded-full blur-3xl pointer-events-none" />
+      <section className="lp-section lp-section--tint" id="participant-guide">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">本棚をつくると、再会が深くなる</p>
+            <h2 className="lp-section__title">本棚をつくると、再会が深くなる3つの理由</h2>
+          </div>
+          <div className="lp-benefits">
+            {benefits.map((benefit) => (
+              <article key={benefit.number} className="lp-benefit">
+                <div className="lp-benefit__header">
+                  <span className="lp-benefit__number">{benefit.number}</span>
+                  <h3 className="lp-benefit__title">{benefit.title}</h3>
+                </div>
+                <p className="lp-benefit__body">{benefit.desc}</p>
+                <ul className="lp-benefit__list">
+                  {benefit.bullets.map((bullet) => (
+                    <li key={bullet}>{bullet}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
         </div>
-        <div className="space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal leading-snug">
-            あなたの人生、語ってみませんか。
-          </h2>
-          <p className="text-charcoal-light text-base">
-            5つの問いが、あなたの人生を絵本に変えます。
-          </p>
-        </div>
-        <button
-          onClick={startInterview}
-          disabled={loading}
-          className="btn-primary text-xl disabled:opacity-50 px-12"
-        >
-          {loading ? (
-            <span className="flex items-center gap-2">
-              {spinnerSvg}
-              準備しています...
-            </span>
-          ) : "自分の人生を絵本にする"}
-        </button>
-      </div>
+      </section>
 
+      <section className="lp-section" id="showcase">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">3つのイラストスタイルから選べます</p>
+            <h2 className="lp-section__title">どんな絵本ができるか、雰囲気をのぞき見。</h2>
+          </div>
+          <ShowcaseGrid />
+        </div>
+      </section>
+
+      <section className="lp-section lp-section--tint">
+        <div className="lp-container lp-middle">
+          <div className="lp-middle__visual">
+            <PageTurnBook
+              testId="page-turn-book-middle"
+              variant="compact"
+              eyebrow="INVITATION"
+              title="みんなの近況"
+              lines={["子どものこと", "仕事のこと", "今の暮らし", "次に挑戦したいこと"]}
+            />
+          </div>
+          <div className="lp-middle__copy">
+            <p className="lp-kicker">準備も、当日の会話も、あとから残すことも</p>
+            <h2 className="lp-section__title">会う前から、同窓会の空気をつくれる</h2>
+            <div className="lp-flow-list">
+              {practicalFlow.map((item, index) => (
+                <div key={item.title} className="lp-flow-item">
+                  <span className="lp-flow-item__index">0{index + 1}</span>
+                  <div>
+                    <h3 className="lp-flow-item__title">{item.title}</h3>
+                    <p className="lp-flow-item__body">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <a href="/shelf/new" className="btn-primary text-base px-8 self-start">
+              まずは無料で本棚を作る
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section" id="pricing">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">料金プラン</p>
+            <h2 className="lp-section__title">人数に合わせて、1冊ずつ選べる。</h2>
+            <p className="lp-hero__lead">
+              本棚の作成は無料。絵本を1冊つくるときに、ページ数に応じたプラン料金がかかります。
+            </p>
+          </div>
+          <PricingTable />
+        </div>
+      </section>
+
+      <section className="lp-section lp-section--tint" id="voices">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">利用シーン</p>
+            <h2 className="lp-section__title">こんな使い方をイメージしています。</h2>
+          </div>
+          <TestimonialRow />
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">目的に合わせて、続きから</p>
+            <h2 className="lp-section__title">あなたの目的に合わせて、すぐ始められます</h2>
+          </div>
+          <div className="lp-dual-grid">
+            <article className="lp-guide-card">
+              <div className="lp-guide-card__icon">
+                <BookStackIcon className="h-7 w-7" />
+              </div>
+              <h3 className="lp-guide-card__title">すでに本棚を作った幹事へ</h3>
+              <p className="lp-guide-card__body">
+                もう一度URLを確認したい、公開本棚を見たい、参加者への案内を再送したい場合はこちら。
+              </p>
+              <a href="/shelf/new" className="btn-secondary text-sm self-start">
+                本棚を作る / 確認する
+              </a>
+            </article>
+            <article className="lp-guide-card">
+              <div className="lp-guide-card__icon">
+                <ChatBubbleIcon className="h-7 w-7" />
+              </div>
+              <h3 className="lp-guide-card__title">招待URLを受け取った方へ</h3>
+              <p className="lp-guide-card__body">
+                参加者はURLから入り、5つの質問に答えるだけ。自分の絵本を作って本棚に並べられます。
+              </p>
+              <a href="#participant-guide" className="btn-secondary text-sm self-start">
+                参加方法を見る
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section lp-section--tint" id="faq">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <p className="lp-kicker">よくあるご質問</p>
+            <h2 className="lp-section__title">気になることに、先にお答えします。</h2>
+          </div>
+          <Faq />
+        </div>
+      </section>
+
+      <section className="lp-section lp-section--final">
+        <div className="lp-container lp-final">
+          <div className="lp-final__visual">
+            <PageTurnBook
+              testId="page-turn-book-cta"
+              variant="cta"
+              eyebrow="MEMORY BOOK"
+              title="再会のあとに残るもの"
+              lines={["あの人の今", "あの頃の続き", "次に会う理由", "同期の本棚"]}
+            />
+          </div>
+          <div className="lp-final__copy">
+            <p className="lp-kicker lp-kicker--inverse">最後にひとつだけ</p>
+            <h2 className="lp-final__title">今年の同窓会を、忘れられない再会に。</h2>
+            <p className="lp-final__lead">
+              まずは幹事が、本棚をひとつ作るだけ。
+              <br />
+              その一歩で、会う前から会話が始まる同窓会になります。
+            </p>
+            <div className="lp-cta-row">
+              <a
+                href="/shelf/new"
+                className="inline-flex items-center justify-center rounded-full bg-white px-8 py-4 text-base font-medium text-[#111111] transition-colors duration-200 hover:bg-[#E5E5E5]"
+              >
+                無料で本棚を作る
+              </a>
+              <a
+                href="/library"
+                className="inline-flex items-center justify-center rounded-full border border-white/30 px-6 py-4 text-sm font-medium text-white transition-colors duration-200 hover:bg-white/10"
+              >
+                すでにある絵本を見る
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

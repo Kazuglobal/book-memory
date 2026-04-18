@@ -34,7 +34,7 @@ function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
         )}
       </div>
       <div className="picture-book-sheet__body flex h-full flex-col">
-        <p className="text-lg sm:text-xl leading-relaxed text-charcoal">
+        <p className="text-base sm:text-lg leading-relaxed text-charcoal">
           {page.text}
         </p>
         <div className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">

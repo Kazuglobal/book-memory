@@ -1,9 +1,33 @@
+"use client";
+
+import { CheckIcon, PencilIcon, XMarkIcon } from "@/components/Icons";
+import { MAX_TITLE_LENGTH } from "@/lib/validation";
+
 interface CoverFaceProps {
   title: string;
   coverImagePath: string | null;
+  editable?: boolean;
+  isEditingTitle?: boolean;
+  editTitleValue?: string;
+  onStartTitleEdit?: () => void;
+  onChangeTitle?: (value: string) => void;
+  onSaveTitle?: () => void;
+  onCancelTitleEdit?: () => void;
+  isSaving?: boolean;
 }
 
-export default function CoverFace({ title, coverImagePath }: CoverFaceProps) {
+export default function CoverFace({
+  title,
+  coverImagePath,
+  editable = false,
+  isEditingTitle = false,
+  editTitleValue = "",
+  onStartTitleEdit,
+  onChangeTitle,
+  onSaveTitle,
+  onCancelTitleEdit,
+  isSaving = false,
+}: CoverFaceProps) {
   return (
     <div className="picture-book-cover h-full min-h-[420px] sm:min-h-[560px] p-3 sm:p-4">
       <div className="picture-book-cover__panel">
@@ -19,12 +43,59 @@ export default function CoverFace({ title, coverImagePath }: CoverFaceProps) {
           </div>
         )}
         <div className="picture-book-cover__title-strip">
-          <h2 className="text-2xl sm:text-3xl font-bold text-charcoal leading-tight line-clamp-2">
-            {title}
-          </h2>
-          <p className="mt-1 text-[10px] sm:text-xs font-bold tracking-[0.2em] text-charcoal-light/60 uppercase">
-            Omoide Ehon
-          </p>
+          {editable && isEditingTitle ? (
+            <div className="flex flex-col gap-2">
+              <input
+                type="text"
+                value={editTitleValue}
+                onChange={(e) => onChangeTitle?.(e.target.value)}
+                maxLength={MAX_TITLE_LENGTH}
+                className="w-full rounded-lg border border-charcoal-light/30 bg-washi px-2 py-1 text-xl font-bold text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
+                autoFocus
+              />
+              <div className="flex items-center justify-between">
+                <span className={`text-xs ${editTitleValue.length >= MAX_TITLE_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
+                  {editTitleValue.length} / {MAX_TITLE_LENGTH}
+                </span>
+                <div className="flex gap-1">
+                  <button
+                    onClick={onSaveTitle}
+                    disabled={isSaving || editTitleValue.trim().length === 0}
+                    className="rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
+                    title="保存"
+                  >
+                    <CheckIcon size={16} />
+                  </button>
+                  <button
+                    onClick={onCancelTitleEdit}
+                    disabled={isSaving}
+                    className="rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
+                    title="キャンセル"
+                  >
+                    <XMarkIcon size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="relative">
+              <h2 className="text-2xl sm:text-3xl font-bold text-charcoal leading-tight line-clamp-2">
+                {title}
+              </h2>
+              {editable && (
+                <button
+                  onClick={onStartTitleEdit}
+                  className="absolute -right-1 -top-1 rounded-lg p-1 text-charcoal-light/50 hover:bg-charcoal-light/10 hover:text-charcoal"
+                  title="タイトルを編集"
+                >
+                  <PencilIcon size={16} />
+                </button>
+              )}
+              <p className="mt-1 text-[10px] sm:text-xs font-bold tracking-[0.2em] text-charcoal-light/60">
+                OMOIDE EHON
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

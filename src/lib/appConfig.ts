@@ -30,6 +30,35 @@ function optionalEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+function normalizeConfiguredBaseUrl(value: string): string {
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(
+      "Invalid NEXT_PUBLIC_BASE_URL: expected an absolute http(s) URL"
+    );
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(
+      "Invalid NEXT_PUBLIC_BASE_URL: expected an absolute http(s) URL"
+    );
+  }
+
+  if (url.search || url.hash) {
+    throw new Error(
+      "Invalid NEXT_PUBLIC_BASE_URL: query strings and fragments are not allowed"
+    );
+  }
+
+  const pathname =
+    url.pathname === "/" ? "" : url.pathname.replace(/\/+$/, "");
+
+  return `${url.origin}${pathname}`;
+}
+
 export function getLegalDisclosure(): LegalDisclosure {
   return {
     sellerName: requireEnv("LEGAL_SELLER_NAME"),
@@ -69,7 +98,7 @@ export function getStripeWebhookSecret(): string {
 export function getBaseUrl(requestUrl?: string): string {
   const configured = process.env.NEXT_PUBLIC_BASE_URL?.trim();
   if (configured) {
-    return configured;
+    return normalizeConfiguredBaseUrl(configured);
   }
   if (process.env.NODE_ENV !== "development") {
     throw new Error("Missing required environment variable: NEXT_PUBLIC_BASE_URL");
