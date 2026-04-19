@@ -159,8 +159,8 @@ describe("Price resolution", () => {
     expect(await getPriceYenForPlan("premium")).toBe(980);
   });
 
-  it("should return dynamic price for custom (4 pages)", async () => {
-    expect(await getPriceYenForPlan("custom", 4)).toBe(620);
+  it("should return dynamic price for custom (11 pages)", async () => {
+    expect(await getPriceYenForPlan("custom", 11)).toBe(1180);
   });
 
   it("should return dynamic price for custom (15 pages)", async () => {
@@ -208,7 +208,7 @@ describe("calculateCustomPriceYen", () => {
 describe("validateCheckoutRequest - custom plan", () => {
   async function validate(params: Record<string, unknown>) {
     const { validateCheckoutRequest } = await import("@/lib/checkout");
-    return validateCheckoutRequest(params as Parameters<typeof validateCheckoutRequest>[0]);
+    return validateCheckoutRequest(params as unknown as Parameters<typeof validateCheckoutRequest>[0]);
   }
 
   it("should accept custom plan with valid customPageCount", async () => {
@@ -382,14 +382,15 @@ describe("assertPaymentMatchesStripeSession", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("should fail with planConfig for custom plan with wrong amountYen", async () => {
+  it("should succeed when DB amountYen and Stripe amount_total agree (source-of-truth: DB)", async () => {
+    // If both DB and Stripe agree on the amount, the payment is valid regardless
+    // of whether the amount matches the current pricing formula.
     const result = await assertMatch(
       makePayment({ plan: "custom", pageCount: 15, amountYen: 9999 }),
       makeSession({ amount_total: 9999 }),
       makeMetadata({ plan: "custom", pageCount: "15" })
     );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe("planConfig");
+    expect(result.ok).toBe(true);
   });
 
   it("backward compat: missing metadata.type for initial payment returns ok", async () => {

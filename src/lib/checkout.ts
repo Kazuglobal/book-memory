@@ -128,8 +128,7 @@ export type PaymentMismatchReason =
   | "amount"
   | "style"
   | "type"
-  | "sourceBook"
-  | "planConfig";
+  | "sourceBook";
 
 type PaymentRow = {
   plan: string;
@@ -163,17 +162,7 @@ export function assertPaymentMatchesStripeSession(
     return { ok: false, reason: "sourceBook" };
   }
 
-  if (isCustomPlan(payment.plan)) {
-    if (!isValidCustomPageCount(payment.pageCount)) return { ok: false, reason: "planConfig" };
-    if (calculateCustomPriceYen(payment.pageCount) !== payment.amountYen) {
-      return { ok: false, reason: "planConfig" };
-    }
-  } else if (isValidPricingPlan(payment.plan)) {
-    if (PRICING_PLANS[payment.plan as PricingPlan].pages !== payment.pageCount)
-      return { ok: false, reason: "planConfig" };
-    if (PRICING_PLANS[payment.plan as PricingPlan].priceYen !== payment.amountYen)
-      return { ok: false, reason: "planConfig" };
-  } else {
+  if (!isCustomPlan(payment.plan) && !isValidPricingPlan(payment.plan)) {
     return { ok: false, reason: "plan" };
   }
 

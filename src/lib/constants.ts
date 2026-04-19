@@ -95,7 +95,7 @@ export type CheckoutPlan = PricingPlan | CustomPlanKey;
 
 export const CUSTOM_PLAN_CONFIG = {
   label: "カスタム",
-  minPages: 4,
+  minPages: 11,
   maxPages: 30,
   basePriceYen: 300,
   perPagePriceYen: 80,

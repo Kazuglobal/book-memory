@@ -161,7 +161,7 @@ describe("stripe webhook route", () => {
     });
   });
 
-  it("returns 400 and does not process when assertPaymentMatchesStripeSession fails (amount mismatch)", async () => {
+  it("returns 200 and does not process when assertPaymentMatchesStripeSession fails (amount mismatch)", async () => {
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
       data: { object: makeSession() },
@@ -182,11 +182,11 @@ describe("stripe webhook route", () => {
       })
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when metadata.type does not match payment.type", async () => {
+  it("returns 200 when metadata.type does not match payment.type", async () => {
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
       data: { object: makeSession() },
@@ -207,11 +207,11 @@ describe("stripe webhook route", () => {
       })
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when sourceBookId mismatch for regenerate", async () => {
+  it("returns 200 when sourceBookId mismatch for regenerate", async () => {
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
       data: {
@@ -244,7 +244,7 @@ describe("stripe webhook route", () => {
       })
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
   });
 

@@ -61,11 +61,9 @@ export async function POST(request: Request) {
     // Validate payment row matches Stripe session
     const matchResult = assertPaymentMatchesStripeSession(payment, session, metadata);
     if (!matchResult.ok) {
-      console.error(`[WEBHOOK] Payment mismatch: reason=${matchResult.reason}`);
-      return NextResponse.json(
-        { error: `Payment integrity check failed: ${matchResult.reason}` },
-        { status: 400 }
-      );
+      console.error(`[WEBHOOK] Payment mismatch: reason=${matchResult.reason}, paymentId=${payment.id}`);
+      // Return 200 so Stripe stops retrying — this mismatch requires manual investigation.
+      return NextResponse.json({ received: true });
     }
 
     if (!isValidPaymentType(payment.type)) {

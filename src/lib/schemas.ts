@@ -4,6 +4,7 @@ import {
   MAX_PAGE_TEXT_LENGTH,
   MAX_TITLE_LENGTH,
 } from "./validation";
+import { CUSTOM_PLAN_CONFIG } from "./constants";
 
 export const GeneratedPageSchema = z.object({
   text: z.string().trim().min(1).max(MAX_PAGE_TEXT_LENGTH),
@@ -13,7 +14,7 @@ export const GeneratedPageSchema = z.object({
 
 export const BookContentSchema = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE_LENGTH),
-  pages: z.array(GeneratedPageSchema).min(3).max(10),
+  pages: z.array(GeneratedPageSchema).min(3).max(CUSTOM_PLAN_CONFIG.maxPages),
 });
 
 export type BookContentParsed = z.infer<typeof BookContentSchema>;
