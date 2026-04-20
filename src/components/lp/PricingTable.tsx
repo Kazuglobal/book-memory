@@ -24,7 +24,6 @@ const PLANS: PlanDisplay[] = [
     description: "まずは1冊だけ。思い出の一場面を小さく残したい方に。",
     highlights: [
       "生成ページ 4ページ",
-      "ナレーション付き",
       "共有URL 30日間有効",
     ],
     cta: "ライトで作る",
@@ -37,7 +36,6 @@ const PLANS: PlanDisplay[] = [
     description: "同窓会幹事におすすめ。1人の人生をバランスよく一冊に。",
     highlights: [
       "生成ページ 6ページ",
-      "ナレーション付き",
       "共有URL 30日間有効",
       "表紙カスタム可",
     ],
@@ -52,7 +50,6 @@ const PLANS: PlanDisplay[] = [
     description: "大切な節目に。厚みのある一冊として残したい方に。",
     highlights: [
       "生成ページ 10ページ",
-      "ナレーション付き",
       "共有URL 30日間有効",
       "再生成リトライ優先",
     ],
@@ -66,7 +63,6 @@ const PLANS: PlanDisplay[] = [
     description: "ページ数を自由に選択。思い出の量に合わせてぴったりの一冊に。",
     highlights: [
       `${CUSTOM_PLAN_CONFIG.minPages}〜${CUSTOM_PLAN_CONFIG.maxPages}ページ自由設定`,
-      "ナレーション付き",
       "共有URL 30日間有効",
       `¥${CUSTOM_PLAN_CONFIG.basePriceYen}+¥${CUSTOM_PLAN_CONFIG.perPagePriceYen}/ページ`,
     ],

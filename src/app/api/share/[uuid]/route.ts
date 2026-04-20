@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { toBookResponse } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 
 export async function GET(
@@ -49,7 +50,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       data: {
-        book: shareLink.book,
+        book: toBookResponse(shareLink.book),
       },
     });
   } catch (error) {

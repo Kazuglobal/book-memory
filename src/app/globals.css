@@ -564,12 +564,6 @@ body {
   75% { content: "..."; }
 }
 
-/* --- Narration highlight --- */
-.narration-active {
-  @apply rounded px-1 transition-colors duration-300;
-  background: rgba(255, 107, 157, 0.2);
-}
-
 /* --- Card hover (Nike: no lift, opacity only) --- */
 .card-lift {
   @apply transition-opacity duration-200;

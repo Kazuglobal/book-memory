@@ -36,7 +36,7 @@ export async function generateBookContent(
   }
 
   const validPages = parsed.data.pages.filter(
-    (p) => p.text && p.narration && p.imagePrompt
+    (p) => p.text && p.imagePrompt
   );
 
   if (validPages.length < 3) {

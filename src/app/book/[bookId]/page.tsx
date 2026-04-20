@@ -33,7 +33,6 @@ export default async function BookPage({ params }: Props) {
     id: p.id,
     pageIndex: p.pageIndex,
     text: p.text,
-    narration: p.narration,
     imagePath: p.imagePath,
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));

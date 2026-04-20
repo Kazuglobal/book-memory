@@ -285,4 +285,63 @@ describe("shelf APIs", () => {
       error: "共有リンクが見つかりません",
     });
   });
+
+  it("omits narration from the public individual share response", async () => {
+    mocks.shareLinkFindUnique.mockResolvedValue({
+      uuid: "660e8400-e29b-41d4-a716-446655440000",
+      isPublic: true,
+      expiresAt: new Date("2026-05-10T00:00:00.000Z"),
+      book: {
+        id: "book_completed",
+        title: "公開絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "watercolor",
+        status: "completed",
+        createdAt: new Date("2026-04-10T01:00:00.000Z"),
+        pages: [
+          {
+            id: "page_1",
+            pageIndex: 0,
+            text: "本文",
+            narration: "旧フィールド",
+            imagePath: "/books/book_completed/page-00.png",
+            imageStatus: "completed",
+          },
+        ],
+      },
+    });
+
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      data: {
+        book: {
+          id: "book_completed",
+          title: "公開絵本",
+          authorName: "山田太郎",
+          isLatest: true,
+          illustrationStyle: "watercolor",
+          status: "completed",
+          createdAt: "2026-04-10T01:00:00.000Z",
+          pages: [
+            {
+              id: "page_1",
+              pageIndex: 0,
+              text: "本文",
+              imagePath: "/books/book_completed/page-00.png",
+              imageStatus: "completed",
+            },
+          ],
+        },
+      },
+    });
+    expect(json.data.book.pages[0]).not.toHaveProperty("narration");
+  });
 });

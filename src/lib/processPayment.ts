@@ -186,7 +186,6 @@ export async function processPaymentAndGenerateBook(params: {
           create: bookContent.pages.map((page, index) => ({
             pageIndex: index,
             text: page.text,
-            narration: page.narration,
             imageStatus: "pending",
           })),
         },

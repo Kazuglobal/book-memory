@@ -69,7 +69,6 @@ describe("/book/[bookId] ownership gating", () => {
         id: "clxpageidvalidabcde12345",
         pageIndex: 0,
         text: "本文",
-        narration: "本文",
         imagePath: null,
         imageStatus: "completed",
       },
