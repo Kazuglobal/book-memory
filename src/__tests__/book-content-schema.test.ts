@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { BookContentSchema } from "@/lib/schemas";
 import {
   MAX_PAGE_TEXT_LENGTH,
-  MAX_PAGE_NARRATION_LENGTH,
   MAX_TITLE_LENGTH,
 } from "@/lib/validation";
 
@@ -11,9 +10,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const valid = {
       title: "友との再会",
       pages: [
-        { text: "ある日", narration: "ある日のことでした", imagePrompt: "a sunny day" },
-        { text: "友と会った", narration: "友と再会しました", imagePrompt: "two friends meeting" },
-        { text: "楽しかった", narration: "楽しい時間でした", imagePrompt: "happy moments" },
+        { text: "ある日", imagePrompt: "a sunny day" },
+        { text: "友と会った", imagePrompt: "two friends meeting" },
+        { text: "楽しかった", imagePrompt: "happy moments" },
       ],
     };
     const result = BookContentSchema.safeParse(valid);
@@ -24,9 +23,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "",
       pages: [
-        { text: "a", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "a", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -37,8 +36,8 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "テスト",
       pages: [
-        { text: "a", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
+        { text: "a", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -48,7 +47,6 @@ describe("BookContentSchema (Zod validation)", () => {
   it("should accept up to 30 pages (CUSTOM_PLAN_CONFIG.maxPages)", () => {
     const pages = Array.from({ length: 30 }, (_, i) => ({
       text: `page ${i}`,
-      narration: `narration ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
     const result = BookContentSchema.safeParse({ title: "テスト", pages });
@@ -58,7 +56,6 @@ describe("BookContentSchema (Zod validation)", () => {
   it("should reject more than 30 pages", () => {
     const pages = Array.from({ length: 31 }, (_, i) => ({
       text: `page ${i}`,
-      narration: `narration ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
     const result = BookContentSchema.safeParse({ title: "テスト", pages });
@@ -69,9 +66,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "テスト",
       pages: [
-        { text: "", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -82,9 +79,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "テスト",
       pages: [
-        { text: "a", narration: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -105,9 +102,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "あ".repeat(MAX_TITLE_LENGTH + 1),
       pages: [
-        { text: "a", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "a", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -118,9 +115,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const valid = {
       title: "あ".repeat(MAX_TITLE_LENGTH),
       pages: [
-        { text: "a", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "a", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(valid);
@@ -131,9 +128,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "   ",
       pages: [
-        { text: "a", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "a", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -144,9 +141,9 @@ describe("BookContentSchema (Zod validation)", () => {
     const invalid = {
       title: "テスト",
       pages: [
-        { text: "あ".repeat(MAX_PAGE_TEXT_LENGTH + 1), narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "あ".repeat(MAX_PAGE_TEXT_LENGTH + 1), imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);
@@ -157,35 +154,22 @@ describe("BookContentSchema (Zod validation)", () => {
     const valid = {
       title: "テスト",
       pages: [
-        { text: "あ".repeat(MAX_PAGE_TEXT_LENGTH), narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "あ".repeat(MAX_PAGE_TEXT_LENGTH), imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(valid);
     expect(result.success).toBe(true);
   });
 
-  it("should reject page narration exceeding max length", () => {
-    const invalid = {
-      title: "テスト",
-      pages: [
-        { text: "a", narration: "あ".repeat(MAX_PAGE_NARRATION_LENGTH + 1), imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
-      ],
-    };
-    const result = BookContentSchema.safeParse(invalid);
-    expect(result.success).toBe(false);
-  });
-
   it("should trim and reject whitespace-only page text", () => {
     const invalid = {
       title: "テスト",
       pages: [
-        { text: "   ", narration: "a", imagePrompt: "a" },
-        { text: "b", narration: "b", imagePrompt: "b" },
-        { text: "c", narration: "c", imagePrompt: "c" },
+        { text: "   ", imagePrompt: "a" },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
       ],
     };
     const result = BookContentSchema.safeParse(invalid);

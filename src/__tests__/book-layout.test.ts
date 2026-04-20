@@ -5,7 +5,6 @@ import {
   getViewerSpread,
   getNextViewerPage,
   getPrevViewerPage,
-  getSpreadNarrationText,
   getViewerTurnSpec,
 } from "@/lib/bookLayout";
 
@@ -73,27 +72,6 @@ describe("Shelf row grouping", () => {
       ["a", "b", "c", "d"],
       ["e", "f", "g"],
     ]);
-  });
-});
-
-describe("Spread narration", () => {
-  it("reads left page narration before right page narration on desktop", () => {
-    expect(
-      getSpreadNarrationText(
-        { narration: "ひだりのページ" },
-        { narration: "みぎのページ" }
-      )
-    ).toBe("ひだりのページ みぎのページ");
-  });
-
-  it("skips missing narration and returns empty text when both pages are silent", () => {
-    expect(getSpreadNarrationText({ narration: "ひだりだけ" }, null)).toBe(
-      "ひだりだけ"
-    );
-    expect(getSpreadNarrationText(null, { narration: "みぎだけ" })).toBe(
-      "みぎだけ"
-    );
-    expect(getSpreadNarrationText({ narration: "" }, { narration: "" })).toBe("");
   });
 });
 

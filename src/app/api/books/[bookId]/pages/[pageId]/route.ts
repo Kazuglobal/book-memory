@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
+import { toPageResponse } from "@/lib/bookResponse";
 
 export async function PATCH(
   request: Request,
@@ -58,16 +59,15 @@ export async function PATCH(
       );
     }
 
-    const { text, narration } = parsed.data;
+    const { text } = parsed.data;
     const updatedPage = await prisma.page.update({
       where: { id: params.pageId },
       data: {
         text,
-        narration: narration ?? text,
       },
     });
 
-    return NextResponse.json({ success: true, data: updatedPage });
+    return NextResponse.json({ success: true, data: toPageResponse(updatedPage) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(

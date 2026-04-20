@@ -59,7 +59,20 @@ describe("book route", () => {
       id: "clxcompletedbookabcdef",
       status: "completed",
       title: "思い出の絵本",
-      pages: [],
+      illustrationStyle: "storybook",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+      authorName: "山田太郎",
+      isLatest: true,
+      pages: [
+        {
+          id: "page_1",
+          pageIndex: 0,
+          text: "本文",
+          narration: "非公開にしたい旧フィールド",
+          imagePath: "/books/book/page-1.png",
+          imageStatus: "completed",
+        },
+      ],
     });
 
     const { GET } = await import("@/app/api/books/[bookId]/route");
@@ -73,11 +86,24 @@ describe("book route", () => {
       success: true,
       data: {
         id: "clxcompletedbookabcdef",
-        status: "completed",
         title: "思い出の絵本",
-        pages: [],
+        illustrationStyle: "storybook",
+        status: "completed",
+        createdAt: "2026-04-10T00:00:00.000Z",
+        authorName: "山田太郎",
+        isLatest: true,
+        pages: [
+          {
+            id: "page_1",
+            pageIndex: 0,
+            text: "本文",
+            imagePath: "/books/book/page-1.png",
+            imageStatus: "completed",
+          },
+        ],
       },
     });
+    expect(json.data.pages[0]).not.toHaveProperty("narration");
   });
 });
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { BookTitleEditSchema } from "@/lib/schemas";
+import { toBookResponse } from "@/lib/bookResponse";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -32,7 +33,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: book });
+    return NextResponse.json({ success: true, data: toBookResponse(book) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(

@@ -41,7 +41,6 @@ export interface PageData {
   id: string;
   pageIndex: number;
   text: string;
-  narration: string;
   imagePath: string | null;
   imageStatus: ImageStatus;
 }
@@ -92,7 +91,6 @@ export interface BookContent {
 
 export interface GeneratedPage {
   text: string;
-  narration: string;
   imagePrompt: string;
 }
 

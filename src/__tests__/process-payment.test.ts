@@ -74,7 +74,7 @@ describe("processPaymentAndGenerateBook", () => {
     });
     mocks.generateBookContent.mockResolvedValue({
       title: "思い出の本",
-      pages: [{ text: "本文", narration: "ナレーション", imagePrompt: "prompt" }],
+      pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
     mocks.bookCreate.mockResolvedValue({ id: "book_new" });
     mocks.generateBookImages.mockResolvedValue(undefined);
@@ -105,7 +105,6 @@ describe("processPaymentAndGenerateBook", () => {
             {
               pageIndex: 0,
               text: "本文",
-              narration: "ナレーション",
               imageStatus: "pending",
             },
           ],
@@ -133,7 +132,7 @@ describe("processPaymentAndGenerateBook", () => {
     });
     mocks.generateBookContent.mockResolvedValue({
       title: "思い出の本 改訂版",
-      pages: [{ text: "本文", narration: "ナレーション", imagePrompt: "prompt" }],
+      pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
     mocks.bookCreate.mockResolvedValue({ id: "book_regenerated" });
     mocks.generateBookImages.mockResolvedValue(undefined);
@@ -169,7 +168,6 @@ describe("processPaymentAndGenerateBook", () => {
             {
               pageIndex: 0,
               text: "本文",
-              narration: "ナレーション",
               imageStatus: "pending",
             },
           ],
@@ -189,7 +187,7 @@ describe("processPaymentAndGenerateBook", () => {
     });
     mocks.generateBookContent.mockResolvedValue({
       title: "テスト本",
-      pages: [{ text: "本文", narration: "ナレーション", imagePrompt: "prompt" }],
+      pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
     mocks.bookCreate.mockResolvedValue({ id: "book_rollback" });
     mocks.paymentUpdate.mockResolvedValue({});
@@ -314,7 +312,6 @@ describe("processPaymentAndGenerateBook - custom plan pageCount passthrough", ()
       title: "テスト絵本",
       pages: Array.from({ length: pageCount }, (_, i) => ({
         text: `テキスト${i}`,
-        narration: `ナレーション${i}`,
         imagePrompt: `プロンプト${i}`,
       })),
     });

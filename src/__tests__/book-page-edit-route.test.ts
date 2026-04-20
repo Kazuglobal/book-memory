@@ -156,13 +156,12 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     expect(response.status).toBe(400);
   });
 
-  it("updates text and auto-syncs narration when not provided", async () => {
+  it("updates text and keeps narration synced to the latest text", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
     mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",
-      narration: "新しいテキスト",
     });
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
@@ -175,18 +174,24 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     expect(json.success).toBe(true);
     expect(mocks.pageUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { text: "新しいテキスト", narration: "新しいテキスト" },
+        data: { text: "新しいテキスト" },
       })
     );
+    expect(json.data).toEqual({
+      id: VALID_PAGE_ID,
+      pageIndex: 0,
+      text: "新しいテキスト",
+      imagePath: undefined,
+      imageStatus: undefined,
+    });
   });
 
-  it("updates text with explicit narration when provided", async () => {
+  it("ignores a narration field in the request payload", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
     mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",
-      narration: "別のナレーション",
     });
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
@@ -200,9 +205,10 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     expect(json.success).toBe(true);
     expect(mocks.pageUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { text: "新しいテキスト", narration: "別のナレーション" },
+        data: { text: "新しいテキスト" },
       })
     );
+    expect(json.data).not.toHaveProperty("narration");
   });
 
   it("also works when book status is partial", async () => {
@@ -214,7 +220,6 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     mocks.pageUpdate.mockResolvedValue({
       ...validPage,
       text: "新しいテキスト",
-      narration: "新しいテキスト",
     });
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");

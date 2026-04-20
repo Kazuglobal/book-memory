@@ -94,15 +94,6 @@ export function getViewerPageLabel(
   return `${spread.leftIndex + 1}-${spread.rightIndex + 1} / ${totalPages}`;
 }
 
-export function getSpreadNarrationText(
-  leftPage: { narration?: string | null } | null,
-  rightPage: { narration?: string | null } | null
-): string {
-  return [leftPage?.narration, rightPage?.narration]
-    .filter((value): value is string => Boolean(value))
-    .join(" ");
-}
-
 function getDesktopLeftIndex(page: number): number {
   return page % 2 === 0 ? page : page - 1;
 }

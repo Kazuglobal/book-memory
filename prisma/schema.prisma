@@ -55,7 +55,6 @@ model Page {
   bookId      String
   pageIndex   Int
   text        String
-  narration   String
   imagePath   String?
   imageStatus String   @default("pending") // pending | generating | completed | failed
   createdAt   DateTime @default(now())

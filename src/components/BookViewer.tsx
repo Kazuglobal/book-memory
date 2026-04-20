@@ -3,7 +3,6 @@
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useState } from "react";
 import CoverFace from "./CoverFace";
-import NarrationPlayer from "./NarrationPlayer";
 import PageTurnOverlay from "./PageTurnOverlay";
 import {
   CheckIcon,
@@ -16,13 +15,12 @@ import type { PageData } from "@/types";
 import {
   getNextViewerPage,
   getPrevViewerPage,
-  getSpreadNarrationText,
   getViewerPageLabel,
   getViewerSpread,
   getViewerTurnSpec,
   type ViewerTurnSpec,
 } from "@/lib/bookLayout";
-import { MAX_PAGE_TEXT_LENGTH, MAX_TITLE_LENGTH } from "@/lib/validation";
+import { MAX_PAGE_TEXT_LENGTH } from "@/lib/validation";
 
 interface Props {
   title: string;
@@ -83,14 +81,7 @@ export default function BookViewer({
       ? localPages[visibleSpread.rightIndex]
       : null;
   const primaryPage = leftPage ?? rightPage ?? null;
-  const displayLeftPage =
-    displaySpread.kind === "spread" ? localPages[displaySpread.leftIndex] : null;
-  const displayRightPage =
-    displaySpread.kind === "spread" && displaySpread.rightIndex !== null
-      ? localPages[displaySpread.rightIndex]
-      : null;
   const pageLabel = getViewerPageLabel(displayPage, totalPages, isMobile);
-  const narrationText = getSpreadNarrationText(displayLeftPage, displayRightPage);
 
   const goToPage = useCallback(
     (newPage: number) => {
@@ -174,9 +165,7 @@ export default function BookViewer({
       const json = await res.json();
       if (json.success) {
         setLocalPages((prev) =>
-          prev.map((p) =>
-            p.id === pageId ? { ...p, text: editText, narration: editText } : p
-          )
+          prev.map((p) => (p.id === pageId ? { ...p, text: editText } : p))
         );
         setEditingPageId(null);
         setEditText("");
@@ -387,9 +376,6 @@ export default function BookViewer({
           <ChevronRightIcon className="w-5 h-5" />
         </button>
       </div>
-
-      {narrationText && <NarrationPlayer text={narrationText} />}
-
       {showShareButton && bookId && (
         <div className="flex justify-center gap-4 mt-2">
           <a href={`/library`} className="btn-secondary">
