@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { PRICING_PLANS } from "@/lib/constants";
+import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
-import type { PricingPlan } from "@/lib/constants";
+import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 const PLAN_COLORS: Record<PricingPlan, string> = {
-  light: "border-mint bg-mint/10",
+  light:    "border-mint bg-mint/10",
   standard: "border-sky bg-sky/10",
-  premium: "border-lavender bg-lavender/10",
+  premium:  "border-lavender bg-lavender/10",
 };
 
 export default function RegenerateCheckoutCard({
@@ -18,26 +18,35 @@ export default function RegenerateCheckoutCard({
   bookId: string;
   illustrationStyle: string;
 }) {
-  const [selected, setSelected] = useState<PricingPlan>("standard");
+  const [selected, setSelected] = useState<CheckoutPlan>("standard");
+  const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const customPrice = calculateCustomPriceYen(customPageCount);
 
   const handleCheckout = async () => {
     setLoading(true);
     setError(null);
 
     try {
+      const body: Record<string, unknown> = {
+        type: "regenerate",
+        bookId,
+        illustrationStyle,
+        plan: selected,
+        email: email.trim(),
+      };
+
+      if (selected === "custom") {
+        body.customPageCount = customPageCount;
+      }
+
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "regenerate",
-          bookId,
-          illustrationStyle,
-          plan: selected,
-          email: email.trim(),
-        }),
+        body: JSON.stringify(body),
       });
       const json = await response.json();
       const redirectTarget = getCheckoutRedirectTarget(json.data);
@@ -65,24 +74,70 @@ export default function RegenerateCheckoutCard({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* 固定プラン */}
+      <div className="grid grid-cols-3 gap-2">
         {(Object.entries(PRICING_PLANS) as [PricingPlan, (typeof PRICING_PLANS)[PricingPlan]][]).map(
           ([key, plan]) => (
             <button
               key={key}
               type="button"
               onClick={() => setSelected(key)}
-              className={`rounded-2xl border px-4 py-4 text-left transition-all ${
+              className={`rounded-2xl border px-3 py-3 text-left transition-all ${
                 selected === key ? `${PLAN_COLORS[key]} shadow-sm` : "border-charcoal/10 bg-white"
               }`}
             >
               <p className="text-sm font-bold text-charcoal">{plan.label}</p>
-              <p className="text-xl font-bold text-charcoal mt-1">¥{plan.priceYen}</p>
-              <p className="text-xs text-charcoal-light mt-1">{plan.pages}ページ</p>
+              <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen}</p>
+              <p className="text-xs text-charcoal-light mt-0.5">{plan.pages}ページ</p>
             </button>
           )
         )}
       </div>
+
+      {/* カスタムプラン */}
+      <button
+        type="button"
+        onClick={() => setSelected("custom")}
+        className={`w-full text-left p-4 rounded-2xl border-2 transition-all bg-candy/5
+          ${selected === "custom" ? "border-candy shadow-sm" : "border-charcoal/10"}`}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-sm font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label}プラン</p>
+            <p className="text-xs text-charcoal-light mt-0.5">
+              {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-lg font-bold text-charcoal">¥{customPrice.toLocaleString()}</p>
+            <p className="text-xs text-charcoal-light mt-0.5">
+              ¥300 + ¥80 × {customPageCount}p
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="flex flex-col gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <input
+            type="range"
+            min={CUSTOM_PLAN_CONFIG.minPages}
+            max={CUSTOM_PLAN_CONFIG.maxPages}
+            value={customPageCount}
+            onChange={(e) => {
+              setCustomPageCount(Number(e.target.value));
+              setSelected("custom");
+            }}
+            className="w-full accent-candy h-2 cursor-pointer"
+          />
+          <div className="flex justify-between text-xs text-charcoal-light">
+            <span>{CUSTOM_PLAN_CONFIG.minPages}p</span>
+            <span className="font-bold text-candy-dark">{customPageCount}ページ選択中</span>
+            <span>{CUSTOM_PLAN_CONFIG.maxPages}p</span>
+          </div>
+        </div>
+      </button>
 
       <div className="space-y-2">
         <label htmlFor="regen-email" className="text-sm font-bold text-charcoal">

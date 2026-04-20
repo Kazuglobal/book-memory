@@ -1,11 +1,33 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/appConfig";
+import {
+  assertCanEditBook,
+  createCheckoutClaimCookie,
+  createCheckoutClaimToken,
+} from "@/lib/bookOwnership";
 import { getStripe, getStripePrices } from "@/lib/stripe";
-import { PRICING_PLANS } from "@/lib/constants";
-import { validateCheckoutRequest, getPageCountForPlan } from "@/lib/checkout";
+import { isCustomPlan } from "@/lib/constants";
+import {
+  validateCheckoutRequest,
+  getPageCountForPlan,
+  getPriceYenForPlan,
+} from "@/lib/checkout";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
+
+function getCheckoutErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "Unknown error";
+
+  if (
+    /No such price:/i.test(message) &&
+    /similar object exists in (test|live) mode/i.test(message)
+  ) {
+    return "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。";
+  }
+
+  return message;
+}
 
 export async function POST(request: Request) {
   try {
@@ -21,9 +43,23 @@ export async function POST(request: Request) {
 
     const checkoutType = body.type ?? "initial";
     const { illustrationStyle, plan, email } = body;
-    const planKey = plan as PricingPlan;
-    const pageCount = getPageCountForPlan(plan)!;
-    const priceId = getStripePrices()[planKey];
+
+    const pageCount = getPageCountForPlan(plan, body.customPageCount);
+    if (pageCount === null) {
+      return NextResponse.json(
+        { success: false, error: "ページ数の解決に失敗しました" },
+        { status: 400 }
+      );
+    }
+
+    const amountYen = getPriceYenForPlan(plan, pageCount);
+    if (amountYen === null) {
+      return NextResponse.json(
+        { success: false, error: "料金の計算に失敗しました" },
+        { status: 400 }
+      );
+    }
+
     const stripe = getStripe();
     const baseUrl = getBaseUrl(request.url);
     let interviewId: string;
@@ -47,13 +83,26 @@ export async function POST(request: Request) {
       const sourceBookId = body.bookId!;
       const sourceBook = await prisma.book.findUnique({
         where: { id: sourceBookId },
-        select: { id: true, interviewId: true, status: true },
+        select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
       });
 
       if (!sourceBook) {
         return NextResponse.json(
           { success: false, error: "再生成元の絵本が見つかりません" },
           { status: 404 }
+        );
+      }
+
+      const canEditSourceBook = await assertCanEditBook(
+        request,
+        sourceBookId,
+        sourceBook.ownerTokenSalt
+      );
+
+      if (!canEditSourceBook) {
+        return NextResponse.json(
+          { success: false, error: "この絵本を編集する権限がありません" },
+          { status: 403 }
         );
       }
 
@@ -91,7 +140,7 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount,
-        amountYen: PRICING_PLANS[planKey].priceYen,
+        amountYen,
         status: "pending",
         sourceBookId,
       };
@@ -135,6 +184,7 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount: String(pageCount),
+        type: "initial",
       };
       paymentData = {
         interviewId,
@@ -143,35 +193,56 @@ export async function POST(request: Request) {
         illustrationStyle,
         plan,
         pageCount,
-        amountYen: PRICING_PLANS[planKey].priceYen,
+        amountYen,
         status: "pending",
       };
     }
 
+    const lineItem = isCustomPlan(plan)
+      ? {
+          price_data: {
+            currency: "jpy",
+            unit_amount: amountYen,
+            product_data: {
+              name: `おもいで絵本 カスタム (${pageCount}ページ)`,
+              description: "ご指定ページ数で生成",
+            },
+          },
+          quantity: 1 as const,
+        }
+      : { price: getStripePrices()[plan as PricingPlan], quantity: 1 as const };
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: email,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [lineItem],
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,
     });
 
+    const ownerClaimToken = createCheckoutClaimToken();
+
     await prisma.payment.create({
       data: {
         ...paymentData,
         stripeSessionId: session.id,
+        ownerClaimToken,
       },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { checkoutUrl: session.url },
     });
+
+    const claimCookie = createCheckoutClaimCookie(session.id, ownerClaimToken);
+    response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
+
+    return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, error: getCheckoutErrorMessage(error) },
       { status: 500 }
     );
   }

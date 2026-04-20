@@ -1,5 +1,5 @@
 // --- Re-export from constants (Single Source of Truth) ---
-export type { IllustrationStyle, PricingPlan } from "@/lib/constants";
+export type { IllustrationStyle, PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 // --- API Response ---
 export type ApiResponse<T> =
@@ -124,4 +124,5 @@ export interface CheckoutRequest {
   email: string;
   type?: "initial" | "regenerate";
   bookId?: string;
+  customPageCount?: number;
 }

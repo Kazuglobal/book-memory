@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { canEditBookById } from "@/lib/bookOwnership";
 import { notFound, redirect } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareDialog from "@/components/ShareDialog";
@@ -38,6 +39,7 @@ export default async function BookPage({ params }: Props) {
   }));
 
   const existingShareUuid = book.shareLinks[0]?.uuid ?? null;
+  const editable = await canEditBookById(book.id);
 
   return (
     <div className="py-4">
@@ -46,18 +48,23 @@ export default async function BookPage({ params }: Props) {
         pages={pages}
         showShareButton={true}
         bookId={book.id}
+        editable={editable}
       />
-      <div className="mt-6">
-        <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />
-      </div>
-      {book.isLatest && (book.status === "completed" || book.status === "partial") && (
+      {editable && (
         <div className="mt-6">
-          <RegenerateCheckoutCard
-            bookId={book.id}
-            illustrationStyle={book.illustrationStyle}
-          />
+          <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />
         </div>
       )}
+      {editable &&
+        book.isLatest &&
+        (book.status === "completed" || book.status === "partial") && (
+          <div className="mt-6">
+            <RegenerateCheckoutCard
+              bookId={book.id}
+              illustrationStyle={book.illustrationStyle}
+            />
+          </div>
+        )}
     </div>
   );
 }

@@ -1,8 +1,17 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useCallback, useEffect, useState } from "react";
+import CoverFace from "./CoverFace";
 import NarrationPlayer from "./NarrationPlayer";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
+import PageTurnOverlay from "./PageTurnOverlay";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PencilIcon,
+  XMarkIcon,
+} from "@/components/Icons";
 import type { PageData } from "@/types";
 import {
   getNextViewerPage,
@@ -10,20 +19,40 @@ import {
   getSpreadNarrationText,
   getViewerPageLabel,
   getViewerSpread,
+  getViewerTurnSpec,
+  type ViewerTurnSpec,
 } from "@/lib/bookLayout";
+import { MAX_PAGE_TEXT_LENGTH, MAX_TITLE_LENGTH } from "@/lib/validation";
 
 interface Props {
   title: string;
   pages: PageData[];
   showShareButton?: boolean;
   bookId?: string;
+  editable?: boolean;
 }
 
-export default function BookViewer({ title, pages, showShareButton = true, bookId }: Props) {
-  const [currentPage, setCurrentPage] = useState(-1); // -1 = cover
-  const [animating, setAnimating] = useState(false);
-  const [animDir, setAnimDir] = useState<"enter" | "exit" | null>(null);
+export default function BookViewer({
+  title,
+  pages,
+  showShareButton = true,
+  bookId,
+  editable = false,
+}: Props) {
+  const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
+  const [turnSpec, setTurnSpec] = useState<ViewerTurnSpec | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+
+  // Editable state
+  const [localPages, setLocalPages] = useState<PageData[]>(pages);
+  const [localTitle, setLocalTitle] = useState(title);
+  const [editingPageId, setEditingPageId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [editTitleValue, setEditTitleValue] = useState(title);
+  const [savingPage, setSavingPage] = useState(false);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 639px)");
@@ -33,109 +62,197 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
     return () => mediaQuery.removeEventListener("change", sync);
   }, []);
 
-  const totalPages = pages.length;
-  const spread = getViewerSpread(currentPage, totalPages, isMobile);
-  const isOnCover = spread.kind === "cover";
-  const leftPage = spread.kind === "spread" ? pages[spread.leftIndex] : null;
+  useEffect(() => { setLocalPages(pages); }, [pages]);
+  useEffect(() => {
+    setLocalTitle(title);
+    setEditTitleValue(title);
+  }, [title]);
+
+  const isEditing = editingPageId !== null || editingTitle;
+
+  const totalPages = localPages.length;
+  const visiblePage = turnSpec ? turnSpec.underlayPage : displayPage;
+  const displaySpread = getViewerSpread(displayPage, totalPages, isMobile);
+  const visibleSpread = getViewerSpread(visiblePage, totalPages, isMobile);
+  const isOnCover = displaySpread.kind === "cover";
+  const visibleIsOnCover = visibleSpread.kind === "cover";
+  const leftPage =
+    visibleSpread.kind === "spread" ? localPages[visibleSpread.leftIndex] : null;
   const rightPage =
-    spread.kind === "spread" && spread.rightIndex !== null
-      ? pages[spread.rightIndex]
+    visibleSpread.kind === "spread" && visibleSpread.rightIndex !== null
+      ? localPages[visibleSpread.rightIndex]
       : null;
   const primaryPage = leftPage ?? rightPage ?? null;
-  const pageLabel = getViewerPageLabel(currentPage, totalPages, isMobile);
-  const narrationText = getSpreadNarrationText(leftPage, rightPage);
+  const displayLeftPage =
+    displaySpread.kind === "spread" ? localPages[displaySpread.leftIndex] : null;
+  const displayRightPage =
+    displaySpread.kind === "spread" && displaySpread.rightIndex !== null
+      ? localPages[displaySpread.rightIndex]
+      : null;
+  const pageLabel = getViewerPageLabel(displayPage, totalPages, isMobile);
+  const narrationText = getSpreadNarrationText(displayLeftPage, displayRightPage);
 
   const goToPage = useCallback(
     (newPage: number) => {
-      if (animating) return;
-      setAnimating(true);
-      setAnimDir("exit");
+      if (turnSpec || isEditing) {
+        return;
+      }
 
-      setTimeout(() => {
-        setCurrentPage(newPage);
-        setAnimDir("enter");
-      }, 300);
+      const nextTurnSpec = getViewerTurnSpec(
+        displayPage,
+        newPage,
+        totalPages,
+        isMobile
+      );
 
-      setTimeout(() => {
-        setAnimating(false);
-        setAnimDir(null);
-      }, 600);
+      if (!nextTurnSpec) {
+        return;
+      }
+
+      setTurnSpec(nextTurnSpec);
     },
-    [animating]
+    [displayPage, isMobile, totalPages, turnSpec, isEditing]
   );
 
+  const handleTurnComplete = useCallback(() => {
+    setTurnSpec((activeTurnSpec) => {
+      if (activeTurnSpec) {
+        setDisplayPage(activeTurnSpec.commitPage);
+      }
+      return null;
+    });
+  }, []);
+
   const goNext = () => {
-    const nextPage = getNextViewerPage(currentPage, totalPages, isMobile);
-    if (nextPage !== currentPage) goToPage(nextPage);
+    if (isEditing) return;
+    const nextPage = getNextViewerPage(displayPage, totalPages, isMobile);
+    if (nextPage !== displayPage) goToPage(nextPage);
   };
   const goPrev = () => {
-    const prevPage = getPrevViewerPage(currentPage, isMobile);
-    if (prevPage !== currentPage) goToPage(prevPage);
+    if (isEditing) return;
+    const prevPage = getPrevViewerPage(displayPage, isMobile);
+    if (prevPage !== displayPage) goToPage(prevPage);
   };
 
   // Touch swipe
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (isEditing) return;
     setTouchStartX(e.touches[0].clientX);
   };
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null) return;
+    if (isEditing || touchStartX === null) return;
     const diff = e.changedTouches[0].clientX - touchStartX;
     if (diff > 60) goPrev();
     else if (diff < -60) goNext();
     setTouchStartX(null);
   };
 
+  // Page text editing
+  const startEditPage = (page: PageData) => {
+    setEditingPageId(page.id);
+    setEditText(page.text);
+    setErrorMessage(null);
+  };
+
+  const cancelEditPage = () => {
+    setEditingPageId(null);
+    setEditText("");
+    setErrorMessage(null);
+  };
+
+  const savePageText = async (pageId: string) => {
+    if (!bookId) return;
+    setSavingPage(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(`/api/books/${bookId}/pages/${pageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: editText }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setLocalPages((prev) =>
+          prev.map((p) =>
+            p.id === pageId ? { ...p, text: editText, narration: editText } : p
+          )
+        );
+        setEditingPageId(null);
+        setEditText("");
+      } else {
+        setErrorMessage(json.error ?? "保存に失敗しました");
+      }
+    } catch {
+      setErrorMessage("通信エラーが発生しました");
+    } finally {
+      setSavingPage(false);
+    }
+  };
+
+  // Title editing
+  const startEditTitle = () => {
+    setEditingTitle(true);
+    setEditTitleValue(localTitle);
+    setErrorMessage(null);
+  };
+
+  const cancelEditTitle = () => {
+    setEditingTitle(false);
+    setEditTitleValue(localTitle);
+    setErrorMessage(null);
+  };
+
+  const saveTitleEdit = async () => {
+    if (!bookId) return;
+    setSavingTitle(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(`/api/books/${bookId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: editTitleValue }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setLocalTitle(json.data.title);
+        setEditingTitle(false);
+      } else {
+        setErrorMessage(json.error ?? "保存に失敗しました");
+      }
+    } catch {
+      setErrorMessage("通信エラーが発生しました");
+    } finally {
+      setSavingTitle(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div
         className="book-page picture-book-shell overflow-hidden"
+        style={{ "--page-edge-opacity": visibleIsOnCover ? "0" : "1" } as CSSProperties}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div
-          className={`min-h-[420px] sm:min-h-[560px] ${
-            animDir === "enter"
-              ? "page-flip-enter"
-              : animDir === "exit"
-              ? "page-flip-exit"
-              : ""
-          }`}
-        >
-          {isOnCover ? (
-            <div className="picture-book-cover min-h-[420px] sm:min-h-[560px] p-6 sm:p-10">
-              <div className="picture-book-cover__frame flex h-full flex-col items-center justify-between gap-6 rounded-[28px] p-6 sm:p-10">
-                <div className="self-start rounded-full bg-white/55 px-4 py-1 text-xs font-bold tracking-[0.2em] text-charcoal-light">
-                  OMOIDE EHON
-                </div>
-                <div className="flex flex-col items-center gap-6 text-center">
-                  {pages[0]?.imagePath ? (
-                    <img
-                      src={pages[0].imagePath}
-                      alt="表紙"
-                      className="h-52 w-52 sm:h-64 sm:w-64 object-cover rounded-[28px] border-4 border-white/80 shadow-book"
-                    />
-                  ) : (
-                    <div className="flex h-52 w-52 sm:h-64 sm:w-64 items-center justify-center rounded-[28px] border-4 border-white/70 bg-white/40 text-charcoal-light">
-                      表紙イラストを準備中
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    <h2 className="text-3xl sm:text-4xl font-bold text-charcoal text-center leading-tight">
-                      {title}
-                    </h2>
-                    <p className="inline-flex rounded-full bg-white/70 px-4 py-1 text-sm font-bold text-charcoal-light">
-                      たいせつな思い出を絵本に
-                    </p>
-                  </div>
-                </div>
-                <div className="self-end text-xs font-bold tracking-[0.15em] text-charcoal-light/80">
-                  OPEN THE STORY
-                </div>
-              </div>
-            </div>
+        <div className="min-h-[420px] sm:min-h-[560px]">
+          {visibleIsOnCover ? (
+            <CoverFace
+              title={localTitle}
+              coverImagePath={localPages[0]?.imagePath ?? null}
+              editable={editable}
+              isEditingTitle={editingTitle}
+              editTitleValue={editTitleValue}
+              onStartTitleEdit={startEditTitle}
+              onChangeTitle={setEditTitleValue}
+              onSaveTitle={saveTitleEdit}
+              onCancelTitleEdit={cancelEditTitle}
+              isSaving={savingTitle}
+            />
           ) : primaryPage ? (
-            <div className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""}`}>
+            <div
+              className={`picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""} min-h-[420px] sm:min-h-[560px]`}
+            >
               {!isMobile && <div className="picture-book-gutter" />}
               {[leftPage, rightPage]
                 .filter((page): page is PageData => Boolean(page))
@@ -154,11 +271,58 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
                         </div>
                       )}
                     </div>
-                    <div className="picture-book-sheet__body">
-                      <p className="text-lg sm:text-xl leading-relaxed text-charcoal">
-                        {page.text}
-                      </p>
-                      <div className="mt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">
+                    <div className="picture-book-sheet__body flex h-full flex-col">
+                      {editable && editingPageId === page.id ? (
+                        <div className="flex flex-col gap-2">
+                          <textarea
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            maxLength={MAX_PAGE_TEXT_LENGTH}
+                            rows={4}
+                            className="w-full resize-none rounded-lg border border-charcoal-light/30 bg-washi px-2 py-1 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
+                            autoFocus
+                          />
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${editText.length >= MAX_PAGE_TEXT_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
+                              {editText.length} / {MAX_PAGE_TEXT_LENGTH}
+                            </span>
+                            <div className="flex gap-1">
+                              <button
+                                onClick={() => savePageText(page.id)}
+                                disabled={savingPage || editText.trim().length === 0}
+                                className="rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
+                                title="保存"
+                              >
+                                <CheckIcon size={16} />
+                              </button>
+                              <button
+                                onClick={cancelEditPage}
+                                disabled={savingPage}
+                                className="rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
+                                title="キャンセル"
+                              >
+                                <XMarkIcon size={16} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="relative">
+                          <p className="text-base sm:text-lg leading-relaxed text-charcoal">
+                            {page.text}
+                          </p>
+                          {editable && editingPageId === null && (
+                            <button
+                              onClick={() => startEditPage(page)}
+                              className="absolute -right-1 -top-1 rounded-lg p-1 text-charcoal-light/50 hover:bg-charcoal-light/10 hover:text-charcoal"
+                              title="本文を編集"
+                            >
+                              <PencilIcon size={14} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">
                         PAGE {page.pageIndex + 1}
                       </div>
                     </div>
@@ -185,12 +349,25 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
             </div>
           ) : null}
         </div>
+        {turnSpec && (
+          <PageTurnOverlay
+            spec={turnSpec}
+            title={localTitle}
+            pages={localPages}
+            isMobile={isMobile}
+            onComplete={handleTurnComplete}
+          />
+        )}
       </div>
+
+      {errorMessage && (
+        <p className="text-center text-sm text-red-500">{errorMessage}</p>
+      )}
 
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={goPrev}
-          disabled={isOnCover || animating}
+          disabled={isOnCover || turnSpec !== null || isEditing}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
           <ChevronLeftIcon className="w-5 h-5" />
@@ -203,7 +380,7 @@ export default function BookViewer({ title, pages, showShareButton = true, bookI
 
         <button
           onClick={goNext}
-          disabled={currentPage >= totalPages - 1 || animating || totalPages === 0}
+          disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0 || isEditing}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
           つぎ

@@ -2,6 +2,26 @@ export type ViewerSpread =
   | { kind: "cover"; leftIndex: null; rightIndex: null }
   | { kind: "spread"; leftIndex: number; rightIndex: number | null };
 
+export type ViewerTurnKind =
+  | "forward"
+  | "backward"
+  | "cover-open"
+  | "cover-close";
+
+export type ViewerTurnFace =
+  | { kind: "cover" }
+  | { kind: "inside-cover" }
+  | { kind: "page"; pageIndex: number; layout: "left" | "right" | "single" };
+
+export interface ViewerTurnSpec {
+  kind: ViewerTurnKind;
+  overlaySide: "left" | "right" | "full";
+  commitPage: number;
+  underlayPage: number;
+  frontFace: ViewerTurnFace;
+  backFace: ViewerTurnFace;
+}
+
 export function getViewerSpread(
   currentPage: number,
   totalPages: number,
@@ -81,6 +101,90 @@ export function getSpreadNarrationText(
   return [leftPage?.narration, rightPage?.narration]
     .filter((value): value is string => Boolean(value))
     .join(" ");
+}
+
+function getDesktopLeftIndex(page: number): number {
+  return page % 2 === 0 ? page : page - 1;
+}
+
+export function getViewerTurnSpec(
+  currentPage: number,
+  newPage: number,
+  totalPages: number,
+  isMobile: boolean
+): ViewerTurnSpec | null {
+  if (
+    newPage === currentPage ||
+    newPage < -1 ||
+    (totalPages === 0 && newPage >= 0) ||
+    newPage >= totalPages
+  ) {
+    return null;
+  }
+
+  if (currentPage < 0 && newPage >= 0) {
+    return {
+      kind: "cover-open",
+      overlaySide: "full",
+      commitPage: newPage,
+      underlayPage: newPage,
+      frontFace: { kind: "cover" },
+      backFace: { kind: "inside-cover" },
+    };
+  }
+
+  if (newPage < 0 && currentPage >= 0) {
+    return {
+      kind: "cover-close",
+      overlaySide: "full",
+      commitPage: -1,
+      underlayPage: currentPage,
+      frontFace: { kind: "inside-cover" },
+      backFace: { kind: "cover" },
+    };
+  }
+
+  if (currentPage < 0 || newPage < 0) {
+    return null;
+  }
+
+  if (isMobile) {
+    return {
+      kind: newPage > currentPage ? "forward" : "backward",
+      overlaySide: "full",
+      commitPage: newPage,
+      underlayPage: newPage,
+      frontFace: { kind: "page", pageIndex: currentPage, layout: "single" },
+      backFace: { kind: "page", pageIndex: newPage, layout: "single" },
+    };
+  }
+
+  if (newPage > currentPage) {
+    const currentLeft = getDesktopLeftIndex(currentPage);
+    const newLeft = getDesktopLeftIndex(newPage);
+
+    return {
+      kind: "forward",
+      overlaySide: "right",
+      commitPage: newPage,
+      underlayPage: newPage,
+      frontFace: { kind: "page", pageIndex: currentLeft + 1, layout: "right" },
+      backFace: { kind: "page", pageIndex: newLeft, layout: "left" },
+    };
+  }
+
+  const currentLeft = getDesktopLeftIndex(currentPage);
+  const newLeft = getDesktopLeftIndex(newPage);
+  const newRight = newLeft + 1 < totalPages ? newLeft + 1 : newLeft;
+
+  return {
+    kind: "backward",
+    overlaySide: "left",
+    commitPage: newPage,
+    underlayPage: newPage,
+    frontFace: { kind: "page", pageIndex: currentLeft, layout: "left" },
+    backFace: { kind: "page", pageIndex: newRight, layout: "right" },
+  };
 }
 
 export function getShelfRows<T>(items: T[], rowSize: number = 4): T[][] {

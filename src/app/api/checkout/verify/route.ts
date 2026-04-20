@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  clearCheckoutClaimCookie,
+  createBookOwnerCookie,
+  readCheckoutClaimCookie,
+} from "@/lib/bookOwnership";
 import { getStripe } from "@/lib/stripe";
-import { shouldProcessWebhook } from "@/lib/checkout";
+import {
+  shouldProcessWebhook,
+  assertPaymentMatchesStripeSession,
+} from "@/lib/checkout";
+import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 
 export async function GET(request: Request) {
@@ -15,6 +24,54 @@ export async function GET(request: Request) {
         { status: 400 }
       );
     }
+
+    const buildPaidResponse = async (
+      bookId: string,
+      ownerClaimToken: string | null,
+      paymentId: string | null
+    ) => {
+      const response = NextResponse.json({
+        success: true,
+        data: { status: "paid", bookId },
+      });
+
+      if (!ownerClaimToken) {
+        return response;
+      }
+
+      const claimCookieValue = readCheckoutClaimCookie(request, sessionId);
+      if (claimCookieValue !== ownerClaimToken) {
+        return response;
+      }
+
+      const book = await prisma.book.findUnique({
+        where: { id: bookId },
+        select: { ownerTokenSalt: true },
+      });
+
+      if (!book?.ownerTokenSalt) {
+        return response;
+      }
+
+      const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
+      response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
+
+      const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
+      response.cookies.set(
+        clearedClaimCookie.name,
+        clearedClaimCookie.value,
+        clearedClaimCookie.options
+      );
+
+      if (paymentId) {
+        await prisma.payment.update({
+          where: { id: paymentId },
+          data: { ownerClaimToken: null },
+        });
+      }
+
+      return response;
+    };
 
     const payment = await prisma.payment.findUnique({
       where: { stripeSessionId: sessionId },
@@ -30,10 +87,11 @@ export async function GET(request: Request) {
     // Already processed or still linking the generated book
     if (payment.status === "paid") {
       if (payment.bookId) {
-        return NextResponse.json({
-          success: true,
-          data: { status: "paid", bookId: payment.bookId },
-        });
+        return buildPaidResponse(
+          payment.bookId,
+          payment.ownerClaimToken ?? null,
+          payment.id
+        );
       }
 
       return NextResponse.json({
@@ -50,6 +108,30 @@ export async function GET(request: Request) {
       });
 
       if (session.payment_status === "paid") {
+        // Validate integrity before processing
+        const matchResult = assertPaymentMatchesStripeSession(
+          payment,
+          session,
+          session.metadata
+        );
+
+        if (!matchResult.ok) {
+          console.error(`[VERIFY] Payment mismatch: reason=${matchResult.reason}`);
+          // Return error status but do NOT update payment.status
+          // so the Webhook retry path remains viable
+          return NextResponse.json({
+            success: true,
+            data: { status: "error" },
+          });
+        }
+
+        if (!isValidPaymentType(payment.type)) {
+          return NextResponse.json({
+            success: true,
+            data: { status: "error" },
+          });
+        }
+
         // Webhook hasn't arrived yet — trigger book generation as fallback.
         // processPaymentAndGenerateBook is idempotent: only one invocation
         // proceeds when status is still "pending".
@@ -65,15 +147,12 @@ export async function GET(request: Request) {
           illustrationStyle: payment.illustrationStyle,
           plan: payment.plan,
           pageCount: payment.pageCount,
-          type: (payment.type as "initial" | "regenerate" | null) ?? "initial",
+          type: payment.type,
           sourceBookId: payment.sourceBookId,
         });
 
         if (bookId) {
-          return NextResponse.json({
-            success: true,
-            data: { status: "paid", bookId },
-          });
+          return buildPaidResponse(bookId, payment.ownerClaimToken ?? null, payment.id);
         }
 
         return NextResponse.json({

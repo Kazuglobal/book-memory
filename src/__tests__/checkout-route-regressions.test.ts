@@ -2,15 +2,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   paymentFindUnique: vi.fn(),
+  bookFindUnique: vi.fn(),
   getStripe: vi.fn(),
   shouldProcessWebhook: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
+  createBookOwnerCookie: vi.fn(),
+  readCheckoutClaimCookie: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     payment: {
       findUnique: mocks.paymentFindUnique,
+    },
+    book: {
+      findUnique: mocks.bookFindUnique,
     },
   },
 }));
@@ -25,6 +31,11 @@ vi.mock("@/lib/checkout", () => ({
 
 vi.mock("@/lib/processPayment", () => ({
   processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
+}));
+
+vi.mock("@/lib/bookOwnership", () => ({
+  createBookOwnerCookie: mocks.createBookOwnerCookie,
+  readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
 }));
 
 describe("checkout route regressions", () => {
@@ -52,6 +63,43 @@ describe("checkout route regressions", () => {
       data: { status: "processing", paymentId: "pay_123" },
     });
     expect(mocks.shouldProcessWebhook).not.toHaveBeenCalled();
+  });
+
+  it("does not set the owner cookie when the checkout claim cookie is missing", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      id: "pay_123",
+      status: "paid",
+      bookId: "clxbookidvalidabcde12345",
+      ownerClaimToken: "claim-token",
+    });
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxbookidvalidabcde12345",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.readCheckoutClaimCookie.mockReturnValue(null);
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_clxbookidvalidabcde12345",
+      value: "signed-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+      },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_test_123")
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "clxbookidvalidabcde12345" },
+    });
+    expect(response.headers.get("set-cookie") ?? "").not.toContain("ehon_owner_");
+    expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
   });
 
   it("disables direct book generation without checkout", async () => {

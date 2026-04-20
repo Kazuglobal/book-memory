@@ -96,6 +96,7 @@ describe("processPaymentAndGenerateBook", () => {
         interviewId: "clxinterviewabcdefghij",
         title: "思い出の本",
         authorName: "初回ユーザー",
+        ownerTokenSalt: expect.any(String),
         isLatest: true,
         illustrationStyle: "watercolor",
         status: "generating",
@@ -159,6 +160,7 @@ describe("processPaymentAndGenerateBook", () => {
         interviewId: "clxinterviewabcdefghij",
         title: "思い出の本 改訂版",
         authorName: "旧版ユーザー",
+        ownerTokenSalt: expect.any(String),
         isLatest: false,
         illustrationStyle: "storybook",
         status: "generating",
@@ -291,5 +293,78 @@ describe("processPaymentAndGenerateBook", () => {
         bookId: "book_regenerated",
       },
     });
+  });
+});
+
+describe("processPaymentAndGenerateBook - custom plan pageCount passthrough", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  async function runWithCustomPlan(pageCount: number) {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      authorName: "テスト",
+      shelfId: null,
+      turns: [],
+    });
+    mocks.generateBookContent.mockResolvedValue({
+      title: "テスト絵本",
+      pages: Array.from({ length: pageCount }, (_, i) => ({
+        text: `テキスト${i}`,
+        narration: `ナレーション${i}`,
+        imagePrompt: `プロンプト${i}`,
+      })),
+    });
+    mocks.bookCreate.mockResolvedValue({
+      id: "book_custom",
+      pages: [],
+    });
+    mocks.paymentUpdate.mockResolvedValue({});
+    mocks.generateBookImages.mockResolvedValue("completed");
+    mocks.shelfBookUpsert.mockResolvedValue({});
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    await processPaymentAndGenerateBook({
+      paymentId: "pay_custom",
+      stripePaymentIntentId: "pi_custom",
+      interviewId: "clxinterviewabcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "custom",
+      pageCount,
+      type: "initial",
+      sourceBookId: null,
+    });
+
+    return mocks.generateBookContent;
+  }
+
+  it("passes pageCount=15 directly to generateBookContent for custom plan", async () => {
+    const generateBookContent = await runWithCustomPlan(15);
+    expect(generateBookContent).toHaveBeenCalledWith(
+      expect.anything(),
+      "watercolor",
+      15
+    );
+  });
+
+  it("passes pageCount=4 directly to generateBookContent for custom plan (min boundary)", async () => {
+    const generateBookContent = await runWithCustomPlan(4);
+    expect(generateBookContent).toHaveBeenCalledWith(
+      expect.anything(),
+      "watercolor",
+      4
+    );
+  });
+
+  it("passes pageCount=30 directly to generateBookContent for custom plan (max boundary)", async () => {
+    const generateBookContent = await runWithCustomPlan(30);
+    expect(generateBookContent).toHaveBeenCalledWith(
+      expect.anything(),
+      "watercolor",
+      30
+    );
   });
 });

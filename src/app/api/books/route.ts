@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 
 export async function POST() {
@@ -12,10 +13,17 @@ export async function POST() {
   );
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const ownedBookIds = await getOwnedBookIdsFromRequest(request);
+
+    if (ownedBookIds.length === 0) {
+      return NextResponse.json({ success: true, data: { books: [] } });
+    }
+
     const books = await prisma.book.findMany({
       where: {
+        id: { in: ownedBookIds },
         isLatest: true,
         status: { in: ["completed", "partial", "generating"] },
       },

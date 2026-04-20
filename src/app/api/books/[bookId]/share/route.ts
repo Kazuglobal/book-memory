@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { assertCanEditBook } from "@/lib/bookOwnership";
 import { SHARE_EXPIRY_DAYS } from "@/lib/constants";
 import { isValidId } from "@/lib/validation";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: { bookId: string } }
 ) {
   try {
@@ -23,6 +24,14 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
         { status: 404 }
+      );
+    }
+
+    const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
+    if (!canEdit) {
+      return NextResponse.json(
+        { success: false, error: "この絵本を編集する権限がありません" },
+        { status: 403 }
       );
     }
 
@@ -81,6 +90,26 @@ export async function PATCH(
     }
 
     const { isPublic } = (await request.json()) as { isPublic: boolean };
+
+    const book = await prisma.book.findUnique({
+      where: { id: params.bookId },
+      select: { ownerTokenSalt: true },
+    });
+
+    if (!book) {
+      return NextResponse.json(
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
+    if (!canEdit) {
+      return NextResponse.json(
+        { success: false, error: "この絵本を編集する権限がありません" },
+        { status: 403 }
+      );
+    }
 
     await prisma.shareLink.updateMany({
       where: { bookId: params.bookId },

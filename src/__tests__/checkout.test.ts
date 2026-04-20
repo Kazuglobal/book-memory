@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PRICING_PLANS } from "@/lib/constants";
+import { PRICING_PLANS, CUSTOM_PLAN_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 
 /**
@@ -101,10 +101,11 @@ describe("Checkout business logic", () => {
 
 describe("Page count resolution", () => {
   async function getPageCountForPlan(
-    plan: string
+    plan: string,
+    customPageCount?: number
   ): Promise<number | null> {
     const { getPageCountForPlan: resolve } = await import("@/lib/checkout");
-    return resolve(plan);
+    return resolve(plan, customPageCount);
   }
 
   it("should return 4 for light plan", async () => {
@@ -121,6 +122,298 @@ describe("Page count resolution", () => {
 
   it("should return null for invalid plan", async () => {
     expect(await getPageCountForPlan("free")).toBeNull();
+  });
+
+  it("should return customPageCount for custom plan", async () => {
+    expect(await getPageCountForPlan("custom", 15)).toBe(15);
+  });
+
+  it("should return null for custom plan without customPageCount", async () => {
+    expect(await getPageCountForPlan("custom")).toBeNull();
+  });
+
+  it("should return null for custom plan with out-of-range customPageCount", async () => {
+    expect(await getPageCountForPlan("custom", 31)).toBeNull();
+    expect(await getPageCountForPlan("custom", 3)).toBeNull();
+  });
+});
+
+describe("Price resolution", () => {
+  async function getPriceYenForPlan(
+    plan: string,
+    pageCount?: number
+  ): Promise<number | null> {
+    const { getPriceYenForPlan: resolve } = await import("@/lib/checkout");
+    return resolve(plan, pageCount);
+  }
+
+  it("should return fixed price for light", async () => {
+    expect(await getPriceYenForPlan("light")).toBe(300);
+  });
+
+  it("should return fixed price for standard", async () => {
+    expect(await getPriceYenForPlan("standard")).toBe(500);
+  });
+
+  it("should return fixed price for premium", async () => {
+    expect(await getPriceYenForPlan("premium")).toBe(980);
+  });
+
+  it("should return dynamic price for custom (11 pages)", async () => {
+    expect(await getPriceYenForPlan("custom", 11)).toBe(1180);
+  });
+
+  it("should return dynamic price for custom (15 pages)", async () => {
+    expect(await getPriceYenForPlan("custom", 15)).toBe(1500);
+  });
+
+  it("should return dynamic price for custom (30 pages)", async () => {
+    expect(await getPriceYenForPlan("custom", 30)).toBe(2700);
+  });
+
+  it("should return null for custom without pageCount", async () => {
+    expect(await getPriceYenForPlan("custom")).toBeNull();
+  });
+
+  it("should return null for invalid plan", async () => {
+    expect(await getPriceYenForPlan("free")).toBeNull();
+  });
+});
+
+describe("calculateCustomPriceYen", () => {
+  async function calculateCustomPriceYen(pageCount: number): Promise<number> {
+    const { calculateCustomPriceYen: calc } = await import("@/lib/constants");
+    return calc(pageCount);
+  }
+
+  it("should compute base + per-page price for 4 pages", async () => {
+    expect(await calculateCustomPriceYen(4)).toBe(
+      CUSTOM_PLAN_CONFIG.basePriceYen + CUSTOM_PLAN_CONFIG.perPagePriceYen * 4
+    );
+  });
+
+  it("should compute correct price for 10 pages", async () => {
+    expect(await calculateCustomPriceYen(10)).toBe(1100);
+  });
+
+  it("should compute correct price for 20 pages", async () => {
+    expect(await calculateCustomPriceYen(20)).toBe(1900);
+  });
+
+  it("should compute correct price for 30 pages", async () => {
+    expect(await calculateCustomPriceYen(30)).toBe(2700);
+  });
+});
+
+describe("validateCheckoutRequest - custom plan", () => {
+  async function validate(params: Record<string, unknown>) {
+    const { validateCheckoutRequest } = await import("@/lib/checkout");
+    return validateCheckoutRequest(params as unknown as Parameters<typeof validateCheckoutRequest>[0]);
+  }
+
+  it("should accept custom plan with valid customPageCount", async () => {
+    const result = await validate({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "custom",
+      customPageCount: 15,
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(true);
+  });
+
+  it("should reject custom plan without customPageCount", async () => {
+    const result = await validate({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "custom",
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+  });
+
+  it("should reject custom plan with out-of-range customPageCount", async () => {
+    const result = await validate({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "custom",
+      customPageCount: 31,
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+  });
+
+  it("should reject custom plan with non-integer customPageCount", async () => {
+    const result = await validate({
+      interviewId: "clx1234567890abcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "custom",
+      customPageCount: 5.5,
+      email: "test@example.com",
+    });
+    expect(result.valid).toBe(false);
+  });
+});
+
+describe("assertPaymentMatchesStripeSession", () => {
+  function makeSession(overrides: Record<string, unknown> = {}) {
+    return {
+      amount_total: 500,
+      payment_intent: null,
+      ...overrides,
+    };
+  }
+
+  function makePayment(overrides: Record<string, unknown> = {}) {
+    return {
+      plan: "standard",
+      pageCount: 6,
+      amountYen: 500,
+      illustrationStyle: "watercolor",
+      type: "initial",
+      sourceBookId: null,
+      ...overrides,
+    };
+  }
+
+  function makeMetadata(overrides: Record<string, string> = {}) {
+    return {
+      plan: "standard",
+      pageCount: "6",
+      illustrationStyle: "watercolor",
+      type: "initial",
+      ...overrides,
+    };
+  }
+
+  async function assertMatch(
+    payment: ReturnType<typeof makePayment>,
+    session: ReturnType<typeof makeSession>,
+    metadata: Record<string, string> | null
+  ) {
+    const { assertPaymentMatchesStripeSession } = await import("@/lib/checkout");
+    return assertPaymentMatchesStripeSession(
+      payment as Parameters<typeof assertPaymentMatchesStripeSession>[0],
+      session as Parameters<typeof assertPaymentMatchesStripeSession>[1],
+      metadata
+    );
+  }
+
+  it("should return ok for matching standard payment", async () => {
+    const result = await assertMatch(makePayment(), makeSession(), makeMetadata());
+    expect(result.ok).toBe(true);
+  });
+
+  it("should fail with plan reason when metadata.plan differs", async () => {
+    const result = await assertMatch(
+      makePayment(),
+      makeSession(),
+      makeMetadata({ plan: "premium" })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("plan");
+  });
+
+  it("should fail with pageCount reason when metadata.pageCount differs", async () => {
+    const result = await assertMatch(
+      makePayment(),
+      makeSession(),
+      makeMetadata({ pageCount: "10" })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("pageCount");
+  });
+
+  it("should fail with amount reason when session.amount_total differs", async () => {
+    const result = await assertMatch(
+      makePayment(),
+      makeSession({ amount_total: 980 }),
+      makeMetadata()
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("amount");
+  });
+
+  it("should fail with style reason when metadata.illustrationStyle differs", async () => {
+    const result = await assertMatch(
+      makePayment(),
+      makeSession(),
+      makeMetadata({ illustrationStyle: "manga" })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("style");
+  });
+
+  it("should fail with type reason when metadata.type differs from payment.type", async () => {
+    const result = await assertMatch(
+      makePayment({ type: "regenerate" }),
+      makeSession(),
+      makeMetadata({ type: "initial" })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("type");
+  });
+
+  it("should fail with sourceBook reason for regenerate when bookId differs", async () => {
+    const result = await assertMatch(
+      makePayment({
+        type: "regenerate",
+        sourceBookId: "clsrc123456789012345678",
+        plan: "standard",
+        pageCount: 6,
+        amountYen: 500,
+      }),
+      makeSession(),
+      makeMetadata({
+        type: "regenerate",
+        bookId: "cldifferent01234567890",
+      })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("sourceBook");
+  });
+
+  it("should return ok for matching custom plan payment", async () => {
+    const result = await assertMatch(
+      makePayment({ plan: "custom", pageCount: 15, amountYen: 1500 }),
+      makeSession({ amount_total: 1500 }),
+      makeMetadata({ plan: "custom", pageCount: "15" })
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("should succeed when DB amountYen and Stripe amount_total agree (source-of-truth: DB)", async () => {
+    // If both DB and Stripe agree on the amount, the payment is valid regardless
+    // of whether the amount matches the current pricing formula.
+    const result = await assertMatch(
+      makePayment({ plan: "custom", pageCount: 15, amountYen: 9999 }),
+      makeSession({ amount_total: 9999 }),
+      makeMetadata({ plan: "custom", pageCount: "15" })
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("backward compat: missing metadata.type for initial payment returns ok", async () => {
+    const meta = makeMetadata();
+    const { type: _type, ...metaWithoutType } = meta;
+    const result = await assertMatch(
+      makePayment({ type: "initial" }),
+      makeSession(),
+      metaWithoutType
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("backward compat: missing metadata.type for regenerate payment fails with type reason", async () => {
+    const meta = makeMetadata({ type: "regenerate", bookId: "clsrc123456789012345678" });
+    const { type: _type, ...metaWithoutType } = meta;
+    const result = await assertMatch(
+      makePayment({ type: "regenerate", sourceBookId: "clsrc123456789012345678" }),
+      makeSession(),
+      metaWithoutType as Record<string, string>
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("type");
   });
 });
 
