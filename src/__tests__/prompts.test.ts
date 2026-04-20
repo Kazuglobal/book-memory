@@ -92,6 +92,14 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).not.toContain("40文字以内");
   });
 
+  it("should ask body text to use kanji naturally for adult readers", () => {
+    const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
+    expect(prompt).toContain("一般的な漢字は自然に使う");
+    expect(prompt).toContain("大人向けの自然な語り口");
+    expect(prompt).toContain("ひらがなばかりにしない");
+    expect(prompt).toContain("幼すぎるかな書きにはしない");
+  });
+
   it("should request JSON output", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
     expect(prompt).toContain("JSON");
