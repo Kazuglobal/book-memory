@@ -6,6 +6,7 @@ import {
   createCheckoutClaimCookie,
   createCheckoutClaimToken,
 } from "@/lib/bookOwnership";
+import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { isCustomPlan } from "@/lib/constants";
 import {
@@ -101,8 +102,8 @@ export async function POST(request: Request) {
 
       if (!canEditSourceBook) {
         return NextResponse.json(
-          { success: false, error: "この絵本を編集する権限がありません" },
-          { status: 403 }
+          { success: false, error: "絵本が見つかりません" },
+          { status: 404 }
         );
       }
 
@@ -156,6 +157,19 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, error: "インタビューが完了していません" },
           { status: 400 }
+        );
+      }
+
+      const canEditInterview = await assertCanEditInterview(
+        request,
+        interviewId,
+        interview.ownerTokenSalt
+      );
+
+      if (!canEditInterview) {
+        return NextResponse.json(
+          { success: false, error: "インタビューが見つかりません" },
+          { status: 404 }
         );
       }
 

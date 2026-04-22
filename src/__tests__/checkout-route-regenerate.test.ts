@@ -352,7 +352,7 @@ describe("checkout route regenerate flow", () => {
     });
   });
 
-  it("rejects regenerate checkout when the requester does not own the source book", async () => {
+  it("conceals regenerate checkout when the requester does not own the source book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
@@ -379,10 +379,10 @@ describe("checkout route regenerate flow", () => {
     );
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
     });
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).not.toHaveBeenCalled();

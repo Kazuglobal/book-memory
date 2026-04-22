@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import GenerationProgress from "@/components/GenerationProgress";
+import { canEditBookById } from "@/lib/bookOwnership";
 
 interface Props {
   params: { bookId: string };
@@ -12,6 +13,10 @@ export default async function GeneratePage({ params }: Props) {
   });
 
   if (!book) notFound();
+
+  const canEdit = await canEditBookById(params.bookId);
+
+  if (!canEdit) notFound();
 
   if (book.status === "completed" || book.status === "partial") {
     redirect(`/book/${params.bookId}`);

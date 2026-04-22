@@ -126,7 +126,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     expect(response.status).toBe(400);
   });
 
-  it("returns 403 when the requester does not own the book", async () => {
+  it("returns 404 when the requester does not own the book", async () => {
     mocks.pageFindFirst.mockResolvedValue(validPage);
     mocks.assertCanEditBook.mockResolvedValue(false);
 
@@ -136,10 +136,10 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     });
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
     });
     expect(mocks.pageUpdate).not.toHaveBeenCalled();
   });

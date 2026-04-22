@@ -30,8 +30,8 @@ export async function POST(
     const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "この絵本を編集する権限がありません" },
-        { status: 403 }
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
       );
     }
 
@@ -106,8 +106,8 @@ export async function PATCH(
     const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "この絵本を編集する権限がありません" },
-        { status: 403 }
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
       );
     }
 

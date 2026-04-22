@@ -31,7 +31,7 @@ describe("/api/books/[bookId]/share", () => {
     vi.resetModules();
   });
 
-  it("returns 403 when a non-owner tries to create a share link", async () => {
+  it("returns 404 when a non-owner tries to create a share link", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxbookidvalidabcde12345",
       ownerTokenSalt: "salt_123",
@@ -44,15 +44,15 @@ describe("/api/books/[bookId]/share", () => {
     });
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
     });
     expect(mocks.shareLinkCreate).not.toHaveBeenCalled();
   });
 
-  it("returns 403 when a non-owner tries to change public state", async () => {
+  it("returns 404 when a non-owner tries to change public state", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxbookidvalidabcde12345",
       ownerTokenSalt: "salt_123",
@@ -71,10 +71,10 @@ describe("/api/books/[bookId]/share", () => {
     );
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
     });
     expect(mocks.shareLinkUpdateMany).not.toHaveBeenCalled();
   });
