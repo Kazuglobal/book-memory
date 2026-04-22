@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 
 export async function GET(
@@ -7,6 +8,8 @@ export async function GET(
   { params }: { params: { uuid: string } }
 ) {
   try {
+    const now = new Date();
+
     if (!isValidUuid(params.uuid)) {
       return NextResponse.json(
         { success: false, error: "本棚が見つかりません" },
@@ -22,6 +25,12 @@ export async function GET(
             book: {
               isLatest: true,
               status: { in: ["completed", "partial"] },
+              shareLinks: {
+                some: {
+                  isPublic: true,
+                  expiresAt: { gt: now },
+                },
+              },
             },
           },
           orderBy: { createdAt: "asc" },
@@ -30,7 +39,16 @@ export async function GET(
               include: {
                 pages: {
                   where: { pageIndex: 0 },
-                  select: { imagePath: true },
+                  select: { imagePath: true, imageStorageKey: true },
+                },
+                shareLinks: {
+                  where: {
+                    isPublic: true,
+                    expiresAt: { gt: now },
+                  },
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { uuid: true },
                 },
               },
             },
@@ -62,7 +80,8 @@ export async function GET(
             illustrationStyle: book.illustrationStyle,
             status: book.status,
             createdAt: book.createdAt.toISOString(),
-            coverImagePath: book.pages[0]?.imagePath ?? null,
+            coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+            publicShareUuid: book.shareLinks[0]?.uuid ?? null,
           })),
         },
       },

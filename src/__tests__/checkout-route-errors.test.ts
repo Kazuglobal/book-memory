@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   checkoutCreate: vi.fn(),
   getBaseUrl: vi.fn(() => "http://127.0.0.1:3000"),
+  assertCanEditInterview: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -25,6 +26,10 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: mocks.getBaseUrl,
+}));
+
+vi.mock("@/lib/interviewOwnership", () => ({
+  assertCanEditInterview: mocks.assertCanEditInterview,
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -53,6 +58,7 @@ describe("checkout route Stripe configuration errors", () => {
       id: "clxinterviewabcdefghij",
       status: "completed",
     });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockRejectedValue(
       new Error(
@@ -147,6 +153,7 @@ describe("checkout route - custom plan validation", () => {
       id: "clxinterviewabcdefghij",
       status: "completed",
     });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
     mocks.paymentFindFirst.mockResolvedValue(null);
     mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_custom", url: "https://checkout.stripe.com/custom" });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_custom" });
@@ -186,5 +193,37 @@ describe("checkout route - custom plan validation", () => {
         }),
       })
     );
+  });
+
+  it("conceals completed interviews from non-owners during initial checkout", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(false);
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "storybook",
+          plan: "standard",
+          email: "reader@example.com",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "インタビューが見つかりません",
+    });
+    expect(mocks.paymentFindFirst).not.toHaveBeenCalled();
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });

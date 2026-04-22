@@ -5,14 +5,25 @@ const mocks = vi.hoisted(() => ({
   interviewCreate: vi.fn(),
   interviewTurnCreate: vi.fn(),
   shelfFindUnique: vi.fn(),
+  prismaTransaction: vi.fn(),
+  randomUUID: vi.fn(),
 }));
 
 vi.mock("@/lib/geminiText", () => ({
   generateFirstQuestion: mocks.generateFirstQuestion,
 }));
 
+vi.mock("node:crypto", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...actual,
+    randomUUID: mocks.randomUUID,
+  };
+});
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: mocks.prismaTransaction,
     interview: {
       create: mocks.interviewCreate,
     },
@@ -31,7 +42,22 @@ describe("interviews route", () => {
     vi.resetModules();
   });
 
+  function mockTransaction() {
+    mocks.prismaTransaction.mockImplementation(async (callback) =>
+      callback({
+        interview: {
+          create: mocks.interviewCreate,
+        },
+        interviewTurn: {
+          create: mocks.interviewTurnCreate,
+        },
+      })
+    );
+  }
+
   it("creates a regular interview without shelf metadata", async () => {
+    mocks.randomUUID.mockReturnValue("owner-salt-1");
+    mockTransaction();
     mocks.generateFirstQuestion.mockResolvedValue("最初の質問");
     mocks.interviewCreate.mockResolvedValue({ id: "interview_1" });
 
@@ -45,7 +71,12 @@ describe("interviews route", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.interviewCreate).toHaveBeenCalledWith({ data: {} });
+    expect(mocks.prismaTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.interviewCreate).toHaveBeenCalledWith({
+      data: {
+        ownerTokenSalt: "owner-salt-1",
+      },
+    });
     expect(mocks.interviewTurnCreate).toHaveBeenCalledWith({
       data: {
         interviewId: "interview_1",
@@ -61,9 +92,14 @@ describe("interviews route", () => {
         firstQuestion: "最初の質問",
       },
     });
+    expect(response.headers.get("set-cookie") ?? "").toContain(
+      "ehon_interview_owner_interview_1="
+    );
   });
 
   it("creates a regular interview even when the request body is empty", async () => {
+    mocks.randomUUID.mockReturnValue("owner-salt-empty");
+    mockTransaction();
     mocks.generateFirstQuestion.mockResolvedValue("最初の質問");
     mocks.interviewCreate.mockResolvedValue({ id: "interview_empty" });
 
@@ -76,7 +112,12 @@ describe("interviews route", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.interviewCreate).toHaveBeenCalledWith({ data: {} });
+    expect(mocks.prismaTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.interviewCreate).toHaveBeenCalledWith({
+      data: {
+        ownerTokenSalt: "owner-salt-empty",
+      },
+    });
     expect(json).toEqual({
       success: true,
       data: {
@@ -87,6 +128,8 @@ describe("interviews route", () => {
   });
 
   it("creates a shelf-linked interview with authorName", async () => {
+    mocks.randomUUID.mockReturnValue("owner-salt-shelf");
+    mockTransaction();
     mocks.generateFirstQuestion.mockResolvedValue("最初の質問");
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
@@ -114,8 +157,12 @@ describe("interviews route", () => {
       data: {
         shelfId: "shelf_1",
         authorName: "山田太郎",
+        ownerTokenSalt: "owner-salt-shelf",
       },
     });
+    expect(response.headers.get("set-cookie") ?? "").toContain(
+      "ehon_interview_owner_interview_2="
+    );
   });
 
   it("rejects shelf participation when authorName is blank", async () => {

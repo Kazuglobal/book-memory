@@ -54,6 +54,7 @@ export interface BookSummary {
   status: BookStatus;
   createdAt: string;
   coverImagePath: string | null;
+  publicShareUuid?: string | null;
 }
 
 export interface Shelf {
@@ -97,13 +98,13 @@ export interface GeneratedPage {
 // --- Gemini Image ---
 export interface GeminiImageRequest {
   prompt: string;
-  outputPath: string;
   aspectRatio?: "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
 }
 
 export interface GeminiImageResult {
   success: boolean;
-  imagePath?: string;
+  imageBytes?: Uint8Array;
+  contentType?: "image/png";
   error?: string;
 }
 

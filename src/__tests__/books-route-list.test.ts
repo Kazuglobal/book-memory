@@ -56,9 +56,37 @@ describe("GET /api/books", () => {
       include: {
         pages: {
           where: { pageIndex: 0 },
-          select: { imagePath: true },
+          select: { imagePath: true, imageStorageKey: true },
         },
       },
     });
+  });
+
+  it("resolves cover images from imageStorageKey when present", async () => {
+    mocks.getOwnedBookIdsFromRequest.mockResolvedValue(["clxownedbookabcdefghijk1"]);
+    mocks.bookFindMany.mockResolvedValue([
+      {
+        id: "clxownedbookabcdefghijk1",
+        title: "思い出の絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "storybook",
+        status: "completed",
+        createdAt: new Date("2026-04-22T00:00:00.000Z"),
+        pages: [
+          {
+            imagePath: "/legacy/books/book_1/page-00.png",
+            imageStorageKey: "books/book_1/pages/page_1.png",
+          },
+        ],
+      },
+    ]);
+
+    const { GET } = await import("@/app/api/books/route");
+    const response = await GET(new Request("http://localhost/api/books"));
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.books[0].coverImagePath).toBe("/books/book_1/pages/page_1.png");
   });
 });

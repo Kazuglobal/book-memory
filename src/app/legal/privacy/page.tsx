@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLegalDisclosure } from "@/lib/appConfig";
 
 export const metadata: Metadata = {
   title: "プライバシーポリシー — おもいでえほん",
@@ -33,6 +34,8 @@ const sections: Array<{ heading: string; body: string }> = [
 ];
 
 export default function PrivacyPage() {
+  const legalDisclosure = getLegalDisclosure();
+
   return (
     <section className="space-y-6">
       <header className="space-y-2">
@@ -41,7 +44,7 @@ export default function PrivacyPage() {
           プライバシーポリシー
         </h1>
         <p className="text-sm text-[#707072]">
-          本ページは準備中の草案です。実際の公開時には事業者の責任範囲と連絡先を追記いたします。
+          おもいでえほんにおける個人情報と生成データの取り扱い方針です。
         </p>
       </header>
       <div className="space-y-5">
@@ -52,6 +55,15 @@ export default function PrivacyPage() {
           </article>
         ))}
       </div>
+      <p className="text-sm">
+        お問合せ先:{" "}
+        <a
+          href={`mailto:${legalDisclosure.contactEmail}`}
+          className="text-[#707072] underline hover:text-[#111111]"
+        >
+          {legalDisclosure.contactEmail}
+        </a>
+      </p>
       <p className="text-sm">
         <a href="/" className="text-[#707072] underline hover:text-[#111111]">
           ← トップに戻る

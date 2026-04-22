@@ -1,8 +1,16 @@
+import { bookAssetStorage } from "@/lib/storage";
+
+type ImageLike = {
+  imagePath: string | null;
+  imageStorageKey?: string | null;
+};
+
 type PageLike = {
   id: string;
   pageIndex: number;
   text: string;
   imagePath: string | null;
+  imageStorageKey?: string | null;
   imageStatus: string;
 };
 
@@ -17,12 +25,20 @@ type BookLike = {
   isLatest?: boolean;
 };
 
+export function resolveImagePath(image: ImageLike): string | null {
+  if (image.imageStorageKey) {
+    return bookAssetStorage.resolvePageImageUrl(image.imageStorageKey);
+  }
+
+  return image.imagePath;
+}
+
 export function toPageResponse(page: PageLike) {
   return {
     id: page.id,
     pageIndex: page.pageIndex,
     text: page.text,
-    imagePath: page.imagePath,
+    imagePath: resolveImagePath(page),
     imageStatus: page.imageStatus,
   };
 }

@@ -5,8 +5,7 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
   assertCanEditBook: vi.fn(),
-  existsSync: vi.fn(),
-  rmSync: vi.fn(),
+  deleteBookAssets: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -23,9 +22,10 @@ vi.mock("@/lib/bookOwnership", () => ({
   assertCanEditBook: mocks.assertCanEditBook,
 }));
 
-vi.mock("fs", () => ({
-  existsSync: mocks.existsSync,
-  rmSync: mocks.rmSync,
+vi.mock("@/lib/storage", () => ({
+  bookAssetStorage: {
+    deleteBookAssets: mocks.deleteBookAssets,
+  },
 }));
 
 describe("book route", () => {
@@ -54,9 +54,32 @@ describe("book route", () => {
     });
   });
 
-  it("returns non-failed books", async () => {
+  it("returns 404 when the requester does not own the book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",
+      ownerTokenSalt: "salt_123",
+      status: "completed",
+      pages: [],
+    });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { GET } = await import("@/app/api/books/[bookId]/route");
+    const response = await GET(new Request("http://localhost/api/books/clxcompletedbookabcdef"), {
+      params: { bookId: "clxcompletedbookabcdef" },
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "絵本が見つかりません",
+    });
+  });
+
+  it("returns non-failed books for the owner", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      ownerTokenSalt: "salt_123",
       status: "completed",
       title: "思い出の絵本",
       illustrationStyle: "storybook",
@@ -74,6 +97,7 @@ describe("book route", () => {
         },
       ],
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { GET } = await import("@/app/api/books/[bookId]/route");
     const response = await GET(new Request("http://localhost/api/books/clxcompletedbookabcdef"), {
@@ -113,7 +137,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     vi.resetModules();
   });
 
-  it("returns 403 when the requester does not own the book", async () => {
+  it("returns 404 when the requester does not own the book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",
       status: "completed",
@@ -131,10 +155,37 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     );
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
+    });
+    expect(mocks.bookUpdate).not.toHaveBeenCalled();
+  });
+
+  it("conceals generating books from non-owners before status validation", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      status: "generating",
+      title: "元のタイトル",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { PATCH } = await import("@/app/api/books/[bookId]/route");
+    const response = await PATCH(
+      new Request("http://localhost", {
+        method: "PATCH",
+        body: JSON.stringify({ title: "新しいタイトル" }),
+      }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "絵本が見つかりません",
     });
     expect(mocks.bookUpdate).not.toHaveBeenCalled();
   });
@@ -164,7 +215,9 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
       id: "clxcompletedbookabcdef",
       status: "generating",
       title: "元のタイトル",
+      ownerTokenSalt: "salt_123",
     });
+    mocks.assertCanEditBook.mockResolvedValue(true);
 
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
@@ -237,7 +290,44 @@ describe("DELETE /api/books/[bookId]", () => {
     vi.resetModules();
   });
 
-  it("returns 403 when the requester does not own the book", async () => {
+  it("returns 400 for invalid bookId", async () => {
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE" }),
+      { params: { bookId: "invalid-id" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "無効なIDです",
+    });
+    expect(mocks.bookFindUnique).not.toHaveBeenCalled();
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the book does not exist", async () => {
+    mocks.bookFindUnique.mockResolvedValue(null);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE" }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "絵本が見つかりません",
+    });
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the requester does not own the book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",
       ownerTokenSalt: "salt_123",
@@ -251,12 +341,68 @@ describe("DELETE /api/books/[bookId]", () => {
     );
     const json = await response.json();
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(json).toEqual({
       success: false,
-      error: "この絵本を編集する権限がありません",
+      error: "絵本が見つかりません",
     });
     expect(mocks.bookDelete).not.toHaveBeenCalled();
-    expect(mocks.rmSync).not.toHaveBeenCalled();
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+  });
+
+  it("deletes book assets through the storage driver before deleting the book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.deleteBookAssets.mockResolvedValue(undefined);
+    mocks.bookDelete.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+    });
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE" }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      data: { deleted: true },
+    });
+    expect(mocks.deleteBookAssets).toHaveBeenCalledWith("clxcompletedbookabcdef");
+    expect(mocks.bookDelete).toHaveBeenCalledWith({
+      where: { id: "clxcompletedbookabcdef" },
+    });
+    expect(mocks.deleteBookAssets.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.bookDelete.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("returns 500 and does not delete the book when asset cleanup fails", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.deleteBookAssets.mockRejectedValue(new Error("storage delete failed"));
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE" }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json).toEqual({
+      success: false,
+      error: "storage delete failed",
+    });
+    expect(mocks.deleteBookAssets).toHaveBeenCalledWith("clxcompletedbookabcdef");
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
   });
 });

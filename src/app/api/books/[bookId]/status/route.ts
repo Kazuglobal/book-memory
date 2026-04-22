@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: { bookId: string } }
 ) {
   try {
@@ -25,6 +26,19 @@ export async function GET(
     });
 
     if (!book) {
+      return NextResponse.json(
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const canEdit = await assertCanEditBook(
+      request,
+      params.bookId,
+      book.ownerTokenSalt
+    );
+
+    if (!canEdit) {
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
         { status: 404 }

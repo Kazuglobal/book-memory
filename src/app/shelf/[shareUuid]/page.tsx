@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import ShelfBookGrid from "@/components/ShelfBookGrid";
+import { resolveImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
@@ -9,6 +10,8 @@ export default async function ShelfPage({
 }: {
   params: { shareUuid: string };
 }) {
+  const now = new Date();
+
   if (!isValidUuid(params.shareUuid)) {
     notFound();
   }
@@ -21,6 +24,12 @@ export default async function ShelfPage({
           book: {
             isLatest: true,
             status: { in: ["completed", "partial"] },
+            shareLinks: {
+              some: {
+                isPublic: true,
+                expiresAt: { gt: now },
+              },
+            },
           },
         },
         orderBy: { createdAt: "asc" },
@@ -29,7 +38,16 @@ export default async function ShelfPage({
             include: {
               pages: {
                 where: { pageIndex: 0 },
-                select: { imagePath: true },
+                select: { imagePath: true, imageStorageKey: true },
+              },
+              shareLinks: {
+                where: {
+                  isPublic: true,
+                  expiresAt: { gt: now },
+                },
+                orderBy: { createdAt: "desc" },
+                take: 1,
+                select: { uuid: true },
               },
             },
           },
@@ -42,7 +60,7 @@ export default async function ShelfPage({
     notFound();
   }
 
-  const books: BookSummary[] = shelf.books.map(({ book }) => ({
+  const books = shelf.books.map(({ book }) => ({
     id: book.id,
     title: book.title,
     authorName: book.authorName,
@@ -50,7 +68,8 @@ export default async function ShelfPage({
     illustrationStyle: book.illustrationStyle,
     status: book.status as BookSummary["status"],
     createdAt: book.createdAt.toISOString(),
-    coverImagePath: book.pages[0]?.imagePath ?? null,
+    coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+    publicShareUuid: book.shareLinks[0]?.uuid ?? null,
   }));
 
   return (

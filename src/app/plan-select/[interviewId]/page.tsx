@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import PlanSelector from "@/components/PlanSelector";
+import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
   params: { interviewId: string };
@@ -8,6 +9,10 @@ interface Props {
 }
 
 export default async function PlanSelectPage({ params, searchParams }: Props) {
+  const canEdit = await canEditInterviewById(params.interviewId);
+
+  if (!canEdit) notFound();
+
   const interview = await prisma.interview.findUnique({
     where: { id: params.interviewId },
     include: { turns: true },

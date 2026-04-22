@@ -13,6 +13,7 @@ model Interview {
   status    String          @default("active") // active | completed | abandoned
   shelfId   String?
   authorName String?
+  ownerTokenSalt String?
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   turns     InterviewTurn[]
@@ -56,6 +57,7 @@ model Page {
   pageIndex   Int
   text        String
   imagePath   String?
+  imageStorageKey String?
   imageStatus String   @default("pending") // pending | generating | completed | failed
   createdAt   DateTime @default(now())
   book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)

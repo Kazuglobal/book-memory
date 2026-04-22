@@ -52,6 +52,9 @@ export default function ShelfJoinForm({
         <p className="text-sm text-charcoal-light">
           名前を入力すると、この本棚にあなたの絵本が自動で並びます。
         </p>
+        <p className="text-xs text-charcoal-light/80">
+          インタビューの続きは、このブラウザだけで開けます。読む相手には完成後の共有リンクを渡してください。
+        </p>
       </div>
 
       <div className="space-y-2">

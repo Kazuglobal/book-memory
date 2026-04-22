@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { getLegalDisclosure } from "@/lib/appConfig";
+
+export const metadata: Metadata = {
+  title: "特定商取引法に基づく表記 — おもいでえほん",
+  description: "おもいでえほんの販売事業者情報と取引条件",
+};
 
 export default function LegalPage() {
   // This is a Server Component, so it can safely read non-public env-backed config.

@@ -1,7 +1,8 @@
 import "server-only";
 
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
+import { matchesOwnershipToken, signOwnershipToken } from "@/lib/ownershipSigning";
 import { prisma } from "@/lib/prisma";
 
 type CookieOptions = {
@@ -17,31 +18,12 @@ const CHECKOUT_CLAIM_COOKIE_PREFIX = "ehon_checkout_claim_";
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 const CHECKOUT_CLAIM_MAX_AGE_SECONDS = 60 * 60 * 6;
 
-function getBookOwnershipSecret(): string {
-  const configured =
-    process.env.BOOK_OWNER_SECRET?.trim() ||
-    process.env.STRIPE_WEBHOOK_SECRET?.trim() ||
-    process.env.STRIPE_SECRET_KEY?.trim();
-
-  if (configured) {
-    return configured;
-  }
-
-  if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
-    return "dev-book-owner-secret";
-  }
-
-  throw new Error("Missing required environment variable: BOOK_OWNER_SECRET");
-}
-
 export function getBookOwnerCookieName(bookId: string): string {
   return `${COOKIE_PREFIX}${bookId}`;
 }
 
 function signBookOwnerToken(bookId: string, ownerTokenSalt: string): string {
-  return createHmac("sha256", getBookOwnershipSecret())
-    .update(`${bookId}:${ownerTokenSalt}`)
-    .digest("hex");
+  return signOwnershipToken({ primaryEnvVar: "BOOK_OWNER_SECRET" }, bookId, ownerTokenSalt);
 }
 
 function parseCookieHeader(cookieHeader: string | null, cookieName: string): string | null {
@@ -81,21 +63,6 @@ function parseCookieMap(cookieHeader: string | null): Map<string, string> {
   }
 
   return cookieMap;
-}
-
-function matchesSignedToken(expected: string, actual: string | null): boolean {
-  if (!actual) {
-    return false;
-  }
-
-  const expectedBuffer = Buffer.from(expected);
-  const actualBuffer = Buffer.from(actual);
-
-  if (expectedBuffer.length !== actualBuffer.length) {
-    return false;
-  }
-
-  return timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
 export function createBookOwnerCookie(bookId: string, ownerTokenSalt: string): {
@@ -176,7 +143,7 @@ export async function canEditBookById(bookId: string): Promise<boolean> {
   const cookieStore = cookies();
   const cookieValue = cookieStore.get(getBookOwnerCookieName(bookId))?.value ?? null;
 
-  return matchesSignedToken(signBookOwnerToken(bookId, book.ownerTokenSalt), cookieValue);
+  return matchesOwnershipToken(signBookOwnerToken(bookId, book.ownerTokenSalt), cookieValue);
 }
 
 async function resolveOwnedBookIds(cookieMap: Map<string, string>): Promise<string[]> {
@@ -201,7 +168,10 @@ async function resolveOwnedBookIds(cookieMap: Map<string, string>): Promise<stri
       }
 
       const cookieValue = cookieMap.get(getBookOwnerCookieName(book.id)) ?? null;
-      return matchesSignedToken(signBookOwnerToken(book.id, book.ownerTokenSalt), cookieValue);
+      return matchesOwnershipToken(
+        signBookOwnerToken(book.id, book.ownerTokenSalt),
+        cookieValue
+      );
     })
     .map((book) => book.id);
 }
@@ -232,5 +202,5 @@ export async function assertCanEditBook(
     getBookOwnerCookieName(bookId)
   );
 
-  return matchesSignedToken(signBookOwnerToken(bookId, ownerTokenSalt), cookieValue);
+  return matchesOwnershipToken(signBookOwnerToken(bookId, ownerTokenSalt), cookieValue);
 }

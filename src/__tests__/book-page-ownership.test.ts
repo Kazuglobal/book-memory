@@ -69,14 +69,15 @@ describe("/book/[bookId] ownership gating", () => {
         id: "clxpageidvalidabcde12345",
         pageIndex: 0,
         text: "本文",
-        imagePath: null,
+        imagePath: "/legacy/books/book_1/page-00.png",
+        imageStorageKey: "books/book_1/pages/clxpageidvalidabcde12345.png",
         imageStatus: "completed",
       },
     ],
     shareLinks: [],
   };
 
-  it("renders the viewer as read-only when owner cookie is missing", async () => {
+  it("hides the page when owner cookie is missing", async () => {
     mocks.bookFindUnique.mockResolvedValue(completedBook);
     mocks.canEditBookById.mockResolvedValue(false);
 
@@ -85,7 +86,8 @@ describe("/book/[bookId] ownership gating", () => {
       await BookPage({ params: { bookId: completedBook.id } })
     );
 
-    expect(markup).toContain('data-editable="false"');
+    expect(mocks.notFound).toHaveBeenCalledTimes(1);
+    expect(markup).not.toContain('data-editable=');
     expect(mocks.shareDialogProps).not.toHaveBeenCalled();
     expect(mocks.regenerateCardProps).not.toHaveBeenCalled();
   });
@@ -104,6 +106,15 @@ describe("/book/[bookId] ownership gating", () => {
       bookId: completedBook.id,
       existingUuid: null,
     });
+    expect(mocks.bookViewerProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pages: [
+          expect.objectContaining({
+            imagePath: "/books/book_1/pages/clxpageidvalidabcde12345.png",
+          }),
+        ],
+      })
+    );
     expect(mocks.regenerateCardProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       illustrationStyle: completedBook.illustrationStyle,

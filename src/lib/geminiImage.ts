@@ -1,8 +1,7 @@
 import { Modality } from "@google/genai";
 import { getClient, IMAGE_MODEL } from "./geminiClient";
 import { prisma } from "./prisma";
-import * as fs from "fs";
-import * as path from "path";
+import { bookAssetStorage } from "./storage";
 import type { GeminiImageResult } from "@/types";
 
 const MAX_RETRIES = 2;
@@ -19,7 +18,6 @@ async function sleep(ms: number): Promise<void> {
 
 async function generateSingleImage(
   prompt: string,
-  outputPath: string,
   attempt: number = 1
 ): Promise<GeminiImageResult> {
   try {
@@ -36,13 +34,11 @@ async function generateSingleImage(
 
     for (const part of parts) {
       if (part.inlineData?.data) {
-        const outputDir = path.dirname(outputPath);
-        if (!fs.existsSync(outputDir)) {
-          fs.mkdirSync(outputDir, { recursive: true });
-        }
-        const buffer = Buffer.from(part.inlineData.data, "base64");
-        fs.writeFileSync(outputPath, buffer);
-        return { success: true, imagePath: outputPath };
+        return {
+          success: true,
+          imageBytes: Buffer.from(part.inlineData.data, "base64"),
+          contentType: "image/png",
+        };
       }
     }
 
@@ -56,10 +52,10 @@ async function generateSingleImage(
         `[geminiImage] Attempt ${attempt} failed: ${errorMessage}. Retrying in ${delayMs}ms...`
       );
       await sleep(delayMs);
-      return generateSingleImage(prompt, outputPath, attempt + 1);
+      return generateSingleImage(prompt, attempt + 1);
     }
 
-    console.error(`[geminiImage] All attempts failed for ${outputPath}`);
+    console.error("[geminiImage] All attempts failed to produce image bytes");
     return { success: false, error: errorMessage };
   }
 }
@@ -106,41 +102,61 @@ export async function generateBookImages(
   bookId: string,
   pages: ImagePromptInput[]
 ): Promise<GenerationStatus> {
-  const bookDir = path.join(process.cwd(), "public", "books", bookId);
-  if (!fs.existsSync(bookDir)) {
-    fs.mkdirSync(bookDir, { recursive: true });
-  }
-
   const anchoredPages = buildAnchoredImagePrompts(pages);
 
   let allSuccess = true;
 
   const processPage = async (page: AnchoredImagePrompt) => {
-    const outputPath = path.join(
-      bookDir,
-      `page-${String(page.pageIndex).padStart(2, "0")}.png`
-    );
-    const relPath = `/books/${bookId}/page-${String(page.pageIndex).padStart(2, "0")}.png`;
-
-    await prisma.page.updateMany({
+    const pageRecord = await prisma.page.findFirst({
       where: { bookId, pageIndex: page.pageIndex },
+      select: { id: true },
+    });
+
+    if (!pageRecord) {
+      throw new Error(`Page not found for bookId=${bookId} pageIndex=${page.pageIndex}`);
+    }
+
+    await prisma.page.update({
+      where: { id: pageRecord.id },
       data: { imageStatus: "generating" },
     });
 
-    const result = await generateSingleImage(page.finalPrompt, outputPath);
+    try {
+      const result = await generateSingleImage(page.finalPrompt);
 
-    if (result.success) {
-      await prisma.page.updateMany({
-        where: { bookId, pageIndex: page.pageIndex },
-        data: { imagePath: relPath, imageStatus: "completed" },
-      });
-      return;
+      if (result.success && result.imageBytes) {
+        const savedImage = await bookAssetStorage.savePageImage({
+          bookId,
+          pageId: pageRecord.id,
+          bytes: result.imageBytes,
+          contentType: result.contentType ?? "image/png",
+        });
+
+        await prisma.page.update({
+          where: { id: pageRecord.id },
+          data: {
+            imageStorageKey: savedImage.storageKey,
+            imagePath: null,
+            imageStatus: "completed",
+          },
+        });
+        return;
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(
+        `[geminiImage] Failed to persist page asset for bookId=${bookId} pageId=${pageRecord.id}: ${errorMessage}`
+      );
     }
 
     allSuccess = false;
-    await prisma.page.updateMany({
-      where: { bookId, pageIndex: page.pageIndex },
-      data: { imagePath: "/placeholder.svg", imageStatus: "failed" },
+    await prisma.page.update({
+      where: { id: pageRecord.id },
+      data: {
+        imageStorageKey: null,
+        imagePath: "/placeholder.svg",
+        imageStatus: "failed",
+      },
     });
   };
 
