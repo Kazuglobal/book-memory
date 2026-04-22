@@ -171,7 +171,13 @@ describe("shelf APIs", () => {
             illustrationStyle: "watercolor",
             status: "completed",
             createdAt: new Date("2026-04-10T01:00:00.000Z"),
-            pages: [{ imagePath: "/books/book_completed/page-00.png" }],
+            pages: [
+              {
+                imagePath: "/legacy/books/book_completed/page-00.png",
+                imageStorageKey: "books/book_completed/pages/page_1.png",
+              },
+            ],
+            shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
           },
         },
         {
@@ -184,6 +190,7 @@ describe("shelf APIs", () => {
             status: "partial",
             createdAt: new Date("2026-04-10T02:00:00.000Z"),
             pages: [],
+            shareLinks: [{ uuid: "880e8400-e29b-41d4-a716-446655440000" }],
           },
         },
       ],
@@ -204,6 +211,12 @@ describe("shelf APIs", () => {
             book: {
               isLatest: true,
               status: { in: ["completed", "partial"] },
+              shareLinks: {
+                some: {
+                  isPublic: true,
+                  expiresAt: { gt: expect.any(Date) },
+                },
+              },
             },
           },
           orderBy: { createdAt: "asc" },
@@ -212,7 +225,16 @@ describe("shelf APIs", () => {
               include: {
                 pages: {
                   where: { pageIndex: 0 },
-                  select: { imagePath: true },
+                  select: { imagePath: true, imageStorageKey: true },
+                },
+                shareLinks: {
+                  where: {
+                    isPublic: true,
+                    expiresAt: { gt: expect.any(Date) },
+                  },
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { uuid: true },
                 },
               },
             },
@@ -238,7 +260,8 @@ describe("shelf APIs", () => {
               illustrationStyle: "watercolor",
               status: "completed",
               createdAt: "2026-04-10T01:00:00.000Z",
-              coverImagePath: "/books/book_completed/page-00.png",
+              coverImagePath: "/books/book_completed/pages/page_1.png",
+              publicShareUuid: "770e8400-e29b-41d4-a716-446655440000",
             },
             {
               id: "book_partial",
@@ -249,6 +272,7 @@ describe("shelf APIs", () => {
               status: "partial",
               createdAt: "2026-04-10T02:00:00.000Z",
               coverImagePath: null,
+              publicShareUuid: "880e8400-e29b-41d4-a716-446655440000",
             },
           ],
         },
@@ -305,7 +329,8 @@ describe("shelf APIs", () => {
             pageIndex: 0,
             text: "本文",
             narration: "旧フィールド",
-            imagePath: "/books/book_completed/page-00.png",
+            imagePath: "/legacy/books/book_completed/page-00.png",
+            imageStorageKey: "books/book_completed/pages/page_1.png",
             imageStatus: "completed",
           },
         ],
@@ -335,7 +360,7 @@ describe("shelf APIs", () => {
               id: "page_1",
               pageIndex: 0,
               text: "本文",
-              imagePath: "/books/book_completed/page-00.png",
+              imagePath: "/books/book_completed/pages/page_1.png",
               imageStatus: "completed",
             },
           ],

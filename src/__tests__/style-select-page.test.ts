@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   bookFindFirst: vi.fn(),
+  canEditInterviewById: vi.fn(),
   redirect: vi.fn(),
   notFound: vi.fn(),
 }));
@@ -16,6 +17,10 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.bookFindFirst,
     },
   },
+}));
+
+vi.mock("@/lib/interviewOwnership", () => ({
+  canEditInterviewById: mocks.canEditInterviewById,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -34,6 +39,7 @@ describe("style select page", () => {
   });
 
   it("does not redirect to a failed latest book", async () => {
+    mocks.canEditInterviewById.mockResolvedValue(true);
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",
       status: "completed",

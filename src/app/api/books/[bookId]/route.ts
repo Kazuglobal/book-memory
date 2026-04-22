@@ -4,11 +4,10 @@ import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { BookTitleEditSchema } from "@/lib/schemas";
 import { toBookResponse } from "@/lib/bookResponse";
-import * as fs from "fs";
-import * as path from "path";
+import { bookAssetStorage } from "@/lib/storage";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: { bookId: string } }
 ) {
   try {
@@ -27,6 +26,19 @@ export async function GET(
     });
 
     if (!book || book.status === "failed") {
+      return NextResponse.json(
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const canEdit = await assertCanEditBook(
+      request,
+      params.bookId,
+      book.ownerTokenSalt
+    );
+
+    if (!canEdit) {
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
         { status: 404 }
@@ -66,13 +78,6 @@ export async function PATCH(
       );
     }
 
-    if (book.status !== "completed" && book.status !== "partial") {
-      return NextResponse.json(
-        { success: false, error: "生成中の絵本は編集できません" },
-        { status: 400 }
-      );
-    }
-
     const canEdit = await assertCanEditBook(
       request,
       params.bookId,
@@ -81,8 +86,15 @@ export async function PATCH(
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "この絵本を編集する権限がありません" },
-        { status: 403 }
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    if (book.status !== "completed" && book.status !== "partial") {
+      return NextResponse.json(
+        { success: false, error: "生成中の絵本は編集できません" },
+        { status: 400 }
       );
     }
 
@@ -142,17 +154,12 @@ export async function DELETE(
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "この絵本を編集する権限がありません" },
-        { status: 403 }
+        { success: false, error: "絵本が見つかりません" },
+        { status: 404 }
       );
     }
 
-    // Delete image files
-    const bookDir = path.join(process.cwd(), "public", "books", params.bookId);
-    if (fs.existsSync(bookDir)) {
-      fs.rmSync(bookDir, { recursive: true });
-    }
-
+    await bookAssetStorage.deleteBookAssets(params.bookId);
     await prisma.book.delete({ where: { id: params.bookId } });
 
     return NextResponse.json({ success: true, data: { deleted: true } });

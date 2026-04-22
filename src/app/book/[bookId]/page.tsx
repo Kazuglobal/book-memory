@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { canEditBookById } from "@/lib/bookOwnership";
+import { resolveImagePath } from "@/lib/bookResponse";
 import { notFound, redirect } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareDialog from "@/components/ShareDialog";
@@ -19,26 +20,37 @@ export default async function BookPage({ params }: Props) {
     },
   });
 
-  if (!book) notFound();
+  if (!book) {
+    notFound();
+    return null;
+  }
+
+  const editable = await canEditBookById(book.id);
+
+  if (!editable) {
+    notFound();
+    return null;
+  }
 
   if (book.status === "generating") {
     redirect(`/generate/${params.bookId}`);
+    return null;
   }
 
   if (book.status === "failed") {
     notFound();
+    return null;
   }
 
   const pages: PageData[] = book.pages.map((p) => ({
     id: p.id,
     pageIndex: p.pageIndex,
     text: p.text,
-    imagePath: p.imagePath,
+    imagePath: resolveImagePath(p),
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));
 
   const existingShareUuid = book.shareLinks[0]?.uuid ?? null;
-  const editable = await canEditBookById(book.id);
 
   return (
     <div className="py-4">

@@ -1,11 +1,15 @@
 import type { BookSummary } from "@/types";
 
+type ShelfBookCard = BookSummary & {
+  publicShareUuid?: string | null;
+};
+
 export default function ShelfBookGrid({
   shelfName,
   books,
 }: {
   shelfName: string;
-  books: BookSummary[];
+  books: ShelfBookCard[];
 }) {
   if (books.length === 0) {
     return (
@@ -20,12 +24,15 @@ export default function ShelfBookGrid({
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-      {books.map((book) => (
-        <a
-          key={book.id}
-          href={`/book/${book.id}`}
-          className="group bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift"
-        >
+      {books.map((book) => {
+        const publicShareHref =
+          book.publicShareUuid != null ? `/share/${book.publicShareUuid}` : null;
+
+        const cardClassName =
+          "group bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift";
+
+        const cardContent = (
+          <>
           <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-sunshine/15 via-lavender/10 to-sky/10">
             {book.coverImagePath ? (
               <img
@@ -52,9 +59,33 @@ export default function ShelfBookGrid({
             <p className="text-xs text-charcoal-light/80">
               本棚: {shelfName}
             </p>
+            {!publicShareHref && (
+              <p className="text-xs font-bold text-charcoal-light/70">
+                公開リンクを準備中
+              </p>
+            )}
           </div>
-        </a>
-      ))}
+          </>
+        );
+
+        if (!publicShareHref) {
+          return (
+            <div key={book.id} className={cardClassName}>
+              {cardContent}
+            </div>
+          );
+        }
+
+        return (
+          <a
+            key={book.id}
+            href={publicShareHref}
+            className={cardClassName}
+          >
+            {cardContent}
+          </a>
+        );
+      })}
     </div>
   );
 }

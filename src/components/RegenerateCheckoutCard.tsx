@@ -141,7 +141,7 @@ export default function RegenerateCheckoutCard({
 
       <div className="space-y-2">
         <label htmlFor="regen-email" className="text-sm font-bold text-charcoal">
-          メールアドレス
+          メールアドレス（決済確認用）
         </label>
         <input
           id="regen-email"
@@ -151,6 +151,9 @@ export default function RegenerateCheckoutCard({
           placeholder="your@email.com"
           className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-white focus:outline-none focus:border-lavender"
         />
+        <p className="text-xs text-charcoal-light/80">
+          再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。
+        </p>
       </div>
 
       {error && (

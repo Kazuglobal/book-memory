@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   bookFindMany: vi.fn(),
   getOwnedBookIdsFromCookies: vi.fn(),
+  getShelfRows: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -26,7 +27,7 @@ vi.mock("@/components/Icons", () => ({
 }));
 
 vi.mock("@/lib/bookLayout", () => ({
-  getShelfRows: () => [],
+  getShelfRows: mocks.getShelfRows,
 }));
 
 describe("library page", () => {
@@ -52,7 +53,7 @@ describe("library page", () => {
       include: {
         pages: {
           where: { pageIndex: 0 },
-          select: { imagePath: true },
+          select: { imagePath: true, imageStorageKey: true },
         },
       },
     });
@@ -60,10 +61,45 @@ describe("library page", () => {
 
   it("skips the shelf query when the browser owns no books", async () => {
     mocks.getOwnedBookIdsFromCookies.mockResolvedValue([]);
+    mocks.getShelfRows.mockReturnValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
     await LibraryPage();
 
     expect(mocks.bookFindMany).not.toHaveBeenCalled();
+  });
+
+  it("passes storage-resolved coverImagePath into shelf rows", async () => {
+    mocks.getOwnedBookIdsFromCookies.mockResolvedValue(["clxownedbookabcdefghijk1"]);
+    mocks.bookFindMany.mockResolvedValue([
+      {
+        id: "clxownedbookabcdefghijk1",
+        title: "思い出の絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "storybook",
+        status: "completed",
+        createdAt: new Date("2026-04-22T00:00:00.000Z"),
+        pages: [
+          {
+            imagePath: "/legacy/books/book_1/page-00.png",
+            imageStorageKey: "books/book_1/pages/page_1.png",
+          },
+        ],
+      },
+    ]);
+    mocks.getShelfRows.mockReturnValue([]);
+
+    const LibraryPage = (await import("@/app/library/page")).default;
+    await LibraryPage();
+
+    expect(mocks.getShelfRows).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          coverImagePath: "/books/book_1/pages/page_1.png",
+        }),
+      ],
+      4
+    );
   });
 });

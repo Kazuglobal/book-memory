@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
+import { getLegalDisclosure } from "@/lib/appConfig";
 import "./globals.css";
 
 const notoSansJP = Noto_Sans_JP({
@@ -67,6 +68,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const legalDisclosure = getLegalDisclosure();
+
   return (
     <html lang="ja">
       <body
@@ -115,7 +118,7 @@ export default function RootLayout({
               className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#707072]"
             >
               <a
-                href="/legal/tokusho"
+                href="/legal"
                 className="hover:text-[#111111] underline-offset-2 hover:underline"
               >
                 特定商取引法に基づく表記
@@ -127,7 +130,7 @@ export default function RootLayout({
                 プライバシーポリシー
               </a>
               <a
-                href="mailto:support@omoide-ehon.example"
+                href={`mailto:${legalDisclosure.contactEmail}`}
                 className="hover:text-[#111111] underline-offset-2 hover:underline"
               >
                 お問合せ

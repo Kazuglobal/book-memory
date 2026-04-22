@@ -1,12 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import StyleSelector from "@/components/StyleSelector";
+import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
   params: { interviewId: string };
 }
 
 export default async function StyleSelectPage({ params }: Props) {
+  const canEdit = await canEditInterviewById(params.interviewId);
+
+  if (!canEdit) notFound();
+
   const interview = await prisma.interview.findUnique({
     where: { id: params.interviewId },
   });

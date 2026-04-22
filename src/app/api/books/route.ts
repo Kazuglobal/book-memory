@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
+import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidId } from "@/lib/validation";
 
 export async function POST() {
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
       include: {
         pages: {
           where: { pageIndex: 0 },
-          select: { imagePath: true },
+          select: { imagePath: true, imageStorageKey: true },
         },
       },
     });
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
       illustrationStyle: b.illustrationStyle,
       status: b.status,
       createdAt: b.createdAt.toISOString(),
-      coverImagePath: b.pages[0]?.imagePath ?? null,
+      coverImagePath: b.pages[0] ? resolveImagePath(b.pages[0]) : null,
     }));
 
     return NextResponse.json({ success: true, data: { books: data } });

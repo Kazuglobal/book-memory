@@ -151,4 +151,26 @@ describe("appConfig", () => {
     expect(markup).toContain(LEGAL_ENV.LEGAL_PHONE_NOTE);
     expect(markup).not.toContain("記載してください");
   });
+
+  it("renders the privacy page with the configured contact email", async () => {
+    stubRequiredEnv();
+
+    const { default: PrivacyPage } = await import("@/app/legal/privacy/page");
+    const markup = renderToStaticMarkup(PrivacyPage());
+
+    expect(markup).toContain("プライバシーポリシー");
+    expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
+    expect(markup).not.toContain("準備中の草案");
+  });
+
+  it("reuses the legal disclosure page for /legal/tokusho", async () => {
+    stubRequiredEnv();
+
+    const { default: TokushoPage } = await import("@/app/legal/tokusho/page");
+    const markup = renderToStaticMarkup(TokushoPage());
+
+    expect(markup).toContain(LEGAL_ENV.LEGAL_SELLER_NAME);
+    expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
+    expect(markup).not.toContain("準備中");
+  });
 });

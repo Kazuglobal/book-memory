@@ -5,6 +5,7 @@ import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
 import type { IllustrationStyle } from "@/lib/constants";
 import { isValidId, MAX_CONTENT_LENGTH } from "@/lib/validation";
 import type { TurnData } from "@/types";
+import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
 
 export async function POST(
   request: Request,
@@ -46,6 +47,19 @@ export async function POST(
       );
     }
 
+    const access = await ensureInterviewOwnerAccess(
+      request,
+      params.interviewId,
+      interview.ownerTokenSalt
+    );
+
+    if (!access.ok) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
     if (interview.status !== "active") {
       return NextResponse.json(
         { success: false, error: "このインタビューはすでに完了しています" },
@@ -75,7 +89,7 @@ export async function POST(
         data: { status: "completed" },
       });
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: true,
         data: {
           userTurn: { id: userTurn.id, turnIndex: userTurn.turnIndex, role: userTurn.role, content: userTurn.content },
@@ -83,6 +97,11 @@ export async function POST(
           isComplete: true,
         },
       });
+      if (access.claimCookie) {
+        response.cookies.set(access.claimCookie);
+      }
+
+      return response;
     }
 
     // Generate next question
@@ -107,7 +126,7 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         userTurn: { id: userTurn.id, turnIndex: userTurn.turnIndex, role: userTurn.role, content: userTurn.content },
@@ -115,6 +134,11 @@ export async function POST(
         isComplete: false,
       },
     });
+    if (access.claimCookie) {
+      response.cookies.set(access.claimCookie);
+    }
+
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(
@@ -125,16 +149,53 @@ export async function POST(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: { interviewId: string } }
 ) {
   try {
+    if (!isValidId(params.interviewId)) {
+      return NextResponse.json(
+        { success: false, error: "無効なIDです" },
+        { status: 400 }
+      );
+    }
+
+    const interview = await prisma.interview.findUnique({
+      where: { id: params.interviewId },
+      select: { ownerTokenSalt: true },
+    });
+
+    if (!interview) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const access = await ensureInterviewOwnerAccess(
+      request,
+      params.interviewId,
+      interview.ownerTokenSalt
+    );
+
+    if (!access.ok) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
     const turns = await prisma.interviewTurn.findMany({
       where: { interviewId: params.interviewId },
       orderBy: { turnIndex: "asc" },
     });
 
-    return NextResponse.json({ success: true, data: { turns } });
+    const response = NextResponse.json({ success: true, data: { turns } });
+    if (access.claimCookie) {
+      response.cookies.set(access.claimCookie);
+    }
+
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(

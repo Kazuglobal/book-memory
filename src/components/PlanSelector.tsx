@@ -166,7 +166,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
       {selected && (
         <div className="flex flex-col gap-3 p-4 bg-white rounded-2xl border border-sky/20">
           <label className="text-sm font-bold text-charcoal">
-            メールアドレス（絵本URLの通知用）
+            メールアドレス（決済確認用）
           </label>
           <input
             type="email"
@@ -175,6 +175,9 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
             placeholder="your@email.com"
             className="px-4 py-2 rounded-xl border border-charcoal/20 text-base focus:outline-none focus:border-lavender/50"
           />
+          <p className="text-xs text-charcoal-light/80">
+            絵本の編集は作成したブラウザで続きます。読む相手には、完成後に発行する共有リンクを使ってください。
+          </p>
         </div>
       )}
 

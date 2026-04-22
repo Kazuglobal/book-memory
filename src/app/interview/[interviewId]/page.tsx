@@ -2,12 +2,17 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import InterviewChat from "@/components/InterviewChat";
 import type { TurnData } from "@/types";
+import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
   params: { interviewId: string };
 }
 
 export default async function InterviewPage({ params }: Props) {
+  const canEdit = await canEditInterviewById(params.interviewId);
+
+  if (!canEdit) notFound();
+
   const interview = await prisma.interview.findUnique({
     where: { id: params.interviewId },
     include: { turns: { orderBy: { turnIndex: "asc" } } },

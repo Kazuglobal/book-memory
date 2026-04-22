@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateFirstQuestion } from "@/lib/geminiText";
+import { createInterviewOwnerCookie } from "@/lib/interviewOwnership";
 import { isValidUuid } from "@/lib/validation";
 
 export async function POST(request: Request) {
@@ -52,25 +54,40 @@ export async function POST(request: Request) {
     }
 
     const firstQuestion = await generateFirstQuestion();
+    const ownerTokenSalt = randomUUID();
 
-    const interview = await prisma.interview.create({ data: interviewData });
+    const interview = await prisma.$transaction(async (tx) => {
+      const createdInterview = await tx.interview.create({
+        data: {
+          ...interviewData,
+          ownerTokenSalt,
+        },
+      });
 
-    await prisma.interviewTurn.create({
-      data: {
-        interviewId: interview.id,
-        turnIndex: 0,
-        role: "assistant",
-        content: firstQuestion,
-      },
+      await tx.interviewTurn.create({
+        data: {
+          interviewId: createdInterview.id,
+          turnIndex: 0,
+          role: "assistant",
+          content: firstQuestion,
+        },
+      });
+
+      return createdInterview;
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         interviewId: interview.id,
         firstQuestion,
       },
     });
+
+    const ownerCookie = createInterviewOwnerCookie(interview.id, ownerTokenSalt);
+    response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
+
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(

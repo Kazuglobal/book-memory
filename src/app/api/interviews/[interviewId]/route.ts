@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { INTERVIEW_MIN_TURNS } from "@/lib/constants";
+import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: { interviewId: string } }
 ) {
   try {
@@ -29,7 +30,25 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: interview });
+    const access = await ensureInterviewOwnerAccess(
+      request,
+      params.interviewId,
+      interview.ownerTokenSalt
+    );
+
+    if (!access.ok) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const response = NextResponse.json({ success: true, data: interview });
+    if (access.claimCookie) {
+      response.cookies.set(access.claimCookie);
+    }
+
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(
@@ -40,7 +59,7 @@ export async function GET(
 }
 
 export async function PATCH(
-  _request: Request,
+  request: Request,
   { params }: { params: { interviewId: string } }
 ) {
   try {
@@ -57,6 +76,19 @@ export async function PATCH(
     });
 
     if (!interview) {
+      return NextResponse.json(
+        { success: false, error: "インタビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const access = await ensureInterviewOwnerAccess(
+      request,
+      params.interviewId,
+      interview.ownerTokenSalt
+    );
+
+    if (!access.ok) {
       return NextResponse.json(
         { success: false, error: "インタビューが見つかりません" },
         { status: 404 }
@@ -87,10 +119,15 @@ export async function PATCH(
       data: { status: "completed" },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { id: updated.id, status: updated.status },
     });
+    if (access.claimCookie) {
+      response.cookies.set(access.claimCookie);
+    }
+
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json(

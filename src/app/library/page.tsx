@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
 import { BookStackIcon } from "@/components/Icons";
+import { resolveImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
@@ -53,7 +54,7 @@ export default async function LibraryPage() {
     include: {
       pages: {
         where: { pageIndex: 0 },
-        select: { imagePath: true },
+        select: { imagePath: true, imageStorageKey: true },
       },
     },
   });
@@ -66,7 +67,7 @@ export default async function LibraryPage() {
     illustrationStyle: b.illustrationStyle as BookSummary["illustrationStyle"],
     status: b.status as BookSummary["status"],
     createdAt: b.createdAt.toISOString(),
-    coverImagePath: b.pages[0]?.imagePath ?? null,
+    coverImagePath: b.pages[0] ? resolveImagePath(b.pages[0]) : null,
   }));
   const shelfRows = getShelfRows(bookSummaries, 4);
 
