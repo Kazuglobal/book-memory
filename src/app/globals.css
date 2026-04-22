@@ -598,12 +598,27 @@ body {
 }
 
 /* --- Reunion LP --- */
+body:has(.lp-full-bleed) {
+  background: #fffaf5;
+}
+
+body:has(.lp-full-bleed) .header-glass,
+body:has(.lp-full-bleed) footer {
+  display: none;
+}
+
+body:has(.lp-full-bleed) main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
 .lp-full-bleed {
   position: relative;
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
-  background: #ffffff;
+  width: 100%;
+  background:
+    radial-gradient(circle at top right, rgba(208, 187, 149, 0.18), transparent 24%),
+    linear-gradient(180deg, #fffaf5 0%, #ffffff 20%);
 }
 
 .lp-section {
@@ -611,7 +626,7 @@ body {
 }
 
 .lp-section--hero {
-  padding-top: 44px;
+  padding: 18px 0 72px;
 }
 
 .lp-section--tint {
@@ -624,7 +639,7 @@ body {
 }
 
 .lp-container {
-  width: min(1120px, calc(100vw - 32px));
+  width: min(1328px, calc(100vw - 40px));
   margin: 0 auto;
 }
 
@@ -642,6 +657,241 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.lp-hero-shell {
+  position: relative;
+}
+
+.lp-hero-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 4px 0 0;
+}
+
+.lp-hero-stage::before {
+  content: "";
+  position: absolute;
+  inset: 32px -8% 0 34%;
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.96), transparent 24%),
+    radial-gradient(circle at 66% 22%, rgba(238, 221, 194, 0.48), transparent 26%),
+    radial-gradient(circle at 64% 70%, rgba(255, 235, 210, 0.42), transparent 34%),
+    linear-gradient(180deg, rgba(247, 240, 230, 0.24), rgba(255, 255, 255, 0));
+  filter: blur(26px);
+  pointer-events: none;
+}
+
+.lp-hero-nav {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 72px;
+}
+
+.lp-hero-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: #2f2019;
+  text-decoration: none;
+}
+
+.lp-hero-brand__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8d7260;
+}
+
+.lp-hero-brand__text {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.lp-hero-nav__menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 42px;
+  flex: 1;
+}
+
+.lp-hero-nav__link {
+  color: #2f2019;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 180ms ease;
+}
+
+.lp-hero-nav__link:hover,
+.lp-hero-nav__invite:hover {
+  opacity: 0.72;
+}
+
+.lp-hero-nav__invite {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 28px;
+  border: 1px solid rgba(181, 149, 124, 0.56);
+  border-radius: 999px;
+  color: #2f2019;
+  background: rgba(255, 252, 248, 0.82);
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 0.96rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 14px 36px -28px rgba(90, 58, 37, 0.5);
+  transition: opacity 180ms ease;
+}
+
+.lp-hero {
+  position: relative;
+  z-index: 1;
+  gap: 30px;
+  padding-top: 22px;
+}
+
+.lp-hero__copy {
+  gap: 22px;
+  align-items: flex-start;
+  padding-top: 22px;
+}
+
+.lp-hero-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lp-hero-intro__text {
+  margin: 0;
+  color: #3b2a24;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(1.3rem, 1.9vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.lp-hero-intro__line {
+  width: min(100%, 430px);
+  height: auto;
+  color: #d99691;
+}
+
+.lp-hero-display {
+  margin: 0;
+  color: #2f2019;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(3.7rem, 6.1vw, 5.95rem);
+  line-height: 1.12;
+  letter-spacing: -0.07em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.lp-hero-body {
+  display: grid;
+  gap: 6px;
+  max-width: 35rem;
+}
+
+.lp-hero-body p {
+  margin: 0;
+  color: #3b2e2a;
+  font-size: clamp(1rem, 1.15vw, 1.1rem);
+  line-height: 1.85;
+}
+
+.lp-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 402px);
+}
+
+.lp-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 16px 26px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.lp-hero-cta--primary {
+  color: #ffffff;
+  background: linear-gradient(180deg, #d98679, #cb7668);
+  box-shadow: 0 20px 30px -24px rgba(161, 84, 70, 0.62);
+}
+
+.lp-hero-cta--primary:hover {
+  background: linear-gradient(180deg, #cc7b6f, #bc675b);
+}
+
+.lp-hero-cta--secondary {
+  color: #3b2a24;
+  background: rgba(255, 252, 248, 0.88);
+  border: 1px solid rgba(202, 147, 138, 0.9);
+}
+
+.lp-hero-cta--secondary:hover {
+  background: #fff7f3;
+  border-color: #c27f73;
+}
+
+.lp-hero-highlights {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 720px);
+  margin-top: 10px;
+}
+
+.lp-hero-highlight {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 14px 18px;
+  border: 1px solid rgba(235, 227, 216, 0.92);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2f2019;
+  font-size: 0.94rem;
+  font-weight: 600;
+  box-shadow: 0 14px 28px -28px rgba(80, 54, 37, 0.42);
+}
+
+.lp-hero-highlight__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2f2019;
+  flex-shrink: 0;
+}
+
+.lp-hero__visual {
+  position: relative;
+  min-height: 420px;
 }
 
 .lp-kicker {
@@ -986,10 +1236,13 @@ body {
     padding: 96px 0;
   }
 
-  .lp-hero,
   .lp-middle,
   .lp-final {
     grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  }
+
+  .lp-hero-highlights {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .lp-steps-grid,
@@ -1006,43 +1259,625 @@ body {
   }
 }
 
-/* --- Hero cover image --- */
-.lp-hero__cover {
+/* --- Hero visual scene --- */
+.lp-hero-scene {
   position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 24px;
-  overflow: hidden;
-  background: linear-gradient(135deg, #fef6ec 0%, #eef3fb 50%, #f5ecf8 100%);
-  box-shadow: 0 18px 48px -20px rgba(17, 17, 17, 0.18);
-}
-
-.lp-hero__cover-image {
-  width: 100%;
+  min-height: clamp(420px, 58vw, 790px);
   height: 100%;
-  object-fit: cover;
-  display: block;
+  isolation: isolate;
 }
 
-.lp-hero__cover-placeholder {
+.lp-hero-scene__ambient,
+.lp-hero-scene__desk-light,
+.lp-hero-scene__leaf-shadow,
+.lp-hero-scene__flowers,
+.lp-hero-scene__booklet,
+.lp-hero-scene__open-book,
+.lp-hero-scene__badge,
+.lp-hero-scene__shelf {
+  position: absolute;
+}
+
+.lp-hero-scene__ambient {
+  inset: 4% 2% 4% 8%;
+  border-radius: 42px;
+  background:
+    radial-gradient(circle at 20% 28%, rgba(255, 255, 255, 0.92), transparent 28%),
+    radial-gradient(circle at 74% 18%, rgba(248, 236, 219, 0.92), transparent 24%),
+    radial-gradient(circle at 64% 74%, rgba(247, 226, 198, 0.8), transparent 28%),
+    linear-gradient(180deg, rgba(255, 252, 248, 0.9), rgba(254, 248, 239, 0.76));
+  box-shadow: inset 0 -80px 120px rgba(224, 188, 138, 0.08);
+}
+
+.lp-hero-scene__leaf-shadow {
+  top: 0;
+  right: -2%;
+  width: 34%;
+  height: 28%;
+  background:
+    radial-gradient(circle at 20% 28%, rgba(129, 151, 101, 0.36), transparent 16%),
+    radial-gradient(circle at 44% 16%, rgba(129, 151, 101, 0.3), transparent 15%),
+    radial-gradient(circle at 58% 38%, rgba(129, 151, 101, 0.3), transparent 16%),
+    radial-gradient(circle at 78% 20%, rgba(129, 151, 101, 0.32), transparent 16%),
+    radial-gradient(circle at 86% 46%, rgba(129, 151, 101, 0.26), transparent 14%);
+  filter: blur(10px);
+  opacity: 0.55;
+  transform: rotate(12deg);
+}
+
+.lp-hero-scene__desk-light {
+  inset: 24% 0 10% 16%;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0)),
+    radial-gradient(circle at 20% 65%, rgba(255, 244, 224, 0.96), rgba(255, 244, 224, 0));
+  filter: blur(2px);
+  opacity: 0.9;
+}
+
+.lp-hero-scene__shelf {
+  top: 6%;
+  right: -1.5%;
+  width: 80%;
+  height: 41%;
+  padding: 3% 3% 11%;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(132, 84, 44, 0.85), rgba(188, 137, 84, 0.92) 18%, rgba(155, 105, 59, 0.92) 48%, rgba(194, 142, 86, 0.9) 74%, rgba(129, 83, 44, 0.84)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+  box-shadow:
+    0 28px 34px -28px rgba(90, 58, 37, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.lp-hero-scene__shelf::before,
+.lp-hero-scene__shelf::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: inherit;
+}
+
+.lp-hero-scene__shelf::before {
+  inset: 0;
+  border: 1px solid rgba(126, 84, 45, 0.26);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    inset 0 -82px 0 rgba(112, 72, 37, 0.16);
+}
+
+.lp-hero-scene__shelf::after {
+  left: 2%;
+  right: 2%;
+  bottom: 14%;
+  height: 16%;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(228, 181, 125, 0.95), rgba(163, 109, 63, 0.94)),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0));
+  box-shadow:
+    0 12px 18px -14px rgba(76, 53, 31, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.lp-hero-scene__shelf-books {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(8px, 1.2vw, 16px);
+  height: 100%;
+  padding: 2% 6% 8%;
+}
+
+.lp-hero-scene__shelf-book {
+  position: relative;
+  width: 23%;
+  min-width: 0;
+  padding: 10px 8px 8px;
+  border-radius: 4px 4px 3px 3px;
+  background:
+    linear-gradient(180deg, #ecd5b8 0%, #d2ab81 100%);
+  box-shadow:
+    0 16px 18px -16px rgba(65, 40, 22, 0.72),
+    0 0 0 1px rgba(146, 100, 66, 0.44);
+  transform-origin: bottom center;
+}
+
+.lp-hero-scene__shelf-book::after {
+  content: "";
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: #9c9c9e;
-  font-size: 0.85rem;
-  letter-spacing: 0.14em;
+  border-radius: inherit;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 42%);
+  pointer-events: none;
 }
 
-.lp-hero__cover-placeholder-label {
-  font-size: 0.72rem;
+.lp-hero-scene__shelf-book--one {
+  transform: rotate(-4deg) translateY(-2px);
+}
+
+.lp-hero-scene__shelf-book--two {
+  transform: rotate(-1.6deg) translateY(10px);
+}
+
+.lp-hero-scene__shelf-book--three {
+  transform: rotate(1.8deg) translateY(6px);
+}
+
+.lp-hero-scene__shelf-book--four {
+  transform: rotate(4deg) translateY(2px);
+}
+
+.lp-hero-scene__shelf-book-title {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 3px;
+  padding: 2px 3px 10px;
+  color: #34261d;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.lp-hero-scene__shelf-book-title span {
+  font-size: clamp(0.7rem, 0.8vw, 0.95rem);
   font-weight: 700;
-  color: #707072;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+}
+
+.lp-hero-scene__shelf-book-title small {
+  font-size: clamp(0.46rem, 0.54vw, 0.64rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.lp-hero-scene__shelf-book-art,
+.lp-hero-scene__page-art,
+.lp-hero-scene__booklet-cover {
+  position: relative;
+  overflow: hidden;
+  background: #f6ecdf;
+}
+
+.lp-hero-scene__shelf-book-art {
+  aspect-ratio: 0.78;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(118, 82, 54, 0.18),
+    inset 0 0 30px rgba(255, 255, 255, 0.08);
+}
+
+.lp-hero-scene__art-image {
+  object-fit: cover;
+}
+
+.lp-hero-scene__booklet {
+  left: 5%;
+  bottom: 18%;
+  width: 22%;
+  max-width: 188px;
+  aspect-ratio: 0.78;
+  transform: rotate(-16deg);
+  filter: drop-shadow(0 22px 24px rgba(70, 46, 26, 0.22));
+}
+
+.lp-hero-scene__booklet-sheets {
+  position: absolute;
+  inset: 8% -4% -4% 6%;
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg, #f7f0e6, #f0e5d7);
+  border: 1px solid rgba(160, 120, 86, 0.12);
+}
+
+.lp-hero-scene__booklet-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(175, 125, 84, 0.18);
+  background: #f8efe3;
+}
+
+.lp-hero-scene__open-book {
+  left: 18%;
+  right: 5%;
+  bottom: 5%;
+  height: 46%;
+  min-height: 250px;
+  transform: rotate(6deg);
+}
+
+.lp-hero-scene__open-book-stack {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px 24px 20px 18px;
+  background: linear-gradient(180deg, #f6eee2, #e6d7c3);
+  border: 1px solid rgba(146, 100, 66, 0.12);
+}
+
+.lp-hero-scene__open-book-stack--back {
+  transform: translate(14px, 14px);
+}
+
+.lp-hero-scene__open-book-stack--mid {
+  transform: translate(7px, 7px);
+}
+
+.lp-hero-scene__open-book-surface {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px 24px 20px 18px;
+  border: 1px solid rgba(154, 108, 74, 0.2);
+  background:
+    linear-gradient(180deg, #fffdfa, #f7efe3);
+  box-shadow:
+    0 26px 42px -28px rgba(73, 48, 28, 0.56),
+    inset 0 -14px 30px rgba(182, 147, 110, 0.08);
+}
+
+.lp-hero-scene__open-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 7%;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(90deg, rgba(119, 80, 50, 0.16), rgba(255, 255, 255, 0.82) 48%, rgba(119, 80, 50, 0.16));
+  box-shadow: inset 0 0 14px rgba(99, 69, 44, 0.16);
+}
+
+.lp-hero-scene__open-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 7% 7% 8%;
+}
+
+.lp-hero-scene__open-page--left {
+  border-right: 1px solid rgba(154, 108, 74, 0.08);
+}
+
+.lp-hero-scene__page-copy {
+  display: grid;
+  gap: 2px;
+  color: #6a5746;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  line-height: 1.55;
+}
+
+.lp-hero-scene__page-copy p {
+  margin: 0;
+  font-size: clamp(0.62rem, 0.7vw, 0.82rem);
+}
+
+.lp-hero-scene__page-eyebrow {
+  margin-bottom: 3px;
+  font-size: clamp(0.42rem, 0.46vw, 0.58rem);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.lp-hero-scene__page-art {
+  border-radius: 18px;
+  border: 1px solid rgba(160, 120, 86, 0.12);
+  box-shadow: 0 14px 20px -18px rgba(70, 46, 26, 0.5);
+}
+
+.lp-hero-scene__page-art--meeting {
+  flex: 1;
+  min-height: 58%;
+}
+
+.lp-hero-scene__page-art--landscape {
+  min-height: 78%;
+  margin-top: auto;
+}
+
+.lp-hero-scene__badge {
+  right: 1%;
+  bottom: 13%;
+  z-index: 2;
+  width: clamp(120px, 11vw, 162px);
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(225, 204, 178, 0.84);
+  background:
+    linear-gradient(180deg, rgba(255, 250, 244, 0.96), rgba(249, 239, 225, 0.94));
+  color: #4f3828;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  text-align: center;
+  box-shadow:
+    0 18px 32px -28px rgba(77, 50, 30, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.lp-hero-scene__badge span,
+.lp-hero-scene__badge strong {
+  line-height: 1.35;
+}
+
+.lp-hero-scene__badge span {
+  font-size: clamp(0.9rem, 0.95vw, 1.22rem);
+  font-weight: 500;
+}
+
+.lp-hero-scene__badge strong {
+  font-size: clamp(1rem, 1.12vw, 1.4rem);
+  font-weight: 500;
+}
+
+.lp-hero-scene__flowers {
+  right: 1.5%;
+  bottom: 0;
+  width: 11%;
+  height: 24%;
+  opacity: 0.55;
+}
+
+.lp-hero-scene__flower-stem {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(147, 126, 92, 0), rgba(147, 126, 92, 0.78));
+  transform-origin: bottom center;
+}
+
+.lp-hero-scene__flower-stem::before,
+.lp-hero-scene__flower-stem::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(224, 209, 188, 0.96);
+  box-shadow: 0 0 0 1px rgba(180, 156, 125, 0.24);
+}
+
+.lp-hero-scene__flower-stem::before {
+  width: 8px;
+  height: 8px;
+  top: 18%;
+  left: -3px;
+}
+
+.lp-hero-scene__flower-stem::after {
+  width: 6px;
+  height: 6px;
+  top: 36%;
+  left: -2px;
+}
+
+.lp-hero-scene__flower-stem--one {
+  left: 16%;
+  height: 82%;
+  transform: rotate(-12deg);
+}
+
+.lp-hero-scene__flower-stem--two {
+  left: 48%;
+  height: 92%;
+  transform: rotate(3deg);
+}
+
+.lp-hero-scene__flower-stem--three {
+  left: 72%;
+  height: 74%;
+  transform: rotate(16deg);
+}
+
+@media (min-width: 1024px) {
+  .lp-hero-nav__menu,
+  .lp-hero-nav__invite {
+    display: inline-flex;
+  }
+
+  .lp-hero {
+    grid-template-columns: minmax(0, 0.84fr) minmax(560px, 1.16fr);
+    gap: 22px;
+    align-items: center;
+  }
+
+  .lp-hero__visual {
+    min-height: 770px;
+  }
+
+  .lp-hero-scene__badge {
+    right: -0.5%;
+  }
+
+  .lp-hero-scene__flowers {
+    right: 0.5%;
+  }
+}
+
+@media (max-width: 1023px) {
+  .lp-hero-stage {
+    padding-top: 0;
+  }
+
+  .lp-hero-stage::before {
+    inset: 14% -24% 8% 14%;
+  }
+
+  .lp-hero__copy {
+    padding-top: 0;
+  }
+
+  .lp-hero__visual {
+    min-height: 620px;
+  }
+
+  .lp-hero-scene {
+    min-height: 620px;
+  }
+
+  .lp-hero-scene__shelf {
+    width: 84%;
+    right: -1%;
+  }
+
+  .lp-hero-scene__open-book {
+    left: 16%;
+    right: 8%;
+    bottom: 6%;
+    min-height: 230px;
+  }
+
+  .lp-hero-scene__badge {
+    right: 2%;
+    bottom: 10%;
+  }
+
+  .lp-hero-scene__flowers {
+    right: 3%;
+    width: 14%;
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-full-bleed {
+    overflow: hidden;
+  }
+
+  .lp-section--hero {
+    padding-top: 16px;
+  }
+
+  .lp-container {
+    width: min(calc(100vw - 24px), 1280px);
+  }
+
+  .lp-hero-nav {
+    min-height: 60px;
+  }
+
+  .lp-hero-brand {
+    gap: 10px;
+  }
+
+  .lp-hero-brand__text {
+    font-size: 0.98rem;
+    letter-spacing: 0.1em;
+  }
+
+  .lp-hero {
+    gap: 22px;
+    padding-top: 12px;
+  }
+
+  .lp-hero-display {
+    font-size: clamp(2.9rem, 13vw, 4.2rem);
+    line-height: 1.17;
+  }
+
+  .lp-hero-intro__text {
+    font-size: 1.08rem;
+  }
+
+  .lp-hero-intro__line {
+    width: min(100%, 300px);
+  }
+
+  .lp-hero-body p {
+    font-size: 0.98rem;
+    line-height: 1.82;
+  }
+
+  .lp-hero-cta {
+    width: 100%;
+    min-height: 58px;
+    padding-inline: 22px;
+  }
+
+  .lp-hero-highlight {
+    min-height: 56px;
+    padding: 12px 16px;
+  }
+
+  .lp-hero__visual {
+    min-height: 430px;
+  }
+
+  .lp-hero-scene {
+    min-height: 430px;
+  }
+
+  .lp-hero-scene__ambient {
+    inset: 0;
+    border-radius: 28px;
+  }
+
+  .lp-hero-scene__shelf {
+    top: 4%;
+    right: -2%;
+    width: 92%;
+    height: 44%;
+    padding-bottom: 13%;
+  }
+
+  .lp-hero-scene__shelf-books {
+    gap: 6px;
+    padding-inline: 4%;
+  }
+
+  .lp-hero-scene__shelf-book {
+    padding: 7px 5px 5px;
+  }
+
+  .lp-hero-scene__shelf-book-title span {
+    font-size: 0.48rem;
+  }
+
+  .lp-hero-scene__shelf-book-title small {
+    font-size: 0.38rem;
+  }
+
+  .lp-hero-scene__booklet {
+    display: none;
+  }
+
+  .lp-hero-scene__open-book {
+    left: 8%;
+    right: 5%;
+    bottom: 8%;
+    height: 46%;
+    min-height: 180px;
+    transform: rotate(4deg);
+  }
+
+  .lp-hero-scene__open-page {
+    gap: 8px;
+    padding: 8% 7% 9%;
+  }
+
+  .lp-hero-scene__page-copy p {
+    font-size: 0.48rem;
+  }
+
+  .lp-hero-scene__page-eyebrow {
+    font-size: 0.38rem;
+  }
+
+  .lp-hero-scene__badge {
+    right: -1%;
+    bottom: 11%;
+    width: 106px;
+  }
+
+  .lp-hero-scene__flowers {
+    right: 1%;
+    width: 17%;
+    height: 20%;
+  }
 }
 
 /* --- Step card illustration slot --- */
@@ -1472,5 +2307,571 @@ body {
   .lp-voices {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
+  }
+}
+
+/* --- Reunion LP override for screenshot match --- */
+.lp-full-bleed {
+  background:
+    radial-gradient(circle at top right, rgba(221, 202, 171, 0.26), transparent 22%),
+    linear-gradient(180deg, #fffaf5 0%, #fffdf9 18%, #fdf7ef 100%);
+}
+
+.lp-section {
+  padding: clamp(56px, 7vw, 94px) 0;
+}
+
+.lp-section--hero {
+  padding: 12px 0 70px;
+}
+
+.lp-section--tint {
+  background: linear-gradient(180deg, #fdf8f1, #fffdf9);
+}
+
+.lp-section--final {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(233, 206, 170, 0.38), transparent 24%),
+    linear-gradient(180deg, #fbf5ec 0%, #f8efe2 100%);
+  color: #33251d;
+}
+
+.lp-container {
+  width: min(1240px, calc(100vw - 40px));
+}
+
+.lp-kicker {
+  color: #b07e68;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: none;
+}
+
+.lp-kicker--inverse {
+  color: #b07e68;
+}
+
+.lp-section-heading {
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin-bottom: 34px;
+}
+
+.lp-section__title {
+  color: #2d211a;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(2rem, 3.3vw, 3rem);
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+}
+
+.lp-hero__lead {
+  max-width: 700px;
+  margin: 0;
+  text-align: center;
+  color: #5c473a;
+}
+
+.lp-simple-panel {
+  padding: clamp(28px, 4vw, 42px);
+  border: 1px solid rgba(225, 210, 192, 0.9);
+  border-radius: 34px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 249, 241, 0.92));
+  box-shadow: 0 28px 50px -42px rgba(88, 59, 41, 0.32);
+}
+
+.lp-steps-grid {
+  position: relative;
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.lp-step-card {
+  position: relative;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 20px 26px;
+  text-align: center;
+  border: 1px solid rgba(228, 213, 193, 0.95);
+  border-radius: 26px;
+  background: #fffdf9;
+  box-shadow: 0 22px 42px -36px rgba(88, 59, 41, 0.36);
+}
+
+.lp-step-card__number {
+  margin: 0;
+}
+
+.lp-step-card__number--badge {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #d98679;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.lp-step-card__illus {
+  width: 100%;
+  max-width: 260px;
+  margin-bottom: 0;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #f9efe2, #f6e7d2);
+  box-shadow: inset 0 0 0 1px rgba(190, 158, 127, 0.12);
+}
+
+.lp-step-card__title {
+  color: #2f221b;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.22rem;
+  line-height: 1.45;
+}
+
+.lp-step-card__body {
+  max-width: 19rem;
+  margin: 0;
+  color: #5b493d;
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
+.lp-benefits {
+  gap: 20px;
+}
+
+.lp-benefit {
+  padding: 18px;
+  border: 1px solid rgba(228, 213, 193, 0.95);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 22px 40px -36px rgba(88, 59, 41, 0.26);
+}
+
+.lp-benefit__illus {
+  overflow: hidden;
+  border-radius: 20px;
+  aspect-ratio: 1.35 / 1;
+  background: linear-gradient(180deg, #f8ebdc, #f4dfc3);
+}
+
+.lp-benefit__illus img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lp-benefit__header {
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.lp-benefit__number {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #efc9bd;
+  color: #955f4b;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.lp-benefit__title {
+  color: #2f221b;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.15rem;
+  line-height: 1.65;
+}
+
+.lp-benefit__body {
+  margin: 14px 0 0;
+  color: #5d493d;
+  font-size: 0.94rem;
+  line-height: 1.9;
+}
+
+.lp-showcase {
+  gap: 18px;
+  margin-top: 10px;
+}
+
+.lp-showcase__card {
+  border: 1px solid rgba(228, 213, 193, 0.95);
+  border-radius: 26px;
+  background: #fffdf9;
+  box-shadow: 0 22px 40px -36px rgba(88, 59, 41, 0.3);
+}
+
+.lp-showcase__frame {
+  aspect-ratio: 1.45 / 1;
+  margin: 18px 18px 0;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px rgba(190, 158, 127, 0.1);
+}
+
+.lp-showcase__body {
+  align-items: center;
+  gap: 7px;
+  padding: 18px 18px 22px;
+  text-align: center;
+}
+
+.lp-showcase__style {
+  color: #b2846c;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: none;
+}
+
+.lp-showcase__title {
+  color: #2f221b;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+.lp-showcase__name {
+  margin: 0;
+  color: #a46553;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.lp-showcase__desc {
+  max-width: 18rem;
+  color: #5c473b;
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.lp-usage-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.lp-usage-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid rgba(228, 213, 193, 0.95);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 22px 40px -36px rgba(88, 59, 41, 0.28);
+}
+
+.lp-usage-card__number {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  border-radius: 999px;
+  background: #efc9bd;
+  color: #955f4b;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.lp-usage-card__illus {
+  overflow: hidden;
+  border-radius: 20px;
+  aspect-ratio: 1.4 / 1;
+  background: linear-gradient(180deg, #f8ebdc, #f4dfc3);
+}
+
+.lp-usage-card__illus img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lp-usage-card__title {
+  margin: 0;
+  color: #2f221b;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
+.lp-usage-card__body {
+  margin: 0;
+  color: #5d493d;
+  font-size: 0.94rem;
+  line-height: 1.85;
+}
+
+.lp-pricing {
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.lp-pricing__card {
+  gap: 16px;
+  padding: 18px 18px 22px;
+  border: 1px solid rgba(228, 213, 193, 0.95);
+  border-radius: 28px;
+  background: #fffdf9;
+  box-shadow: 0 22px 40px -36px rgba(88, 59, 41, 0.28);
+}
+
+.lp-pricing__card--featured {
+  background: linear-gradient(180deg, #fff8ee, #fff0df);
+  border-color: rgba(211, 154, 118, 0.95);
+  color: #33251d;
+}
+
+.lp-pricing__badge {
+  top: -11px;
+  background: #d98679;
+  box-shadow: 0 12px 24px -18px rgba(148, 85, 73, 0.72);
+}
+
+.lp-pricing__visual {
+  overflow: hidden;
+  border-radius: 20px;
+  aspect-ratio: 1.4 / 1;
+  background: linear-gradient(180deg, #f8ebdc, #f4dfc3);
+}
+
+.lp-pricing__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lp-pricing__head {
+  gap: 8px;
+}
+
+.lp-pricing__label {
+  color: #a26d58;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 0.86rem;
+  letter-spacing: 0.1em;
+  opacity: 1;
+}
+
+.lp-pricing__price {
+  color: #2f221b;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.9rem;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+}
+
+.lp-pricing__pages {
+  color: #6a5144;
+}
+
+.lp-pricing__desc {
+  color: #5d493d;
+  opacity: 1;
+}
+
+.lp-pricing__list {
+  gap: 8px;
+  color: #5a4639;
+}
+
+.lp-pricing__cta {
+  background: #d98679;
+  color: #ffffff;
+}
+
+.lp-pricing__cta:hover,
+.lp-pricing__card--featured .lp-pricing__cta:hover {
+  background: #c87466;
+}
+
+.lp-pricing__card--featured .lp-pricing__cta {
+  background: #d98679;
+  color: #ffffff;
+}
+
+.lp-final {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: clamp(30px, 5vw, 42px);
+  border: 1px solid rgba(225, 210, 192, 0.9);
+  border-radius: 34px;
+  background:
+    radial-gradient(circle at 90% 14%, rgba(239, 213, 180, 0.72), transparent 18%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 248, 238, 0.92));
+  box-shadow: 0 28px 50px -42px rgba(88, 59, 41, 0.32);
+}
+
+.lp-final__copy {
+  gap: 16px;
+}
+
+.lp-final__title {
+  color: #2d211a;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(2rem, 3.4vw, 3.2rem);
+  line-height: 1.35;
+}
+
+.lp-final__lead {
+  color: #5d493d;
+}
+
+.lp-cta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-final__visual {
+  display: flex;
+  justify-content: center;
+}
+
+.lp-final-book {
+  position: relative;
+  width: min(100%, 500px);
+  aspect-ratio: 1.5 / 1;
+}
+
+.lp-final-book__sheet {
+  position: absolute;
+  inset: 10% 4% 2%;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #f4eadb, #e9dac6);
+  border: 1px solid rgba(156, 122, 90, 0.16);
+}
+
+.lp-final-book__sheet--back {
+  transform: translate(18px, -10px) rotate(6deg);
+}
+
+.lp-final-book__sheet--mid {
+  transform: translate(8px, -4px) rotate(3deg);
+}
+
+.lp-final-book__spread {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 8%;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #fffdf9, #f7efe3);
+  border: 1px solid rgba(156, 122, 90, 0.16);
+  box-shadow: 0 30px 40px -32px rgba(88, 59, 41, 0.48);
+}
+
+.lp-final-book__page {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f8ebdc, #f4dfc3);
+}
+
+.lp-final-book__image {
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .lp-benefits,
+  .lp-usage-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-pricing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-cta-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-steps-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+  }
+
+  .lp-showcase {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-pricing {
+    grid-template-columns: minmax(240px, 1.05fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-final {
+    grid-template-columns: minmax(0, 0.95fr) minmax(360px, 0.85fr);
+  }
+
+  .lp-final__visual {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-container {
+    width: min(calc(100vw - 24px), 1240px);
+  }
+
+  .lp-section {
+    padding: 48px 0;
+  }
+
+  .lp-simple-panel {
+    border-radius: 26px;
+    padding: 22px 16px 24px;
+  }
+
+  .lp-section__title {
+    font-size: clamp(1.7rem, 7vw, 2.15rem);
+    line-height: 1.5;
+  }
+
+  .lp-step-card,
+  .lp-benefit,
+  .lp-usage-card,
+  .lp-pricing__card {
+    border-radius: 22px;
+  }
+
+  .lp-showcase__frame,
+  .lp-benefit__illus,
+  .lp-usage-card__illus,
+  .lp-pricing__visual {
+    border-radius: 16px;
+  }
+
+  .lp-pricing__price {
+    font-size: 1.65rem;
+  }
+
+  .lp-final {
+    border-radius: 26px;
+    padding: 22px 16px 24px;
+  }
+
+  .lp-final-book {
+    width: 100%;
   }
 }

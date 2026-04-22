@@ -1,8 +1,7 @@
-import { CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
-import type { CheckoutPlan } from "@/lib/constants";
+import Image from "next/image";
 
 type PlanDisplay = {
-  key: CheckoutPlan;
+  key: "free" | "light" | "standard" | "premium";
   label: string;
   priceLabel: string;
   pageLabel: string;
@@ -10,63 +9,50 @@ type PlanDisplay = {
   highlights: string[];
   recommended?: boolean;
   cta: string;
+  image: string;
 };
-
-const minCustomPrice = calculateCustomPriceYen(CUSTOM_PLAN_CONFIG.minPages);
-const maxCustomPrice = calculateCustomPriceYen(CUSTOM_PLAN_CONFIG.maxPages);
 
 const PLANS: PlanDisplay[] = [
   {
+    key: "free",
+    label: "本棚作成は無料",
+    priceLabel: "無料",
+    pageLabel: "幹事向けセットアップ",
+    description: "本棚の発行、招待URLの作成、参加者の集約までは無料で始められます。",
+    highlights: ["本棚発行", "招待URL共有", "参加状況の確認"],
+    cta: "無料で始める",
+    image: "/lp/step-01.png",
+  },
+  {
     key: "light",
     label: "ライト",
-    priceLabel: "¥300",
-    pageLabel: "4ページ仕上げ",
-    description: "まずは1冊だけ。思い出の一場面を小さく残したい方に。",
-    highlights: [
-      "生成ページ 4ページ",
-      "共有URL 30日間有効",
-    ],
+    priceLabel: "4ページ / 300円",
+    pageLabel: "短く気軽に残したい方向け",
+    description: "まずは1冊だけ試したい人へ。ライトに思い出を残せる最小構成です。",
+    highlights: ["4ページ構成", "質問はそのまま5つ", "スマホで完結"],
     cta: "ライトで作る",
+    image: "/lp/showcase-watercolor.png",
   },
   {
     key: "standard",
     label: "スタンダード",
-    priceLabel: "¥500",
-    pageLabel: "6ページ仕上げ",
-    description: "同窓会幹事におすすめ。1人の人生をバランスよく一冊に。",
-    highlights: [
-      "生成ページ 6ページ",
-      "共有URL 30日間有効",
-      "表紙カスタム可",
-    ],
+    priceLabel: "6ページ / 500円",
+    pageLabel: "いちばん人気の定番プラン",
+    description: "再会前に読み応えを出したいならこの形。近況も思い出もほどよくまとまります。",
+    highlights: ["6ページ構成", "会話のきっかけを十分に", "同窓会におすすめ"],
     recommended: true,
     cta: "スタンダードで作る",
+    image: "/lp/showcase-storybook.png",
   },
   {
     key: "premium",
     label: "プレミアム",
-    priceLabel: "¥980",
-    pageLabel: "10ページ仕上げ",
-    description: "大切な節目に。厚みのある一冊として残したい方に。",
-    highlights: [
-      "生成ページ 10ページ",
-      "共有URL 30日間有効",
-      "再生成リトライ優先",
-    ],
+    priceLabel: "10ページ / 980円",
+    pageLabel: "しっかり厚みを持たせたい方向け",
+    description: "節目の再会や記念回に。ひとりの人生をより豊かに残せるボリュームです。",
+    highlights: ["10ページ構成", "たっぷり読み応え", "節目の会に最適"],
     cta: "プレミアムで作る",
-  },
-  {
-    key: "custom",
-    label: "カスタム",
-    priceLabel: `¥${minCustomPrice.toLocaleString("ja-JP")}〜¥${maxCustomPrice.toLocaleString("ja-JP")}`,
-    pageLabel: `${CUSTOM_PLAN_CONFIG.minPages}〜${CUSTOM_PLAN_CONFIG.maxPages}ページ自由設定`,
-    description: "ページ数を自由に選択。思い出の量に合わせてぴったりの一冊に。",
-    highlights: [
-      `${CUSTOM_PLAN_CONFIG.minPages}〜${CUSTOM_PLAN_CONFIG.maxPages}ページ自由設定`,
-      "共有URL 30日間有効",
-      `¥${CUSTOM_PLAN_CONFIG.basePriceYen}+¥${CUSTOM_PLAN_CONFIG.perPagePriceYen}/ページ`,
-    ],
-    cta: "カスタムで作る",
+    image: "/lp/showcase-showa.png",
   },
 ];
 
@@ -82,12 +68,20 @@ export default function PricingTable() {
           {plan.recommended ? (
             <span className="lp-pricing__badge">おすすめ</span>
           ) : null}
+          <div className="lp-pricing__visual">
+            <Image
+              src={plan.image}
+              alt=""
+              width={360}
+              height={240}
+              className="lp-pricing__image"
+              sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+            />
+          </div>
           <header className="lp-pricing__head">
             <p className="lp-pricing__label">{plan.label}</p>
             <p className="lp-pricing__price">
-              <span className="lp-pricing__yen" />
               {plan.priceLabel}
-              <span className="lp-pricing__tax">（税込）</span>
             </p>
             <p className="lp-pricing__pages">{plan.pageLabel}</p>
           </header>

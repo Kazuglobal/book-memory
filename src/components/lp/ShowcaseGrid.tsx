@@ -15,9 +15,9 @@ const ITEMS: ShowcaseItem[] = [
   {
     key: "watercolor",
     style: "水彩画",
-    title: "あの日の放課後を、やさしい色彩で。",
+    title: "やわらかなにじみで、思い出をやさしく。",
     description:
-      "やわらかなにじみと淡いパステルで、記憶を静かに呼び起こすトーンに仕上がります。",
+      "淡いパステルの空気感で、記憶の温度をそのまま絵本に閉じ込めます。",
     caption: "水彩画スタイル サンプルページ",
     accent: "peach",
   },
@@ -26,7 +26,7 @@ const ITEMS: ShowcaseItem[] = [
     style: "絵本風",
     title: "人生のひと場面を、物語のように。",
     description:
-      "親しみやすい丸みと温かな色味で、ずっと読みたくなる一冊になります。",
+      "親しみやすい表情とあたたかな色味で、読み返したくなる一冊に仕上がります。",
     caption: "絵本風スタイル サンプルページ",
     accent: "sky",
   },
@@ -35,7 +35,7 @@ const ITEMS: ShowcaseItem[] = [
     style: "昭和レトロ",
     title: "あの頃の空気を、そのままに。",
     description:
-      "こっくりした色調と素朴なラインで、当時の匂いまで伝わるような絵本に。",
+      "こっくりした色調と素朴な線で、懐かしい空気まで感じる仕上がりです。",
     caption: "昭和レトロスタイル サンプルページ",
     accent: "cream",
   },
@@ -88,8 +88,9 @@ export default function ShowcaseGrid() {
               )}
             </div>
             <div className="lp-showcase__body">
-              <p className="lp-showcase__style">{item.style}</p>
+              <p className="lp-showcase__style">絵本スタイル</p>
               <h3 className="lp-showcase__title">{item.title}</h3>
+              <p className="lp-showcase__name">{item.style}</p>
               <p className="lp-showcase__desc">{item.description}</p>
             </div>
           </article>
