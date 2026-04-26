@@ -11,19 +11,19 @@ const shelfBooks = [
     key: "two",
     title: "旅と、仕事と、",
     subtitle: "これからのこと",
-    src: "/lp/step-02.png",
+    src: "/books/cmnrnksns001le557dptcv9t5/page-00.png",
   },
   {
     key: "three",
     title: "母になって",
     subtitle: "気づいたこと",
-    src: "/lp/step-03.png",
+    src: "/lp/showcase-showa.png",
   },
   {
     key: "four",
     title: "いま、やりたい",
     subtitle: "100のこと",
-    src: "/lp/showcase-storybook.png",
+    src: "/books/cmo773d72000y13yr3mwioxox/page-00.png",
   },
 ] as const;
 
@@ -63,7 +63,7 @@ export default function HeroVisual() {
         <div className="lp-hero-scene__booklet-sheets" />
         <div className="lp-hero-scene__booklet-cover">
           <Image
-            src="/lp/step-01.png"
+            src="/lp/hero-reunion-bookshelf.png"
             alt=""
             fill
             sizes="(min-width: 1280px) 180px, 22vw"
@@ -99,7 +99,7 @@ export default function HeroVisual() {
           <section className="lp-hero-scene__open-page lp-hero-scene__open-page--right">
             <div className="lp-hero-scene__page-art lp-hero-scene__page-art--landscape">
               <Image
-                src="/lp/showcase-watercolor.png"
+                src="/lp/hero-reunion-bookshelf.png"
                 alt=""
                 fill
                 sizes="(min-width: 1280px) 260px, 34vw"
@@ -111,9 +111,7 @@ export default function HeroVisual() {
       </div>
 
       <div className="lp-hero-scene__badge">
-        <span>たった</span>
-        <strong>5つの質問に</strong>
-        <span>答えるだけ</span>
+        <strong>質問に答えるだけ</strong>
       </div>
 
       <div className="lp-hero-scene__flowers">

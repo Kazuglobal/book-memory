@@ -114,6 +114,45 @@ describe("checkout route - custom plan validation", () => {
     expect(json.success).toBe(false);
   });
 
+  it("returns 400 for malformed checkout JSON without touching Stripe", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: "{",
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.success).toBe(false);
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when email exceeds the maximum address length", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "light",
+          email: `${"a".repeat(245)}@example.com`,
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "有効なメールアドレスを入力してください",
+    });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
   it("returns 400 when customPageCount is out of range (31)", async () => {
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(

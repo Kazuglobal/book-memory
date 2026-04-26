@@ -187,6 +187,28 @@ describe("interviews route", () => {
     });
   });
 
+  it("rejects shelf participation when authorName is too long", async () => {
+    const { POST } = await import("@/app/api/interviews/route");
+    const response = await POST(
+      new Request("http://localhost/api/interviews", {
+        method: "POST",
+        body: JSON.stringify({
+          shelfToken: "550e8400-e29b-41d4-a716-446655440000",
+          authorName: "あ".repeat(61),
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+    expect(mocks.interviewCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "参加者名は60文字以内で入力してください",
+    });
+  });
+
   it("rejects an unknown shelfToken", async () => {
     mocks.shelfFindUnique.mockResolvedValue(null);
 

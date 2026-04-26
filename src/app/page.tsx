@@ -30,6 +30,7 @@ export default function Home() {
     { label: "料金", href: "#pricing" },
     { label: "利用シーン", href: "#voices" },
     { label: "よくある質問", href: "#faq" },
+    { label: "マイライブラリ", href: "/library" },
   ];
 
   const heroHighlights = [
@@ -131,19 +132,25 @@ export default function Home() {
       step: "1",
       title: "幹事が本棚をつくる",
       desc: "会名と開催日を入れるだけで、すぐに本棚と招待導線が完成します。",
-      illusKey: "step-01",
+      photoSrc:
+        "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=900&q=82",
+      photoAlt: "テーブルでノートパソコンを囲みながら同窓会準備を進める人たち",
     },
     {
       step: "2",
-      title: "参加者が5つの質問に答える",
+      title: "参加者が質問に答える",
       desc: "スマホで5つの質問に答えるだけ。文章が苦手でも大丈夫です。",
-      illusKey: "step-02",
+      photoSrc:
+        "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=82",
+      photoAlt: "スマートフォンとノートパソコンでオンライン入力をする手元",
     },
     {
       step: "3",
       title: "当日、本棚を見ながら自然に会話",
       desc: "絵本をきっかけに、自然と会話が深まり、再会の時間が豊かになります。",
-      illusKey: "step-03",
+      photoSrc:
+        "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=82",
+      photoAlt: "再会した人たちが集まり笑顔で会話している様子",
     },
   ];
 
@@ -228,6 +235,9 @@ export default function Home() {
                     <ChevronRightIcon className="h-5 w-5" />
                   </a>
                 </div>
+                <a href="/library" className="lp-hero-inline-link">
+                  すでにある絵本を見る
+                </a>
 
                 <div className="lp-hero-highlights" role="list" aria-label="サービスの特徴">
                   {heroHighlights.map((item) => (
@@ -337,27 +347,21 @@ export default function Home() {
             <h2 className="lp-section__title">利用イメージ</h2>
           </div>
           <div className="lp-usage-grid">
-            {usageCards.map((item) => {
-              const illus = lpImage(item.illusKey);
-              return (
-                <article key={item.title} className="lp-usage-card">
-                  <p className="lp-usage-card__number">{item.step}</p>
-                  <div className="lp-usage-card__illus">
-                    {illus ? (
-                      <Image
-                        src={illus}
-                        alt=""
-                        width={420}
-                        height={280}
-                        sizes="(min-width: 768px) 33vw, 100vw"
-                      />
-                    ) : null}
-                  </div>
-                  <h3 className="lp-usage-card__title">{item.title}</h3>
-                  <p className="lp-usage-card__body">{item.desc}</p>
-                </article>
-              );
-            })}
+            {usageCards.map((item) => (
+              <article key={item.title} className="lp-usage-card">
+                <p className="lp-usage-card__number">{item.step}</p>
+                <div className="lp-usage-card__illus">
+                  <img
+                    src={item.photoSrc}
+                    alt={item.photoAlt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <h3 className="lp-usage-card__title">{item.title}</h3>
+                <p className="lp-usage-card__body">{item.desc}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -403,10 +407,10 @@ export default function Home() {
                 無料で本棚を作る
               </a>
               <a
-                href="#voices"
+                href="/library"
                 className="inline-flex items-center justify-center rounded-full border border-[#d5b9aa] px-6 py-4 text-sm font-medium text-[#5a4132] transition-colors duration-200 hover:bg-white/70"
               >
-                招待URLを受け取った方はこちら
+                すでにある絵本を見る
               </a>
             </div>
           </div>

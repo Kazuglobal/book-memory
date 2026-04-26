@@ -19,4 +19,29 @@ describe("next config", () => {
 
     expect(config.distDir).toBe(".next");
   });
+
+  it("sets baseline browser security headers on every route", async () => {
+    const mod = await import("../../next.config.mjs");
+    const config = await mod.default(PHASE_PRODUCTION_BUILD, {
+      defaultConfig: {},
+    });
+
+    expect(config.headers).toBeTypeOf("function");
+    const headers = await config.headers!();
+
+    expect(headers).toEqual([
+      expect.objectContaining({
+        source: "/:path*",
+        headers: expect.arrayContaining([
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+          },
+        ]),
+      }),
+    ]);
+  });
 });

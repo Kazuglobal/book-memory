@@ -1,43 +1,87 @@
 const SHELF_CREATION_LIMIT = 3;
 const SHELF_CREATION_WINDOW_MS = 10 * 60 * 1000;
+const INTERVIEW_CREATION_LIMIT = 10;
+const INTERVIEW_CREATION_WINDOW_MS = 10 * 60 * 1000;
+const INTERVIEW_TURN_LIMIT = 30;
+const INTERVIEW_TURN_WINDOW_MS = 10 * 60 * 1000;
+const CHECKOUT_LIMIT = 10;
+const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
 
-const shelfCreationAttempts = new Map<string, number[]>();
+type RateLimitScope = "shelf:create" | "interview:create" | "interview:turn" | "checkout";
 
-function pruneExpiredAttempts(attempts: number[], now: number): number[] {
-  return attempts.filter((timestamp) => now - timestamp < SHELF_CREATION_WINDOW_MS);
+const attemptsByScope = new Map<RateLimitScope, Map<string, number[]>>();
+
+function getScopeAttempts(scope: RateLimitScope): Map<string, number[]> {
+  let scopeAttempts = attemptsByScope.get(scope);
+  if (!scopeAttempts) {
+    scopeAttempts = new Map<string, number[]>();
+    attemptsByScope.set(scope, scopeAttempts);
+  }
+  return scopeAttempts;
 }
 
-export function checkShelfCreationRateLimit(clientKey: string): {
+export function checkRateLimit(
+  scope: RateLimitScope,
+  clientKey: string,
+  options: { limit: number; windowMs: number }
+): {
   allowed: boolean;
   retryAfterSeconds: number;
 } {
-  // IP が特定できない場合は誤爆防止のためレートリミットを適用しない
-  if (clientKey === "unknown") {
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-
   const now = Date.now();
-  const attempts = pruneExpiredAttempts(
-    shelfCreationAttempts.get(clientKey) ?? [],
-    now
+  const scopeAttempts = getScopeAttempts(scope);
+  const attempts = (scopeAttempts.get(clientKey) ?? []).filter(
+    (timestamp) => now - timestamp < options.windowMs
   );
 
-  if (attempts.length >= SHELF_CREATION_LIMIT) {
+  if (attempts.length >= options.limit) {
     const oldest = attempts[0];
     const retryAfterSeconds = Math.max(
       1,
-      Math.ceil((SHELF_CREATION_WINDOW_MS - (now - oldest)) / 1000)
+      Math.ceil((options.windowMs - (now - oldest)) / 1000)
     );
-    shelfCreationAttempts.set(clientKey, attempts);
+    scopeAttempts.set(clientKey, attempts);
     return { allowed: false, retryAfterSeconds };
   }
 
   attempts.push(now);
-  shelfCreationAttempts.set(clientKey, attempts);
+  scopeAttempts.set(clientKey, attempts);
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+export function checkShelfCreationRateLimit(clientKey: string) {
+  return checkRateLimit("shelf:create", clientKey, {
+    limit: SHELF_CREATION_LIMIT,
+    windowMs: SHELF_CREATION_WINDOW_MS,
+  });
+}
+
+export function checkInterviewCreationRateLimit(clientKey: string) {
+  return checkRateLimit("interview:create", clientKey, {
+    limit: INTERVIEW_CREATION_LIMIT,
+    windowMs: INTERVIEW_CREATION_WINDOW_MS,
+  });
+}
+
+export function checkInterviewTurnRateLimit(clientKey: string) {
+  return checkRateLimit("interview:turn", clientKey, {
+    limit: INTERVIEW_TURN_LIMIT,
+    windowMs: INTERVIEW_TURN_WINDOW_MS,
+  });
+}
+
+export function checkCheckoutRateLimit(clientKey: string) {
+  return checkRateLimit("checkout", clientKey, {
+    limit: CHECKOUT_LIMIT,
+    windowMs: CHECKOUT_WINDOW_MS,
+  });
+}
+
 export function getShelfCreationClientKey(request: Request): string {
+  return getClientKey(request);
+}
+
+export function getClientKey(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
     return forwardedFor.split(",")[0].trim();
@@ -52,5 +96,5 @@ export function getShelfCreationClientKey(request: Request): string {
 }
 
 export function resetShelfCreationRateLimit(): void {
-  shelfCreationAttempts.clear();
+  attemptsByScope.clear();
 }

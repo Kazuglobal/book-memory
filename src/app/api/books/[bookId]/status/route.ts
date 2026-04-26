@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
+import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   request: Request,
@@ -53,10 +54,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.status.GET");
   }
 }

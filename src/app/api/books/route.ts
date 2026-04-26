@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
 import { resolveImagePath } from "@/lib/bookResponse";
-import { isValidId } from "@/lib/validation";
+import { internalServerError } from "@/lib/apiSecurity";
 
 export async function POST() {
   return NextResponse.json(
@@ -50,10 +50,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, data: { books: data } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.GET");
   }
 }

@@ -4,6 +4,7 @@ import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
 import { toPageResponse } from "@/lib/bookResponse";
+import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
 
 export async function PATCH(
   request: Request,
@@ -49,7 +50,7 @@ export async function PATCH(
       );
     }
 
-    const body = await request.json();
+    const body = await readJsonObject(request);
     const parsed = PageEditSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -69,10 +70,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, data: toPageResponse(updatedPage) });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.pages.PATCH");
   }
 }

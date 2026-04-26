@@ -259,6 +259,33 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     expect(response.status).toBe(400);
   });
 
+  it("returns 400 for malformed JSON without leaking parser details", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxcompletedbookabcdef",
+      status: "completed",
+      title: "元のタイトル",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { PATCH } = await import("@/app/api/books/[bookId]/route");
+    const response = await PATCH(
+      new Request("http://localhost", {
+        method: "PATCH",
+        body: "{",
+      }),
+      { params: { bookId: "clxcompletedbookabcdef" } }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "タイトルが正しくありません",
+    });
+    expect(mocks.bookUpdate).not.toHaveBeenCalled();
+  });
+
   it("updates title successfully", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",
@@ -400,7 +427,7 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(500);
     expect(json).toEqual({
       success: false,
-      error: "storage delete failed",
+      error: "サーバーエラーが発生しました",
     });
     expect(mocks.deleteBookAssets).toHaveBeenCalledWith("clxcompletedbookabcdef");
     expect(mocks.bookDelete).not.toHaveBeenCalled();

@@ -26,9 +26,9 @@ export async function POST(request: Request) {
       getStripeWebhookSecret()
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Invalid signature";
+    console.error("[api.webhooks.stripe.POST] signature verification failed", err);
     return NextResponse.json(
-      { error: `Webhook signature verification failed: ${message}` },
+      { error: "Webhook signature verification failed" },
       { status: 400 }
     );
   }

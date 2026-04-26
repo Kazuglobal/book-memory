@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateNextQuestion } from "@/lib/geminiText";
 import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
-import type { IllustrationStyle } from "@/lib/constants";
 import { isValidId, MAX_CONTENT_LENGTH } from "@/lib/validation";
 import type { TurnData } from "@/types";
 import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
+import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
+import { checkInterviewTurnRateLimit, getClientKey } from "@/lib/rateLimit";
 
 export async function POST(
   request: Request,
@@ -19,7 +20,8 @@ export async function POST(
       );
     }
 
-    const { content } = (await request.json()) as { content: string };
+    const body = await readJsonObject(request);
+    const content = typeof body.content === "string" ? body.content : "";
 
     if (!content || content.trim().length === 0) {
       return NextResponse.json(
@@ -32,6 +34,17 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: `回答は${MAX_CONTENT_LENGTH}文字以内でお願いします` },
         { status: 400 }
+      );
+    }
+
+    const rateLimit = checkInterviewTurnRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "回答の送信回数が多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
 
@@ -140,11 +153,7 @@ export async function POST(
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.interviewTurns.POST");
   }
 }
 
@@ -197,10 +206,6 @@ export async function GET(
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.interviewTurns.GET");
   }
 }

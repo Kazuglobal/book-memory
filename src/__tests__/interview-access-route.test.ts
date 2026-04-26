@@ -132,6 +132,27 @@ describe("interview private API access", () => {
     expect(mocks.generateNextQuestion).not.toHaveBeenCalled();
   });
 
+  it("rejects malformed turn content before touching the database", async () => {
+    const { POST } = await import("@/app/api/interviews/[interviewId]/turns/route");
+    const response = await POST(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({ content: { nested: "bad" } }),
+      }),
+      {
+        params: { interviewId: "clxinterviewabcdefghij" },
+      }
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: "回答を入力してください",
+    });
+    expect(mocks.interviewFindUnique).not.toHaveBeenCalled();
+    expect(mocks.interviewTurnCreate).not.toHaveBeenCalled();
+  });
+
   it("restores invalid-id validation for GET /api/interviews/[interviewId]/turns", async () => {
     const { GET } = await import("@/app/api/interviews/[interviewId]/turns/route");
     const response = await GET(new Request("http://localhost"), {

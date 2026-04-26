@@ -5,6 +5,7 @@ import { isValidId } from "@/lib/validation";
 import { BookTitleEditSchema } from "@/lib/schemas";
 import { toBookResponse } from "@/lib/bookResponse";
 import { bookAssetStorage } from "@/lib/storage";
+import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
 
 export async function GET(
   request: Request,
@@ -47,11 +48,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, data: toBookResponse(book) });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.book.GET");
   }
 }
 
@@ -98,7 +95,7 @@ export async function PATCH(
       );
     }
 
-    const body = await request.json();
+    const body = await readJsonObject(request);
     const parsed = BookTitleEditSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -115,11 +112,7 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, data: { title: updated.title } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.book.PATCH");
   }
 }
 
@@ -164,10 +157,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, data: { deleted: true } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.book.DELETE");
   }
 }

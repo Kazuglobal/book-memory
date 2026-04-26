@@ -4,6 +4,12 @@ import {
   checkShelfCreationRateLimit,
   getShelfCreationClientKey,
 } from "@/lib/rateLimit";
+import {
+  MAX_SHELF_NAME_LENGTH,
+  internalServerError,
+  parseStringField,
+  readJsonObject,
+} from "@/lib/apiSecurity";
 
 export async function POST(request: Request) {
   try {
@@ -20,8 +26,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { name?: string };
-    const name = body.name?.trim() ?? "";
+    const body = await readJsonObject(request);
+
+    if (
+      typeof body.name === "string" &&
+      body.name.trim().length > MAX_SHELF_NAME_LENGTH
+    ) {
+      return NextResponse.json(
+        { success: false, error: `本棚名は${MAX_SHELF_NAME_LENGTH}文字以内で入力してください` },
+        { status: 400 }
+      );
+    }
+
+    const name = parseStringField(body.name, {
+      maxLength: MAX_SHELF_NAME_LENGTH,
+    }) ?? "";
 
     if (!name) {
       return NextResponse.json(
@@ -47,10 +66,6 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.shelves.POST");
   }
 }

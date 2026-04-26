@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { INTERVIEW_MIN_TURNS } from "@/lib/constants";
 import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
+import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   request: Request,
@@ -50,11 +51,7 @@ export async function GET(
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.interviews.detail.GET");
   }
 }
 
@@ -129,10 +126,6 @@ export async function PATCH(
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.interviews.detail.PATCH");
   }
 }

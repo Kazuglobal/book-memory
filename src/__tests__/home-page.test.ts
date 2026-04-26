@@ -17,6 +17,8 @@ describe("home page", () => {
     expect(markup).toContain("みんなの人生を読む。");
     expect(markup).toContain("無料で本棚を作る");
     expect(markup).toContain("招待URLを受け取った方はこちら");
+    expect(markup).toContain("すでにある絵本を見る");
+    expect(markup).toContain("マイライブラリ");
     expect(markup).toContain("本棚作成は無料");
     expect(markup).toContain("幹事の手間は最小限");
     expect(markup).toContain("幹事がやることは、たった3つ。");

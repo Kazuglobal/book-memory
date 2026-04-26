@@ -14,6 +14,8 @@ import {
   getPageCountForPlan,
   getPriceYenForPlan,
 } from "@/lib/checkout";
+import { readJsonObject } from "@/lib/apiSecurity";
+import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
@@ -27,12 +29,24 @@ function getCheckoutErrorMessage(error: unknown): string {
     return "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。";
   }
 
-  return message;
+  console.error("[api.checkout.POST]", error);
+  return "決済処理を開始できませんでした。時間をおいて再度お試しください。";
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as CheckoutRequest;
+    const rateLimit = checkCheckoutRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const body = (await readJsonObject(request)) as unknown as CheckoutRequest;
 
     const validation = validateCheckoutRequest(body);
     if (!validation.valid) {

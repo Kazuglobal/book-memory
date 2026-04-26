@@ -80,6 +80,24 @@ describe("shelf APIs", () => {
     });
   });
 
+  it("rejects oversized shelf names before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同".repeat(81) }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚名は80文字以内で入力してください",
+    });
+  });
+
   it("rate limits repeated shelf creation from the same client", async () => {
     mocks.shelfCreate.mockImplementation(async () => ({
       id: crypto.randomUUID(),

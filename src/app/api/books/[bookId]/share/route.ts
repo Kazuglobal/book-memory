@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { SHARE_EXPIRY_DAYS } from "@/lib/constants";
 import { isValidId } from "@/lib/validation";
+import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
 
 export async function POST(
   request: Request,
@@ -69,11 +70,7 @@ export async function POST(
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.share.POST");
   }
 }
 
@@ -89,7 +86,15 @@ export async function PATCH(
       );
     }
 
-    const { isPublic } = (await request.json()) as { isPublic: boolean };
+    const body = await readJsonObject(request);
+    const { isPublic } = body;
+
+    if (typeof isPublic !== "boolean") {
+      return NextResponse.json(
+        { success: false, error: "公開設定が正しくありません" },
+        { status: 400 }
+      );
+    }
 
     const book = await prisma.book.findUnique({
       where: { id: params.bookId },
@@ -118,10 +123,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, data: { updated: true } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.share.PATCH");
   }
 }

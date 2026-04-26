@@ -42,7 +42,7 @@ describe("shelf rate limit", () => {
     expect(checkShelfCreationRateLimit("203.0.113.2").allowed).toBe(true);
   });
 
-  it("unknown クライアントキーは常にレートリミットを通過する", async () => {
+  it("unknown クライアントキーも共有バケットで制限する", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
@@ -51,11 +51,10 @@ describe("shelf rate limit", () => {
     );
     resetShelfCreationRateLimit();
 
-    // SHELF_CREATION_LIMIT(3)を超えても "unknown" は always allowed
     expect(checkShelfCreationRateLimit("unknown").allowed).toBe(true);
     expect(checkShelfCreationRateLimit("unknown").allowed).toBe(true);
     expect(checkShelfCreationRateLimit("unknown").allowed).toBe(true);
-    expect(checkShelfCreationRateLimit("unknown").allowed).toBe(true);
+    expect(checkShelfCreationRateLimit("unknown").allowed).toBe(false);
   });
 
   it("tracks limits independently per client key", async () => {

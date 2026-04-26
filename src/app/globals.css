@@ -819,6 +819,21 @@ body:has(.lp-full-bleed) main {
   width: min(100%, 402px);
 }
 
+.lp-hero-inline-link {
+  color: #6f5445;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(111, 84, 69, 0.36);
+  text-underline-offset: 0.24em;
+  transition: color 180ms ease, text-decoration-color 180ms ease;
+}
+
+.lp-hero-inline-link:hover {
+  color: #3b2a24;
+  text-decoration-color: rgba(59, 42, 36, 0.6);
+}
+
 .lp-hero-cta {
   display: inline-flex;
   align-items: center;
@@ -1721,8 +1736,34 @@ body:has(.lp-full-bleed) main {
   }
 
   .lp-hero-scene__shelf {
-    width: 84%;
-    right: -1%;
+    top: 12%;
+    width: 82%;
+    right: 0;
+    height: 39%;
+    padding: 3% 3% 9%;
+  }
+
+  .lp-hero-scene__shelf-books {
+    gap: clamp(6px, 1vw, 12px);
+    padding: 2% 5% 7%;
+  }
+
+  .lp-hero-scene__shelf-book {
+    width: 20.5%;
+    padding: 8px 6px 6px;
+  }
+
+  .lp-hero-scene__shelf-book-title {
+    gap: 2px;
+    padding-bottom: 7px;
+  }
+
+  .lp-hero-scene__shelf-book-title span {
+    font-size: clamp(0.58rem, 0.72vw, 0.78rem);
+  }
+
+  .lp-hero-scene__shelf-book-title small {
+    font-size: clamp(0.4rem, 0.5vw, 0.56rem);
   }
 
   .lp-hero-scene__open-book {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
+import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   _request: Request,
@@ -87,10 +88,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.share.shelf.GET");
   }
 }

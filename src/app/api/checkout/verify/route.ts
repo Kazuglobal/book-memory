@@ -12,6 +12,9 @@ import {
 } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { internalServerError } from "@/lib/apiSecurity";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
@@ -167,10 +170,6 @@ export async function GET(request: Request) {
       data: { status: payment.status },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.checkout.verify.GET");
   }
 }
