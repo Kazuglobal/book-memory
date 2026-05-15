@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toDataURL } from "qrcode";
 
 type CreatedShelf = {
   id: string;
@@ -10,19 +11,177 @@ type CreatedShelf = {
   createdAt: string;
 };
 
+async function copyTextToClipboard(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Browser permissions can deny clipboard writes even on user click.
+  }
+
+  const textArea = document.createElement("textarea");
+  textArea.value = value;
+  textArea.setAttribute("readonly", "");
+  textArea.style.position = "fixed";
+  textArea.style.top = "0";
+  textArea.style.left = "-9999px";
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textArea);
+  }
+}
+
 function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const didCopy = await copyTextToClipboard(value);
+    setCopied(didCopy);
+    setCopyFailed(!didCopy);
+
+    if (didCopy) {
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
-    <button type="button" onClick={handleCopy} className="btn-secondary text-sm px-4 py-2">
-      {copied ? "コピー済み" : "コピー"}
-    </button>
+    <div className="flex flex-col gap-1 sm:items-end">
+      <button type="button" onClick={handleCopy} className="btn-secondary text-sm px-4 py-2">
+        {copied ? "コピー済み" : "コピー"}
+      </button>
+      {copyFailed ? (
+        <p className="text-xs text-shu" role="status">
+          コピーできませんでした。URL欄から手動でコピーしてください。
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function safeFileName(value: string): string {
+  return value
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, "-")
+    .slice(0, 80);
+}
+
+function QrCodeDownload({
+  label,
+  fileName,
+  value,
+}: {
+  label: string;
+  fileName: string;
+  value: string;
+}) {
+  const [qrCodeUrl, setQrCodeUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setQrCodeUrl("");
+    setError(null);
+
+    toDataURL(value, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      scale: 8,
+      width: 320,
+      color: {
+        dark: "#2f2a3d",
+        light: "#ffffff",
+      },
+    })
+      .then((dataUrl) => {
+        if (isCurrent) setQrCodeUrl(dataUrl);
+      })
+      .catch(() => {
+        if (isCurrent) setError("QRコードを作成できませんでした。");
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [value]);
+
+  const handleDownload = () => {
+    if (!qrCodeUrl) return;
+
+    const link = document.createElement("a");
+    link.href = qrCodeUrl;
+    link.download = `${safeFileName(fileName)}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-charcoal/10 bg-white/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-4">
+        <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-charcoal/10 bg-white p-2">
+          {qrCodeUrl ? (
+            <img src={qrCodeUrl} alt={`${label}のQRコード`} className="h-full w-full" />
+          ) : (
+            <span className="text-center text-xs text-charcoal-light">
+              {error ?? "QRコードを作成中..."}
+            </span>
+          )}
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-charcoal">{label}のQRコード</p>
+          <p className="text-xs leading-relaxed text-charcoal-light">
+            印刷物や案内メッセージに添付できます。
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={handleDownload}
+        disabled={!qrCodeUrl}
+        className="btn-secondary px-4 py-2 text-sm disabled:opacity-50"
+      >
+        PNGをダウンロード
+      </button>
+    </div>
+  );
+}
+
+function UrlShareBlock({
+  description,
+  fileName,
+  label,
+  value,
+}: {
+  description: string;
+  fileName: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-bold text-charcoal">{label}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          readOnly
+          value={value}
+          className="flex-1 rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
+        />
+        <CopyButton value={value} />
+      </div>
+      <p className="text-xs text-charcoal-light">{description}</p>
+      <QrCodeDownload label={label} fileName={fileName} value={value} />
+    </div>
   );
 }
 
@@ -79,6 +238,10 @@ export default function ShelfCreateForm() {
             例: 2026年卒 同期会、家族旅行メモリーズ
           </p>
         </div>
+        <p className="rounded-2xl border border-lavender/20 bg-lavender/10 px-4 py-3 text-xs leading-relaxed text-charcoal-light">
+          入力された参加者の回答は、質問・本文・画像を生成するために外部AIサービスで処理されます。
+          健康情報、金融情報、本人確認書類などの機微情報は入力しないでください。
+        </p>
         <input
           id="shelf-name"
           value={name}
@@ -103,35 +266,19 @@ export default function ShelfCreateForm() {
             <h2 className="text-2xl font-bold text-charcoal mt-1">{createdShelf.name}</h2>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-sm font-bold text-charcoal">参加URL</p>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                readOnly
-                value={joinUrl}
-                className="flex-1 px-4 py-3 rounded-2xl border border-mint/30 bg-white text-sm text-charcoal"
-              />
-              <CopyButton value={joinUrl} />
-            </div>
-            <p className="text-xs text-charcoal-light">
-              参加者はこの URL から名前を入力して、作成した絵本を本棚に追加できます。
-            </p>
-          </div>
+          <UrlShareBlock
+            label="参加URL"
+            value={joinUrl}
+            fileName={`${createdShelf.name}-参加URL-QRコード`}
+            description="参加者はこの URL から名前を入力して、作成した絵本を本棚に追加できます。"
+          />
 
-          <div className="space-y-3">
-            <p className="text-sm font-bold text-charcoal">閲覧URL</p>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                readOnly
-                value={shareUrl}
-                className="flex-1 px-4 py-3 rounded-2xl border border-sky/30 bg-white text-sm text-charcoal"
-              />
-              <CopyButton value={shareUrl} />
-            </div>
-            <p className="text-xs text-charcoal-light">
-              こちらは完成した絵本を一覧で見るための公開 URL です。
-            </p>
-          </div>
+          <UrlShareBlock
+            label="閲覧URL"
+            value={shareUrl}
+            fileName={`${createdShelf.name}-閲覧URL-QRコード`}
+            description="こちらは完成した絵本を一覧で見るための公開 URL です。"
+          />
         </div>
       )}
     </div>
