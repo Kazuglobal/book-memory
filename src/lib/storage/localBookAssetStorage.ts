@@ -8,7 +8,7 @@ export class LocalBookAssetStorage implements BookAssetStorage {
     pageId,
     bytes,
   }: SavePageImageBytesInput): Promise<string> {
-    const storageKey = `books/${bookId}/pages/${pageId}.png`;
+    const storageKey = `books/${bookId}/${pageId}.png`;
     const outputPath = path.join(process.cwd(), "public", storageKey);
 
     await fs.mkdir(path.dirname(outputPath), { recursive: true });

@@ -105,6 +105,7 @@ export interface GeminiImageRequest {
 
 export interface GeminiImageResult {
   success: boolean;
+  imageBytes?: Uint8Array;
   imagePath?: string;
   error?: string;
 }

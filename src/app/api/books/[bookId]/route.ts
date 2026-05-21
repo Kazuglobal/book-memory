@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
-import * as fs from "fs";
-import * as path from "path";
+import { getBookAssetStorage } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -63,11 +62,7 @@ export async function DELETE(
       );
     }
 
-    // Delete image files
-    const bookDir = path.join(process.cwd(), "public", "books", params.bookId);
-    if (fs.existsSync(bookDir)) {
-      fs.rmSync(bookDir, { recursive: true });
-    }
+    await getBookAssetStorage().deleteBookAssets(params.bookId);
 
     await prisma.book.delete({ where: { id: params.bookId } });
 

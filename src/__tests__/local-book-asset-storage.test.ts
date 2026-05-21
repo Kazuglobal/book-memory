@@ -32,7 +32,7 @@ describe("LocalBookAssetStorage", () => {
       bytes,
     });
 
-    expect(storageKey).toBe("books/book-123/pages/page-01.png");
+    expect(storageKey).toBe("books/book-123/page-01.png");
     await expect(
       fs.readFile(path.join(tempDir, "public", storageKey))
     ).resolves.toEqual(Buffer.from(bytes));
@@ -43,8 +43,8 @@ describe("LocalBookAssetStorage", () => {
     const storage = new LocalBookAssetStorage();
 
     expect(
-      storage.resolvePageImageUrl("books/book-123/pages/page-01.png")
-    ).toBe("/books/book-123/pages/page-01.png");
+      storage.resolvePageImageUrl("books/book-123/page-01.png")
+    ).toBe("/books/book-123/page-01.png");
   });
 
   it("deleteBookAssets is idempotent", async () => {
