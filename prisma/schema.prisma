@@ -73,7 +73,7 @@ model Page {
 model Payment {
   id                  String    @id @default(cuid())
   interviewId         String
-  interview           Interview @relation(fields: [interviewId], references: [id])
+  interview           Interview @relation(fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   email               String
   type                String   @default("initial")
   illustrationStyle   String
