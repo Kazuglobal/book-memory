@@ -19,6 +19,7 @@ model Interview {
   turns     InterviewTurn[]
   shelf     Shelf?          @relation(fields: [shelfId], references: [id])
   books     Book[]
+  payments  Payment[]
 }
 
 model InterviewTurn {
@@ -66,8 +67,9 @@ model Page {
 }
 
 model Payment {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   interviewId         String
+  interview           Interview @relation(fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   email               String
   type                String   @default("initial")
   illustrationStyle   String
