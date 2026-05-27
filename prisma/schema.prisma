@@ -1,6 +1,7 @@
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
@@ -10,16 +11,17 @@ generator client {
 }
 
 model Interview {
-  id        String          @id @default(cuid())
-  status    String          @default("active") // active | completed | abandoned
-  shelfId   String?
-  authorName String?
+  id             String          @id @default(cuid())
+  status         String          @default("active") // active | completed | abandoned
+  shelfId        String?
+  authorName     String?
   ownerTokenSalt String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  turns     InterviewTurn[]
-  shelf     Shelf?          @relation(fields: [shelfId], references: [id])
-  books     Book[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  turns          InterviewTurn[]
+  shelf          Shelf?          @relation(fields: [shelfId], references: [id])
+  books          Book[]
+  payments       Payment[]
 }
 
 model InterviewTurn {
@@ -50,29 +52,32 @@ model Book {
   shareLinks        ShareLink[]
   payment           Payment?
   shelfBooks        ShelfBook[]
+  likes             BookLike[]
+  comments          BookComment[]
 }
 
 model Page {
-  id          String   @id @default(cuid())
-  bookId      String
-  pageIndex   Int
-  text        String
-  imagePath   String?
+  id              String   @id @default(cuid())
+  bookId          String
+  pageIndex       Int
+  text            String
+  imagePath       String?
   imageStorageKey String?
-  imageStatus String   @default("pending") // pending | generating | completed | failed
-  createdAt   DateTime @default(now())
-  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  imageStatus     String   @default("pending") // pending | generating | completed | failed
+  createdAt       DateTime @default(now())
+  book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@unique([bookId, pageIndex])
 }
 
 model Payment {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   interviewId         String
+  interview           Interview @relation(fields: [interviewId], references: [id])
   email               String
   type                String   @default("initial")
   illustrationStyle   String
-  plan                String   // light | standard | premium
+  plan                String // light | standard | premium
   pageCount           Int
   amountYen           Int
   stripeSessionId     String   @unique
@@ -116,4 +121,25 @@ model ShareLink {
   expiresAt DateTime
   createdAt DateTime @default(now())
   book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model BookLike {
+  id            String   @id @default(cuid())
+  bookId        String
+  visitorIdHash String
+  createdAt     DateTime @default(now())
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, visitorIdHash])
+}
+
+model BookComment {
+  id          String   @id @default(cuid())
+  bookId      String
+  displayName String
+  body        String
+  createdAt   DateTime @default(now())
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, createdAt])
 }
