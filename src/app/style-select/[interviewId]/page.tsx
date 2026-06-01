@@ -4,28 +4,29 @@ import StyleSelector from "@/components/StyleSelector";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
-  params: { interviewId: string };
+  params: Promise<{ interviewId: string }>;
 }
 
 export default async function StyleSelectPage({ params }: Props) {
-  const canEdit = await canEditInterviewById(params.interviewId);
+  const { interviewId } = await params;
+  const canEdit = await canEditInterviewById(interviewId);
 
   if (!canEdit) notFound();
 
   const interview = await prisma.interview.findUnique({
-    where: { id: params.interviewId },
+    where: { id: interviewId },
   });
 
   if (!interview) notFound();
 
   if (interview.status !== "completed") {
-    redirect(`/interview/${params.interviewId}`);
+    redirect(`/interview/${interviewId}`);
   }
 
   // Check if book already exists for this interview
   const existingBook = await prisma.book.findFirst({
     where: {
-      interviewId: params.interviewId,
+      interviewId,
       isLatest: true,
       status: { in: ["generating", "completed", "partial"] },
     },
@@ -37,14 +38,13 @@ export default async function StyleSelectPage({ params }: Props) {
   }
 
   return (
-    <div className="py-4">
-      <h1 className="text-2xl font-bold text-sumi mb-2">
-        絵のスタイルを選んでください
-      </h1>
-      <p className="text-sumi-light mb-6">
-        お好みの絵柄を選ぶと、絵本の制作がはじまります。
-      </p>
-      <StyleSelector interviewId={params.interviewId} />
-    </div>
+    <section className="style-select-page">
+      <div className="style-select-page__intro">
+        <p>絵柄選択</p>
+        <h1>絵のスタイルを選んでください</h1>
+        <span>同じ思い出を、どんな一冊として残すかを選べます。</span>
+      </div>
+      <StyleSelector interviewId={interviewId} />
+    </section>
   );
 }

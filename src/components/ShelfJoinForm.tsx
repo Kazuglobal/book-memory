@@ -23,6 +23,7 @@ export default function ShelfJoinForm({
     try {
       const response = await fetch("/api/interviews", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shelfToken: joinToken,

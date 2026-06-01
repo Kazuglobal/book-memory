@@ -5,14 +5,23 @@ import { isValidId } from "@/lib/validation";
 import { BookTitleEditSchema } from "@/lib/schemas";
 import { toBookResponse } from "@/lib/bookResponse";
 import { bookAssetStorage } from "@/lib/storage";
-import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 
 export async function GET(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -20,7 +29,7 @@ export async function GET(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
       include: {
         pages: { orderBy: { pageIndex: "asc" } },
       },
@@ -35,7 +44,7 @@ export async function GET(
 
     const canEdit = await assertCanEditBook(
       request,
-      params.bookId,
+      bookId,
       book.ownerTokenSalt
     );
 
@@ -54,10 +63,14 @@ export async function GET(
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -65,7 +78,7 @@ export async function PATCH(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
     });
 
     if (!book) {
@@ -77,7 +90,7 @@ export async function PATCH(
 
     const canEdit = await assertCanEditBook(
       request,
-      params.bookId,
+      bookId,
       book.ownerTokenSalt
     );
 
@@ -106,7 +119,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.book.update({
-      where: { id: params.bookId },
+      where: { id: bookId },
       data: { title: parsed.data.title },
     });
 
@@ -118,10 +131,14 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -129,7 +146,7 @@ export async function DELETE(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
     });
 
     if (!book) {
@@ -141,7 +158,7 @@ export async function DELETE(
 
     const canEdit = await assertCanEditBook(
       request,
-      params.bookId,
+      bookId,
       book.ownerTokenSalt
     );
 
@@ -152,8 +169,8 @@ export async function DELETE(
       );
     }
 
-    await bookAssetStorage.deleteBookAssets(params.bookId);
-    await prisma.book.delete({ where: { id: params.bookId } });
+    await bookAssetStorage.deleteBookAssets(bookId);
+    await prisma.book.delete({ where: { id: bookId } });
 
     return NextResponse.json({ success: true, data: { deleted: true } });
   } catch (error) {

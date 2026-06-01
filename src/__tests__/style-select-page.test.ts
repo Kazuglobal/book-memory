@@ -47,7 +47,7 @@ describe("style select page", () => {
     mocks.bookFindFirst.mockResolvedValue(null);
 
     const StyleSelectPage = (await import("@/app/style-select/[interviewId]/page")).default;
-    await StyleSelectPage({ params: { interviewId: "clxinterviewabcdefghij" } });
+    await StyleSelectPage({ params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }) });
 
     expect(mocks.bookFindFirst).toHaveBeenCalledWith({
       where: {

@@ -65,6 +65,7 @@ function makeSession(overrides: Record<string, unknown> = {}) {
     },
     payment_intent: "pi_test",
     amount_total: 500,
+    payment_status: "paid",
     ...overrides,
   };
 }
@@ -183,6 +184,30 @@ describe("stripe webhook route", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("returns 200 and does not process when checkout session is not paid", async () => {
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: {
+        object: makeSession({
+          payment_status: "unpaid",
+        }),
+      },
+    });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.paymentFindUnique).not.toHaveBeenCalled();
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
   });
 

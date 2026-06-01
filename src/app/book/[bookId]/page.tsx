@@ -8,12 +8,13 @@ import RegenerateCheckoutCard from "@/components/RegenerateCheckoutCard";
 import type { PageData } from "@/types";
 
 interface Props {
-  params: { bookId: string };
+  params: Promise<{ bookId: string }>;
 }
 
 export default async function BookPage({ params }: Props) {
+  const { bookId } = await params;
   const book = await prisma.book.findUnique({
-    where: { id: params.bookId },
+    where: { id: bookId },
     include: {
       pages: { orderBy: { pageIndex: "asc" } },
       shareLinks: { where: { isPublic: true }, take: 1 },
@@ -33,7 +34,7 @@ export default async function BookPage({ params }: Props) {
   }
 
   if (book.status === "generating") {
-    redirect(`/generate/${params.bookId}`);
+    redirect(`/generate/${bookId}`);
     return null;
   }
 

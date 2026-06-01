@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  assertCanEditBook,
   clearCheckoutClaimCookie,
   createBookOwnerCookie,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
+import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe } from "@/lib/stripe";
 import {
   shouldProcessWebhook,
@@ -15,6 +17,57 @@ import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { internalServerError } from "@/lib/apiSecurity";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+type PaymentForClaim = {
+  id: string;
+  interviewId: string;
+  ownerClaimToken: string | null;
+  sourceBookId: string | null;
+  type: string;
+};
+
+async function canClaimGeneratedBookFromExistingOwner(
+  request: Request,
+  payment: PaymentForClaim
+): Promise<boolean> {
+  if (payment.type === "regenerate" && payment.sourceBookId) {
+    const sourceBook = await prisma.book.findUnique({
+      where: { id: payment.sourceBookId },
+      select: { ownerTokenSalt: true },
+    });
+
+    return assertCanEditBook(
+      request,
+      payment.sourceBookId,
+      sourceBook?.ownerTokenSalt
+    );
+  }
+
+  const interview = await prisma.interview.findUnique({
+    where: { id: payment.interviewId },
+    select: { ownerTokenSalt: true },
+  });
+
+  return assertCanEditInterview(
+    request,
+    payment.interviewId,
+    interview?.ownerTokenSalt
+  );
+}
+
+function isDevelopmentLoopbackRequest(request: Request): boolean {
+  if (process.env.NODE_ENV !== "development") {
+    return false;
+  }
+
+  try {
+    const url = new URL(request.url);
+    return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -30,20 +83,26 @@ export async function GET(request: Request) {
 
     const buildPaidResponse = async (
       bookId: string,
-      ownerClaimToken: string | null,
-      paymentId: string | null
+      paymentForClaim: PaymentForClaim | null
     ) => {
       const response = NextResponse.json({
         success: true,
         data: { status: "paid", bookId },
       });
 
-      if (!ownerClaimToken) {
-        return response;
-      }
+      const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
+      const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
+      if (!ownerClaimToken && !hasLocalDevelopmentClaim) return response;
 
-      const claimCookieValue = readCheckoutClaimCookie(request, sessionId);
-      if (claimCookieValue !== ownerClaimToken) {
+      const hasCheckoutClaim =
+        ownerClaimToken !== null &&
+        readCheckoutClaimCookie(request, sessionId) === ownerClaimToken;
+      const hasExistingOwnerClaim = ownerClaimToken
+        ? paymentForClaim !== null &&
+          (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim))
+        : false;
+
+      if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
         return response;
       }
 
@@ -59,16 +118,18 @@ export async function GET(request: Request) {
       const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
       response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
 
-      const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
-      response.cookies.set(
-        clearedClaimCookie.name,
-        clearedClaimCookie.value,
-        clearedClaimCookie.options
-      );
+      if (ownerClaimToken) {
+        const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
+        response.cookies.set(
+          clearedClaimCookie.name,
+          clearedClaimCookie.value,
+          clearedClaimCookie.options
+        );
+      }
 
-      if (paymentId) {
+      if (paymentForClaim && ownerClaimToken) {
         await prisma.payment.update({
-          where: { id: paymentId },
+          where: { id: paymentForClaim.id },
           data: { ownerClaimToken: null },
         });
       }
@@ -92,8 +153,7 @@ export async function GET(request: Request) {
       if (payment.bookId) {
         return buildPaidResponse(
           payment.bookId,
-          payment.ownerClaimToken ?? null,
-          payment.id
+          payment
         );
       }
 
@@ -155,7 +215,7 @@ export async function GET(request: Request) {
         });
 
         if (bookId) {
-          return buildPaidResponse(bookId, payment.ownerClaimToken ?? null, payment.id);
+          return buildPaidResponse(bookId, payment);
         }
 
         return NextResponse.json({

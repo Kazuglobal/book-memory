@@ -1,0 +1,82 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { internalServerError } from "@/lib/apiSecurity";
+import {
+  findPublicShareBook,
+  hashEngagementVisitorId,
+  toCommentResponse,
+} from "@/lib/bookEngagement";
+import { EngagementQuerySchema } from "@/lib/schemas";
+import { isValidUuid } from "@/lib/validation";
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ uuid: string }> }
+) {
+  try {
+    const { uuid } = await params;
+    if (!isValidUuid(uuid)) {
+      return NextResponse.json(
+        { success: false, error: "共有リンクが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const parsed = EngagementQuerySchema.safeParse({
+      visitorId: new URL(request.url).searchParams.get("visitorId") ?? "",
+    });
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: "閲覧者IDが正しくありません" },
+        { status: 400 }
+      );
+    }
+
+    const publicShare = await findPublicShareBook(uuid);
+    if (!publicShare.ok) {
+      return NextResponse.json(
+        { success: false, error: publicShare.error },
+        { status: publicShare.status }
+      );
+    }
+
+    const visitorIdHash = hashEngagementVisitorId(parsed.data.visitorId);
+    const [likeCount, commentCount, viewerLike, comments] = await Promise.all([
+      prisma.bookLike.count({ where: { bookId: publicShare.bookId } }),
+      prisma.bookComment.count({ where: { bookId: publicShare.bookId } }),
+      prisma.bookLike.findUnique({
+        where: {
+          bookId_visitorIdHash: {
+            bookId: publicShare.bookId,
+            visitorIdHash,
+          },
+        },
+        select: { id: true },
+      }),
+      prisma.bookComment.findMany({
+        where: { bookId: publicShare.bookId },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          displayName: true,
+          body: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        likeCount,
+        commentCount,
+        viewerLiked: Boolean(viewerLike),
+        comments: comments.map(toCommentResponse),
+      },
+    });
+  } catch (error) {
+    return internalServerError(error, "api.share.engagement.GET");
+  }
+}

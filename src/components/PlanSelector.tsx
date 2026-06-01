@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget, recommendPlan } from "@/lib/checkout";
+import { safeSetLocalStorage } from "@/lib/browserStorage";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 interface Props {
@@ -64,7 +65,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         return;
       }
 
-      localStorage.setItem(
+      safeSetLocalStorage(
         `ehon_checkout_${interviewId}`,
         JSON.stringify({ interviewId, plan: selected, email: email.trim(), ts: Date.now() })
       );
@@ -145,6 +146,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         >
           <input
             type="range"
+            aria-label="カスタムプランのページ数"
             min={CUSTOM_PLAN_CONFIG.minPages}
             max={CUSTOM_PLAN_CONFIG.maxPages}
             value={customPageCount}
@@ -165,10 +167,11 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
       {/* メールアドレス */}
       {selected && (
         <div className="flex flex-col gap-3 p-4 bg-white rounded-2xl border border-sky/20">
-          <label className="text-sm font-bold text-charcoal">
+          <label htmlFor="checkout-email" className="text-sm font-bold text-charcoal">
             メールアドレス（決済確認用）
           </label>
           <input
+            id="checkout-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

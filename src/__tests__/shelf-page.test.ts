@@ -55,6 +55,7 @@ describe("/shelf/[shareUuid] page", () => {
               },
             ],
             shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 4, comments: 2 },
           },
         },
       ],
@@ -63,7 +64,7 @@ describe("/shelf/[shareUuid] page", () => {
     const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
     renderToStaticMarkup(
       await ShelfPage({
-        params: { shareUuid: "660e8400-e29b-41d4-a716-446655440000" },
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
       })
     );
 
@@ -72,6 +73,8 @@ describe("/shelf/[shareUuid] page", () => {
         books: [
           expect.objectContaining({
             coverImagePath: "/books/book_1/pages/page_1.png",
+            likeCount: 4,
+            commentCount: 2,
           }),
         ],
       })

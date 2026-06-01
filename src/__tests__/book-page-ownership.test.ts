@@ -83,7 +83,7 @@ describe("/book/[bookId] ownership gating", () => {
 
     const BookPage = (await import("@/app/book/[bookId]/page")).default;
     const markup = renderToStaticMarkup(
-      await BookPage({ params: { bookId: completedBook.id } })
+      await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
     );
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
@@ -98,7 +98,7 @@ describe("/book/[bookId] ownership gating", () => {
 
     const BookPage = (await import("@/app/book/[bookId]/page")).default;
     const markup = renderToStaticMarkup(
-      await BookPage({ params: { bookId: completedBook.id } })
+      await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
     );
 
     expect(markup).toContain('data-editable="true"');

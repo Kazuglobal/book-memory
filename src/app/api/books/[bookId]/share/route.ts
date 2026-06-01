@@ -3,14 +3,23 @@ import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { SHARE_EXPIRY_DAYS } from "@/lib/constants";
 import { isValidId } from "@/lib/validation";
-import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 
 export async function POST(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -18,7 +27,7 @@ export async function POST(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
     });
 
     if (!book) {
@@ -28,7 +37,7 @@ export async function POST(
       );
     }
 
-    const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
+    const canEdit = await assertCanEditBook(request, bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
@@ -38,7 +47,7 @@ export async function POST(
 
     // Check for existing share link
     const existing = await prisma.shareLink.findFirst({
-      where: { bookId: params.bookId, isPublic: true },
+      where: { bookId, isPublic: true },
     });
 
     if (existing) {
@@ -56,7 +65,7 @@ export async function POST(
 
     const shareLink = await prisma.shareLink.create({
       data: {
-        bookId: params.bookId,
+        bookId,
         isPublic: true,
         expiresAt,
       },
@@ -76,10 +85,14 @@ export async function POST(
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -97,7 +110,7 @@ export async function PATCH(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
       select: { ownerTokenSalt: true },
     });
 
@@ -108,7 +121,7 @@ export async function PATCH(
       );
     }
 
-    const canEdit = await assertCanEditBook(request, params.bookId, book.ownerTokenSalt);
+    const canEdit = await assertCanEditBook(request, bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
         { success: false, error: "絵本が見つかりません" },
@@ -117,7 +130,7 @@ export async function PATCH(
     }
 
     await prisma.shareLink.updateMany({
-      where: { bookId: params.bookId },
+      where: { bookId },
       data: { isPublic },
     });
 

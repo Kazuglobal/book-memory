@@ -43,7 +43,7 @@ describe("book route", () => {
 
     const { GET } = await import("@/app/api/books/[bookId]/route");
     const response = await GET(new Request("http://localhost/api/books/clxfailedbookabcdefghij"), {
-      params: { bookId: "clxfailedbookabcdefghij" },
+      params: Promise.resolve({ bookId: "clxfailedbookabcdefghij" }),
     });
     const json = await response.json();
 
@@ -65,7 +65,7 @@ describe("book route", () => {
 
     const { GET } = await import("@/app/api/books/[bookId]/route");
     const response = await GET(new Request("http://localhost/api/books/clxcompletedbookabcdef"), {
-      params: { bookId: "clxcompletedbookabcdef" },
+      params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }),
     });
     const json = await response.json();
 
@@ -101,7 +101,7 @@ describe("book route", () => {
 
     const { GET } = await import("@/app/api/books/[bookId]/route");
     const response = await GET(new Request("http://localhost/api/books/clxcompletedbookabcdef"), {
-      params: { bookId: "clxcompletedbookabcdef" },
+      params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }),
     });
     const json = await response.json();
 
@@ -151,7 +151,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
         method: "PATCH",
         body: JSON.stringify({ title: "新しいタイトル" }),
       }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -178,7 +178,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
         method: "PATCH",
         body: JSON.stringify({ title: "新しいタイトル" }),
       }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -194,7 +194,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "新しいタイトル" }) }),
-      { params: { bookId: "invalid-id" } }
+      { params: Promise.resolve({ bookId: "invalid-id" }) }
     );
     expect(response.status).toBe(400);
   });
@@ -205,7 +205,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "新しいタイトル" }) }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     expect(response.status).toBe(404);
   });
@@ -222,7 +222,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "新しいタイトル" }) }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     expect(response.status).toBe(400);
   });
@@ -238,7 +238,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "" }) }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     expect(response.status).toBe(400);
   });
@@ -254,7 +254,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "   " }) }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     expect(response.status).toBe(400);
   });
@@ -274,7 +274,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
         method: "PATCH",
         body: "{",
       }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -301,7 +301,7 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/route");
     const response = await PATCH(
       new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ title: "新しいタイトル" }) }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -320,8 +320,11 @@ describe("DELETE /api/books/[bookId]", () => {
   it("returns 400 for invalid bookId", async () => {
     const { DELETE } = await import("@/app/api/books/[bookId]/route");
     const response = await DELETE(
-      new Request("http://localhost", { method: "DELETE" }),
-      { params: { bookId: "invalid-id" } }
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "invalid-id" }) }
     );
     const json = await response.json();
 
@@ -335,13 +338,38 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(mocks.bookDelete).not.toHaveBeenCalled();
   });
 
+  it("rejects cross-origin delete requests before touching the database", async () => {
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "https://attacker.example" },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "不正なリクエストです",
+    });
+    expect(mocks.bookFindUnique).not.toHaveBeenCalled();
+    expect(mocks.assertCanEditBook).not.toHaveBeenCalled();
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
   it("returns 404 when the book does not exist", async () => {
     mocks.bookFindUnique.mockResolvedValue(null);
 
     const { DELETE } = await import("@/app/api/books/[bookId]/route");
     const response = await DELETE(
-      new Request("http://localhost", { method: "DELETE" }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -363,8 +391,11 @@ describe("DELETE /api/books/[bookId]", () => {
 
     const { DELETE } = await import("@/app/api/books/[bookId]/route");
     const response = await DELETE(
-      new Request("http://localhost", { method: "DELETE" }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -390,8 +421,11 @@ describe("DELETE /api/books/[bookId]", () => {
 
     const { DELETE } = await import("@/app/api/books/[bookId]/route");
     const response = await DELETE(
-      new Request("http://localhost", { method: "DELETE" }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 
@@ -419,8 +453,11 @@ describe("DELETE /api/books/[bookId]", () => {
 
     const { DELETE } = await import("@/app/api/books/[bookId]/route");
     const response = await DELETE(
-      new Request("http://localhost", { method: "DELETE" }),
-      { params: { bookId: "clxcompletedbookabcdef" } }
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
     );
     const json = await response.json();
 

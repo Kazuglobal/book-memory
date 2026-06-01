@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getBaseUrl } from "@/lib/appConfig";
+import { getBaseUrl, getStripeTaxMode } from "@/lib/appConfig";
 import {
   assertCanEditBook,
   createCheckoutClaimCookie,
@@ -14,7 +14,11 @@ import {
   getPageCountForPlan,
   getPriceYenForPlan,
 } from "@/lib/checkout";
-import { readJsonObject } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
@@ -35,7 +39,10 @@ function getCheckoutErrorMessage(error: unknown): string {
 
 export async function POST(request: Request) {
   try {
-    const rateLimit = checkCheckoutRateLimit(getClientKey(request));
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
@@ -247,6 +254,9 @@ export async function POST(request: Request) {
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,
+      ...(getStripeTaxMode() === "automatic"
+        ? { automatic_tax: { enabled: true } }
+        : {}),
     });
 
     const ownerClaimToken = createCheckoutClaimToken();

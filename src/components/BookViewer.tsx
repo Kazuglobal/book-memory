@@ -296,19 +296,23 @@ export default function BookViewer({
                           </div>
                         </div>
                       ) : (
-                        <div className="relative">
+                        <div>
+                          {editable && editingPageId === null && (
+                            <div className="mb-2 flex justify-end">
+                              <button
+                                onClick={() => startEditPage(page)}
+                                className="edit-affordance"
+                                title="本文を編集"
+                                aria-label={`${page.pageIndex + 1}ページ目の本文を編集できます`}
+                              >
+                                <PencilIcon size={14} />
+                                <span>編集</span>
+                              </button>
+                            </div>
+                          )}
                           <p className="text-base sm:text-lg leading-relaxed text-charcoal">
                             {page.text}
                           </p>
-                          {editable && editingPageId === null && (
-                            <button
-                              onClick={() => startEditPage(page)}
-                              className="absolute -right-1 -top-1 rounded-lg p-1 text-charcoal-light/50 hover:bg-charcoal-light/10 hover:text-charcoal"
-                              title="本文を編集"
-                            >
-                              <PencilIcon size={14} />
-                            </button>
-                          )}
                         </div>
                       )}
                       <div className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70">

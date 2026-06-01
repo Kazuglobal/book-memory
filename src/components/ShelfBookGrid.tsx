@@ -1,4 +1,5 @@
 import type { BookSummary } from "@/types";
+import { ChatBubbleIcon, HeartIcon } from "@/components/Icons";
 
 type ShelfBookCard = BookSummary & {
   publicShareUuid?: string | null;
@@ -23,13 +24,13 @@ export default function ShelfBookGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+    <div className="flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory">
       {books.map((book) => {
         const publicShareHref =
           book.publicShareUuid != null ? `/share/${book.publicShareUuid}` : null;
 
         const cardClassName =
-          "group bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift";
+          "group min-w-[230px] max-w-[270px] sm:min-w-[260px] sm:max-w-[300px] snap-start bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift";
 
         const cardContent = (
           <>
@@ -45,6 +46,16 @@ export default function ShelfBookGrid({
                 表紙画像を準備中
               </div>
             )}
+            <div className="absolute bottom-3 left-3 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-charcoal shadow-sm backdrop-blur">
+                <HeartIcon className="h-3.5 w-3.5 text-coral" />
+                {book.likeCount}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-charcoal shadow-sm backdrop-blur">
+                <ChatBubbleIcon className="h-3.5 w-3.5 text-lavender" />
+                {book.commentCount}
+              </span>
+            </div>
           </div>
           <div className="p-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">

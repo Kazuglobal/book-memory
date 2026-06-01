@@ -145,13 +145,15 @@ describe("bookAssetStorage selector", () => {
     );
   });
 
-  it("throws for unsupported BOOK_STORAGE_DRIVER", async () => {
-    vi.stubEnv("BOOK_STORAGE_DRIVER", "s3");
+  it("selects the remote driver", async () => {
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "remote");
+    vi.stubEnv("BOOK_STORAGE_BASE_URL", "https://assets.example.com");
+    vi.stubEnv("BOOK_STORAGE_WRITE_TOKEN", "token");
 
     const { getBookAssetStorage } = await import("@/lib/storage");
 
-    expect(() => getBookAssetStorage()).toThrow(
-      "Unsupported BOOK_STORAGE_DRIVER: s3"
+    expect(getBookAssetStorage().resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
+      "https://assets.example.com/books/book_1/pages/page_1.png"
     );
   });
 
@@ -163,7 +165,7 @@ describe("bookAssetStorage selector", () => {
       "/books/book_1/pages/page_1.png"
     );
 
-    vi.stubEnv("BOOK_STORAGE_DRIVER", "s3");
-    expect(() => getBookAssetStorage()).toThrow("Unsupported BOOK_STORAGE_DRIVER: s3");
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "unsupported");
+    expect(() => getBookAssetStorage()).toThrow("Unsupported BOOK_STORAGE_DRIVER: unsupported");
   });
 });

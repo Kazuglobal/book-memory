@@ -5,6 +5,8 @@ import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/c
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 
+export const maxDuration = 300;
+
 export async function POST(request: Request) {
   // Read raw body FIRST — can only be read once
   const rawBody = await request.text();
@@ -36,6 +38,10 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const metadata = session.metadata;
+
+    if (session.payment_status !== "paid") {
+      return NextResponse.json({ received: true });
+    }
 
     if (
       !metadata?.illustrationStyle ||

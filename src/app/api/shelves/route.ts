@@ -6,14 +6,19 @@ import {
 } from "@/lib/rateLimit";
 import {
   MAX_SHELF_NAME_LENGTH,
+  assertSameOriginRequest,
   internalServerError,
   parseStringField,
   readJsonObject,
+  sameOriginError,
 } from "@/lib/apiSecurity";
 
 export async function POST(request: Request) {
   try {
-    const rateLimit = checkShelfCreationRateLimit(getShelfCreationClientKey(request));
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkShelfCreationRateLimit(getShelfCreationClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "本棚を作成しすぎています。少し待ってから再度お試しください" },

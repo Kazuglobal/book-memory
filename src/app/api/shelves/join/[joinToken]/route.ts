@@ -5,10 +5,11 @@ import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { joinToken: string } }
+  { params }: { params: Promise<{ joinToken: string }> }
 ) {
   try {
-    if (!isValidUuid(params.joinToken)) {
+    const { joinToken } = await params;
+    if (!isValidUuid(joinToken)) {
       return NextResponse.json(
         { success: false, error: "本棚が見つかりません" },
         { status: 404 }
@@ -16,7 +17,7 @@ export async function GET(
     }
 
     const shelf = await prisma.shelf.findUnique({
-      where: { joinToken: params.joinToken },
+      where: { joinToken },
     });
 
     if (!shelf) {

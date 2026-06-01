@@ -34,6 +34,7 @@ yarn-error.log*
 /public/books/
 /prisma/dev.db
 /prisma/dev.db-journal
+/src/generated/
 
 # vercel
 .vercel
@@ -41,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local one-off verification specs
+/tmp-*.spec.ts

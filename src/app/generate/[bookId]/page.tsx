@@ -4,23 +4,24 @@ import GenerationProgress from "@/components/GenerationProgress";
 import { canEditBookById } from "@/lib/bookOwnership";
 
 interface Props {
-  params: { bookId: string };
+  params: Promise<{ bookId: string }>;
 }
 
 export default async function GeneratePage({ params }: Props) {
+  const { bookId } = await params;
   const book = await prisma.book.findUnique({
-    where: { id: params.bookId },
+    where: { id: bookId },
   });
 
   if (!book) notFound();
 
-  const canEdit = await canEditBookById(params.bookId);
+  const canEdit = await canEditBookById(bookId);
 
   if (!canEdit) notFound();
 
   if (book.status === "completed" || book.status === "partial") {
-    redirect(`/book/${params.bookId}`);
+    redirect(`/book/${bookId}`);
   }
 
-  return <GenerationProgress bookId={params.bookId} />;
+  return <GenerationProgress bookId={bookId} />;
 }

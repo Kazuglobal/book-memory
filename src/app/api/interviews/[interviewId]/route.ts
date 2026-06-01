@@ -3,14 +3,22 @@ import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { INTERVIEW_MIN_TURNS } from "@/lib/constants";
 import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
-import { internalServerError } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 
 export async function GET(
   request: Request,
-  { params }: { params: { interviewId: string } }
+  { params }: { params: Promise<{ interviewId: string }> }
 ) {
   try {
-    if (!isValidId(params.interviewId)) {
+    const { interviewId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(interviewId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -18,7 +26,7 @@ export async function GET(
     }
 
     const interview = await prisma.interview.findUnique({
-      where: { id: params.interviewId },
+      where: { id: interviewId },
       include: {
         turns: { orderBy: { turnIndex: "asc" } },
       },
@@ -33,7 +41,7 @@ export async function GET(
 
     const access = await ensureInterviewOwnerAccess(
       request,
-      params.interviewId,
+      interviewId,
       interview.ownerTokenSalt
     );
 
@@ -57,10 +65,14 @@ export async function GET(
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { interviewId: string } }
+  { params }: { params: Promise<{ interviewId: string }> }
 ) {
   try {
-    if (!isValidId(params.interviewId)) {
+    const { interviewId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(interviewId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -68,7 +80,7 @@ export async function PATCH(
     }
 
     const interview = await prisma.interview.findUnique({
-      where: { id: params.interviewId },
+      where: { id: interviewId },
       include: { turns: { orderBy: { turnIndex: "asc" } } },
     });
 
@@ -81,7 +93,7 @@ export async function PATCH(
 
     const access = await ensureInterviewOwnerAccess(
       request,
-      params.interviewId,
+      interviewId,
       interview.ownerTokenSalt
     );
 
@@ -112,7 +124,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.interview.update({
-      where: { id: params.interviewId },
+      where: { id: interviewId },
       data: { status: "completed" },
     });
 

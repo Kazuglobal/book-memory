@@ -18,6 +18,28 @@ const LEGAL_ENV = {
   LEGAL_PHONE_NOTE: "電話番号は請求があれば遅滞なく開示します。",
 };
 
+const PRODUCTION_ENV = {
+  ...STRIPE_ENV,
+  ...LEGAL_ENV,
+  NODE_ENV: "production",
+  DATABASE_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:6543/postgres?pgbouncer=true",
+  DIRECT_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:5432/postgres",
+  GEMINI_API_KEY: "gemini-production-key",
+  BOOK_STORAGE_DRIVER: "remote",
+  BOOK_STORAGE_BASE_URL: "https://assets.example.com/books",
+  BOOK_STORAGE_WRITE_TOKEN: "remote-write-token",
+  BOOK_OWNER_SECRET: "book-owner-token-1234567890abcdef",
+  INTERVIEW_OWNER_SECRET: "interview-owner-token-1234567890abcdef",
+  BOOK_ENGAGEMENT_SECRET: "engagement-token-1234567890abcdef",
+  KV_REST_API_URL: "https://kv.example.com",
+  KV_REST_API_TOKEN: "kv-token",
+  NEXT_PUBLIC_BASE_URL: "https://app.example.com",
+  NEXT_PUBLIC_SITE_URL: "https://app.example.com",
+  STRIPE_SECRET_KEY: "rk_live_1234567890abcdef",
+  SUPPORT_MONITORING_OWNER: "ops@example.com",
+  SUPPORT_RESPONSE_TARGET_HOURS: "24",
+};
+
 function stubEnv(entries: Record<string, string>) {
   for (const [key, value] of Object.entries(entries)) {
     vi.stubEnv(key, value);
@@ -70,6 +92,30 @@ describe("appConfig", () => {
     expect(() => getStripeWebhookSecret()).toThrow(/STRIPE_WEBHOOK_SECRET/);
   });
 
+  it("defaults Stripe tax mode to manual", async () => {
+    vi.stubEnv("STRIPE_TAX_MODE", "");
+
+    const { getStripeTaxMode } = await import("@/lib/appConfig");
+
+    expect(getStripeTaxMode()).toBe("manual");
+  });
+
+  it("reads automatic Stripe tax mode", async () => {
+    vi.stubEnv("STRIPE_TAX_MODE", "automatic");
+
+    const { getStripeTaxMode } = await import("@/lib/appConfig");
+
+    expect(getStripeTaxMode()).toBe("automatic");
+  });
+
+  it("rejects invalid Stripe tax mode values", async () => {
+    vi.stubEnv("STRIPE_TAX_MODE", "sometimes");
+
+    const { getStripeTaxMode } = await import("@/lib/appConfig");
+
+    expect(() => getStripeTaxMode()).toThrow("STRIPE_TAX_MODE");
+  });
+
   it("reports missing Stripe price IDs clearly", async () => {
     stubRequiredEnv();
     vi.stubEnv("STRIPE_PRICE_STANDARD", "");
@@ -77,6 +123,27 @@ describe("appConfig", () => {
     const { getStripePrices } = await import("@/lib/appConfig");
 
     expect(() => getStripePrices()).toThrow(/STRIPE_PRICE_STANDARD/);
+  });
+
+  it("reads support configuration with contact and response target", async () => {
+    stubRequiredEnv();
+    vi.stubEnv("SUPPORT_RESPONSE_TARGET_HOURS", "24");
+
+    const { getSupportConfig } = await import("@/lib/appConfig");
+
+    expect(getSupportConfig()).toEqual({
+      contactEmail: LEGAL_ENV.LEGAL_CONTACT_EMAIL,
+      responseTargetHours: 24,
+    });
+  });
+
+  it("rejects invalid support response target values", async () => {
+    stubRequiredEnv();
+    vi.stubEnv("SUPPORT_RESPONSE_TARGET_HOURS", "0");
+
+    const { getSupportConfig } = await import("@/lib/appConfig");
+
+    expect(() => getSupportConfig()).toThrow("SUPPORT_RESPONSE_TARGET_HOURS");
   });
 
   it("getBaseUrl returns NEXT_PUBLIC_BASE_URL when configured", async () => {
@@ -87,6 +154,20 @@ describe("appConfig", () => {
     expect(getBaseUrl()).toBe("https://app.example.com");
     expect(getBaseUrl("http://attacker.example.com/api/checkout")).toBe(
       "https://app.example.com"
+    );
+  });
+
+  it("getBaseUrl uses the current loopback port in development", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "http://127.0.0.1:3000");
+
+    const { getBaseUrl } = await import("@/lib/appConfig");
+
+    expect(getBaseUrl("http://127.0.0.1:3103/api/checkout")).toBe(
+      "http://127.0.0.1:3103"
+    );
+    expect(getBaseUrl("http://localhost:3103/api/checkout")).toBe(
+      "http://localhost:3103"
     );
   });
 
@@ -113,7 +194,7 @@ describe("appConfig", () => {
     const { getBaseUrl } = await import("@/lib/appConfig");
 
     expect(getBaseUrl("http://localhost:3000/api/checkout")).toBe(
-      "http://127.0.0.1:3000"
+      "http://localhost:3000"
     );
   });
 
@@ -138,6 +219,136 @@ describe("appConfig", () => {
     );
   });
 
+  it("rejects non-PostgreSQL DATABASE_URL in production runtime config", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "file:./dev.db");
+    vi.stubEnv("DIRECT_URL", "postgresql://user:pass@example.com:5432/ehon");
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "remote");
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production DATABASE_URL");
+  });
+
+  it("rejects local book storage in production runtime config", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@example.com:5432/ehon");
+    vi.stubEnv("DIRECT_URL", "postgresql://user:pass@example.com:5432/ehon");
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "local");
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production BOOK_STORAGE_DRIVER");
+  });
+
+  it("accepts complete production runtime config", async () => {
+    stubEnv(PRODUCTION_ENV);
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
+  });
+
+  it("rejects transaction-pooled DIRECT_URL in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      DIRECT_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:6543/postgres?pgbouncer=true",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production DIRECT_URL");
+  });
+
+  it("rejects test Stripe keys in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      STRIPE_SECRET_KEY: "sk_test_123",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production STRIPE_SECRET_KEY");
+  });
+
+  it("rejects malformed Stripe price IDs in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      STRIPE_PRICE_PREMIUM: "premium-plan",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production Stripe price");
+  });
+
+  it("rejects malformed Stripe webhook secrets in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      STRIPE_WEBHOOK_SECRET: "webhook-secret",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production STRIPE_WEBHOOK_SECRET");
+  });
+
+  it("requires HTTPS public URLs in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      NEXT_PUBLIC_BASE_URL: "http://app.example.com",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production NEXT_PUBLIC_BASE_URL");
+  });
+
+  it("requires remote book storage credentials in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      BOOK_STORAGE_BASE_URL: "",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("BOOK_STORAGE_BASE_URL");
+  });
+
+  it("requires non-placeholder owner secrets in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      BOOK_OWNER_SECRET: "replace_with_a_long_random_secret",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production BOOK_OWNER_SECRET");
+  });
+
+  it("requires a shared rate-limit store in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      KV_REST_API_URL: "",
+      KV_REST_API_TOKEN: "",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("Production rate limiting");
+  });
+
+  it("requires a support monitoring owner in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      SUPPORT_MONITORING_OWNER: "",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("SUPPORT_MONITORING_OWNER");
+  });
+
   it("renders the legal page using configured disclosure values", async () => {
     stubRequiredEnv();
 
@@ -149,7 +360,38 @@ describe("appConfig", () => {
     expect(markup).toContain(LEGAL_ENV.LEGAL_ADDRESS);
     expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
     expect(markup).toContain(LEGAL_ENV.LEGAL_PHONE_NOTE);
+    expect(markup).toContain("決済後に絵本生成が完了しなかった場合");
+    expect(markup).toContain("重複請求");
     expect(markup).not.toContain("記載してください");
+  });
+
+  it("renders the English legal page with payment and refund terms", async () => {
+    stubRequiredEnv();
+
+    const { default: EnglishLegalPage } = await import("@/app/en/legal/page");
+    const markup = renderToStaticMarkup(EnglishLegalPage());
+
+    expect(markup).toContain("Transaction Terms");
+    expect(markup).toContain("Credit card payments are processed by Stripe");
+    expect(markup).toContain("A full refund will be issued");
+    expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
+  });
+
+  it("renders Japanese and English support pages with contact and response target", async () => {
+    stubRequiredEnv();
+    vi.stubEnv("SUPPORT_RESPONSE_TARGET_HOURS", "24");
+
+    const { default: SupportPage } = await import("@/app/support/page");
+    const { default: EnglishSupportPage } = await import("@/app/en/support/page");
+    const jaMarkup = renderToStaticMarkup(SupportPage());
+    const enMarkup = renderToStaticMarkup(EnglishSupportPage());
+
+    expect(jaMarkup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
+    expect(jaMarkup).toContain("24 時間以内");
+    expect(jaMarkup).toContain("データ削除");
+    expect(enMarkup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
+    expect(enMarkup).toContain("within 24 hours");
+    expect(enMarkup).toContain("Data Deletion");
   });
 
   it("renders the privacy page with the configured contact email", async () => {

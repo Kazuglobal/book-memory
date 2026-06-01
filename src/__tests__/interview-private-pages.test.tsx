@@ -53,7 +53,7 @@ describe("private interview pages", () => {
 
     const InterviewPage = (await import("@/app/interview/[interviewId]/page")).default;
     const markup = renderToStaticMarkup(
-      await InterviewPage({ params: { interviewId: "clxinterviewabcdefghij" } })
+      await InterviewPage({ params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }) })
     );
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
@@ -66,7 +66,7 @@ describe("private interview pages", () => {
 
     const StyleSelectPage = (await import("@/app/style-select/[interviewId]/page")).default;
     const markup = renderToStaticMarkup(
-      await StyleSelectPage({ params: { interviewId: "clxinterviewabcdefghij" } })
+      await StyleSelectPage({ params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }) })
     );
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
@@ -80,8 +80,8 @@ describe("private interview pages", () => {
     const PlanSelectPage = (await import("@/app/plan-select/[interviewId]/page")).default;
     const markup = renderToStaticMarkup(
       await PlanSelectPage({
-        params: { interviewId: "clxinterviewabcdefghij" },
-        searchParams: {},
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
+        searchParams: Promise.resolve({}),
       })
     );
 

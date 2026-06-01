@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     }
     return "http://localhost:3000";
   }),
+  getStripeTaxMode: vi.fn(() => "manual"),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -38,6 +39,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: mocks.getBaseUrl,
+  getStripeTaxMode: mocks.getStripeTaxMode,
 }));
 
 vi.mock("@/lib/bookOwnership", () => ({
@@ -64,6 +66,7 @@ vi.mock("@/lib/stripe", () => ({
 describe("checkout route regenerate flow", () => {
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
@@ -245,6 +248,7 @@ describe("checkout route regenerate flow", () => {
   it("uses NEXT_PUBLIC_BASE_URL ignoring request origin when configured (production)", async () => {
     // Simulate production: NEXT_PUBLIC_BASE_URL is set, so getBaseUrl returns it
     // regardless of the incoming request host.
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://app.example.com");
     mocks.getBaseUrl.mockReturnValueOnce("https://app.example.com");
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxsourcebookabcdefghijk",
@@ -269,6 +273,7 @@ describe("checkout route regenerate flow", () => {
     const response = await POST(
       new Request("http://attacker.example.com/api/checkout", {
         method: "POST",
+        headers: { origin: "https://app.example.com" },
         body: JSON.stringify({
           type: "regenerate",
           bookId: "clxsourcebookabcdefghijk",

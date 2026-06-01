@@ -6,12 +6,13 @@ import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { uuid: string } }
+  { params }: { params: Promise<{ uuid: string }> }
 ) {
   try {
     const now = new Date();
+    const { uuid } = await params;
 
-    if (!isValidUuid(params.uuid)) {
+    if (!isValidUuid(uuid)) {
       return NextResponse.json(
         { success: false, error: "本棚が見つかりません" },
         { status: 404 }
@@ -19,7 +20,7 @@ export async function GET(
     }
 
     const shelf = await prisma.shelf.findUnique({
-      where: { shareUuid: params.uuid },
+      where: { shareUuid: uuid },
       include: {
         books: {
           where: {
@@ -50,6 +51,12 @@ export async function GET(
                   orderBy: { createdAt: "desc" },
                   take: 1,
                   select: { uuid: true },
+                },
+                _count: {
+                  select: {
+                    likes: true,
+                    comments: true,
+                  },
                 },
               },
             },
@@ -82,6 +89,8 @@ export async function GET(
             status: book.status,
             createdAt: book.createdAt.toISOString(),
             coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+            likeCount: book._count?.likes ?? 0,
+            commentCount: book._count?.comments ?? 0,
             publicShareUuid: book.shareLinks[0]?.uuid ?? null,
           })),
         },

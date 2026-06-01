@@ -8,16 +8,28 @@ const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
   bookCreate: vi.fn(),
   bookUpdate: vi.fn(),
+  pageCreateMany: vi.fn(),
   bookFindFirst: vi.fn(),
   shelfBookUpsert: vi.fn(),
+  shareLinkFindFirst: vi.fn(),
+  shareLinkCreate: vi.fn(),
   transaction: vi.fn(),
   txBookFindFirst: vi.fn(),
   txBookUpdate: vi.fn(),
   txShelfBookDeleteMany: vi.fn(),
   txShelfBookUpsert: vi.fn(),
+  txShareLinkFindFirst: vi.fn(),
+  txShareLinkCreate: vi.fn(),
   generateBookContent: vi.fn(),
   generateBookImages: vi.fn(),
   handleGenerationFailure: vi.fn(),
+  after: vi.fn((task: () => unknown) => {
+    void task();
+  }),
+}));
+
+vi.mock("next/server", () => ({
+  after: mocks.after,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -36,8 +48,15 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.bookUpdate,
       findFirst: mocks.bookFindFirst,
     },
+    page: {
+      createMany: mocks.pageCreateMany,
+    },
     shelfBook: {
       upsert: mocks.shelfBookUpsert,
+    },
+    shareLink: {
+      findFirst: mocks.shareLinkFindFirst,
+      create: mocks.shareLinkCreate,
     },
     $transaction: mocks.transaction,
   },
@@ -77,7 +96,8 @@ describe("processPaymentAndGenerateBook", () => {
       pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
     mocks.bookCreate.mockResolvedValue({ id: "book_new" });
-    mocks.generateBookImages.mockResolvedValue(undefined);
+    mocks.generateBookImages.mockResolvedValue("completed");
+    mocks.shareLinkFindFirst.mockResolvedValue(null);
 
     const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
     const bookId = await processPaymentAndGenerateBook({
@@ -91,26 +111,40 @@ describe("processPaymentAndGenerateBook", () => {
     });
 
     expect(bookId).toBe("book_new");
+    expect(mocks.after).toHaveBeenCalledTimes(1);
     expect(mocks.bookCreate).toHaveBeenCalledWith({
       data: {
         interviewId: "clxinterviewabcdefghij",
-        title: "思い出の本",
+        title: "生成中の絵本",
         authorName: "初回ユーザー",
         ownerTokenSalt: expect.any(String),
         isLatest: true,
         illustrationStyle: "watercolor",
         status: "generating",
-        pages: {
-          create: [
-            {
-              pageIndex: 0,
-              text: "本文",
-              imageStatus: "pending",
-            },
-          ],
-        },
       },
-      include: { pages: true },
+    });
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { bookId: "book_new" },
+    });
+    await vi.waitFor(() => {
+      expect(mocks.pageCreateMany).toHaveBeenCalledWith({
+        data: [
+          {
+            bookId: "book_new",
+            pageIndex: 0,
+            text: "本文",
+            imageStatus: "pending",
+          },
+        ],
+      });
+    });
+    expect(mocks.shareLinkCreate).toHaveBeenCalledWith({
+      data: {
+        bookId: "book_new",
+        isPublic: true,
+        expiresAt: expect.any(Date),
+      },
     });
   });
 
@@ -157,27 +191,33 @@ describe("processPaymentAndGenerateBook", () => {
     expect(mocks.bookCreate).toHaveBeenCalledWith({
       data: {
         interviewId: "clxinterviewabcdefghij",
-        title: "思い出の本 改訂版",
+        title: "生成中の絵本",
         authorName: "旧版ユーザー",
         ownerTokenSalt: expect.any(String),
         isLatest: false,
         illustrationStyle: "storybook",
         status: "generating",
-        pages: {
-          create: [
-            {
-              pageIndex: 0,
-              text: "本文",
-              imageStatus: "pending",
-            },
-          ],
-        },
       },
-      include: { pages: true },
+    });
+    await vi.waitFor(() => {
+      expect(mocks.bookUpdate).toHaveBeenCalledWith({
+        where: { id: "book_regenerated" },
+        data: { title: "思い出の本 改訂版" },
+      });
+      expect(mocks.pageCreateMany).toHaveBeenCalledWith({
+        data: [
+          {
+            bookId: "book_regenerated",
+            pageIndex: 0,
+            text: "本文",
+            imageStatus: "pending",
+          },
+        ],
+      });
     });
   });
 
-  it("finalizeGeneratedBook 失敗時に book.status を failed にし payment.bookId を null にロールバックする", async () => {
+  it("finalizeGeneratedBook 失敗時に book.status を failed にし payment.bookId は保持する", async () => {
     mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",
@@ -225,10 +265,56 @@ describe("processPaymentAndGenerateBook", () => {
       where: { id: "book_rollback" },
       data: { status: "failed" },
     });
-    // ロールバック: payment.bookId を null にリセット
     expect(mocks.paymentUpdate).toHaveBeenCalledWith({
       where: { id: "pay_rollback" },
-      data: { bookId: null },
+      data: { bookId: "book_rollback" },
+    });
+    expect(
+      mocks.paymentUpdate.mock.calls.some(
+        ([argument]) => argument?.data?.bookId === null
+      )
+    ).toBe(false);
+  });
+
+  it("contains background failure cleanup errors", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      authorName: "テストユーザー",
+      shelfId: null,
+      turns: [{ id: "t1", turnIndex: 0, role: "assistant", content: "質問" }],
+    });
+    mocks.generateBookContent.mockResolvedValue({
+      title: "失敗テスト本",
+      pages: [{ text: "本文", imagePrompt: "prompt" }],
+    });
+    mocks.bookCreate.mockResolvedValue({ id: "book_cleanup_failure" });
+    mocks.paymentUpdate.mockResolvedValue({});
+    mocks.pageCreateMany.mockResolvedValue({});
+    mocks.generateBookImages.mockRejectedValue(new Error("image service down"));
+    mocks.handleGenerationFailure.mockRejectedValue(new Error("refund down"));
+    mocks.bookUpdate
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("status update down"));
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    const bookId = await processPaymentAndGenerateBook({
+      paymentId: "pay_cleanup_failure",
+      stripePaymentIntentId: "pi_cleanup_failure",
+      interviewId: "clxinterviewabcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+    });
+
+    expect(bookId).toBe("book_cleanup_failure");
+    await vi.waitFor(() => {
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "[PROCESS_PAYMENT] Failed to mark generation failure:",
+        expect.any(Error)
+      );
     });
   });
 
@@ -243,9 +329,14 @@ describe("processPaymentAndGenerateBook", () => {
           deleteMany: mocks.txShelfBookDeleteMany,
           upsert: mocks.txShelfBookUpsert,
         },
+        shareLink: {
+          findFirst: mocks.txShareLinkFindFirst,
+          create: mocks.txShareLinkCreate,
+        },
       })
     );
     mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.txShareLinkFindFirst.mockResolvedValue(null);
 
     const { finalizeGeneratedBook } = await import("@/lib/processPayment");
     await finalizeGeneratedBook({
@@ -291,6 +382,13 @@ describe("processPaymentAndGenerateBook", () => {
         bookId: "book_regenerated",
       },
     });
+    expect(mocks.txShareLinkCreate).toHaveBeenCalledWith({
+      data: {
+        bookId: "book_regenerated",
+        isPublic: true,
+        expiresAt: expect.any(Date),
+      },
+    });
   });
 });
 
@@ -333,6 +431,10 @@ describe("processPaymentAndGenerateBook - custom plan pageCount passthrough", ()
       pageCount,
       type: "initial",
       sourceBookId: null,
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.generateBookImages).toHaveBeenCalled();
     });
 
     return mocks.generateBookContent;

@@ -54,6 +54,8 @@ export interface BookSummary {
   status: BookStatus;
   createdAt: string;
   coverImagePath: string | null;
+  likeCount: number;
+  commentCount: number;
   publicShareUuid?: string | null;
 }
 
@@ -82,6 +84,32 @@ export interface ShareData {
   isPublic: boolean;
   expiresAt: string;
   book: BookWithPages;
+  navigation?: ShareNavigation | null;
+}
+
+export interface ShareNavigationItem {
+  uuid: string;
+  bookId: string;
+  title: string;
+}
+
+export interface ShareNavigation {
+  previous: ShareNavigationItem | null;
+  next: ShareNavigationItem | null;
+}
+
+export interface BookCommentData {
+  id: string;
+  displayName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface BookEngagementData {
+  likeCount: number;
+  commentCount: number;
+  viewerLiked: boolean;
+  comments: BookCommentData[];
 }
 
 // --- Generation ---

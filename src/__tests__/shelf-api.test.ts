@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   shelfCreate: vi.fn(),
   shelfFindUnique: vi.fn(),
   shareLinkFindUnique: vi.fn(),
+  shelfBookFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -11,6 +12,9 @@ vi.mock("@/lib/prisma", () => ({
     shelf: {
       create: mocks.shelfCreate,
       findUnique: mocks.shelfFindUnique,
+    },
+    shelfBook: {
+      findMany: mocks.shelfBookFindMany,
     },
     shareLink: {
       findUnique: mocks.shareLinkFindUnique,
@@ -141,7 +145,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -161,7 +165,7 @@ describe("shelf APIs", () => {
   it("rejects an invalid join token before querying the database", async () => {
     const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { joinToken: "invalid-token" },
+      params: Promise.resolve({ joinToken: "invalid-token" }),
     });
     const json = await response.json();
 
@@ -196,6 +200,7 @@ describe("shelf APIs", () => {
               },
             ],
             shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
+            _count: { likes: 3, comments: 2 },
           },
         },
         {
@@ -209,6 +214,7 @@ describe("shelf APIs", () => {
             createdAt: new Date("2026-04-10T02:00:00.000Z"),
             pages: [],
             shareLinks: [{ uuid: "880e8400-e29b-41d4-a716-446655440000" }],
+            _count: { likes: 0, comments: 1 },
           },
         },
       ],
@@ -216,7 +222,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ uuid: "660e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -254,6 +260,12 @@ describe("shelf APIs", () => {
                   take: 1,
                   select: { uuid: true },
                 },
+                _count: {
+                  select: {
+                    likes: true,
+                    comments: true,
+                  },
+                },
               },
             },
           },
@@ -279,6 +291,8 @@ describe("shelf APIs", () => {
               status: "completed",
               createdAt: "2026-04-10T01:00:00.000Z",
               coverImagePath: "/books/book_completed/pages/page_1.png",
+              likeCount: 3,
+              commentCount: 2,
               publicShareUuid: "770e8400-e29b-41d4-a716-446655440000",
             },
             {
@@ -290,6 +304,8 @@ describe("shelf APIs", () => {
               status: "partial",
               createdAt: "2026-04-10T02:00:00.000Z",
               coverImagePath: null,
+              likeCount: 0,
+              commentCount: 1,
               publicShareUuid: "880e8400-e29b-41d4-a716-446655440000",
             },
           ],
@@ -301,7 +317,7 @@ describe("shelf APIs", () => {
   it("rejects invalid public shelf UUIDs", async () => {
     const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "shelf" },
+      params: Promise.resolve({ uuid: "shelf" }),
     });
     const json = await response.json();
 
@@ -316,7 +332,7 @@ describe("shelf APIs", () => {
   it("rejects invalid individual share UUIDs before querying", async () => {
     const { GET } = await import("@/app/api/share/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "shelf" },
+      params: Promise.resolve({ uuid: "shelf" }),
     });
     const json = await response.json();
 
@@ -332,7 +348,7 @@ describe("shelf APIs", () => {
     mocks.shareLinkFindUnique.mockResolvedValue({
       uuid: "660e8400-e29b-41d4-a716-446655440000",
       isPublic: true,
-      expiresAt: new Date("2026-05-10T00:00:00.000Z"),
+      expiresAt: new Date("2099-05-10T00:00:00.000Z"),
       book: {
         id: "book_completed",
         title: "公開絵本",
@@ -357,7 +373,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/share/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ uuid: "660e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -383,8 +399,76 @@ describe("shelf APIs", () => {
             },
           ],
         },
+        navigation: null,
       },
     });
     expect(json.data.book.pages[0]).not.toHaveProperty("narration");
+  });
+
+  it("returns previous and next share links for books on the same shelf", async () => {
+    mocks.shareLinkFindUnique.mockResolvedValue({
+      uuid: "770e8400-e29b-41d4-a716-446655440000",
+      isPublic: true,
+      expiresAt: new Date("2099-05-10T00:00:00.000Z"),
+      book: {
+        id: "book_current",
+        title: "現在の絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "watercolor",
+        status: "completed",
+        createdAt: new Date("2026-04-10T01:00:00.000Z"),
+        shelfBooks: [{ shelfId: "shelf_1" }],
+        pages: [],
+      },
+    });
+    mocks.shelfBookFindMany.mockResolvedValue([
+      {
+        book: {
+          id: "book_previous",
+          title: "前の絵本",
+          shareLinks: [{ uuid: "660e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+      {
+        book: {
+          id: "book_current",
+          title: "現在の絵本",
+          shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+      {
+        book: {
+          id: "book_next",
+          title: "次の絵本",
+          shareLinks: [{ uuid: "880e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+    ]);
+
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: Promise.resolve({ uuid: "770e8400-e29b-41d4-a716-446655440000" }),
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfBookFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ shelfId: "shelf_1" }),
+      })
+    );
+    expect(json.data.navigation).toEqual({
+      previous: {
+        uuid: "660e8400-e29b-41d4-a716-446655440000",
+        bookId: "book_previous",
+        title: "前の絵本",
+      },
+      next: {
+        uuid: "880e8400-e29b-41d4-a716-446655440000",
+        bookId: "book_next",
+        title: "次の絵本",
+      },
+    });
   });
 });

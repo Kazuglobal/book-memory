@@ -40,7 +40,7 @@ describe("/api/books/[bookId]/share", () => {
 
     const { POST } = await import("@/app/api/books/[bookId]/share/route");
     const response = await POST(new Request("http://localhost", { method: "POST" }), {
-      params: { bookId: "clxbookidvalidabcde12345" },
+      params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
     const json = await response.json();
 
@@ -66,7 +66,7 @@ describe("/api/books/[bookId]/share", () => {
         body: JSON.stringify({ isPublic: false }),
       }),
       {
-        params: { bookId: "clxbookidvalidabcde12345" },
+        params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
       }
     );
     const json = await response.json();
@@ -87,7 +87,7 @@ describe("/api/books/[bookId]/share", () => {
         body: "{",
       }),
       {
-        params: { bookId: "clxbookidvalidabcde12345" },
+        params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
       }
     );
     const json = await response.json();
@@ -109,7 +109,7 @@ describe("/api/books/[bookId]/share", () => {
         body: JSON.stringify({ isPublic: "false" }),
       }),
       {
-        params: { bookId: "clxbookidvalidabcde12345" },
+        params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
       }
     );
     const json = await response.json();

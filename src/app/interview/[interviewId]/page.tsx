@@ -5,16 +5,17 @@ import type { TurnData } from "@/types";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
-  params: { interviewId: string };
+  params: Promise<{ interviewId: string }>;
 }
 
 export default async function InterviewPage({ params }: Props) {
-  const canEdit = await canEditInterviewById(params.interviewId);
+  const { interviewId } = await params;
+  const canEdit = await canEditInterviewById(interviewId);
 
   if (!canEdit) notFound();
 
   const interview = await prisma.interview.findUnique({
-    where: { id: params.interviewId },
+    where: { id: interviewId },
     include: { turns: { orderBy: { turnIndex: "asc" } } },
   });
 
@@ -28,18 +29,17 @@ export default async function InterviewPage({ params }: Props) {
   }));
 
   return (
-    <div className="py-4">
-      <h1 className="text-2xl font-bold text-sumi mb-2">
-        あなたの人生を絵本にしよう
-      </h1>
-      <p className="text-sumi-light mb-6">
-        久しぶりに会った友達に話すように、気軽に答えてみてください。
-      </p>
+    <section className="interview-page">
+      <div className="interview-page__intro">
+        <p className="interview-page__eyebrow">インタビュー</p>
+        <h1>あなたの人生を絵本にしよう</h1>
+        <p>久しぶりに会った友達に話すように、気軽に答えてみてください。</p>
+      </div>
       <InterviewChat
         interviewId={interview.id}
         initialTurns={turns}
         initialStatus={interview.status}
       />
-    </div>
+    </section>
   );
 }

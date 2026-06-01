@@ -8,16 +8,17 @@ import type { BookSummary } from "@/types";
 export default async function ShelfPage({
   params,
 }: {
-  params: { shareUuid: string };
+  params: Promise<{ shareUuid: string }>;
 }) {
   const now = new Date();
+  const { shareUuid } = await params;
 
-  if (!isValidUuid(params.shareUuid)) {
+  if (!isValidUuid(shareUuid)) {
     notFound();
   }
 
   const shelf = await prisma.shelf.findUnique({
-    where: { shareUuid: params.shareUuid },
+    where: { shareUuid },
     include: {
       books: {
         where: {
@@ -49,6 +50,12 @@ export default async function ShelfPage({
                 take: 1,
                 select: { uuid: true },
               },
+              _count: {
+                select: {
+                  likes: true,
+                  comments: true,
+                },
+              },
             },
           },
         },
@@ -69,6 +76,8 @@ export default async function ShelfPage({
     status: book.status as BookSummary["status"],
     createdAt: book.createdAt.toISOString(),
     coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+    likeCount: book._count?.likes ?? 0,
+    commentCount: book._count?.comments ?? 0,
     publicShareUuid: book.shareLinks[0]?.uuid ?? null,
   }));
 

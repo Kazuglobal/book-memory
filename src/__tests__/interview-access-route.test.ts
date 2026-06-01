@@ -32,6 +32,7 @@ vi.mock("@/lib/geminiText", () => ({
 
 describe("interview private API access", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
     vi.resetModules();
   });
@@ -46,7 +47,7 @@ describe("interview private API access", () => {
 
     const { GET } = await import("@/app/api/interviews/[interviewId]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { interviewId: "clxinterviewabcdefghij" },
+      params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
     });
 
     expect(response.status).toBe(404);
@@ -72,7 +73,7 @@ describe("interview private API access", () => {
 
     const { PATCH } = await import("@/app/api/interviews/[interviewId]/route");
     const response = await PATCH(new Request("http://localhost", { method: "PATCH" }), {
-      params: { interviewId: "clxinterviewabcdefghij" },
+      params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
     });
 
     expect(response.status).toBe(404);
@@ -80,6 +81,23 @@ describe("interview private API access", () => {
       success: false,
       error: "インタビューが見つかりません",
     });
+    expect(mocks.interviewUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects cross-origin PATCH /api/interviews/[interviewId] before touching the database", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://app.example.com");
+
+    const { PATCH } = await import("@/app/api/interviews/[interviewId]/route");
+    const response = await PATCH(
+      new Request("https://app.example.com/api/interviews/clxinterviewabcdefghij", {
+        method: "PATCH",
+        headers: { origin: "https://evil.example" },
+      }),
+      { params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }) }
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.interviewFindUnique).not.toHaveBeenCalled();
     expect(mocks.interviewUpdate).not.toHaveBeenCalled();
   });
 
@@ -92,7 +110,7 @@ describe("interview private API access", () => {
 
     const { GET } = await import("@/app/api/interviews/[interviewId]/turns/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { interviewId: "clxinterviewabcdefghij" },
+      params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
     });
 
     expect(response.status).toBe(404);
@@ -119,7 +137,7 @@ describe("interview private API access", () => {
         body: JSON.stringify({ content: "回答です" }),
       }),
       {
-        params: { interviewId: "clxinterviewabcdefghij" },
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
       }
     );
 
@@ -140,7 +158,7 @@ describe("interview private API access", () => {
         body: JSON.stringify({ content: { nested: "bad" } }),
       }),
       {
-        params: { interviewId: "clxinterviewabcdefghij" },
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
       }
     );
 
@@ -156,7 +174,7 @@ describe("interview private API access", () => {
   it("restores invalid-id validation for GET /api/interviews/[interviewId]/turns", async () => {
     const { GET } = await import("@/app/api/interviews/[interviewId]/turns/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { interviewId: "bad-id" },
+      params: Promise.resolve({ interviewId: "bad-id" }),
     });
 
     expect(response.status).toBe(400);
@@ -177,7 +195,7 @@ describe("interview private API access", () => {
 
     const { GET } = await import("@/app/api/interviews/[interviewId]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { interviewId: "clxinterviewabcdefghij" },
+      params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
     });
 
     expect(response.status).toBe(404);

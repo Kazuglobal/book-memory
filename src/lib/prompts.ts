@@ -72,6 +72,10 @@ ${conversation}
 - ページ数: ${pageCount}ページ（表紙は含まない）
 - 各ページの本文: 1ページ100〜150文字程度。大人向けの自然な語り口で、意味が伝わる一般的な漢字は自然に使う。ひらがなばかりにしない。幼すぎるかな書きにはしない。「〜だった」「〜なんだ」のような親しみのある口語は維持する
 - 画像プロンプト: 英語で、そのページの場面を描写。人物の顔は描かず、後ろ姿やシルエットで表現
+- キャラクター一貫性: 主人公や重要人物は、最初に固定デザインを決める。年齢層、髪型、髪色、体型、服装、服の色、持ち物や小物を全ページで変えない
+- 各imagePromptには、同じ人物であることが画像生成モデルに伝わるように、同一の英語キャラクター記述を必ず繰り返す。例: "same recurring main character, short black hair, navy jacket, beige scarf, small round backpack, seen from behind, no visible facial features"
+- 1ページ目のimagePromptは後続ページの参照元になるため、主人公の固定デザインを最も具体的に書く。2ページ目以降も、その固定デザインを省略しない
+- 複数人物が出る場合は "main character" と "friend" など役割ごとに固定した外見・服装を割り当て、全ページで同じ記述を使う
 - タイトル: 絵本全体のタイトル（日本語、15文字以内）
 
 ## イラストスタイル
@@ -87,6 +91,37 @@ ${styleInfo.promptModifier}
       "imagePrompt": "English image prompt including style"
     }
   ]
+}
+
+JSONのみを出力してください。`;
+}
+
+export function buildCommentModerationPrompt(comment: string): string {
+  return `あなたは公開絵本コメント欄のモデレーターです。以下のコメントが、同窓会や思い出の絵本に添える公開コメントとして表示してよいか判定してください。
+
+## 許可する
+- あたたかい感想、応援、感謝、懐かしさ、短いリアクション
+- 中立的な質問や補足
+
+## 拒否する
+- 悪口、嘲笑、攻撃的・否定的な言い方
+- ハラスメント、差別、脅し、性的・暴力的な内容
+- 個人情報の暴露や、相手が傷つく可能性が高い内容
+- スパム、宣伝、意味のない連投風の内容
+
+## コメント
+${JSON.stringify(comment)}
+
+## 出力形式
+{
+  "allowed": true
+}
+
+または
+
+{
+  "allowed": false,
+  "reason": "短い理由"
 }
 
 JSONのみを出力してください。`;

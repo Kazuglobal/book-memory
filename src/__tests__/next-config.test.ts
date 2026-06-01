@@ -11,13 +11,14 @@ describe("next config", () => {
     expect(config.distDir).toBe(".next-dev");
   });
 
-  it("keeps the production build output in .next", async () => {
+  it("uses Next's default production build output", async () => {
     const mod = await import("../../next.config.mjs");
     const config = await mod.default(PHASE_PRODUCTION_BUILD, {
       defaultConfig: {},
     });
 
-    expect(config.distDir).toBe(".next");
+    expect(config.distDir).toBeUndefined();
+    expect(config.turbopack?.root).toBe(process.cwd());
   });
 
   it("sets baseline browser security headers on every route", async () => {
@@ -38,7 +39,11 @@ describe("next config", () => {
           { key: "X-Frame-Options", value: "DENY" },
           {
             key: "Content-Security-Policy",
-            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+            value: expect.stringContaining("frame-ancestors 'none'"),
+          },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
           },
         ]),
       }),

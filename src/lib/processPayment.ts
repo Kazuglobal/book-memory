@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import { prisma } from "./prisma";
+import { SHARE_EXPIRY_DAYS } from "./constants";
 import { generateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
@@ -23,6 +25,51 @@ function buildShelfBookUpsertInput(shelfId: string, bookId: string) {
   };
 }
 
+function buildPublicShareLinkCreateInput(bookId: string) {
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + SHARE_EXPIRY_DAYS);
+
+  return {
+    bookId,
+    isPublic: true,
+    expiresAt,
+  };
+}
+
+async function ensurePublicShareLink(bookId: string): Promise<void> {
+  const existing = await prisma.shareLink.findFirst({
+    where: { bookId, isPublic: true },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return;
+  }
+
+  await prisma.shareLink.create({
+    data: buildPublicShareLinkCreateInput(bookId),
+  });
+}
+
+async function markBookGenerationFailed(
+  paymentId: string,
+  bookId: string
+): Promise<void> {
+  const results = await Promise.allSettled([
+    handleGenerationFailure(paymentId),
+    prisma.book.update({
+      where: { id: bookId },
+      data: { status: "failed" },
+    }),
+  ]);
+
+  for (const result of results) {
+    if (result.status === "rejected") {
+      console.error("[PROCESS_PAYMENT] Failed to mark generation failure:", result.reason);
+    }
+  }
+}
+
 export async function finalizeGeneratedBook(params: {
   bookId: string;
   interviewId: string;
@@ -42,6 +89,7 @@ export async function finalizeGeneratedBook(params: {
     }
 
     await prisma.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
+    await ensurePublicShareLink(bookId);
     return;
   }
 
@@ -78,6 +126,15 @@ export async function finalizeGeneratedBook(params: {
       },
     });
     await tx.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
+    const existingShareLink = await tx.shareLink.findFirst({
+      where: { bookId, isPublic: true },
+      select: { id: true },
+    });
+    if (!existingShareLink) {
+      await tx.shareLink.create({
+        data: buildPublicShareLinkCreateInput(bookId),
+      });
+    }
   });
 }
 
@@ -125,6 +182,8 @@ export async function processPaymentAndGenerateBook(params: {
     return existing?.bookId ?? null;
   }
 
+  let createdBookId: string | null = null;
+
   try {
     let targetInterviewId = interviewId;
     let targetAuthorName: string | null | undefined;
@@ -171,27 +230,19 @@ export async function processPaymentAndGenerateBook(params: {
     }
 
     const style = illustrationStyle;
-    const bookContent = await generateBookContent(turns, style, pageCount);
 
     const book = await prisma.book.create({
       data: {
         interviewId: targetInterviewId,
-        title: bookContent.title,
+        title: "生成中の絵本",
         authorName: targetAuthorName ?? null,
         ownerTokenSalt: randomUUID(),
         isLatest: type === "regenerate" ? false : true,
         illustrationStyle,
         status: "generating",
-        pages: {
-          create: bookContent.pages.map((page, index) => ({
-            pageIndex: index,
-            text: page.text,
-            imageStatus: "pending",
-          })),
-        },
       },
-      include: { pages: true },
     });
+    createdBookId = book.id;
 
     await prisma.payment.update({
       where: { id: paymentId },
@@ -200,8 +251,24 @@ export async function processPaymentAndGenerateBook(params: {
 
     const shelfId = interview.shelfId ?? null;
 
-    void (async () => {
+    after(async () => {
       try {
+        const bookContent = await generateBookContent(turns, style, pageCount);
+
+        await prisma.book.update({
+          where: { id: book.id },
+          data: { title: bookContent.title },
+        });
+
+        await prisma.page.createMany({
+          data: bookContent.pages.map((page, index) => ({
+            bookId: book.id,
+            pageIndex: index,
+            text: page.text,
+            imageStatus: "pending",
+          })),
+        });
+
         const status = await generateBookImages(
           book.id,
           bookContent.pages.map((p, i) => ({
@@ -217,27 +284,20 @@ export async function processPaymentAndGenerateBook(params: {
           status,
           sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
         });
-      } catch {
-        await handleGenerationFailure(paymentId);
-        // finalizeGeneratedBook が失敗した場合、book は status=completed/partial のまま
-        // 残るため、failed に戻して payment との紐付けも解除する（best-effort）
-        await Promise.allSettled([
-          prisma.book.update({
-            where: { id: book.id },
-            data: { status: "failed" },
-          }),
-          prisma.payment.update({
-            where: { id: paymentId },
-            data: { bookId: null },
-          }),
-        ]);
+      } catch (error) {
+        console.error("[PROCESS_PAYMENT] Background book generation failed:", error);
+        await markBookGenerationFailed(paymentId, book.id);
       }
-    })();
+    });
 
     return book.id;
   } catch (error) {
     console.error("[PROCESS_PAYMENT] Book generation failed:", error);
-    await handleGenerationFailure(paymentId);
+    if (createdBookId) {
+      await markBookGenerationFailed(paymentId, createdBookId);
+    } else {
+      await handleGenerationFailure(paymentId);
+    }
     return null;
   }
 }

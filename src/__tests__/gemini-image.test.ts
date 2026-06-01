@@ -69,3 +69,40 @@ describe("persistBookGenerationStatus", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });
+
+describe("getGeminiImageConcurrency", () => {
+  const originalConcurrency = process.env.GEMINI_IMAGE_CONCURRENCY;
+
+  afterEach(() => {
+    if (originalConcurrency === undefined) {
+      delete process.env.GEMINI_IMAGE_CONCURRENCY;
+    } else {
+      process.env.GEMINI_IMAGE_CONCURRENCY = originalConcurrency;
+    }
+    vi.resetModules();
+  });
+
+  it("defaults to 3 when GEMINI_IMAGE_CONCURRENCY is unset", async () => {
+    delete process.env.GEMINI_IMAGE_CONCURRENCY;
+
+    const { getGeminiImageConcurrency } = await import("@/lib/geminiImage");
+
+    expect(getGeminiImageConcurrency()).toBe(3);
+  });
+
+  it("accepts integer values from 1 to 4", async () => {
+    process.env.GEMINI_IMAGE_CONCURRENCY = "4";
+
+    const { getGeminiImageConcurrency } = await import("@/lib/geminiImage");
+
+    expect(getGeminiImageConcurrency()).toBe(4);
+  });
+
+  it("falls back to 3 for out-of-range values", async () => {
+    process.env.GEMINI_IMAGE_CONCURRENCY = "8";
+
+    const { getGeminiImageConcurrency } = await import("@/lib/geminiImage");
+
+    expect(getGeminiImageConcurrency()).toBe(3);
+  });
+});

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   checkoutCreate: vi.fn(),
   getBaseUrl: vi.fn(() => "http://127.0.0.1:3000"),
+  getStripeTaxMode: vi.fn(() => "manual"),
   assertCanEditInterview: vi.fn(),
 }));
 
@@ -26,6 +27,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: mocks.getBaseUrl,
+  getStripeTaxMode: mocks.getStripeTaxMode,
 }));
 
 vi.mock("@/lib/interviewOwnership", () => ({
@@ -230,6 +232,38 @@ describe("checkout route - custom plan validation", () => {
           pageCount: 15,
           amountYen: 1500,
         }),
+      })
+    );
+  });
+
+  it("enables Stripe automatic tax when configured", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("automatic");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_tax", url: "https://checkout.stripe.com/tax" });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_tax" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "standard",
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
       })
     );
   });

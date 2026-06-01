@@ -6,9 +6,11 @@ import { createInterviewOwnerCookie } from "@/lib/interviewOwnership";
 import { isValidUuid } from "@/lib/validation";
 import {
   MAX_AUTHOR_NAME_LENGTH,
+  assertSameOriginRequest,
   internalServerError,
   parseStringField,
   readJsonObject,
+  sameOriginError,
 } from "@/lib/apiSecurity";
 import {
   checkInterviewCreationRateLimit,
@@ -17,7 +19,10 @@ import {
 
 export async function POST(request: Request) {
   try {
-    const rateLimit = checkInterviewCreationRateLimit(getClientKey(request));
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkInterviewCreationRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "インタビューを開始しすぎています。少し待ってから再度お試しください" },

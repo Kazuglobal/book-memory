@@ -5,15 +5,24 @@ import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
 import { isValidId, MAX_CONTENT_LENGTH } from "@/lib/validation";
 import type { TurnData } from "@/types";
 import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
-import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 import { checkInterviewTurnRateLimit, getClientKey } from "@/lib/rateLimit";
 
 export async function POST(
   request: Request,
-  { params }: { params: { interviewId: string } }
+  { params }: { params: Promise<{ interviewId: string }> }
 ) {
   try {
-    if (!isValidId(params.interviewId)) {
+    const { interviewId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(interviewId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -37,7 +46,7 @@ export async function POST(
       );
     }
 
-    const rateLimit = checkInterviewTurnRateLimit(getClientKey(request));
+    const rateLimit = await checkInterviewTurnRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "回答の送信回数が多すぎます。少し待ってから再度お試しください" },
@@ -49,7 +58,7 @@ export async function POST(
     }
 
     const interview = await prisma.interview.findUnique({
-      where: { id: params.interviewId },
+      where: { id: interviewId },
       include: { turns: { orderBy: { turnIndex: "asc" } } },
     });
 
@@ -62,7 +71,7 @@ export async function POST(
 
     const access = await ensureInterviewOwnerAccess(
       request,
-      params.interviewId,
+      interviewId,
       interview.ownerTokenSalt
     );
 
@@ -85,7 +94,7 @@ export async function POST(
     // Save user's answer
     const userTurn = await prisma.interviewTurn.create({
       data: {
-        interviewId: params.interviewId,
+        interviewId,
         turnIndex: nextIndex,
         role: "user",
         content: content.trim(),
@@ -98,7 +107,7 @@ export async function POST(
 
     if (isComplete) {
       await prisma.interview.update({
-        where: { id: params.interviewId },
+        where: { id: interviewId },
         data: { status: "completed" },
       });
 
@@ -132,7 +141,7 @@ export async function POST(
 
     const assistantTurn = await prisma.interviewTurn.create({
       data: {
-        interviewId: params.interviewId,
+        interviewId,
         turnIndex: nextIndex + 1,
         role: "assistant",
         content: nextQuestion,
@@ -159,10 +168,11 @@ export async function POST(
 
 export async function GET(
   request: Request,
-  { params }: { params: { interviewId: string } }
+  { params }: { params: Promise<{ interviewId: string }> }
 ) {
   try {
-    if (!isValidId(params.interviewId)) {
+    const { interviewId } = await params;
+    if (!isValidId(interviewId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -170,7 +180,7 @@ export async function GET(
     }
 
     const interview = await prisma.interview.findUnique({
-      where: { id: params.interviewId },
+      where: { id: interviewId },
       select: { ownerTokenSalt: true },
     });
 
@@ -183,7 +193,7 @@ export async function GET(
 
     const access = await ensureInterviewOwnerAccess(
       request,
-      params.interviewId,
+      interviewId,
       interview.ownerTokenSalt
     );
 
@@ -195,7 +205,7 @@ export async function GET(
     }
 
     const turns = await prisma.interviewTurn.findMany({
-      where: { interviewId: params.interviewId },
+      where: { interviewId },
       orderBy: { turnIndex: "asc" },
     });
 

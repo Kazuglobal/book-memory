@@ -3,25 +3,103 @@ import { prisma } from "@/lib/prisma";
 import { toBookResponse } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
+import type { ShareNavigation } from "@/types";
+
+async function getShareNavigation(params: {
+  bookId: string;
+  shelfId?: string | null;
+  now: Date;
+}): Promise<ShareNavigation | null> {
+  const { bookId, shelfId, now } = params;
+  if (!shelfId) {
+    return null;
+  }
+
+  const shelfBooks = await prisma.shelfBook.findMany({
+    where: {
+      shelfId,
+      book: {
+        isLatest: true,
+        status: { in: ["completed", "partial"] },
+        shareLinks: {
+          some: {
+            isPublic: true,
+            expiresAt: { gt: now },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+    include: {
+      book: {
+        select: {
+          id: true,
+          title: true,
+          shareLinks: {
+            where: {
+              isPublic: true,
+              expiresAt: { gt: now },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { uuid: true },
+          },
+        },
+      },
+    },
+  });
+
+  const entries = shelfBooks
+    .map(({ book }) => {
+      const uuid = book.shareLinks[0]?.uuid;
+      if (!uuid) return null;
+      return {
+        uuid,
+        bookId: book.id,
+        title: book.title,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  if (entries.length <= 1) {
+    return { previous: null, next: null };
+  }
+
+  const currentIndex = entries.findIndex((entry) => entry.bookId === bookId);
+  if (currentIndex === -1) {
+    return { previous: null, next: null };
+  }
+
+  return {
+    previous: entries[(currentIndex - 1 + entries.length) % entries.length],
+    next: entries[(currentIndex + 1) % entries.length],
+  };
+}
 
 export async function GET(
   _request: Request,
-  { params }: { params: { uuid: string } }
+  { params }: { params: Promise<{ uuid: string }> }
 ) {
   try {
-    if (!isValidUuid(params.uuid)) {
+    const { uuid } = await params;
+    if (!isValidUuid(uuid)) {
       return NextResponse.json(
         { success: false, error: "共有リンクが見つかりません" },
         { status: 404 }
       );
     }
 
+    const now = new Date();
     const shareLink = await prisma.shareLink.findUnique({
-      where: { uuid: params.uuid },
+      where: { uuid },
       include: {
         book: {
           include: {
             pages: { orderBy: { pageIndex: "asc" } },
+            shelfBooks: {
+              orderBy: { createdAt: "asc" },
+              select: { shelfId: true },
+            },
           },
         },
       },
@@ -41,17 +119,24 @@ export async function GET(
       );
     }
 
-    if (new Date() > shareLink.expiresAt) {
+    if (now > shareLink.expiresAt) {
       return NextResponse.json(
         { success: false, error: "この共有リンクは期限切れです" },
         { status: 410 }
       );
     }
 
+    const navigation = await getShareNavigation({
+      bookId: shareLink.book.id,
+      shelfId: shareLink.book.shelfBooks?.[0]?.shelfId,
+      now,
+    });
+
     return NextResponse.json({
       success: true,
       data: {
         book: toBookResponse(shareLink.book),
+        navigation,
       },
     });
   } catch (error) {

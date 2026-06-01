@@ -30,6 +30,9 @@ export default function CoverFace({
 }: CoverFaceProps) {
   return (
     <div className="picture-book-cover h-full min-h-[420px] sm:min-h-[560px] p-3 sm:p-4">
+      <div className="picture-book-cover__spine" aria-hidden="true" />
+      <div className="picture-book-cover__corner picture-book-cover__corner--top" aria-hidden="true" />
+      <div className="picture-book-cover__corner picture-book-cover__corner--bottom" aria-hidden="true" />
       <div className="picture-book-cover__panel">
         {coverImagePath ? (
           <img
@@ -78,19 +81,23 @@ export default function CoverFace({
               </div>
             </div>
           ) : (
-            <div className="relative">
+            <div>
+              {editable && (
+                <div className="mb-2 flex justify-end">
+                  <button
+                    onClick={onStartTitleEdit}
+                    className="edit-affordance"
+                    title="タイトルを編集"
+                    aria-label="タイトルを編集できます"
+                  >
+                    <PencilIcon size={16} />
+                    <span>編集</span>
+                  </button>
+                </div>
+              )}
               <h2 className="text-2xl sm:text-3xl font-bold text-charcoal leading-tight line-clamp-2">
                 {title}
               </h2>
-              {editable && (
-                <button
-                  onClick={onStartTitleEdit}
-                  className="absolute -right-1 -top-1 rounded-lg p-1 text-charcoal-light/50 hover:bg-charcoal-light/10 hover:text-charcoal"
-                  title="タイトルを編集"
-                >
-                  <PencilIcon size={16} />
-                </button>
-              )}
               <p className="mt-1 text-[10px] sm:text-xs font-bold tracking-[0.2em] text-charcoal-light/60">
                 OMOIDE EHON
               </p>
@@ -98,6 +105,7 @@ export default function CoverFace({
           )}
         </div>
       </div>
+      <div className="picture-book-cover__page-block" aria-hidden="true" />
     </div>
   );
 }

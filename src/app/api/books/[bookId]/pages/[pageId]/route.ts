@@ -4,14 +4,23 @@ import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
 import { toPageResponse } from "@/lib/bookResponse";
-import { internalServerError, readJsonObject } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { bookId: string; pageId: string } }
+  { params }: { params: Promise<{ bookId: string; pageId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId) || !isValidId(params.pageId)) {
+    const { bookId, pageId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    if (!isValidId(bookId) || !isValidId(pageId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -19,11 +28,11 @@ export async function PATCH(
     }
 
     const page = await prisma.page.findFirst({
-      where: { id: params.pageId },
+      where: { id: pageId },
       include: { book: true },
     });
 
-    if (!page || page.bookId !== params.bookId) {
+    if (!page || page.bookId !== bookId) {
       return NextResponse.json(
         { success: false, error: "ページが見つかりません" },
         { status: 404 }
@@ -39,7 +48,7 @@ export async function PATCH(
 
     const canEdit = await assertCanEditBook(
       request,
-      params.bookId,
+      bookId,
       page.book.ownerTokenSalt
     );
 
@@ -62,7 +71,7 @@ export async function PATCH(
 
     const { text } = parsed.data;
     const updatedPage = await prisma.page.update({
-      where: { id: params.pageId },
+      where: { id: pageId },
       data: {
         text,
       },
