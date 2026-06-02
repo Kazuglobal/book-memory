@@ -268,6 +268,83 @@ describe("checkout route - custom plan validation", () => {
     );
   });
 
+  it("adds inclusive tax_behavior to custom price_data when automatic tax is enabled", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("automatic");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_custom_tax",
+      url: "https://checkout.stripe.com/custom-tax",
+    });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_tax" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 15,
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              unit_amount: 1500,
+              tax_behavior: "inclusive",
+            }),
+          }),
+        ],
+      })
+    );
+  });
+
+  it("does not add tax_behavior to custom price_data in manual tax mode", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("manual");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_custom_manual",
+      url: "https://checkout.stripe.com/custom-manual",
+    });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_manual" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 15,
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    const createArgs = mocks.checkoutCreate.mock.calls[0][0];
+    expect(createArgs.line_items[0].price_data).not.toHaveProperty("tax_behavior");
+    expect(createArgs).not.toHaveProperty("automatic_tax");
+  });
+
   it("conceals completed interviews from non-owners during initial checkout", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",

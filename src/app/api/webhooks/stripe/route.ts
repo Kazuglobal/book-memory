@@ -67,8 +67,17 @@ export async function POST(request: Request) {
     // Validate payment row matches Stripe session
     const matchResult = assertPaymentMatchesStripeSession(payment, session, metadata);
     if (!matchResult.ok) {
-      console.error(`[WEBHOOK] Payment mismatch: reason=${matchResult.reason}, paymentId=${payment.id}`);
-      // Return 200 so Stripe stops retrying — this mismatch requires manual investigation.
+      // Integrity drift (server-side config or bug; metadata is Stripe-signed and cannot be
+      // tampered by the client). Mark a terminal status so Stripe retries stop and the success
+      // page can surface a support prompt. Refund is intentionally MANUAL — we never auto-move
+      // money from a path that triggers on our own integrity bugs.
+      await prisma.payment.updateMany({
+        where: { id: payment.id, status: "pending" },
+        data: { status: "paid_integrity_mismatch" },
+      });
+      console.error(
+        `[WEBHOOK] Payment integrity mismatch: reason=${matchResult.reason}, paymentId=${payment.id} — marked paid_integrity_mismatch, manual refund/review required`
+      );
       return NextResponse.json({ received: true });
     }
 

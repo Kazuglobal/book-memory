@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   getClientKey: vi.fn(),
   checkShareCommentRateLimit: vi.fn(),
   checkShareLikeRateLimit: vi.fn(),
+  checkShareEngagementRateLimit: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -49,6 +50,7 @@ vi.mock("@/lib/rateLimit", () => ({
   getClientKey: mocks.getClientKey,
   checkShareCommentRateLimit: mocks.checkShareCommentRateLimit,
   checkShareLikeRateLimit: mocks.checkShareLikeRateLimit,
+  checkShareEngagementRateLimit: mocks.checkShareEngagementRateLimit,
 }));
 
 function mockShareLink(
@@ -74,6 +76,10 @@ describe("share engagement APIs", () => {
       retryAfterSeconds: 0,
     });
     mocks.checkShareLikeRateLimit.mockResolvedValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+    });
+    mocks.checkShareEngagementRateLimit.mockResolvedValue({
       allowed: true,
       retryAfterSeconds: 0,
     });
@@ -137,6 +143,25 @@ describe("share engagement APIs", () => {
         ],
       },
     });
+  });
+
+  it("returns 429 with Retry-After when engagement reads are rate limited", async () => {
+    mocks.checkShareEngagementRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 42,
+    });
+
+    const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
+    const response = await GET(
+      new Request(
+        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`
+      ),
+      { params: Promise.resolve({ uuid: VALID_UUID }) }
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("42");
+    expect(mocks.shareLinkFindUnique).not.toHaveBeenCalled();
   });
 
   it("rejects invalid engagement UUIDs before querying", async () => {

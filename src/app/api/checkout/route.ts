@@ -233,11 +233,17 @@ export async function POST(request: Request) {
       };
     }
 
+    // 総額表示（税込）の前提を automatic_tax でも保つため inclusive を明示する。
+    // これにより amount_total == amountYen が維持され、Webhook/verify の整合チェックが
+    // 正常購入を誤って弾かない。定額プランは Stripe Price ID 側の tax_behavior 設定
+    // （ダッシュボードで inclusive に設定）に従う必要がある（runbook 参照）。
+    const taxModeAutomatic = getStripeTaxMode() === "automatic";
     const lineItem = isCustomPlan(plan)
       ? {
           price_data: {
             currency: "jpy",
             unit_amount: amountYen,
+            ...(taxModeAutomatic ? { tax_behavior: "inclusive" as const } : {}),
             product_data: {
               name: `おもいで絵本 カスタム (${pageCount}ページ)`,
               description: "ご指定ページ数で生成",
@@ -254,9 +260,7 @@ export async function POST(request: Request) {
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,
-      ...(getStripeTaxMode() === "automatic"
-        ? { automatic_tax: { enabled: true } }
-        : {}),
+      ...(taxModeAutomatic ? { automatic_tax: { enabled: true } } : {}),
     });
 
     const ownerClaimToken = createCheckoutClaimToken();

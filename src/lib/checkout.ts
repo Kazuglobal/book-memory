@@ -105,6 +105,7 @@ export type CheckoutSuccessPageStatus =
   | "processing"
   | "refunded"
   | "generation_failed"
+  | "integrity_error"
   | "error";
 
 export function getCheckoutSuccessPageStatus(
@@ -120,6 +121,10 @@ export function getCheckoutSuccessPageStatus(
 
   if (paymentStatus === "paid_generation_failed") {
     return "generation_failed";
+  }
+
+  if (paymentStatus === "paid_integrity_mismatch") {
+    return "integrity_error";
   }
 
   return "error";

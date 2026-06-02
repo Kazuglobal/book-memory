@@ -146,6 +146,22 @@ function CheckoutSuccessContent() {
             もう一度確認する
           </button>
         </>
+      ) : status === "integrity_error" ? (
+        <>
+          <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
+            決済は完了していますが、内容の確認が必要です。
+          </p>
+          <p className="text-sm text-center opacity-70">
+            お手数ですが、サポートへお問い合わせください。<br />
+            ご状況を確認のうえ、必要に応じて返金いたします。
+          </p>
+          <button
+            onClick={() => router.push("/")}
+            className="btn-primary"
+          >
+            トップに戻る
+          </button>
+        </>
       ) : (
         <>
           <div className="text-5xl">😢</div>

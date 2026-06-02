@@ -10,6 +10,8 @@ const SHARE_COMMENT_LIMIT = 5;
 const SHARE_COMMENT_WINDOW_MS = 10 * 60 * 1000;
 const SHARE_LIKE_LIMIT = 60;
 const SHARE_LIKE_WINDOW_MS = 10 * 60 * 1000;
+const SHARE_ENGAGEMENT_LIMIT = 120;
+const SHARE_ENGAGEMENT_WINDOW_MS = 10 * 60 * 1000;
 
 type RateLimitScope =
   | "shelf:create"
@@ -17,7 +19,8 @@ type RateLimitScope =
   | "interview:turn"
   | "checkout"
   | "share:comment"
-  | "share:like";
+  | "share:like"
+  | "share:engagement";
 
 const attemptsByScope = new Map<RateLimitScope, Map<string, number[]>>();
 
@@ -60,7 +63,7 @@ function isProductionLike(): boolean {
   return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
 }
 
-function requiresSharedStore(scope: RateLimitScope): boolean {
+function requiresSharedStore(): boolean {
   return isProductionLike();
 }
 
@@ -160,14 +163,14 @@ export async function checkRateLimit(
     try {
       return await checkSharedRateLimit(sharedStore, scope, clientKey, options);
     } catch (error) {
-      if (requiresSharedStore(scope)) {
+      if (requiresSharedStore()) {
         console.error("[rateLimit.shared]", error);
         return { allowed: false, retryAfterSeconds: 60 };
       }
     }
   }
 
-  if (requiresSharedStore(scope)) {
+  if (requiresSharedStore()) {
     console.error(
       `[rateLimit] ${scope} requires KV_REST_API_URL/KV_REST_API_TOKEN, UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN, or RATELIMIT_REDIS_REST_URL/RATELIMIT_REDIS_REST_TOKEN in production`
     );
@@ -216,6 +219,13 @@ export function checkShareLikeRateLimit(clientKey: string) {
   return checkRateLimit("share:like", clientKey, {
     limit: SHARE_LIKE_LIMIT,
     windowMs: SHARE_LIKE_WINDOW_MS,
+  });
+}
+
+export function checkShareEngagementRateLimit(clientKey: string) {
+  return checkRateLimit("share:engagement", clientKey, {
+    limit: SHARE_ENGAGEMENT_LIMIT,
+    windowMs: SHARE_ENGAGEMENT_WINDOW_MS,
   });
 }
 

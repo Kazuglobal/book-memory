@@ -138,6 +138,23 @@ describe("shelf rate limit", () => {
     consoleError.mockRestore();
   });
 
+  it("limits public engagement reads to protect the shared store", async () => {
+    const { checkShareEngagementRateLimit, resetShelfCreationRateLimit } = await import(
+      "@/lib/rateLimit"
+    );
+    resetShelfCreationRateLimit();
+
+    for (let i = 0; i < 120; i++) {
+      expect(
+        (await checkShareEngagementRateLimit("203.0.113.5")).allowed
+      ).toBe(true);
+    }
+
+    const blocked = await checkShareEngagementRateLimit("203.0.113.5");
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
   it("limits public share comments before moderation can be abused", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-17T00:00:00.000Z"));

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   constructEvent: vi.fn(),
   paymentFindUnique: vi.fn(),
+  paymentUpdateMany: vi.fn(),
   shouldProcessWebhook: vi.fn(),
   assertPaymentMatchesStripeSession: vi.fn(),
   isValidPaymentType: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     payment: {
       findUnique: mocks.paymentFindUnique,
+      updateMany: mocks.paymentUpdateMany,
     },
   },
 }));
@@ -185,6 +187,36 @@ describe("stripe webhook route", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("marks the payment paid_integrity_mismatch (pending only) and does not process on mismatch", async () => {
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.completed",
+      data: { object: makeSession() },
+    });
+    mocks.paymentFindUnique.mockResolvedValue(makePayment());
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({
+      ok: false,
+      reason: "amount",
+    });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_test", status: "pending" },
+      data: { status: "paid_integrity_mismatch" },
+    });
   });
 
   it("returns 200 and does not process when checkout session is not paid", async () => {

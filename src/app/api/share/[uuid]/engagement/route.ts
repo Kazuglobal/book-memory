@@ -8,6 +8,7 @@ import {
 } from "@/lib/bookEngagement";
 import { EngagementQuerySchema } from "@/lib/schemas";
 import { isValidUuid } from "@/lib/validation";
+import { checkShareEngagementRateLimit, getClientKey } from "@/lib/rateLimit";
 
 export async function GET(
   request: Request,
@@ -30,6 +31,17 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: "閲覧者IDが正しくありません" },
         { status: 400 }
+      );
+    }
+
+    const rateLimit = await checkShareEngagementRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "アクセスが集中しています。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
 

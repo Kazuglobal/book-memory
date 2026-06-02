@@ -508,6 +508,12 @@ describe("Checkout success page status mapping", () => {
     expect(await getCheckoutSuccessPageStatus("refunded")).toBe("refunded");
   });
 
+  it("should map integrity mismatch to an integrity_error UI state", async () => {
+    expect(
+      await getCheckoutSuccessPageStatus("paid_integrity_mismatch")
+    ).toBe("integrity_error");
+  });
+
   it("should treat generation failure as a distinct UI state", async () => {
     expect(await getCheckoutSuccessPageStatus("paid_generation_failed")).toBe(
       "generation_failed"
