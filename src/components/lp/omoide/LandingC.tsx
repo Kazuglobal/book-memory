@@ -1,0 +1,64 @@
+"use client";
+
+// Variant C · Storybook Shelf — the production landing page composition.
+// Ported from the Claude Design handoff (components/lp-variants.jsx → LP_C).
+
+import { useState } from "react";
+import { type Locale, OMOIDE_COPY } from "./copy";
+import { LPNav, SHELF_NEW_HREF } from "./Nav";
+import { Bookshelf } from "./Bookshelf";
+import { HowItWorks, StylesSection, Testimonials, CtaBand, Footer } from "./Sections";
+import { InterviewDemo } from "./InterviewDemo";
+import { ShelfSection } from "./ShelfScene";
+import { PlanPicker } from "./Pricing";
+import { ShareSection } from "./Share";
+import { Faq } from "./Faq";
+
+const SAMPLE_HREF = "#share";
+
+export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?: Locale; autoFlip?: boolean }) {
+  const [lang, setLang] = useState<Locale>(initialLang);
+  const copy = OMOIDE_COPY[lang];
+  const ja = lang === "ja";
+
+  return (
+    <div className="omoide omoide-root" data-screen-label="C · Storybook Shelf" style={{ background: "var(--paper)" }}>
+      <LPNav copy={copy} lang={lang} setLang={setLang} />
+
+      <section className="omoide-pad" style={{ padding: "40px 56px 80px", position: "relative" }}>
+        <div style={{ maxWidth: 1180, margin: "0 auto", textAlign: "center", padding: "40px 40px 0", position: "relative" }}>
+          <div style={{ display: "inline-block", marginBottom: 20, fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 17, color: "var(--ink-3)" }}>
+            <span style={{ borderTop: "1px solid var(--ink-3)", borderBottom: "1px solid var(--ink-3)", padding: "8px 16px" }}>{ja ? "あの頃は、そして今は" : "Once upon a time"}</span>
+          </div>
+          <h1 className="omoide-h1" style={{ fontSize: 84, margin: "0 0 28px", lineHeight: 1.1, fontStyle: "italic", fontWeight: 500 }}>
+            {copy.hero.h1C[0]}
+            <br />
+            <span style={{ color: "var(--accent)" }}>{copy.hero.h1C[1]}</span>
+          </h1>
+          <p style={{ fontSize: 17, color: "var(--ink-2)", maxWidth: 560, margin: "0 auto 32px", lineHeight: 1.75 }}>{copy.hero.sub}</p>
+          <div style={{ display: "inline-flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
+            <a className="btn btn-accent" href={SHELF_NEW_HREF} style={{ textDecoration: "none" }}>
+              {copy.hero.ctaPrimary} →
+            </a>
+            <a className="btn btn-ghost" href={SAMPLE_HREF} style={{ textDecoration: "none" }}>
+              {copy.hero.ctaSecondary}
+            </a>
+          </div>
+        </div>
+
+        <Bookshelf lang={lang} autoFlip={autoFlip} />
+      </section>
+
+      <HowItWorks copy={copy} />
+      <InterviewDemo copy={copy} />
+      <ShelfSection copy={copy} />
+      <StylesSection copy={copy} />
+      <PlanPicker copy={copy} ctaHref={SHELF_NEW_HREF} />
+      <ShareSection copy={copy} />
+      <Testimonials copy={copy} />
+      <Faq copy={copy} />
+      <CtaBand copy={copy} variant="warm" primaryHref={SHELF_NEW_HREF} />
+      <Footer copy={copy} />
+    </div>
+  );
+}
