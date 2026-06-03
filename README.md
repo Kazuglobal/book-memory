@@ -8,6 +8,7 @@
 - Direct `/book/{bookId}` access is owner-only. Public reading should use `/share/{uuid}` links.
 - Public shelf pages only show books that currently have a live public share link.
 - If `BOOK_OWNER_SECRET` or `INTERVIEW_OWNER_SECRET` changes, previously issued owner cookies stop working.
+- Known gap: page image assets are not yet revocation-aware. Text reads honor share `isPublic`/expiry, but a holder of an image URL can keep fetching it after a share goes private or expires. Tracked as `SEC-007` in [docs/security/finding-discovery-report.md](./docs/security/finding-discovery-report.md).
 
 ## Book Asset Storage
 
