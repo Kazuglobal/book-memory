@@ -71,8 +71,8 @@ const BASE_PAYMENT = {
   interviewId: "clxinterviewabcdefghij",
   illustrationStyle: "storybook",
   plan: "premium",
-  pageCount: 10,
-  amountYen: 980,
+  pageCount: 12,
+  amountYen: 3980,
   type: "initial",
   sourceBookId: null,
   status: "pending",
@@ -92,7 +92,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
       amount_total: 9999, // mismatch
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });
@@ -115,8 +115,8 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
-      amount_total: 980,
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      amount_total: 3980,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: true });
@@ -139,8 +139,8 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "unpaid",
-      amount_total: 980,
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      amount_total: 3980,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
 
@@ -162,14 +162,14 @@ describe("checkout verify route: integrity check in fallback path", () => {
       ...BASE_PAYMENT,
       plan: "custom",
       pageCount: 15,
-      amountYen: 300 + 80 * 15,
+      amountYen: 4880,
       type: "initial",
     };
     mocks.paymentFindUnique.mockResolvedValue(customPayment);
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
-      amount_total: 300 + 80 * 15,
+      amount_total: 4880,
       metadata: { plan: "custom", pageCount: "15", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_custom",
     });
@@ -349,7 +349,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
       amount_total: 9999,
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });

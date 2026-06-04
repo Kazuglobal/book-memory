@@ -3,12 +3,13 @@
 // Interactive pricing / plan picker. Ported from the handoff (sections.jsx).
 
 import { useState } from "react";
+import { calculateCustomPriceYen, CUSTOM_PLAN_CONFIG } from "@/lib/constants";
 import type { Copy } from "./copy";
 
 export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
   const [selected, setSelected] = useState("standard");
-  const [customPages, setCustomPages] = useState(14);
-  const customPrice = 300 + 80 * customPages;
+  const [customPages, setCustomPages] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
+  const customPrice = calculateCustomPriceYen(customPages);
   const isCustom = selected === "custom";
   const selectedPlan = isCustom
     ? { id: "custom", name: copy.plans.customLabel, pages: customPages, price: customPrice, tag: copy.plans.customDesc }
@@ -83,8 +84,9 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             {isCustom ? (
               <input
                 type="range"
-                min="11"
-                max="30"
+                aria-label={copy.plans.pagesLabel}
+                min={CUSTOM_PLAN_CONFIG.minPages}
+                max={CUSTOM_PLAN_CONFIG.maxPages}
                 value={customPages}
                 onChange={(e) => setCustomPages(parseInt(e.target.value))}
                 onClick={(e) => e.stopPropagation()}

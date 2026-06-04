@@ -135,7 +135,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           <div className="text-right">
             <span className="text-3xl font-bold text-charcoal">¥{customPrice.toLocaleString()}</span>
             <p className="text-xs text-charcoal-light mt-0.5">
-              ¥300 + ¥80 × {customPageCount}ページ
+              ¥{CUSTOM_PLAN_CONFIG.basePriceYen} + ¥{CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}ページ
             </p>
           </div>
         </div>

@@ -155,7 +155,7 @@ describe("checkout route - custom plan validation", () => {
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when customPageCount is out of range (31)", async () => {
+  it("returns 400 when customPageCount is out of range (41)", async () => {
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
       new Request("http://localhost:3000/api/checkout", {
@@ -164,7 +164,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 31,
+          customPageCount: 41,
           email: "test@example.com",
         }),
       })
@@ -219,7 +219,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 1500,
+              unit_amount: 4880,
             }),
           }),
         ],
@@ -230,7 +230,7 @@ describe("checkout route - custom plan validation", () => {
         data: expect.objectContaining({
           plan: "custom",
           pageCount: 15,
-          amountYen: 1500,
+          amountYen: 4880,
         }),
       })
     );
@@ -303,7 +303,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 1500,
+              unit_amount: 4880,
               tax_behavior: "inclusive",
             }),
           }),

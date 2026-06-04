@@ -64,10 +64,10 @@ export default function EnglishLegalPage() {
           <div>
             <h3 className="text-sm font-bold text-[#707072]">Prices</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-7 text-[#111111]">
-              <li>Light plan, 4 pages: JPY 300, tax included</li>
-              <li>Standard plan, 6 pages: JPY 500, tax included</li>
-              <li>Premium plan, 10 pages: JPY 980, tax included</li>
-              <li>Custom plan, 11 to 30 pages: JPY 300 plus JPY 80 per page, tax included</li>
+              <li>Light plan, 4 pages: JPY 1,280, tax included</li>
+              <li>Standard plan, 6 pages: JPY 2,480, tax included</li>
+              <li>Premium plan, 12 pages: JPY 3,980, tax included</li>
+              <li>Custom plan, 13 to 40 pages: JPY 380 plus JPY 300 per page, tax included</li>
             </ul>
           </div>
           <div>

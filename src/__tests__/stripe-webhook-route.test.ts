@@ -115,8 +115,8 @@ describe("stripe webhook route", () => {
     const payment = makePayment({
       id: "pay_regen",
       plan: "premium",
-      pageCount: 10,
-      amountYen: 980,
+      pageCount: 12,
+      amountYen: 3980,
       illustrationStyle: "storybook",
       type: "regenerate",
       sourceBookId: "source_book",
@@ -126,12 +126,12 @@ describe("stripe webhook route", () => {
       metadata: {
         illustrationStyle: "storybook",
         plan: "premium",
-        pageCount: "10",
+        pageCount: "12",
         type: "regenerate",
         bookId: "source_book",
       },
       payment_intent: "pi_regen",
-      amount_total: 980,
+      amount_total: 3980,
     });
     mocks.constructEvent.mockReturnValue({
       type: "checkout.session.completed",
@@ -158,7 +158,7 @@ describe("stripe webhook route", () => {
       interviewId: "clxinterviewabcdefghij",
       illustrationStyle: "storybook",
       plan: "premium",
-      pageCount: 10,
+      pageCount: 12,
       type: "regenerate",
       sourceBookId: "source_book",
     });

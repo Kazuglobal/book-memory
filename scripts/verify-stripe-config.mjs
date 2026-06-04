@@ -10,17 +10,17 @@ const STRIPE_API_VERSION = "2026-03-25.dahlia";
 const expectedPrices = {
   light: {
     env: "STRIPE_PRICE_LIGHT",
-    amount: 300,
+    amount: 1280,
     currency: "jpy",
   },
   standard: {
     env: "STRIPE_PRICE_STANDARD",
-    amount: 500,
+    amount: 2480,
     currency: "jpy",
   },
   premium: {
     env: "STRIPE_PRICE_PREMIUM",
-    amount: 980,
+    amount: 3980,
     currency: "jpy",
   },
 };

@@ -125,7 +125,7 @@ describe("checkout route regenerate flow", () => {
         interviewId: "clxinterviewabcdefghij",
         illustrationStyle: "storybook",
         plan: "premium",
-        pageCount: "10",
+        pageCount: "12",
         type: "regenerate",
         bookId: "clxsourcebookabcdefghijk",
       },
@@ -140,8 +140,8 @@ describe("checkout route regenerate flow", () => {
         type: "regenerate",
         illustrationStyle: "storybook",
         plan: "premium",
-        pageCount: 10,
-        amountYen: 980,
+        pageCount: 12,
+        amountYen: 3980,
         stripeSessionId: "cs_test_regen",
         ownerClaimToken: expect.any(String),
         status: "pending",
@@ -443,7 +443,7 @@ describe("checkout route - regenerate custom plan", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 1900,
+              unit_amount: 6380,
             }),
           }),
         ],
@@ -454,7 +454,7 @@ describe("checkout route - regenerate custom plan", () => {
         data: expect.objectContaining({
           plan: "custom",
           pageCount: 20,
-          amountYen: 1900,
+          amountYen: 6380,
           type: "regenerate",
         }),
       })

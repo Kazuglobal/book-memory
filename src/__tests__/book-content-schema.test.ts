@@ -44,8 +44,8 @@ describe("BookContentSchema (Zod validation)", () => {
     expect(result.success).toBe(false);
   });
 
-  it("should accept up to 30 pages (CUSTOM_PLAN_CONFIG.maxPages)", () => {
-    const pages = Array.from({ length: 30 }, (_, i) => ({
+  it("should accept up to 40 pages (CUSTOM_PLAN_CONFIG.maxPages)", () => {
+    const pages = Array.from({ length: 40 }, (_, i) => ({
       text: `page ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
@@ -53,8 +53,8 @@ describe("BookContentSchema (Zod validation)", () => {
     expect(result.success).toBe(true);
   });
 
-  it("should reject more than 30 pages", () => {
-    const pages = Array.from({ length: 31 }, (_, i) => ({
+  it("should reject more than 40 pages", () => {
+    const pages = Array.from({ length: 41 }, (_, i) => ({
       text: `page ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
