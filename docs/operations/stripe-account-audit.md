@@ -1,39 +1,46 @@
 # Stripe Account Audit
 
-Last checked: 2026-05-13 23:04:30 +09:00
+Last checked: 2026-06-04 (test price 値上げ反映)
 
 Connected account:
 
 - Display name: `globalbunny.jp`
 - Account ID: `acct_1Q6O9BC4XG5f5gwP`
 
-## Production Price IDs
+> Pricing change 2026-06-04 (commit `8b2610e`): 定額3プランを light ¥1,280 / standard ¥2,480 /
+> premium ¥3,980 に値上げ。アプリのコード(`constants.ts`)と `stripe:verify` は新価格を前提とする。
+> 新しい Stripe Price は `tax_behavior:inclusive` で作成すること(`STRIPE_TAX_MODE=automatic` 時に
+> 必須。怠ると整合チェックで全決済が自動返金)。作成は `npm run stripe:create -- (--test|--live)`。
 
-Use these values in the production deployment environment:
+## Production (LIVE) Price IDs — 値上げ未反映 (要再作成)
 
-| Plan | Product | Product ID | Price ID | Amount | Currency | Type |
+以下は**旧価格(300/500/980)のまま**で、新価格には未対応。本番デプロイ前に
+`npm run stripe:create -- --live` で新 Price を作成し、本番 env と下表を更新すること。
+
+| Plan | Product | Product ID | Price ID (旧価格) | Amount | Currency | Type |
 | --- | --- | --- | --- | ---: | --- | --- |
 | Light | ライトプラン | `prod_UIRVGEku3FD9hD` | `price_1TJqcgC4XG5f5gwPl9N1uG1H` | 300 | JPY | one-time |
 | Standard | スタンダードプラン | `prod_UIRXkUxbqmXZgo` | `price_1TJqe5C4XG5f5gwPQb1yRbyp` | 500 | JPY | one-time |
 | Premium | プレミアムプラン | `prod_UIRXn6BA4Ec7nb` | `price_1TJqepC4XG5f5gwPrPYtItUS` | 980 | JPY | one-time |
 
-Production environment mapping:
+## Local Test Price IDs — 新価格 (2026-06-04 作成)
+
+`npm run stripe:create -- --test` で作成。すべて `tax_behavior:inclusive` / `livemode=false`。
+既存の test 用 product を継承。`.env.local` を下記 Price ID に更新して使用する。
+
+| Plan | Product ID | Price ID | Amount | Currency | tax_behavior | Type |
+| --- | --- | --- | ---: | --- | --- | --- |
+| Light | `prod_UdqknUeZo1c3mk` | `price_1Tebg5C4XG5f5gwP8zTpCXVt` | 1280 | JPY | inclusive | one-time |
+| Standard | `prod_UdqjGUIAMuuxry` | `price_1Tebg5C4XG5f5gwP8yQ7rUpE` | 2480 | JPY | inclusive | one-time |
+| Premium | `prod_UdqhPJxVqqyQDY` | `price_1Tebg6C4XG5f5gwPZS6DmpCi` | 3980 | JPY | inclusive | one-time |
 
 ```dotenv
-STRIPE_PRICE_LIGHT=price_1TJqcgC4XG5f5gwPl9N1uG1H
-STRIPE_PRICE_STANDARD=price_1TJqe5C4XG5f5gwPQb1yRbyp
-STRIPE_PRICE_PREMIUM=price_1TJqepC4XG5f5gwPrPYtItUS
+STRIPE_PRICE_LIGHT=price_1Tebg5C4XG5f5gwP8zTpCXVt
+STRIPE_PRICE_STANDARD=price_1Tebg5C4XG5f5gwP8yQ7rUpE
+STRIPE_PRICE_PREMIUM=price_1Tebg6C4XG5f5gwPZS6DmpCi
 ```
 
-## Local Test Price IDs
-
-The current local `.env.local` uses test-mode price IDs. These were verified through the Stripe API with `npm run stripe:verify -- --test`.
-
-| Plan | Price ID | Amount | Currency | Type |
-| --- | --- | ---: | --- | --- |
-| Light | `price_1TKJ3BC4XG5f5gwPCMPMx3F9` | 300 | JPY | one-time |
-| Standard | `price_1TKJ4cC4XG5f5gwP7FigOuz5` | 500 | JPY | one-time |
-| Premium | `price_1TKJ4zC4XG5f5gwPLpf58NBE` | 980 | JPY | one-time |
+旧 test Price (値上げ前): `price_1TeZ2t…` / `price_1TeZ29…` / `price_1TeZ0S…`(必要に応じて archive)。
 
 ## Remaining Dashboard Checks
 
