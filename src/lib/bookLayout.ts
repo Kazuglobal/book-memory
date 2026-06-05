@@ -154,12 +154,14 @@ export function getViewerTurnSpec(
     const currentLeft = getDesktopLeftIndex(currentPage);
     const newLeft = getDesktopLeftIndex(newPage);
 
+    const frontPageIndex = Math.min(currentLeft + 1, totalPages - 1);
+
     return {
       kind: "forward",
       overlaySide: "right",
       commitPage: newPage,
       underlayPage: newPage,
-      frontFace: { kind: "page", pageIndex: currentLeft + 1, layout: "right" },
+      frontFace: { kind: "page", pageIndex: frontPageIndex, layout: "right" },
       backFace: { kind: "page", pageIndex: newLeft, layout: "left" },
     };
   }

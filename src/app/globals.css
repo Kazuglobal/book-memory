@@ -286,11 +286,6 @@ body {
   box-shadow: 0 8px 24px rgba(76, 53, 31, 0.08);
 }
 
-.picture-book-sheet__body {
-  flex: 1;
-  padding: 24px 24px 28px;
-}
-
 .edit-affordance {
   display: inline-flex;
   align-items: center;
@@ -9712,6 +9707,7 @@ body:has(.booklp) {
 }
 
 .picture-book-sheet__body {
+  flex: 1;
   margin: clamp(4px, 2cqw, 24px);
   border: 1px solid rgba(42, 121, 116, 0.42);
   border-radius: 4px;

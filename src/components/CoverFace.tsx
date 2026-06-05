@@ -29,7 +29,7 @@ export default function CoverFace({
   isSaving = false,
 }: CoverFaceProps) {
   return (
-    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none">
+    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none" role="img" aria-label={`${title} の表紙`}>
       {/* 3D Spine and creasing */}
       <div className="realistic-book-card__spine" style={{ width: 20 }} />
       <div className="realistic-book-card__crease" style={{ left: 20 }} />

@@ -2,41 +2,9 @@
 
 import { useEffect } from "react";
 import CoverFace from "./CoverFace";
+import { FiligreeCorner } from "./decorations";
 import type { PageData } from "@/types";
 import type { ViewerTurnFace, ViewerTurnSpec } from "@/lib/bookLayout";
-
-// Ornate vine filigree corner decoration for storybook pages
-const FiligreeCorner = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    viewBox="0 0 100 100"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M 12,12 L 85,12 M 12,12 L 12,85" strokeWidth="2.5" />
-    <path d="M 12,12 Q 35,35 65,15 T 85,45" />
-    <path d="M 12,12 Q 35,35 15,65 T 45,85" />
-    <path d="M 12,12 C 28,28 38,48 28,68" />
-    <path d="M 12,12 C 28,28 48,38 68,28" />
-    <circle cx="12" cy="12" r="3.5" fill="currentColor" />
-    <circle cx="85" cy="12" r="2.5" fill="currentColor" />
-    <circle cx="12" cy="85" r="2.5" fill="currentColor" />
-  </svg>
-);
-
-// Decorative corner node star/diamond for illustration frames
-const ArtCornerDecor = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    viewBox="0 0 10 10"
-    fill="currentColor"
-  >
-    <path d="M 5,0 L 7,3 L 10,5 L 7,7 L 5,10 L 3,7 L 0,5 L 3,3 Z" />
-  </svg>
-);
 
 interface PageTurnOverlayProps {
   spec: ViewerTurnSpec;
