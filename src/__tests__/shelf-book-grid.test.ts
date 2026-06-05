@@ -62,4 +62,22 @@ describe("ShelfBookGrid", () => {
     expect(markup).not.toContain('href="/book/book_1"');
     expect(markup).toContain("公開リンクを準備中");
   });
+
+  it("shows a join CTA in the empty shelf state when joinHref is provided", async () => {
+    const ShelfBookGrid = (await import("@/components/ShelfBookGrid")).default;
+    const markup = renderToStaticMarkup(
+      ShelfBookGrid({
+        shelfName: "同期会 2026",
+        books: [],
+        joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      })
+    );
+
+    expect(markup).toContain("まだ絵本がありません");
+    expect(markup).toContain(
+      'href="/join/550e8400-e29b-41d4-a716-446655440000?from=shelf"'
+    );
+    expect(markup).toContain('data-engagement-location="shelf_empty"');
+  });
 });

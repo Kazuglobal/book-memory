@@ -1,7 +1,15 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import ShelfJoinForm from "@/components/ShelfJoinForm";
 import { prisma } from "@/lib/prisma";
 import { isValidUuid } from "@/lib/validation";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function JoinShelfPage({
   params,

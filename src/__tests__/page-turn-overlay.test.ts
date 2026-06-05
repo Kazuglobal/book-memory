@@ -74,7 +74,7 @@ describe("PageTurnOverlay", () => {
     expect(markup).toContain("page-turn-overlay__front");
     expect(markup).toContain("page-turn-overlay__back");
     expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain("PAGE 2");
+    expect(markup).toContain("2ページ目のイラスト");
     expect(markup).toContain("PAGE 3");
   });
 
@@ -96,7 +96,7 @@ describe("PageTurnOverlay", () => {
       })
     );
 
-    expect(markup).toContain("OMOIDE EHON");
+    expect(markup).toContain("思い出えほん");
     expect(markup).toContain("page-turn-overlay__inside-cover");
   });
 

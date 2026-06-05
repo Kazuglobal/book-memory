@@ -47,39 +47,66 @@ export default function BookCard({ book }: Props) {
         else if (book.status === "generating") router.push(`/generate/${book.id}`);
       }}
       className={`bg-white rounded-3xl overflow-hidden card-lift shadow-book border border-white/80
-        ${isReady ? "cursor-pointer" : "cursor-default"}`}
+        ${isReady ? "cursor-pointer" : "cursor-default"} group`}
     >
-      {/* Cover image with gradient accent */}
-      <div className="aspect-[4/3] relative overflow-hidden">
-        <div className={`absolute inset-0 bg-gradient-to-br ${CARD_ACCENTS[accentIndex]} opacity-20`} />
-        {book.coverImagePath ? (
-          <img
-            src={book.coverImagePath}
-            alt={book.title}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${CARD_ACCENTS[accentIndex]} opacity-10`}>
-            <BookOpenIcon className="w-14 h-14 text-lavender/50" />
+      {/* 3D Realistic Book Card container with padding around it */}
+      <div className="p-6 flex justify-center bg-gradient-to-br from-sunshine/5 via-lavender/5 to-sky/5 relative">
+        <div className={`realistic-book-card realistic-book-card--hoverable w-full max-w-[220px] sm:max-w-[240px] bg-gradient-to-br ${CARD_ACCENTS[accentIndex]}`}>
+          {/* Spine */}
+          <div className="realistic-book-card__spine" />
+          <div className="realistic-book-card__crease" />
+          
+          {/* Pages edges simulating book thickness */}
+          <div className="realistic-book-card__pages-right" />
+          <div className="realistic-book-card__pages-bottom" />
+          
+          {/* Pressed frame inside the cover */}
+          <div className="realistic-book-card__pressed-frame" />
+          
+          {/* Glare/lighting overlay */}
+          <div className="realistic-book-card__glare" />
+
+          {/* Cover Art */}
+          <div className="realistic-book-card__cover-art">
+            {/* Cloth texture */}
+            <div className="realistic-book-card__cloth" />
+            
+            {book.coverImagePath ? (
+              <img
+                src={book.coverImagePath}
+                alt={book.title}
+                className="realistic-book-card__image"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-charcoal/10 text-charcoal-light/60">
+                <BookOpenIcon className="w-12 h-12" />
+              </div>
+            )}
+            
+            {/* Integrated label strip for title inside cover artwork */}
+            <div className="realistic-book-card__label-strip">
+              <div className="realistic-book-card__volume">Memory Book</div>
+              <h4 className="realistic-book-card__title">{book.title}</h4>
+            </div>
           </div>
-        )}
-        {/* Status badge */}
-        {book.status === "generating" && (
-          <div className="absolute inset-0 bg-charcoal/50 flex items-center justify-center backdrop-blur-sm">
-            <span className="text-white text-base font-bold bg-white/10 px-4 py-2 rounded-full border border-white/20 animate-pulse">
-              ✨ 作成中...
-            </span>
-          </div>
-        )}
+
+          {/* Status badge */}
+          {book.status === "generating" && (
+            <div className="absolute inset-0 bg-charcoal/60 flex items-center justify-center backdrop-blur-sm z-[20]">
+              <span className="text-white text-xs font-bold bg-white/20 px-3 py-1.5 rounded-full border border-white/20 animate-pulse">
+                ✨ 作成中...
+              </span>
+            </div>
+          )}
+        </div>
+
         {isReady && (
-          <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-[25]">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-lavender">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
           </div>
         )}
-        {/* Bottom gradient overlay */}
-        <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white/80 to-transparent" />
       </div>
 
       {/* Info */}

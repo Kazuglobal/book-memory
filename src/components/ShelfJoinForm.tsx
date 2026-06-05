@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 
 export default function ShelfJoinForm({
   shelfName,
@@ -36,6 +37,14 @@ export default function ShelfJoinForm({
         setError(json.error || "参加の開始に失敗しました");
         return;
       }
+
+      const source = new URLSearchParams(window.location.search).get("from");
+      trackShelfEngagement({
+        eventType: "interview_started",
+        joinToken,
+        location: "join_form",
+        source,
+      });
 
       router.push(`/interview/${json.data.interviewId}`);
     } catch {

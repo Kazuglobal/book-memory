@@ -47,7 +47,7 @@ export function isValidPaymentType(t: string | null | undefined): t is PaymentTy
 export const MAX_CONTENT_LENGTH = 500;
 export const MIN_CONTENT_LENGTH = 1;
 
-export const MAX_PAGE_TEXT_LENGTH = 180;
+export const MAX_PAGE_TEXT_LENGTH = 400;
 export const MAX_TITLE_LENGTH = 30;
 export const MAX_COMMENT_BODY_LENGTH = 160;
 export const MAX_COMMENT_DISPLAY_NAME_LENGTH = 24;

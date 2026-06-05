@@ -86,18 +86,17 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).not.toContain("高齢者");
   });
 
-  it("should instruct 100〜150文字程度 per page, not 40文字以内", () => {
+  it("should instruct 200〜300文字程度 per page, not 40文字以内", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
-    expect(prompt).toContain("100〜150文字程度");
+    expect(prompt).toContain("200〜300文字程度");
     expect(prompt).not.toContain("40文字以内");
   });
 
   it("should ask body text to use kanji naturally for adult readers", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
-    expect(prompt).toContain("一般的な漢字は自然に使う");
-    expect(prompt).toContain("大人向けの自然な語り口");
+    expect(prompt).toContain("意味が伝わる一般的な漢字は自然に使い");
+    expect(prompt).toContain("大人向けの自然な物語調");
     expect(prompt).toContain("ひらがなばかりにしない");
-    expect(prompt).toContain("幼すぎるかな書きにはしない");
   });
 
   it("should request JSON output", () => {

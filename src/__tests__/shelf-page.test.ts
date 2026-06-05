@@ -37,6 +37,7 @@ describe("/shelf/[shareUuid] page", () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       books: [
         {
@@ -75,8 +76,45 @@ describe("/shelf/[shareUuid] page", () => {
             coverImagePath: "/books/book_1/pages/page_1.png",
             likeCount: 4,
             commentCount: 2,
+            publicShareUuid: "share-uuid-1",
           }),
         ],
+        joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      })
+    );
+  });
+
+  it("renders shelf join CTAs and opts public shelves out of indexing", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      books: [],
+    });
+
+    const pageModule = await import("@/app/shelf/[shareUuid]/page");
+    const markup = renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(markup).toContain(
+      'href="/join/550e8400-e29b-41d4-a716-446655440000?from=shelf"'
+    );
+    expect(markup).toContain('data-engagement-event="shelf_join_cta_click"');
+    expect(pageModule.metadata).toEqual({
+      robots: {
+        index: false,
+        follow: false,
+      },
+    });
+    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       })
     );
   });

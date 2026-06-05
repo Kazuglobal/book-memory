@@ -54,7 +54,7 @@ export default async function BookPage({ params }: Props) {
   const existingShareUuid = book.shareLinks[0]?.uuid ?? null;
 
   return (
-    <div className="py-4">
+    <div className="share-reader-shell py-4">
       <BookViewer
         title={book.title}
         pages={pages}

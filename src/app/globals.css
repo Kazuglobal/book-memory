@@ -17,6 +17,8 @@ body {
 }
 
 .picture-book-shell {
+  container-type: inline-size;
+  container-name: book-viewer;
   position: relative;
   border-radius: 32px;
   border: 2px solid rgba(185, 131, 255, 0.18);
@@ -31,9 +33,20 @@ body {
 .picture-book-shell::before {
   content: "";
   position: absolute;
-  inset: 14px;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  top: 18px;
+  bottom: 18px;
+  left: 16px;
+  width: 8px;
+  border-radius: 999px;
+  opacity: var(--page-edge-opacity, 0);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      #f5efe3 0 1px,
+      rgba(154, 108, 74, 0.15) 1px 2px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(154, 108, 74, 0.12));
+  box-shadow: 2px 0 6px rgba(76, 53, 31, 0.08);
   pointer-events: none;
   z-index: 1;
 }
@@ -217,7 +230,6 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0;
-  min-height: 420px;
 }
 
 .picture-book-spread--mobile {
@@ -241,13 +253,13 @@ body {
   );
   box-shadow: inset 0 0 16px rgba(76, 53, 31, 0.15);
   pointer-events: none;
+  z-index: 10;
 }
 
 .picture-book-sheet {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 420px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(249, 241, 228, 0.92));
   box-shadow:
@@ -9581,5 +9593,343 @@ body:has(.booklp) {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+
+/* ==========================================
+   REALISTIC 3D BOOK & SPREAD TREATMENTS
+   ========================================== */
+
+/* Serif typography for classic storybook pages */
+.picture-book-sheet__body--serif {
+  font-family: Georgia, Garamond, "Times New Roman", "YuMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+}
+
+.picture-book-sheet__chapter--serif {
+  font-family: Georgia, Garamond, "Times New Roman", "YuMincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  letter-spacing: 0.25em;
+  font-weight: 700;
+  color: #1a3d3c;
+  font-size: 0.85rem;
+}
+
+/* Elegant ornamental filigree corner decoration */
+.picture-book-sheet__decor-corner {
+  position: absolute;
+  width: clamp(20px, 5cqw, 54px);
+  height: clamp(20px, 5cqw, 54px);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 5;
+  color: #1a3d3c;
+}
+.picture-book-sheet__decor-corner--tl {
+  top: clamp(8px, 2.2cqw, 24px);
+  left: clamp(8px, 2.2cqw, 24px);
+}
+.picture-book-sheet__decor-corner--bl {
+  bottom: clamp(8px, 2.2cqw, 24px);
+  left: clamp(8px, 2.2cqw, 24px);
+  transform: scaleY(-1);
+}
+.picture-book-sheet__decor-corner--tr {
+  top: clamp(8px, 2.2cqw, 24px);
+  right: clamp(8px, 2.2cqw, 24px);
+  transform: scaleX(-1);
+}
+.picture-book-sheet__decor-corner--br {
+  bottom: clamp(8px, 2.2cqw, 24px);
+  right: clamp(8px, 2.2cqw, 24px);
+  transform: scale(-1);
+}
+
+/* Classic thin illustration frame with decorative corner nodes */
+.picture-book-sheet__art-frame {
+  position: relative;
+  border: 1px solid #1a3d3c;
+  padding: clamp(3px, 0.7cqw, 6px);
+  border-radius: 4px;
+  background: rgba(255, 253, 246, 0.98);
+  box-shadow:
+    0 8px 24px rgba(76, 53, 31, 0.12),
+    inset 0 0 0 1px rgba(91, 63, 33, 0.05);
+}
+
+/* Simulated analog print texture overlay & inner frame shadows */
+.picture-book-sheet__art-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0.06) 100%);
+  background-color: rgba(245, 235, 215, 0.03);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: 
+    inset 0 3px 8px rgba(76, 53, 31, 0.18), 
+    inset 0 0 0 1px rgba(91, 63, 33, 0.1);
+  border-radius: 3px;
+}
+
+.picture-book-sheet__art-decor {
+  position: absolute;
+  width: clamp(6px, 1.25cqw, 14px);
+  height: clamp(6px, 1.25cqw, 14px);
+  color: #1a3d3c;
+  pointer-events: none;
+  z-index: 10;
+}
+.picture-book-sheet__art-decor--tl { top: clamp(-4px, -0.3cqw, -2px); left: clamp(-4px, -0.3cqw, -2px); }
+.picture-book-sheet__art-decor--tr { top: clamp(-4px, -0.3cqw, -2px); right: clamp(-4px, -0.3cqw, -2px); }
+.picture-book-sheet__art-decor--bl { bottom: clamp(-4px, -0.3cqw, -2px); left: clamp(-4px, -0.3cqw, -2px); }
+.picture-book-sheet__art-decor--br { bottom: clamp(-4px, -0.3cqw, -2px); right: clamp(-4px, -0.3cqw, -2px); }
+
+/* Double page landscape view container responsive scaling override */
+.picture-book-sheet--image {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.picture-book-sheet--image .picture-book-sheet__art {
+  width: calc(100% - clamp(32px, 9.5cqw, 104px));
+  max-width: 480px;
+  aspect-ratio: 4 / 3;
+  margin: auto;
+  flex: none;
+  border: clamp(3px, 0.8cqw, 8px) solid rgba(255, 253, 246, 0.96);
+  border-radius: 7px;
+  box-shadow:
+    0 10px 22px rgba(76, 53, 31, 0.14),
+    inset 0 0 0 1px rgba(91, 63, 33, 0.1);
+  overflow: hidden;
+}
+
+/* Warm analog print texture overlay filter for the digital illustration */
+.picture-book-sheet--image img {
+  filter: sepia(0.08) contrast(1.02) saturate(0.96);
+}
+
+.picture-book-sheet__body {
+  margin: clamp(4px, 2cqw, 24px);
+  border: 1px solid rgba(42, 121, 116, 0.42);
+  border-radius: 4px;
+  padding: clamp(8px, 3cqw, 42px) clamp(6px, 3cqw, 44px) clamp(8px, 2.5cqw, 28px);
+  background:
+    linear-gradient(180deg, rgba(255, 253, 247, 0.78), rgba(255, 249, 236, 0.62));
+  box-shadow:
+    inset 0 0 0 4px rgba(42, 121, 116, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.78);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.picture-book-sheet__body .mt-auto {
+  text-align: center;
+}
+
+.picture-book-sheet__body::-webkit-scrollbar {
+  display: none;
+}
+
+.picture-book-sheet__chapter {
+  margin-bottom: clamp(6px, 1.5cqw, 16px);
+  color: #2a7974;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(9px, 1.25cqw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+
+/* Storybook typography styling - dynamic size scaling and line height increases */
+.picture-book-sheet__body p {
+  color: #2f2b27;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(10px, 2.8cqw, 24px);
+  line-height: 1.38;
+  letter-spacing: 0.02em;
+}
+
+@container book-viewer (min-width: 600px) {
+  .picture-book-sheet__body p {
+    line-height: 1.85;
+  }
+}
+
+/* --- Realistic 3D Book Cover Card (Used in Library / Shelves) --- */
+.realistic-book-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px 12px 12px 4px;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.2),
+    0 1px 2px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  perspective: 1000px;
+  transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.5s ease;
+}
+
+.realistic-book-card--hoverable:hover {
+  transform: rotateY(-12deg) translateY(-8px);
+  box-shadow:
+    15px 20px 35px rgba(0, 0, 0, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* 3D Spine & Creasing */
+.realistic-book-card__spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.05) 50%, rgba(255, 255, 255, 0.15) 80%, rgba(0, 0, 0, 0.25));
+  z-index: 15;
+  border-radius: 4px 0 0 4px;
+  pointer-events: none;
+}
+
+.realistic-book-card__crease {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 14px;
+  width: 4px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), transparent 80%);
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* Stacked Pages Edges */
+.realistic-book-card__pages-right {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 0;
+  width: 6px;
+  background: repeating-linear-gradient(90deg, #fff 0px 1px, #eae3d2 1px 2px);
+  border-left: 1px solid rgba(0, 0, 0, 0.1);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.realistic-book-card__pages-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 16px;
+  right: 6px;
+  height: 6px;
+  background: repeating-linear-gradient(180deg, #fff 0px 1px, #eae3d2 1px 2px);
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Ambient glare lighting */
+.realistic-book-card__glare {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.1) 80%, rgba(0, 0, 0, 0.25) 100%);
+  z-index: 12;
+  pointer-events: none;
+}
+
+/* Cloth texture overlay */
+.realistic-book-card__cloth {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 0),
+    radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 0);
+  background-size: 4px 4px;
+  background-position: 0 0, 2px 2px;
+  opacity: 0.25;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Embossedpressed border frame inside cover */
+.realistic-book-card__pressed-frame {
+  position: absolute;
+  inset: 12px 10px 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 
+    inset 0 0 4px rgba(0, 0, 0, 0.3),
+    0 0 2px rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Cover Art wrapper */
+.realistic-book-card__cover-art {
+  position: absolute;
+  inset: 0 6px 6px 14px;
+  background: #233539;
+  z-index: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.realistic-book-card__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Title label strip inside cover artwork */
+.realistic-book-card__label-strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  background: linear-gradient(145deg, #fffdfa, #f5edd6);
+  border: 1px solid #c2b59b;
+  border-radius: 4px;
+  padding: 6px 8px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.realistic-book-card__volume {
+  font-size: 8px;
+  text-transform: uppercase;
+  color: #8c734b;
+  letter-spacing: 0.1em;
+  font-family: Georgia, serif;
+  margin-bottom: 2px;
+}
+
+.realistic-book-card__title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e282c;
+  line-height: 1.25;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Custom 3D opened cover page style */
+.picture-book-cover {
+  position: relative;
+  border-radius: 8px 24px 24px 8px;
+  box-shadow: 
+    0 24px 48px rgba(31, 25, 20, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  background: #1c2b30;
+}
+
+
+@media (min-width: 640px) {
+  .picture-book-spread,
+  .picture-book-sheet {
+    min-height: 420px;
   }
 }

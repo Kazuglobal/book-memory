@@ -177,6 +177,101 @@ describe("shelf APIs", () => {
     });
   });
 
+  it("accepts a shelf join CTA engagement event and logs it without PII", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: "shelf_1" });
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "join_cta_click",
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+          location: "shelf_header",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { shareUuid: "660e8400-e29b-41d4-a716-446655440000" },
+      select: { id: true },
+    });
+    expect(infoSpy).toHaveBeenCalledWith(
+      "[shelf.engagement]",
+      expect.objectContaining({
+        eventType: "join_cta_click",
+        shelfId: "shelf_1",
+        location: "shelf_header",
+      })
+    );
+    expect(JSON.stringify(infoSpy.mock.calls)).not.toContain("山田");
+    expect(json).toEqual({
+      success: true,
+      data: { eventType: "join_cta_click" },
+    });
+
+    infoSpy.mockRestore();
+  });
+
+  it("accepts an interview-started engagement event from a join token", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: "shelf_1" });
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "interview_started",
+          joinToken: "550e8400-e29b-41d4-a716-446655440000",
+          location: "join_form",
+          source: "shelf",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+      select: { id: true },
+    });
+    expect(infoSpy).toHaveBeenCalledWith(
+      "[shelf.engagement]",
+      expect.objectContaining({
+        eventType: "interview_started",
+        shelfId: "shelf_1",
+        location: "join_form",
+        source: "shelf",
+      })
+    );
+
+    infoSpy.mockRestore();
+  });
+
+  it("rejects invalid shelf engagement events before querying", async () => {
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "checkout_completed",
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "イベント種別が不正です",
+    });
+  });
+
   it("returns only latest completed and partial books for a public shelf", async () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",

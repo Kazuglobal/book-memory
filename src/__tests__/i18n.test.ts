@@ -17,8 +17,9 @@ describe("i18n", () => {
     const { default: EnglishHomePage } = await import("@/app/en/page");
     const markup = renderToStaticMarkup(EnglishHomePage());
 
-    expect(markup).toContain("Omoide Ehon");
-    expect(markup).toContain("Create a bookshelf");
+    expect(markup).toContain("omoide");
+    expect(markup).toContain("ehon");
+    expect(markup).toContain("Create a shelf");
     expect(markup).toContain("/en/legal/privacy");
   });
 });
