@@ -23,6 +23,15 @@ import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 function getCheckoutErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "Unknown error";
 
@@ -265,13 +274,34 @@ export async function POST(request: Request) {
 
     const ownerClaimToken = createCheckoutClaimToken();
 
-    await prisma.payment.create({
-      data: {
-        ...paymentData,
-        stripeSessionId: session.id,
-        ownerClaimToken,
-      },
-    });
+    try {
+      await prisma.payment.create({
+        data: {
+          ...paymentData,
+          stripeSessionId: session.id,
+          ownerClaimToken,
+        },
+      });
+    } catch (error) {
+      // A concurrent request won the race and already created the in-flight
+      // (pending) payment for this interview / source book. The partial unique
+      // index on Payment is the DB-level backstop for the app-level findFirst
+      // guard above (which has a TOCTOU window). Surface a conflict rather than
+      // a 500 so the user is not double-charged via a second Stripe session.
+      if (isUniqueConstraintError(error)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              checkoutType === "regenerate"
+                ? "すでに再生成の決済処理中です"
+                : "すでに決済処理中です",
+          },
+          { status: 409 }
+        );
+      }
+      throw error;
+    }
 
     const response = NextResponse.json({
       success: true,

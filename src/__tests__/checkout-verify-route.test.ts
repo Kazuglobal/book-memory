@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   paymentFindUnique: vi.fn(),
   paymentUpdate: vi.fn(),
+  paymentUpdateMany: vi.fn(),
   bookFindUnique: vi.fn(),
   interviewFindUnique: vi.fn(),
   stripeSessionsRetrieve: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
     payment: {
       findUnique: mocks.paymentFindUnique,
       update: mocks.paymentUpdate,
+      updateMany: mocks.paymentUpdateMany,
     },
     book: {
       findUnique: mocks.bookFindUnique,
@@ -78,6 +80,8 @@ const BASE_PAYMENT = {
   status: "pending",
   bookId: null,
   ownerClaimToken: null,
+  // Recent by default so the integrity-mismatch grace window has not elapsed.
+  createdAt: new Date(),
 };
 
 describe("checkout verify route: integrity check in fallback path", () => {
@@ -343,7 +347,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
-  it("payment.status stays pending on mismatch (Webhook can still process)", async () => {
+  it("payment.status stays pending on mismatch within the grace window (Webhook can still process)", async () => {
     mocks.paymentFindUnique.mockResolvedValue({ ...BASE_PAYMENT });
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
@@ -357,7 +361,38 @@ describe("checkout verify route: integrity check in fallback path", () => {
     const { GET } = await import("@/app/api/checkout/verify/route");
     await GET(new Request("http://localhost/api/checkout/verify?session_id=cs_test"));
 
-    // Crucially, payment.status must NOT be changed to "failed"
+    // Within the grace window the status must NOT be touched at all.
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("force-resolves a stuck pending mismatch to terminal status after the grace window", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      ...BASE_PAYMENT,
+      createdAt: new Date(Date.now() - 30 * 60 * 1000),
+    });
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.stripeSessionsRetrieve.mockResolvedValue({
+      payment_status: "paid",
+      amount_total: 9999,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
+      payment_intent: "pi_test",
+    });
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_test")
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ success: true, data: { status: "error" } });
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", status: "pending" },
+      data: { status: "paid_integrity_mismatch" },
+    });
   });
 });

@@ -4,6 +4,7 @@ import { getStripe, getStripeWebhookSecret } from "@/lib/stripe";
 import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
 
 export const maxDuration = 300;
 
@@ -71,13 +72,17 @@ export async function POST(request: Request) {
       // tampered by the client). Mark a terminal status so Stripe retries stop and the success
       // page can surface a support prompt. Refund is intentionally MANUAL — we never auto-move
       // money from a path that triggers on our own integrity bugs.
-      await prisma.payment.updateMany({
+      const claimed = await prisma.payment.updateMany({
         where: { id: payment.id, status: "pending" },
         data: { status: "paid_integrity_mismatch" },
       });
-      console.error(
-        `[WEBHOOK] Payment integrity mismatch: reason=${matchResult.reason}, paymentId=${payment.id} — marked paid_integrity_mismatch, manual refund/review required`
-      );
+      if (claimed.count > 0) {
+        alertPaymentIntegrityMismatch({
+          paymentId: payment.id,
+          reason: matchResult.reason,
+          source: "webhook",
+        });
+      }
       return NextResponse.json({ received: true });
     }
 

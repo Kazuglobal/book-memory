@@ -175,6 +175,7 @@ describe("stripe webhook route", () => {
       ok: false,
       reason: "amount",
     });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
 
     const { POST } = await import("@/app/api/webhooks/stripe/route");
     const response = await POST(

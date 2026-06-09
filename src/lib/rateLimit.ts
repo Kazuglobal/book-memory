@@ -6,6 +6,12 @@ const INTERVIEW_TURN_LIMIT = 30;
 const INTERVIEW_TURN_WINDOW_MS = 10 * 60 * 1000;
 const CHECKOUT_LIMIT = 10;
 const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
+// Verify is polled by the success page every ~2s while the book is generating
+// (up to the 5-minute maxDuration), so it needs a far more generous bucket than
+// checkout creation. The cap still bounds how often an attacker holding a
+// session_id can force Stripe `sessions.retrieve` calls.
+const CHECKOUT_VERIFY_LIMIT = 300;
+const CHECKOUT_VERIFY_WINDOW_MS = 10 * 60 * 1000;
 const SHARE_COMMENT_LIMIT = 5;
 const SHARE_COMMENT_WINDOW_MS = 10 * 60 * 1000;
 const SHARE_LIKE_LIMIT = 60;
@@ -18,6 +24,7 @@ type RateLimitScope =
   | "interview:create"
   | "interview:turn"
   | "checkout"
+  | "checkout:verify"
   | "share:comment"
   | "share:like"
   | "share:engagement";
@@ -208,6 +215,13 @@ export function checkCheckoutRateLimit(clientKey: string) {
   });
 }
 
+export function checkCheckoutVerifyRateLimit(clientKey: string) {
+  return checkRateLimit("checkout:verify", clientKey, {
+    limit: CHECKOUT_VERIFY_LIMIT,
+    windowMs: CHECKOUT_VERIFY_WINDOW_MS,
+  });
+}
+
 export function checkShareCommentRateLimit(clientKey: string) {
   return checkRateLimit("share:comment", clientKey, {
     limit: SHARE_COMMENT_LIMIT,
@@ -243,15 +257,43 @@ function firstForwardedValue(value: string | null): string | null {
   return value?.split(",")[0]?.trim() ?? null;
 }
 
+// Provider-specific client-IP headers. Each of these is only trustworthy on the
+// platform that sets it — that platform's edge overwrites the header, so a client
+// cannot forge it. On any OTHER platform the same header is fully attacker
+// controlled, so trusting all of them unconditionally lets an attacker rotate the
+// rate-limit bucket key at will. We therefore trust exactly ONE header: the one
+// belonging to the platform we are actually deployed on.
+const PROXY_HEADER_BY_PLATFORM: Record<string, string> = {
+  vercel: "x-vercel-forwarded-for",
+  cloudflare: "cf-connecting-ip",
+  fly: "fly-client-ip",
+  akamai: "true-client-ip",
+  netlify: "x-nf-client-connection-ip",
+};
+
+function getTrustedProxyHeaderName(): string | null {
+  const configured = process.env.RATELIMIT_TRUSTED_PROXY?.trim().toLowerCase();
+  if (configured && PROXY_HEADER_BY_PLATFORM[configured]) {
+    return PROXY_HEADER_BY_PLATFORM[configured];
+  }
+
+  // Vercel sets `VERCEL=1` in every deployment, and its edge always overwrites
+  // `x-vercel-forwarded-for`, so auto-detecting it is safe and needs no config.
+  if (process.env.VERCEL === "1") {
+    return PROXY_HEADER_BY_PLATFORM.vercel;
+  }
+
+  return null;
+}
+
 function getTrustedHeaderClientKey(request: Request): string | null {
-  const providerHeader =
-    request.headers.get("x-vercel-forwarded-for") ??
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("fly-client-ip") ??
-    request.headers.get("true-client-ip") ??
-    request.headers.get("x-nf-client-connection-ip");
-  const providerClientKey = normalizeClientKey(firstForwardedValue(providerHeader));
-  if (providerClientKey) return providerClientKey;
+  const trustedHeaderName = getTrustedProxyHeaderName();
+  if (trustedHeaderName) {
+    const providerClientKey = normalizeClientKey(
+      firstForwardedValue(request.headers.get(trustedHeaderName))
+    );
+    if (providerClientKey) return providerClientKey;
+  }
 
   if (process.env.TRUST_PROXY_HEADERS !== "true") return null;
 

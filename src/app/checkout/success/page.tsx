@@ -9,7 +9,11 @@ export default async function CheckoutSuccessPage({
 }) {
   const host = (await headers()).get("host") ?? "";
   if (process.env.NODE_ENV === "development" && host.startsWith("127.0.0.1:")) {
-    const localhostHost = host.replace("127.0.0.1", "localhost");
+    // Pin the redirect host to a literal "localhost" + the original port rather
+    // than deriving it from the (client-controlled) Host header, so a crafted
+    // Host can never steer this dev-only redirect to an external origin.
+    const port = host.slice("127.0.0.1".length);
+    const localhostHost = `localhost${port}`;
     const params = new URLSearchParams();
     const resolvedSearchParams = await searchParams;
     for (const [key, value] of Object.entries(resolvedSearchParams)) {

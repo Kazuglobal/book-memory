@@ -6,6 +6,7 @@ import {
   createBookOwnerCookie,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
+import { matchesOwnershipToken } from "@/lib/ownershipSigning";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe } from "@/lib/stripe";
 import {
@@ -15,6 +16,8 @@ import {
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { internalServerError } from "@/lib/apiSecurity";
+import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
+import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -81,6 +84,17 @@ export async function GET(request: Request) {
       );
     }
 
+    const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const buildPaidResponse = async (
       bookId: string,
       paymentForClaim: PaymentForClaim | null
@@ -96,7 +110,10 @@ export async function GET(request: Request) {
 
       const hasCheckoutClaim =
         ownerClaimToken !== null &&
-        readCheckoutClaimCookie(request, sessionId) === ownerClaimToken;
+        matchesOwnershipToken(
+          ownerClaimToken,
+          readCheckoutClaimCookie(request, sessionId)
+        );
       const hasExistingOwnerClaim = ownerClaimToken
         ? paymentForClaim !== null &&
           (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim))
@@ -179,9 +196,20 @@ export async function GET(request: Request) {
         );
 
         if (!matchResult.ok) {
-          console.error(`[VERIFY] Payment mismatch: reason=${matchResult.reason}`);
-          // Return error status but do NOT update payment.status
-          // so the Webhook retry path remains viable
+          // Leave the payment pending while the webhook retry window is open, but
+          // once the grace period elapses force-resolve it to a terminal status so
+          // captured funds are never stranded in "pending" forever (the webhook
+          // may never arrive if the webhook secret is misconfigured).
+          const transitioned = await resolveStalePendingIntegrityMismatch({
+            paymentId: payment.id,
+            createdAt: payment.createdAt,
+            reason: matchResult.reason,
+          });
+          console.error(
+            `[VERIFY] Payment mismatch: reason=${matchResult.reason}${
+              transitioned ? " — grace elapsed, marked paid_integrity_mismatch" : ""
+            }`
+          );
           return NextResponse.json({
             success: true,
             data: { status: "error" },

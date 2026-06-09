@@ -88,7 +88,8 @@ describe("shelf rate limit", () => {
     expect(getClientKey(request)).toBe("unknown");
   });
 
-  it("uses provider-specific trusted proxy headers for client keys", async () => {
+  it("trusts the Vercel proxy header when running on Vercel", async () => {
+    vi.stubEnv("VERCEL", "1");
     const { getClientKey } = await import("@/lib/rateLimit");
 
     const request = new Request("http://localhost/api/shelves", {
@@ -98,6 +99,77 @@ describe("shelf rate limit", () => {
     });
 
     expect(getClientKey(request)).toBe("198.51.100.40");
+  });
+
+  it("ignores foreign provider headers that the platform does not set", async () => {
+    // On Vercel, cf-connecting-ip/fly-client-ip/etc. are NOT set by the edge and
+    // are therefore fully attacker-controlled. They must not key the limiter.
+    vi.stubEnv("VERCEL", "1");
+    const { getClientKey } = await import("@/lib/rateLimit");
+
+    const request = new Request("http://localhost/api/shelves", {
+      headers: {
+        "cf-connecting-ip": "198.51.100.99",
+        "fly-client-ip": "203.0.113.99",
+        "true-client-ip": "192.0.2.99",
+      },
+    });
+
+    expect(getClientKey(request)).toBe("unknown");
+  });
+
+  it("honors an explicit RATELIMIT_TRUSTED_PROXY platform selection", async () => {
+    vi.stubEnv("RATELIMIT_TRUSTED_PROXY", "cloudflare");
+    const { getClientKey } = await import("@/lib/rateLimit");
+
+    const request = new Request("http://localhost/api/shelves", {
+      headers: {
+        "cf-connecting-ip": "198.51.100.42",
+        "x-vercel-forwarded-for": "10.0.0.1",
+      },
+    });
+
+    expect(getClientKey(request)).toBe("198.51.100.42");
+  });
+
+  it("allows frequent verify polling on its own generous bucket, then caps abuse", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
+
+    const { checkCheckoutVerifyRateLimit, resetShelfCreationRateLimit } = await import(
+      "@/lib/rateLimit"
+    );
+    resetShelfCreationRateLimit();
+
+    // 5 minutes of 2-second polling (~150 requests) must never be throttled.
+    for (let i = 0; i < 300; i++) {
+      expect((await checkCheckoutVerifyRateLimit("203.0.113.30")).allowed).toBe(true);
+    }
+
+    const blocked = await checkCheckoutVerifyRateLimit("203.0.113.30");
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it("keeps the verify bucket independent from checkout creation", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
+
+    const {
+      checkCheckoutRateLimit,
+      checkCheckoutVerifyRateLimit,
+      resetShelfCreationRateLimit,
+    } = await import("@/lib/rateLimit");
+    resetShelfCreationRateLimit();
+
+    // Exhaust the checkout-creation bucket for this key.
+    for (let i = 0; i < 10; i++) {
+      expect((await checkCheckoutRateLimit("203.0.113.31")).allowed).toBe(true);
+    }
+    expect((await checkCheckoutRateLimit("203.0.113.31")).allowed).toBe(false);
+
+    // Verify polling on the same key is unaffected.
+    expect((await checkCheckoutVerifyRateLimit("203.0.113.31")).allowed).toBe(true);
   });
 
   it("uses Redis REST counters when a shared rate limit store is configured", async () => {

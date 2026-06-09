@@ -19,7 +19,16 @@ function resolveOwnershipSecret({
     return configured;
   }
 
-  if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+  // Only fall back to a predictable dev secret in a genuine local dev/test
+  // environment. A production-like deployment (NODE_ENV or VERCEL_ENV set to
+  // "production") must never reach the fallback, even if NODE_ENV is otherwise
+  // misconfigured — mirror the isProductionLike() guard used across the app.
+  const isProductionLike =
+    process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+  const isLocalDevOrTest =
+    process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+
+  if (!isProductionLike && isLocalDevOrTest) {
     return "dev-book-owner-secret";
   }
 

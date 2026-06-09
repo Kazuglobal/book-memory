@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { BookContentSchema } from "@/lib/schemas";
 import {
+  MAX_IMAGE_PROMPT_LENGTH,
   MAX_PAGE_TEXT_LENGTH,
   MAX_TITLE_LENGTH,
 } from "@/lib/validation";
@@ -174,5 +175,31 @@ describe("BookContentSchema (Zod validation)", () => {
     };
     const result = BookContentSchema.safeParse(invalid);
     expect(result.success).toBe(false);
+  });
+
+  it("should reject imagePrompt exceeding max length", () => {
+    const invalid = {
+      title: "テスト",
+      pages: [
+        { text: "a", imagePrompt: "x".repeat(MAX_IMAGE_PROMPT_LENGTH + 1) },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
+      ],
+    };
+    const result = BookContentSchema.safeParse(invalid);
+    expect(result.success).toBe(false);
+  });
+
+  it("should accept imagePrompt at exact max length", () => {
+    const valid = {
+      title: "テスト",
+      pages: [
+        { text: "a", imagePrompt: "x".repeat(MAX_IMAGE_PROMPT_LENGTH) },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
+      ],
+    };
+    const result = BookContentSchema.safeParse(valid);
+    expect(result.success).toBe(true);
   });
 });
