@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   paymentFindFirst: vi.fn(),
   paymentCreate: vi.fn(),
   checkoutCreate: vi.fn(),
+  checkoutExpire: vi.fn(),
   getBaseUrl: vi.fn(() => "http://127.0.0.1:3000"),
   getStripeTaxMode: vi.fn(() => "manual"),
   assertCanEditInterview: vi.fn(),
@@ -44,7 +45,9 @@ vi.mock("@/lib/bookOwnership", () => ({
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({
-    checkout: { sessions: { create: mocks.checkoutCreate } },
+    checkout: {
+      sessions: { create: mocks.checkoutCreate, expire: mocks.checkoutExpire },
+    },
   }),
   getStripePrices: () => ({
     light: "price_light",
@@ -76,6 +79,7 @@ describe("checkout route duplicate-payment race (P2002 backstop)", () => {
     mocks.paymentCreate.mockRejectedValue(
       Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
     );
+    mocks.checkoutExpire.mockResolvedValue({ id: "cs_test_dup", status: "expired" });
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
@@ -96,6 +100,42 @@ describe("checkout route duplicate-payment race (P2002 backstop)", () => {
       success: false,
       error: "すでに決済処理中です",
     });
+    // The now-orphaned Stripe session (no Payment row) must be expired so it can
+    // never be paid and stranded.
+    expect(mocks.checkoutExpire).toHaveBeenCalledWith("cs_test_dup");
+  });
+
+  it("still returns a conflict even if expiring the orphaned session fails", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_dup2",
+      url: "https://checkout.stripe.com/dup2",
+    });
+    mocks.paymentCreate.mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
+    );
+    mocks.checkoutExpire.mockRejectedValue(new Error("already expired"));
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "storybook",
+          plan: "standard",
+          email: "reader@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(409);
   });
 
   it("still surfaces non-unique-constraint create failures as 500", async () => {

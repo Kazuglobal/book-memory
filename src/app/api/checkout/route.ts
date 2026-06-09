@@ -289,6 +289,17 @@ export async function POST(request: Request) {
       // guard above (which has a TOCTOU window). Surface a conflict rather than
       // a 500 so the user is not double-charged via a second Stripe session.
       if (isUniqueConstraintError(error)) {
+        // The Stripe session created just above is now orphaned (no Payment row
+        // references it). Expire it best-effort so it can never be paid and left
+        // stranded; never let cleanup failure mask the conflict response.
+        try {
+          await stripe.checkout.sessions.expire(session.id);
+        } catch (expireError) {
+          console.error(
+            "[api.checkout.POST] failed to expire orphaned checkout session",
+            expireError
+          );
+        }
         return NextResponse.json(
           {
             success: false,
