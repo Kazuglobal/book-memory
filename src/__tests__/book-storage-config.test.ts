@@ -21,9 +21,18 @@ describe("book storage config", () => {
 
     const { getBookAssetStorage } = await import("@/lib/storage");
 
-    expect(getBookAssetStorage().resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "https://assets.example.com/books/book_1/pages/page_1.png"
-    );
+    expect(() => getBookAssetStorage()).not.toThrow();
+  });
+
+  it("selects the supabase book storage driver", async () => {
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "supabase");
+    vi.stubEnv("BOOK_STORAGE_BASE_URL", "https://project-ref.supabase.co");
+    vi.stubEnv("BOOK_STORAGE_WRITE_TOKEN", "service-role-key");
+    vi.stubEnv("BOOK_STORAGE_BUCKET", "book-assets");
+
+    const { getBookAssetStorage } = await import("@/lib/storage");
+
+    expect(() => getBookAssetStorage()).not.toThrow();
   });
 
   it("throws for unsupported BOOK_STORAGE_DRIVER values", async () => {

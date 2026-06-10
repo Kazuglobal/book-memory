@@ -73,7 +73,7 @@ describe("/shelf/[shareUuid] page", () => {
       expect.objectContaining({
         books: [
           expect.objectContaining({
-            coverImagePath: "/books/book_1/pages/page_1.png",
+            coverImagePath: "/api/books/book_1/pages/page_1/image",
             likeCount: 4,
             commentCount: 2,
             publicShareUuid: "share-uuid-1",

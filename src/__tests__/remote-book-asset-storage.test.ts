@@ -38,7 +38,14 @@ describe("remoteBookAssetStorage", () => {
     );
   });
 
-  it("resolves public image URLs from storage keys", async () => {
+  it("reads page images with the write token", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
     const { createRemoteBookAssetStorage } = await import(
       "@/lib/storage/remoteBookAssetStorage"
     );
@@ -47,9 +54,53 @@ describe("remoteBookAssetStorage", () => {
       writeToken: "token",
     });
 
-    expect(storage.resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "https://assets.example.com/ehon/books/book_1/pages/page_1.png"
+    const image = await storage.readPageImage("books/book_1/pages/page_1.png");
+
+    expect(image?.contentType).toBe("image/png");
+    expect(image?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://assets.example.com/ehon/books/book_1/pages/page_1.png",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer token" },
+      })
     );
+  });
+
+  it("returns null for missing remote images and malformed keys", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createRemoteBookAssetStorage } = await import(
+      "@/lib/storage/remoteBookAssetStorage"
+    );
+    const storage = createRemoteBookAssetStorage({
+      baseUrl: "https://assets.example.com/ehon",
+      writeToken: "token",
+    });
+
+    await expect(
+      storage.readPageImage("books/book_1/pages/page_1.png")
+    ).resolves.toBeNull();
+    await expect(storage.readPageImage("../../etc/passwd")).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails closed when a remote read fails", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createRemoteBookAssetStorage } = await import(
+      "@/lib/storage/remoteBookAssetStorage"
+    );
+    const storage = createRemoteBookAssetStorage({
+      baseUrl: "https://assets.example.com/ehon",
+      writeToken: "token",
+    });
+
+    await expect(
+      storage.readPageImage("books/book_1/pages/page_1.png")
+    ).rejects.toThrow("Book storage read failed with status 500");
   });
 
   it("deletes book assets from the configured remote storage endpoint", async () => {

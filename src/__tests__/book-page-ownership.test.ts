@@ -110,7 +110,7 @@ describe("/book/[bookId] ownership gating", () => {
       expect.objectContaining({
         pages: [
           expect.objectContaining({
-            imagePath: "/books/book_1/pages/clxpageidvalidabcde12345.png",
+            imagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
           }),
         ],
       })

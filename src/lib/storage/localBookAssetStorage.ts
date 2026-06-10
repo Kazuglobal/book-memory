@@ -1,15 +1,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BookAssetStorage, SavePageImageInput, SavePageImageResult } from "./bookAssetStorage";
-
-const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
-
-function assertSafePathSegment(value: string, fieldName: string): void {
-  if (!SAFE_PATH_SEGMENT.test(value)) {
-    throw new Error(`Invalid ${fieldName}: ${value}`);
-  }
-}
+import type {
+  BookAssetStorage,
+  PageImageData,
+  SavePageImageInput,
+  SavePageImageResult,
+} from "./bookAssetStorage";
+import {
+  assertSafePathSegment,
+  buildPageImageStorageKey,
+  parsePageImageStorageKey,
+} from "./storageKey";
 
 function assertSupportedContentType(contentType: "image/png"): void {
   if (contentType !== "image/png") {
@@ -17,7 +19,24 @@ function assertSupportedContentType(contentType: "image/png"): void {
   }
 }
 
+async function readFileIfExists(absolutePath: string): Promise<Uint8Array | null> {
+  try {
+    return await fs.readFile(absolutePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
 export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
+  // Images intentionally live outside public/ so Next.js never serves them
+  // statically; all reads must pass the access-checked image API route.
+  const privateRoot = path.join(appRoot, "storage");
+  // Pre-gate images written before the SEC-007 fix remain under public/.
+  const legacyPublicRoot = path.join(appRoot, "public");
+
   return {
     async savePageImage({
       bookId,
@@ -25,12 +44,10 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       bytes,
       contentType,
     }: SavePageImageInput): Promise<SavePageImageResult> {
-      assertSafePathSegment(bookId, "bookId");
-      assertSafePathSegment(pageId, "pageId");
       assertSupportedContentType(contentType);
 
-      const storageKey = `books/${bookId}/pages/${pageId}.png`;
-      const absolutePath = path.join(appRoot, "public", storageKey);
+      const storageKey = buildPageImageStorageKey(bookId, pageId);
+      const absolutePath = path.join(privateRoot, storageKey);
 
       await fs.mkdir(path.dirname(absolutePath), { recursive: true });
       await fs.writeFile(absolutePath, bytes);
@@ -38,15 +55,27 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       return { storageKey };
     },
 
-    resolvePageImageUrl(storageKey: string): string {
-      return `/${storageKey}`;
+    async readPageImage(storageKey: string): Promise<PageImageData | null> {
+      if (!parsePageImageStorageKey(storageKey)) {
+        return null;
+      }
+
+      const bytes =
+        (await readFileIfExists(path.join(privateRoot, storageKey))) ??
+        (await readFileIfExists(path.join(legacyPublicRoot, storageKey)));
+
+      if (!bytes) {
+        return null;
+      }
+
+      return { bytes, contentType: "image/png" };
     },
 
     async deleteBookAssets(bookId: string): Promise<void> {
       assertSafePathSegment(bookId, "bookId");
 
-      const absoluteDir = path.join(appRoot, "public", "books", bookId);
-      await fs.rm(absoluteDir, { recursive: true, force: true });
+      await fs.rm(path.join(privateRoot, "books", bookId), { recursive: true, force: true });
+      await fs.rm(path.join(legacyPublicRoot, "books", bookId), { recursive: true, force: true });
     },
   };
 }

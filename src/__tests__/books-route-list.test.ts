@@ -87,6 +87,8 @@ describe("GET /api/books", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json.data.books[0].coverImagePath).toBe("/books/book_1/pages/page_1.png");
+    expect(json.data.books[0].coverImagePath).toBe(
+      "/api/books/book_1/pages/page_1/image"
+    );
   });
 });

@@ -24,7 +24,9 @@ describe("toBookResponse", () => {
 
     const response = toBookResponse(book);
 
-    expect(response.pages[0].imagePath).toBe("/books/book_1/pages/page_1.png");
+    expect(response.pages[0].imagePath).toBe(
+      "/api/books/book_1/pages/page_1/image"
+    );
   });
 
   it("falls back to legacy imagePath when imageStorageKey is absent", () => {

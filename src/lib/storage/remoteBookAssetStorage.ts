@@ -1,21 +1,19 @@
 import type {
   BookAssetStorage,
+  PageImageData,
   SavePageImageInput,
   SavePageImageResult,
 } from "./bookAssetStorage";
-
-const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
+import {
+  assertSafePathSegment,
+  buildPageImageStorageKey,
+  parsePageImageStorageKey,
+} from "./storageKey";
 
 type RemoteBookAssetStorageOptions = {
   baseUrl: string;
   writeToken: string;
 };
-
-function assertSafePathSegment(value: string, fieldName: string): void {
-  if (!SAFE_PATH_SEGMENT.test(value)) {
-    throw new Error(`Invalid ${fieldName}: ${value}`);
-  }
-}
 
 function assertSupportedContentType(contentType: "image/png"): void {
   if (contentType !== "image/png") {
@@ -45,12 +43,6 @@ function normalizeBaseUrl(value: string): string {
   return url.toString().replace(/\/+$/, "");
 }
 
-function storageKeyFor(bookId: string, pageId: string): string {
-  assertSafePathSegment(bookId, "bookId");
-  assertSafePathSegment(pageId, "pageId");
-  return `books/${bookId}/pages/${pageId}.png`;
-}
-
 export function createRemoteBookAssetStorage({
   baseUrl,
   writeToken,
@@ -69,7 +61,7 @@ export function createRemoteBookAssetStorage({
       contentType,
     }: SavePageImageInput): Promise<SavePageImageResult> {
       assertSupportedContentType(contentType);
-      const storageKey = storageKeyFor(bookId, pageId);
+      const storageKey = buildPageImageStorageKey(bookId, pageId);
       const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
         method: "PUT",
         headers: {
@@ -86,8 +78,28 @@ export function createRemoteBookAssetStorage({
       return { storageKey };
     },
 
-    resolvePageImageUrl(storageKey: string): string {
-      return `${normalizedBaseUrl}/${storageKey.replace(/^\/+/, "")}`;
+    async readPageImage(storageKey: string): Promise<PageImageData | null> {
+      if (!parsePageImageStorageKey(storageKey)) {
+        return null;
+      }
+
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${writeToken}`,
+        },
+      });
+
+      if (response.status === 404) {
+        return null;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Book storage read failed with status ${response.status}`);
+      }
+
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return { bytes, contentType: "image/png" };
     },
 
     async deleteBookAssets(bookId: string): Promise<void> {

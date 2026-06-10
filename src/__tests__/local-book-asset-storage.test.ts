@@ -18,7 +18,7 @@ describe("localBookAssetStorage", () => {
     vi.resetModules();
   });
 
-  it("saves bytes and returns a stable storageKey", async () => {
+  it("saves bytes outside public/ and returns a stable storageKey", async () => {
     const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
     const storage = createLocalBookAssetStorage(appRoot);
 
@@ -31,20 +31,14 @@ describe("localBookAssetStorage", () => {
 
     expect(result.storageKey).toBe("books/book_1/pages/page_1.png");
     await expect(
-      fs.readFile(path.join(appRoot, "public", result.storageKey))
+      fs.readFile(path.join(appRoot, "storage", result.storageKey))
     ).resolves.toEqual(Buffer.from("png-bytes"));
+    await expect(
+      fs.access(path.join(appRoot, "public", result.storageKey))
+    ).rejects.toThrow();
   });
 
-  it("resolves a public URL from storageKey", async () => {
-    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
-    const storage = createLocalBookAssetStorage(appRoot);
-
-    expect(storage.resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "/books/book_1/pages/page_1.png"
-    );
-  });
-
-  it("deletes book assets idempotently", async () => {
+  it("reads back saved page images", async () => {
     const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
     const storage = createLocalBookAssetStorage(appRoot);
 
@@ -55,8 +49,57 @@ describe("localBookAssetStorage", () => {
       contentType: "image/png",
     });
 
+    const image = await storage.readPageImage("books/book_1/pages/page_1.png");
+
+    expect(image?.contentType).toBe("image/png");
+    expect(Buffer.from(image?.bytes ?? [])).toEqual(Buffer.from("png-bytes"));
+  });
+
+  it("falls back to legacy public/ files written before the gate", async () => {
+    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
+    const storage = createLocalBookAssetStorage(appRoot);
+
+    const legacyPath = path.join(appRoot, "public", "books", "book_1", "pages", "page_1.png");
+    await fs.mkdir(path.dirname(legacyPath), { recursive: true });
+    await fs.writeFile(legacyPath, Buffer.from("legacy-bytes"));
+
+    const image = await storage.readPageImage("books/book_1/pages/page_1.png");
+
+    expect(Buffer.from(image?.bytes ?? [])).toEqual(Buffer.from("legacy-bytes"));
+  });
+
+  it("returns null for missing images and malformed keys", async () => {
+    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
+    const storage = createLocalBookAssetStorage(appRoot);
+
+    await expect(
+      storage.readPageImage("books/book_1/pages/page_1.png")
+    ).resolves.toBeNull();
+    await expect(storage.readPageImage("../../etc/passwd")).resolves.toBeNull();
+    await expect(
+      storage.readPageImage("books/../pages/page_1.png")
+    ).resolves.toBeNull();
+  });
+
+  it("deletes book assets in both new and legacy locations idempotently", async () => {
+    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
+    const storage = createLocalBookAssetStorage(appRoot);
+
+    await storage.savePageImage({
+      bookId: "book_1",
+      pageId: "page_1",
+      bytes: Buffer.from("png-bytes"),
+      contentType: "image/png",
+    });
+    const legacyPath = path.join(appRoot, "public", "books", "book_1", "pages", "page_0.png");
+    await fs.mkdir(path.dirname(legacyPath), { recursive: true });
+    await fs.writeFile(legacyPath, Buffer.from("legacy-bytes"));
+
     await expect(storage.deleteBookAssets("book_1")).resolves.toBeUndefined();
     await expect(storage.deleteBookAssets("book_1")).resolves.toBeUndefined();
+    await expect(
+      fs.access(path.join(appRoot, "storage", "books", "book_1"))
+    ).rejects.toThrow();
     await expect(
       fs.access(path.join(appRoot, "public", "books", "book_1"))
     ).rejects.toThrow();
@@ -131,39 +174,47 @@ describe("localBookAssetStorage", () => {
 describe("bookAssetStorage selector", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.resetModules();
   });
 
-  it("selects the local driver", async () => {
+  it("selects the local driver without signed URL support", async () => {
     vi.stubEnv("BOOK_STORAGE_DRIVER", "local");
 
-    const { getBookAssetStorage } = await import("@/lib/storage");
+    const { getBookAssetStorage, supportsSignedReadUrls } = await import("@/lib/storage");
     const storage = getBookAssetStorage();
 
-    expect(storage.resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "/books/book_1/pages/page_1.png"
-    );
+    expect(typeof storage.readPageImage).toBe("function");
+    expect(supportsSignedReadUrls()).toBe(false);
   });
 
-  it("selects the remote driver", async () => {
+  it("selects the remote driver without signed URL support", async () => {
     vi.stubEnv("BOOK_STORAGE_DRIVER", "remote");
     vi.stubEnv("BOOK_STORAGE_BASE_URL", "https://assets.example.com");
     vi.stubEnv("BOOK_STORAGE_WRITE_TOKEN", "token");
 
-    const { getBookAssetStorage } = await import("@/lib/storage");
+    const { getBookAssetStorage, supportsSignedReadUrls } = await import("@/lib/storage");
 
-    expect(getBookAssetStorage().resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "https://assets.example.com/books/book_1/pages/page_1.png"
-    );
+    expect(typeof getBookAssetStorage().savePageImage).toBe("function");
+    expect(supportsSignedReadUrls()).toBe(false);
+  });
+
+  it("selects the supabase driver with signed URL support", async () => {
+    vi.stubEnv("BOOK_STORAGE_DRIVER", "supabase");
+    vi.stubEnv("BOOK_STORAGE_BASE_URL", "https://project-ref.supabase.co");
+    vi.stubEnv("BOOK_STORAGE_WRITE_TOKEN", "service-role-key");
+    vi.stubEnv("BOOK_STORAGE_BUCKET", "book-assets");
+
+    const { supportsSignedReadUrls } = await import("@/lib/storage");
+
+    expect(supportsSignedReadUrls()).toBe(true);
   });
 
   it("evaluates BOOK_STORAGE_DRIVER when requested", async () => {
     const { getBookAssetStorage } = await import("@/lib/storage");
 
     vi.stubEnv("BOOK_STORAGE_DRIVER", "local");
-    expect(getBookAssetStorage().resolvePageImageUrl("books/book_1/pages/page_1.png")).toBe(
-      "/books/book_1/pages/page_1.png"
-    );
+    expect(() => getBookAssetStorage()).not.toThrow();
 
     vi.stubEnv("BOOK_STORAGE_DRIVER", "unsupported");
     expect(() => getBookAssetStorage()).toThrow("Unsupported BOOK_STORAGE_DRIVER: unsupported");

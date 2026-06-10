@@ -275,12 +275,19 @@ export function assertProductionRuntimeConfig(): void {
     throw new Error("Production BOOK_STORAGE_DRIVER must use remote storage, not local filesystem storage");
   }
 
-  if (process.env.BOOK_STORAGE_DRIVER !== "remote") {
-    throw new Error("Production BOOK_STORAGE_DRIVER must be remote");
+  if (
+    process.env.BOOK_STORAGE_DRIVER !== "remote" &&
+    process.env.BOOK_STORAGE_DRIVER !== "supabase"
+  ) {
+    throw new Error("Production BOOK_STORAGE_DRIVER must be remote or supabase");
   }
 
   requireEnv("BOOK_STORAGE_BASE_URL");
   requireEnv("BOOK_STORAGE_WRITE_TOKEN");
+
+  if (process.env.BOOK_STORAGE_DRIVER === "supabase") {
+    requireEnv("BOOK_STORAGE_BUCKET");
+  }
   requireEnv("GEMINI_API_KEY");
   requireHttpsPublicUrl("NEXT_PUBLIC_BASE_URL");
   requireHttpsPublicUrl("NEXT_PUBLIC_SITE_URL");
