@@ -297,7 +297,7 @@ export function Book({
   }, [autoFlip, max]);
 
   return (
-    <div className="book-stage" style={{ width, height, position: "relative" }}>
+    <div className="book-stage" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
       {controls && (
         <>
           <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label="前のページ">
@@ -308,7 +308,7 @@ export function Book({
           </button>
         </>
       )}
-      <div className="book-spread" style={{ width, height }}>
+      <div className="book-spread" style={{ width: "100%", height: "100%" }}>
         {leaves.map((leaf, i) => {
           const isFlipped = i < flipped;
           const z = isFlipped ? i + 1 : leaves.length - i;

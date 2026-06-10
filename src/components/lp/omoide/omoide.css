@@ -454,12 +454,27 @@ body:has(.omoide-root) > main {
   padding: 0;
 }
 
+/* prevent any stray fixed-width child from forcing a page-wide horizontal
+   scrollbar on narrow viewports (defensive net on top of the per-component
+   fixes below). */
+.omoide.omoide-root {
+  overflow-x: hidden;
+}
+
 /* responsive: collapse the desktop grids on small screens */
 @media (max-width: 880px) {
   .omoide .omoide-grid-2,
   .omoide .omoide-grid-2r,
-  .omoide .omoide-grid-shelf {
+  .omoide .omoide-grid-3,
+  .omoide .omoide-grid-shelf,
+  .omoide .omoide-grid-summary {
     grid-template-columns: 1fr !important;
+  }
+  .omoide .omoide-grid-summary {
+    text-align: left !important;
+  }
+  .omoide .omoide-grid-summary > div:nth-child(2) {
+    text-align: left !important;
   }
   .omoide .omoide-pad {
     padding-left: 24px !important;
@@ -472,6 +487,44 @@ body:has(.omoide-root) > main {
     grid-template-columns: 1fr 1fr !important;
   }
   .omoide .omoide-h1 {
-    font-size: 13vw !important;
+    font-size: clamp(2.5rem, 11vw, 4.5rem) !important;
+  }
+  .omoide .omoide-shelf-card {
+    padding: 16px !important;
+  }
+  .omoide .omoide-hero-shelf-row {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    gap: 10px !important;
+  }
+}
+
+/* keep the page-flip book's nav arrows from poking outside the viewport on
+   narrow screens — pull them inside the book's edges instead of -52px. */
+@media (max-width: 640px) {
+  .omoide .book-nav {
+    width: 32px;
+    height: 32px;
+  }
+  .omoide .book-nav.prev {
+    left: 6px;
+  }
+  .omoide .book-nav.next {
+    right: 6px;
+  }
+}
+
+/* phones: section h2/h3 are set with large fixed px values inline (40-56px),
+   which overflow/wrap awkwardly on narrow screens. !important is required to
+   win over the inline styles. */
+@media (max-width: 540px) {
+  .omoide section h2 {
+    font-size: clamp(1.75rem, 9vw, 2.25rem) !important;
+  }
+  .omoide section h3 {
+    font-size: clamp(0.95rem, 5.5vw, 1.375rem) !important;
   }
 }

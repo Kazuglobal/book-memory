@@ -50,6 +50,7 @@ export function Bookshelf({ lang, autoFlip = true }: { lang: Locale; autoFlip?: 
   return (
     <div style={{ marginTop: 60, position: "relative", maxWidth: 1180, marginLeft: "auto", marginRight: "auto" }}>
       <div
+        className="omoide-hero-shelf-row"
         style={{
           display: "flex",
           alignItems: "flex-end",

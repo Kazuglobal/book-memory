@@ -430,7 +430,7 @@ export function ShelfSection({ copy }: { copy: Copy }) {
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".15em", color: "var(--ink-3)" }}>1998年 3年同期会 · 65冊</div>
         </div>
-        <div style={{ borderRadius: 24, background: "var(--paper)", border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", padding: "40px 40px 44px" }}>
+        <div className="omoide-shelf-card" style={{ borderRadius: 24, background: "var(--paper)", border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", padding: "40px 40px 44px" }}>
           <ShelfScene embedded={true} />
         </div>
       </div>
