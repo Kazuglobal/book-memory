@@ -29,6 +29,17 @@ export function HowItWorks({ copy }: { copy: Copy }) {
   );
 }
 
+// Style sample tiles — same shiba motif rendered in six illustration styles.
+// Generated with scripts/generate-lp-book-images.mjs (OpenAI gpt-image-2).
+const STYLE_TILE_IMAGES = [
+  "/lp/styles/01-watercolor.webp",
+  "/lp/styles/02-storybook.webp",
+  "/lp/styles/03-showa-retro.webp",
+  "/lp/styles/04-ukiyoe.webp",
+  "/lp/styles/05-manga.webp",
+  "/lp/styles/06-oil.webp",
+];
+
 export function StylesSection({ copy, variant = "light" }: { copy: Copy; variant?: "light" | "dark" }) {
   const [sel, setSel] = useState(0);
   const isDark = variant === "dark";
@@ -75,9 +86,7 @@ export function StylesSection({ copy, variant = "light" }: { copy: Copy; variant
                 aspectRatio: "1/1.2",
                 borderRadius: 12,
                 overflow: "hidden",
-                background: `repeating-linear-gradient(${(i * 30) % 180}deg, ${
-                  ["rgba(31,27,22,.10)", "rgba(214,128,90,.18)", "rgba(160,140,80,.15)", "rgba(80,120,90,.15)", "rgba(31,27,22,.06)", "rgba(214,128,90,.10)"][i]
-                } 0 1px, transparent 1px ${6 + i}px), ${isDark ? "rgba(253,250,243,.05)" : "var(--paper-2)"}`,
+                background: isDark ? "rgba(253,250,243,.05)" : "var(--paper-2)",
                 border: "1px solid " + (isDark ? "rgba(253,250,243,.1)" : "var(--line)"),
                 position: "relative",
                 padding: 14,
@@ -88,10 +97,27 @@ export function StylesSection({ copy, variant = "light" }: { copy: Copy; variant
                 transition: "transform .25s",
               }}
             >
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: ".1em", color: isDark ? "rgba(253,250,243,.7)" : "var(--ink-2)" }}>
+              <img
+                src={STYLE_TILE_IMAGES[i]}
+                alt={s}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+              />
+              <div
+                aria-hidden
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: "52%",
+                  background: "linear-gradient(180deg, transparent, rgba(20,16,12,.62))",
+                  pointerEvents: "none",
+                }}
+              />
+              <div style={{ position: "relative", fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: ".1em", color: "rgba(253,250,243,.8)" }}>
                 {String(i + 1).padStart(2, "0")}
               </div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 18, marginTop: 2 }}>{s}</div>
+              <div style={{ position: "relative", fontFamily: "var(--font-display)", fontSize: 18, marginTop: 2, color: "#FDFAF3", textShadow: "0 1px 6px rgba(20,16,12,.45)" }}>{s}</div>
             </div>
           ))}
         </div>

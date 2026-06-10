@@ -9,35 +9,47 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import type { Locale } from "./copy";
 
 type SamplePage =
-  | { kind: "cover"; title: string; subtitle: string; author: string; style?: string }
+  | { kind: "cover"; title: string; subtitle: string; author: string; img?: string; style?: string }
   | {
       kind: "spread";
       lTxt?: string;
       lIllo?: string;
+      lImg?: string;
       rTxt?: string;
       rIllo?: string;
+      rImg?: string;
       style?: string;
     }
   | { kind: "back"; title: string; line: string; style?: string };
 
+// Generated with scripts/generate-lp-book-images.mjs (OpenAI gpt-image-2).
+const BOOK_IMG = {
+  cover: "/lp/book/cover.webp",
+  p1: "/lp/book/page-01.webp",
+  p2: "/lp/book/page-02.webp",
+  p3: "/lp/book/page-03.webp",
+  p4: "/lp/book/page-04.webp",
+  p5: "/lp/book/page-05.webp",
+};
+
 // Storybook content for the demo: "屋上の犬" — the rescued dog story
 const SAMPLE_PAGES_JA: SamplePage[] = [
-  { kind: "cover", title: "屋上のしばいぬ", subtitle: "1998年・秋の文化祭", author: "ユキ・ナオ・ミカ" },
-  { kind: "spread", lTxt: "もう何年も前のこと。学校の文化祭はじまりの朝、屋上の倉庫のうしろから、ちいさな鳴き声がきこえてきた。", rIllo: "茶色の柴犬と倉庫" },
-  { kind: "spread", lIllo: "ふたりの女の子・屋上", rTxt: "そっとのぞくと、首にきいろのバンダナを巻いた茶色のしばいぬが、ぶるぶるふるえていた。「だれの犬だろう」と、ふたりは顔を見あわせた。" },
-  { kind: "spread", lTxt: "ミカが家から持ってきたパンを、しばいぬはこわごわ食べた。ユキは自分のジャージで犬の背中をくるんでやった。", rIllo: "パンとジャージ" },
-  { kind: "spread", lIllo: "校内放送のスピーカー", rTxt: "「迷子の犬をあずかっています」と、ナオが放送室から呼びかけた。文化祭のざわめきの中、その声だけがすこし、ふるえていた。" },
-  { kind: "spread", lTxt: "夕方、犬を引きとりにきたのは、ユキのおばあちゃんだった。きいろのバンダナは、おばあちゃんがあげたものだったのだ。", rIllo: "おばあちゃんと犬・夕焼け" },
+  { kind: "cover", title: "屋上のしばいぬ", subtitle: "1998年・秋の文化祭", author: "ユキ・ナオ・ミカ", img: BOOK_IMG.cover },
+  { kind: "spread", lTxt: "もう何年も前のこと。学校の文化祭はじまりの朝、屋上の倉庫のうしろから、ちいさな鳴き声がきこえてきた。", rIllo: "茶色の柴犬と倉庫", rImg: BOOK_IMG.p1 },
+  { kind: "spread", lIllo: "ふたりの女の子・屋上", lImg: BOOK_IMG.p2, rTxt: "そっとのぞくと、首にきいろのバンダナを巻いた茶色のしばいぬが、ぶるぶるふるえていた。「だれの犬だろう」と、ふたりは顔を見あわせた。" },
+  { kind: "spread", lTxt: "ミカが家から持ってきたパンを、しばいぬはこわごわ食べた。ユキは自分のジャージで犬の背中をくるんでやった。", rIllo: "パンとジャージ", rImg: BOOK_IMG.p3 },
+  { kind: "spread", lIllo: "校内放送のスピーカー", lImg: BOOK_IMG.p4, rTxt: "「迷子の犬をあずかっています」と、ナオが放送室から呼びかけた。文化祭のざわめきの中、その声だけがすこし、ふるえていた。" },
+  { kind: "spread", lTxt: "夕方、犬を引きとりにきたのは、ユキのおばあちゃんだった。きいろのバンダナは、おばあちゃんがあげたものだったのだ。", rIllo: "おばあちゃんと犬・夕焼け", rImg: BOOK_IMG.p5 },
   { kind: "back", title: "おしまい", line: "あの日のしばいぬは、今もまだ、おばあちゃんの家にいる。" },
 ];
 
 const SAMPLE_PAGES_EN: SamplePage[] = [
-  { kind: "cover", title: "The Rooftop Shiba", subtitle: "Autumn 1998, School Festival", author: "Yuki, Nao, Mika" },
-  { kind: "spread", lTxt: "Long ago, on the morning the school festival began, a small whimper came from behind the rooftop storage shed.", rIllo: "Brown shiba & shed" },
-  { kind: "spread", lIllo: "Two girls on rooftop", rTxt: "We peeked in. A brown shiba with a yellow bandana around its neck was shivering. \"Whose dog is this?\" we whispered to each other." },
-  { kind: "spread", lTxt: "Mika offered the bread she'd brought from home. The shiba ate it nervously. Yuki wrapped her track jacket around its back.", rIllo: "Bread & jacket" },
-  { kind: "spread", lIllo: "School PA speaker", rTxt: "\"We have a lost dog at the rooftop,\" Nao announced from the broadcast room. In the festival's hum, her voice trembled, just a little." },
-  { kind: "spread", lTxt: "By evening, it was Yuki's grandmother who came to pick the dog up. The yellow bandana — it turned out — had been her gift.", rIllo: "Grandma & dog · sunset" },
+  { kind: "cover", title: "The Rooftop Shiba", subtitle: "Autumn 1998, School Festival", author: "Yuki, Nao, Mika", img: BOOK_IMG.cover },
+  { kind: "spread", lTxt: "Long ago, on the morning the school festival began, a small whimper came from behind the rooftop storage shed.", rIllo: "Brown shiba & shed", rImg: BOOK_IMG.p1 },
+  { kind: "spread", lIllo: "Two girls on rooftop", lImg: BOOK_IMG.p2, rTxt: "We peeked in. A brown shiba with a yellow bandana around its neck was shivering. \"Whose dog is this?\" we whispered to each other." },
+  { kind: "spread", lTxt: "Mika offered the bread she'd brought from home. The shiba ate it nervously. Yuki wrapped her track jacket around its back.", rIllo: "Bread & jacket", rImg: BOOK_IMG.p3 },
+  { kind: "spread", lIllo: "School PA speaker", lImg: BOOK_IMG.p4, rTxt: "\"We have a lost dog at the rooftop,\" Nao announced from the broadcast room. In the festival's hum, her voice trembled, just a little." },
+  { kind: "spread", lTxt: "By evening, it was Yuki's grandmother who came to pick the dog up. The yellow bandana — it turned out — had been her gift.", rIllo: "Grandma & dog · sunset", rImg: BOOK_IMG.p5 },
   { kind: "back", title: "The End", line: "That same shiba still lives at Yuki's grandmother's house." },
 ];
 
@@ -65,16 +77,33 @@ function CoverFace({ page, accent }: { page: Extract<SamplePage, { kind: "cover"
         omoide · ehon
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
-        <div
-          style={{
-            width: "70%",
-            aspectRatio: "1.2/1",
-            background: "repeating-linear-gradient(135deg, rgba(31,27,22,0.12) 0 1px, transparent 1px 8px), rgba(255,255,255,0.45)",
-            borderRadius: 8,
-            border: "1px solid rgba(31,27,22,.12)",
-            alignSelf: "center",
-          }}
-        />
+        {page.img ? (
+          <img
+            src={page.img}
+            alt={page.title}
+            style={{
+              width: "70%",
+              aspectRatio: "1.2/1",
+              objectFit: "cover",
+              borderRadius: 8,
+              border: "1px solid rgba(31,27,22,.12)",
+              alignSelf: "center",
+              display: "block",
+              boxShadow: "0 4px 14px -6px rgba(31,27,22,.35)",
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              width: "70%",
+              aspectRatio: "1.2/1",
+              background: "repeating-linear-gradient(135deg, rgba(31,27,22,0.12) 0 1px, transparent 1px 8px), rgba(255,255,255,0.45)",
+              borderRadius: 8,
+              border: "1px solid rgba(31,27,22,.12)",
+              alignSelf: "center",
+            }}
+          />
+        )}
         <h3 style={{ fontFamily: "var(--font-display)", fontSize: 22, margin: 0, textAlign: "center" }}>{page.title}</h3>
         <div style={{ fontSize: 10, textAlign: "center", color: "var(--ink-3)", letterSpacing: ".05em" }}>{page.subtitle}</div>
       </div>
@@ -90,7 +119,7 @@ function SpreadHalf({
   style,
 }: {
   side: "left" | "right";
-  content: { txt?: string; illo?: string };
+  content: { txt?: string; illo?: string; img?: string };
   pageNum: number;
   style?: string;
 }) {
@@ -128,24 +157,40 @@ function SpreadHalf({
         </div>
       ) : (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-          <div
-            style={{
-              flex: 1,
-              background: `repeating-linear-gradient(${side === "left" ? "135" : "45"}deg, rgba(31,27,22,0.06) 0 1px, transparent 1px 9px), var(--paper-2)`,
-              borderRadius: 4,
-              border: "1px solid rgba(31,27,22,.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--ink-3)",
-              fontFamily: "var(--font-mono)",
-              fontSize: 9,
-              textAlign: "center",
-              padding: 10,
-            }}
-          >
-            {content.illo}
-          </div>
+          {content.img ? (
+            <img
+              src={content.img}
+              alt={content.illo ?? ""}
+              style={{
+                flex: 1,
+                width: "100%",
+                minHeight: 0,
+                objectFit: "cover",
+                borderRadius: 4,
+                border: "1px solid rgba(31,27,22,.08)",
+                display: "block",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                flex: 1,
+                background: `repeating-linear-gradient(${side === "left" ? "135" : "45"}deg, rgba(31,27,22,0.06) 0 1px, transparent 1px 9px), var(--paper-2)`,
+                borderRadius: 4,
+                border: "1px solid rgba(31,27,22,.08)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "var(--ink-3)",
+                fontFamily: "var(--font-mono)",
+                fontSize: 9,
+                textAlign: "center",
+                padding: 10,
+              }}
+            >
+              {content.illo}
+            </div>
+          )}
           {style && (
             <div style={{ fontSize: 9, color: "var(--ink-3)", fontFamily: "var(--font-mono)", textAlign: side === "left" ? "right" : "left", opacity: 0.5 }}>
               {style}
@@ -195,8 +240,8 @@ function buildLeaves(pages: SamplePage[], accentColor: string | undefined, style
     } else if (p.kind === "back") {
       faces.push(<BackFace page={p} />);
     } else {
-      faces.push(<SpreadHalf side="left" content={{ txt: p.lTxt, illo: p.lIllo }} pageNum={(i - 1) * 2 + 1} style={style} />);
-      faces.push(<SpreadHalf side="right" content={{ txt: p.rTxt, illo: p.rIllo }} pageNum={(i - 1) * 2 + 2} style={style} />);
+      faces.push(<SpreadHalf side="left" content={{ txt: p.lTxt, illo: p.lIllo, img: p.lImg }} pageNum={(i - 1) * 2 + 1} style={style} />);
+      faces.push(<SpreadHalf side="right" content={{ txt: p.rTxt, illo: p.rIllo, img: p.rImg }} pageNum={(i - 1) * 2 + 2} style={style} />);
     }
   });
   const leaves: Leaf[] = [];
