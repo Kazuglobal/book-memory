@@ -46,7 +46,29 @@ export function pickScene(title: string): string {
   return scenes[Math.abs(h) % scenes.length];
 }
 
+// Generated cover illustrations, one per scene id (see scripts/generate-lp-shelf-covers.mjs).
+const COVER_SCENE_IMAGES: Record<string, string> = {
+  dog: "/lp/covers/dog.webp",
+  cherry: "/lp/covers/cherry.webp",
+  pool: "/lp/covers/pool.webp",
+  books: "/lp/covers/books.webp",
+  sun: "/lp/covers/sun.webp",
+  night: "/lp/covers/night.webp",
+  music: "/lp/covers/music.webp",
+  bento: "/lp/covers/bento.webp",
+  runner: "/lp/covers/runner.webp",
+  school: "/lp/covers/school.webp",
+  snow: "/lp/covers/snow.webp",
+  mountain: "/lp/covers/mountain.webp",
+  umbrella: "/lp/covers/umbrella.webp",
+};
+
 export function CoverScene({ id, w, h, p }: { id: string; w: number | string; h: number | string; p: string[] }) {
+  const image = COVER_SCENE_IMAGES[id];
+  if (image) {
+    return <img src={image} alt="" style={{ width: w, height: h, objectFit: "cover", display: "block" }} />;
+  }
+
   const ink = p[1];
   const fill = p[0];
   const hi = p[3];
