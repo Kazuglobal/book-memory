@@ -51,11 +51,14 @@ export function StylesSection({ copy, variant = "light" }: { copy: Copy; variant
             {copy.styles.eyebrow}
           </div>
           <h2 style={{ fontSize: 44, margin: "0 0 16px", textWrap: "balance" }}>{copy.styles.title}</h2>
-          <p style={{ fontSize: 15, opacity: 0.7, maxWidth: 380, lineHeight: 1.7, marginBottom: 24 }}>
+          <p style={{ fontSize: 15, opacity: 0.7, maxWidth: 380, lineHeight: 1.7, marginBottom: 12 }}>
             {copy.locale === "ja"
               ? "あなたの思い出のトーンに合わせて、12のタッチから選べます。同じ物語でも、絵が変わると、別の記憶になる。"
               : "Pick from twelve illustration styles to match the mood. The same story changes color, depending on which brush you reach for."}
           </p>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".08em", color: isDark ? "rgba(253,250,243,.45)" : "var(--ink-3)", marginBottom: 24 }}>
+            {copy.locale === "ja" ? "見本は代表的な6スタイルを掲載" : "Shown: 6 of the 12 sample styles"}
+          </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxWidth: 380 }}>
             {copy.styles.items.map((s, i) => (
               <button

@@ -112,6 +112,42 @@ const JOBS = [
     size: "1024x1536",
     prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Classical oil painting, thick impasto brushstrokes, warm chiaroscuro light, rich amber and umber tones, canvas texture. No text, no watermark.`,
   },
+  {
+    name: "style-07-pencil",
+    relPath: "public/lp/styles/07-pencil.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Soft graphite pencil sketch illustration, visible hatching and shading, warm cream paper tone, gentle hand-drawn lines. No text, no watermark.`,
+  },
+  {
+    name: "style-08-pixel",
+    relPath: "public/lp/styles/08-pixel.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Cute retro pixel art illustration, limited warm autumn palette, crisp visible pixels, 16-bit game aesthetic. No text, no watermark.`,
+  },
+  {
+    name: "style-09-anime",
+    relPath: "public/lp/styles/09-anime.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Vibrant modern anime illustration, clean cel-shaded coloring, glowing late-afternoon light, expressive sparkle highlights. No text, no watermark.`,
+  },
+  {
+    name: "style-10-sumie",
+    relPath: "public/lp/styles/10-sumie.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Traditional sumi-e ink wash painting, expressive brush strokes, mostly monochrome with a single warm accent, generous negative space. No text, no kanji, no watermark.`,
+  },
+  {
+    name: "style-11-crayon",
+    relPath: "public/lp/styles/11-crayon.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Playful crayon drawing illustration, waxy textured strokes, childlike warm coloring, slightly rough outlines. No text, no watermark.`,
+  },
+  {
+    name: "style-12-popart",
+    relPath: "public/lp/styles/12-popart.webp",
+    size: "1024x1536",
+    prompt: `A small brown shiba inu wearing a yellow bandana sitting on a Japanese school rooftop in autumn. Bold pop art illustration, halftone dot shading, bright saturated complementary colors, thick black outlines, Lichtenstein-inspired. No text, no watermark.`,
+  },
 ];
 
 function sleep(ms) {

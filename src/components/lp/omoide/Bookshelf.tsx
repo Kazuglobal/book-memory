@@ -7,9 +7,10 @@
 import type { Locale } from "./copy";
 import { Book } from "./Book";
 
-function Spine({ c, t, h = 220 }: { c: string; t: string; h?: number }) {
+function Spine({ c, t, h = 220, className }: { c: string; t: string; h?: number; className?: string }) {
   return (
     <div
+      className={className}
       style={{
         width: 48,
         height: h,
@@ -48,7 +49,7 @@ export function Bookshelf({ lang, autoFlip = true }: { lang: Locale; autoFlip?: 
     { c: "var(--accent-2)", t: ja ? "部活" : "Club" },
   ];
   return (
-    <div style={{ marginTop: 60, position: "relative", maxWidth: 1180, marginLeft: "auto", marginRight: "auto" }}>
+    <div className="omoide-bookshelf-wrap" style={{ marginTop: 16, position: "relative", maxWidth: 1180, marginLeft: "auto", marginRight: "auto" }}>
       <div
         className="omoide-hero-shelf-row"
         style={{
@@ -56,20 +57,20 @@ export function Bookshelf({ lang, autoFlip = true }: { lang: Locale; autoFlip?: 
           alignItems: "flex-end",
           justifyContent: "center",
           gap: 18,
-          padding: "40px 40px 8px",
+          padding: "16px 40px 8px",
           background: "linear-gradient(180deg, transparent, var(--paper-2))",
           borderRadius: 24,
           position: "relative",
         }}
       >
         {spines.slice(0, 2).map((b, i) => (
-          <Spine key={i} c={b.c} t={b.t} h={220 + i * 14} />
+          <Spine key={i} c={b.c} t={b.t} h={220 + i * 14} className="omoide-hide-sm" />
         ))}
-        <div className="omoide-hide-sm" style={{ margin: "0 8px", animation: "float-y 6s ease-in-out infinite" }}>
+        <div className="omoide-book-hero" style={{ width: 520, maxWidth: "100%", flex: "0 1 520px", margin: "0 8px", animation: "float-y 6s ease-in-out infinite" }}>
           <Book width={520} height={340} locale={lang} autoFlip={autoFlip} controls={false} />
         </div>
         {spines.slice(2).map((b, i) => (
-          <Spine key={i} c={b.c} t={b.t} h={210 + (i + 1) * 12} />
+          <Spine key={i} c={b.c} t={b.t} h={210 + (i + 1) * 12} className="omoide-hide-sm" />
         ))}
       </div>
       <div style={{ height: 14, background: "linear-gradient(180deg, var(--ink-2), var(--ink))", borderRadius: 2, boxShadow: "0 6px 20px -8px rgba(31,27,22,.5)" }} />

@@ -22,35 +22,38 @@ type SamplePage =
     }
   | { kind: "back"; title: string; line: string; style?: string };
 
-// Generated with scripts/generate-lp-book-images.mjs (OpenAI gpt-image-2).
+// "Where everyone is now" — life-update illustrations from
+// scripts/generate-lp-book-images.mjs (reused from the shelf scene set).
+const COVERS_DIR = "/lp/covers/life";
 const BOOK_IMG = {
-  cover: "/lp/book/cover.webp",
-  p1: "/lp/book/page-01.webp",
-  p2: "/lp/book/page-02.webp",
-  p3: "/lp/book/page-03.webp",
-  p4: "/lp/book/page-04.webp",
-  p5: "/lp/book/page-05.webp",
+  cover: `${COVERS_DIR}/classA-bakery-morning.webp`,
+  nurse: `${COVERS_DIR}/featured-nurse-dawn.webp`,
+  ramen: `${COVERS_DIR}/featured-ramen-shop.webp`,
+  nursery: `${COVERS_DIR}/featured-nursery-teacher.webp`,
+  programmer: `${COVERS_DIR}/featured-programmer-night.webp`,
+  flowershop: `${COVERS_DIR}/featured-flower-shop.webp`,
 };
 
-// Storybook content for the demo: "屋上の犬" — the rescued dog story
+// Storybook content for the demo: "あの教室のみんなは、今" — a reunion picture
+// book that reveals what each old classmate is up to today.
 const SAMPLE_PAGES_JA: SamplePage[] = [
-  { kind: "cover", title: "屋上のしばいぬ", subtitle: "1998年・秋の文化祭", author: "ユキ・ナオ・ミカ", img: BOOK_IMG.cover },
-  { kind: "spread", lTxt: "もう何年も前のこと。学校の文化祭はじまりの朝、屋上の倉庫のうしろから、ちいさな鳴き声がきこえてきた。", rIllo: "茶色の柴犬と倉庫", rImg: BOOK_IMG.p1 },
-  { kind: "spread", lIllo: "ふたりの女の子・屋上", lImg: BOOK_IMG.p2, rTxt: "そっとのぞくと、首にきいろのバンダナを巻いた茶色のしばいぬが、ぶるぶるふるえていた。「だれの犬だろう」と、ふたりは顔を見あわせた。" },
-  { kind: "spread", lTxt: "ミカが家から持ってきたパンを、しばいぬはこわごわ食べた。ユキは自分のジャージで犬の背中をくるんでやった。", rIllo: "パンとジャージ", rImg: BOOK_IMG.p3 },
-  { kind: "spread", lIllo: "校内放送のスピーカー", lImg: BOOK_IMG.p4, rTxt: "「迷子の犬をあずかっています」と、ナオが放送室から呼びかけた。文化祭のざわめきの中、その声だけがすこし、ふるえていた。" },
-  { kind: "spread", lTxt: "夕方、犬を引きとりにきたのは、ユキのおばあちゃんだった。きいろのバンダナは、おばあちゃんがあげたものだったのだ。", rIllo: "おばあちゃんと犬・夕焼け", rImg: BOOK_IMG.p5 },
-  { kind: "back", title: "おしまい", line: "あの日のしばいぬは、今もまだ、おばあちゃんの家にいる。" },
+  { kind: "cover", title: "あの教室のみんなは、今", subtitle: "2026年・同窓会の前に", author: "ユキ・ナオ・ミカ・ケン・サキ", img: BOOK_IMG.cover },
+  { kind: "spread", lTxt: "来月は、十年ぶりの同窓会。あの頃の仲間は、今どこで何をしているんだろう。", rIllo: "夜勤明けのナースステーション", rImg: BOOK_IMG.nurse },
+  { kind: "spread", lIllo: "湯気の向こうの厨房", lImg: BOOK_IMG.ramen, rTxt: "ユキは今、夜勤明けの看護師。ナオは三代目として、父の味を継いだラーメン屋の店主になっていた。" },
+  { kind: "spread", lTxt: "ミカは保育士になって、毎日子どもたちと園庭を走りまわっている。ケンは画面の向こうでコードを書く、夜型のエンジニアに。", rIllo: "園庭でのひととき", rImg: BOOK_IMG.nursery },
+  { kind: "spread", lIllo: "モニターの灯り", lImg: BOOK_IMG.programmer, rTxt: "サキは小さな花屋をオープンしたばかり。「今度の同窓会には、お祝いの花を持っていくね」と書いてあった。" },
+  { kind: "spread", lTxt: "知らなかった「今」が、絵本になって届く。会場で会ったとき、もう話したいことだらけだ。", rIllo: "開店前の花屋", rImg: BOOK_IMG.flowershop },
+  { kind: "back", title: "つづきは、当日に", line: "あの頃の仲間の「今」を知って、再会はもっと話したいことだらけになる。" },
 ];
 
 const SAMPLE_PAGES_EN: SamplePage[] = [
-  { kind: "cover", title: "The Rooftop Shiba", subtitle: "Autumn 1998, School Festival", author: "Yuki, Nao, Mika", img: BOOK_IMG.cover },
-  { kind: "spread", lTxt: "Long ago, on the morning the school festival began, a small whimper came from behind the rooftop storage shed.", rIllo: "Brown shiba & shed", rImg: BOOK_IMG.p1 },
-  { kind: "spread", lIllo: "Two girls on rooftop", lImg: BOOK_IMG.p2, rTxt: "We peeked in. A brown shiba with a yellow bandana around its neck was shivering. \"Whose dog is this?\" we whispered to each other." },
-  { kind: "spread", lTxt: "Mika offered the bread she'd brought from home. The shiba ate it nervously. Yuki wrapped her track jacket around its back.", rIllo: "Bread & jacket", rImg: BOOK_IMG.p3 },
-  { kind: "spread", lIllo: "School PA speaker", lImg: BOOK_IMG.p4, rTxt: "\"We have a lost dog at the rooftop,\" Nao announced from the broadcast room. In the festival's hum, her voice trembled, just a little." },
-  { kind: "spread", lTxt: "By evening, it was Yuki's grandmother who came to pick the dog up. The yellow bandana — it turned out — had been her gift.", rIllo: "Grandma & dog · sunset", rImg: BOOK_IMG.p5 },
-  { kind: "back", title: "The End", line: "That same shiba still lives at Yuki's grandmother's house." },
+  { kind: "cover", title: "Where Everyone Is Now", subtitle: "Before the reunion, 2026", author: "Yuki, Nao, Mika, Ken, Saki", img: BOOK_IMG.cover },
+  { kind: "spread", lTxt: "Next month: our 10-year reunion. I wonder where everyone ended up, and what they're doing now.", rIllo: "Nurses' station at dawn", rImg: BOOK_IMG.nurse },
+  { kind: "spread", lIllo: "Steam over the kitchen", lImg: BOOK_IMG.ramen, rTxt: "Yuki's a nurse now, just off a night shift. Nao took over his father's ramen shop as the third-generation owner." },
+  { kind: "spread", lTxt: "Mika became a nursery teacher, chasing kids around the playground every day. Ken codes through the night now, a screen-lit engineer.", rIllo: "A morning in the schoolyard", rImg: BOOK_IMG.nursery },
+  { kind: "spread", lIllo: "Glow of the monitor", lImg: BOOK_IMG.programmer, rTxt: "Saki just opened a tiny flower shop. \"I'll bring flowers to the reunion,\" she wrote." },
+  { kind: "spread", lTxt: "Everyone's \"now\" arrives as a picture book before we even meet. By the time we're face to face, there's already so much to talk about.", rIllo: "Before opening", rImg: BOOK_IMG.flowershop },
+  { kind: "back", title: "To be continued, in person", line: "Knowing everyone's \"now\" means there's even more to talk about when we finally meet again." },
 ];
 
 function getSamplePages(locale: Locale, style: string): SamplePage[] {
@@ -143,8 +146,8 @@ function SpreadHalf({
         <div
           style={{
             fontFamily: "var(--font-display)",
-            fontSize: 14,
-            lineHeight: 1.9,
+            fontSize: 11,
+            lineHeight: 1.85,
             color: "var(--ink)",
             letterSpacing: ".02em",
             writingMode: "horizontal-tb",

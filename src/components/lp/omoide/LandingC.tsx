@@ -25,17 +25,17 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
     <div className="omoide omoide-root" data-screen-label="C · Storybook Shelf" style={{ background: "var(--paper)" }}>
       <LPNav copy={copy} lang={lang} setLang={setLang} />
 
-      <section className="omoide-pad" style={{ padding: "40px 56px 80px", position: "relative" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", textAlign: "center", padding: "40px 40px 0", position: "relative" }}>
-          <div style={{ display: "inline-block", marginBottom: 20, fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 17, color: "var(--ink-3)" }}>
+      <section className="omoide-pad omoide-hero-section" style={{ padding: "20px 56px 40px", position: "relative" }}>
+        <div className="omoide-hero-inner" style={{ maxWidth: 1180, margin: "0 auto", textAlign: "center", padding: "12px 40px 0", position: "relative" }}>
+          <div className="omoide-hero-pill" style={{ display: "inline-block", marginBottom: 8, fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 14, color: "var(--ink-3)" }}>
             <span style={{ borderTop: "1px solid var(--ink-3)", borderBottom: "1px solid var(--ink-3)", padding: "8px 16px" }}>{ja ? "あの頃は、そして今は" : "Once upon a time"}</span>
           </div>
-          <h1 className="omoide-h1" style={{ fontSize: 84, margin: "0 0 28px", lineHeight: 1.1, fontStyle: "italic", fontWeight: 500 }}>
+          <h1 className="omoide-h1" style={{ fontSize: 56, margin: "0 0 10px", lineHeight: 1.15, fontStyle: "italic", fontWeight: 500 }}>
             {copy.hero.h1C[0]}
             <br />
             <span style={{ color: "var(--accent)" }}>{copy.hero.h1C[1]}</span>
           </h1>
-          <p style={{ fontSize: 17, color: "var(--ink-2)", maxWidth: 560, margin: "0 auto 32px", lineHeight: 1.75 }}>{copy.hero.sub}</p>
+          <p className="omoide-hero-sub" style={{ fontSize: 15, color: "var(--ink-2)", maxWidth: 560, margin: "0 auto 12px", lineHeight: 1.6 }}>{copy.hero.sub}</p>
           <div style={{ display: "inline-flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
             <a className="btn btn-accent" href={SHELF_NEW_HREF} style={{ textDecoration: "none" }}>
               {copy.hero.ctaPrimary} →

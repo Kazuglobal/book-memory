@@ -129,4 +129,7 @@ export const COLORS = {
 // --- Interview Config ---
 export const INTERVIEW_MIN_TURNS = 3;
 export const INTERVIEW_MAX_TURNS = 10;
-export const SHARE_EXPIRY_DAYS = 30;
+// Share links no longer expire in practice. Existing access-control flows still
+// compare against `expiresAt`, so we set it 100 years out instead of removing
+// the column/checks.
+export const SHARE_EXPIRY_DAYS = 36500;

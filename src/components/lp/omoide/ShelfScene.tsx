@@ -424,8 +424,8 @@ export function ShelfSection({ copy }: { copy: Copy }) {
             <h2 style={{ fontSize: 44, margin: "0 0 12px", maxWidth: 720, lineHeight: 1.2, textWrap: "balance" }}>{ja ? "皆の人生が1冊ずつ、本棚に並んでいく。" : "One by one, the books fill the shelf."}</h2>
             <p style={{ fontSize: 16, color: "var(--ink-2)", margin: 0, maxWidth: 540, lineHeight: 1.65 }}>
               {ja
-                ? "工房で生まれた絵本は「みんなの絵本」に。クラスごとの本棚にも並びます。みんなが書いた1冊は、誰かの本棚にも届く。"
-                : 'Each book leaves the workshop and lands on "Everyone\'s Books." Then it joins its class shelf, too. One book reaches many shelves.'}
+                ? "工房で生まれた絵本は「みんなの絵本」に。みんなが書いた1冊は、誰かの本棚にも届く。"
+                : 'Each book leaves the workshop and lands on "Everyone\'s Books." One book reaches many shelves.'}
             </p>
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".15em", color: "var(--ink-3)" }}>1998年 3年同期会 · 65冊</div>

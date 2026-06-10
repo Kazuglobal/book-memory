@@ -67,7 +67,7 @@ export default function ShareDialog({ bookId, existingUuid }: Props) {
       {shareUrl ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-sumi-light">
-            このURLを家族に送ると、絵本を見てもらえます（30日間有効）
+            このURLを家族に送ると、絵本を見てもらえます（無期限）
           </p>
           <div className="flex gap-2">
             <input
