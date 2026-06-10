@@ -7,7 +7,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { Copy } from "./copy";
-import { COVER_PALETTES, CoverScene, pickScene } from "./CoverScene";
+import { COVER_PALETTES } from "./CoverScene";
 
 interface BookData {
   title: string;
@@ -16,6 +16,7 @@ interface BookData {
   pages: number | null;
   author: string;
   authorColor: string;
+  cover: string;
 }
 
 type Size = "sm" | "md" | "lg";
@@ -27,7 +28,7 @@ function BookCover({
   pages,
   size = "md",
   glow = false,
-  scene,
+  cover,
   style = {},
 }: {
   title: string;
@@ -36,7 +37,7 @@ function BookCover({
   pages?: number | null;
   size?: Size;
   glow?: boolean;
-  scene?: string;
+  cover: string;
   style?: CSSProperties;
 }) {
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
@@ -45,7 +46,6 @@ function BookCover({
     md: { w: 180, h: 252, titleFs: 17, subFs: 10, pad: 14, frame: 7, spine: 7 },
     lg: { w: 240, h: 320, titleFs: 22, subFs: 12, pad: 18, frame: 9, spine: 9 },
   }[size];
-  const sceneId = scene || pickScene(title);
   const titleColor = p[1];
 
   return (
@@ -85,8 +85,8 @@ function BookCover({
         <div style={{ padding: `${dims.pad * 0.6}px ${dims.pad * 0.7}px ${dims.pad * 0.4}px`, textAlign: "center" }}>
           <div style={{ fontFamily: "var(--font-display)", fontSize: dims.titleFs, lineHeight: 1.15, color: titleColor, fontWeight: 700, letterSpacing: "0.02em", textWrap: "balance" }}>{title}</div>
         </div>
-        <div style={{ flex: 1, margin: `0 ${dims.pad * 0.6}px`, position: "relative", minHeight: 0 }}>
-          <CoverScene id={sceneId} w="100%" h="100%" p={p} />
+        <div style={{ flex: 1, margin: `0 ${dims.pad * 0.6}px`, position: "relative", minHeight: 0, borderRadius: 4, overflow: "hidden" }}>
+          <img src={cover} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         </div>
         <div
           style={{
@@ -166,7 +166,7 @@ function FeaturedRow({ books, filledCount, activeIdx }: { books: BookData[]; fil
           }
           return (
             <div key={i} style={{ animation: isNewest ? "bookLand .7s cubic-bezier(.2,1.4,.5,1)" : "none" }}>
-              <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="md" pages={b.pages} glow={i === activeIdx} />
+              <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="md" pages={b.pages} glow={i === activeIdx} cover={b.cover} />
               <AuthorChip name={b.author} color={b.authorColor} />
             </div>
           );
@@ -186,7 +186,7 @@ function ClassRow({ title, count, books }: { title: string; count: number; books
       <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}>
         {books.map((b, i) => (
           <div key={i}>
-            <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="sm" pages={b.pages} />
+            <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="sm" pages={b.pages} cover={b.cover} />
             <AuthorChip name={b.author} color={b.authorColor} />
           </div>
         ))}
@@ -195,7 +195,7 @@ function ClassRow({ title, count, books }: { title: string; count: number; books
   );
 }
 
-function Workshop({ title, stage, stages, paletteIdx, progress }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number }) {
+function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string }) {
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
   const shown = stage >= 1;
   const finished = stage >= 5;
@@ -215,7 +215,7 @@ function Workshop({ title, stage, stages, paletteIdx, progress }: { title: strin
           )}
           {finished && (
             <div style={{ animation: "bookPop .5s cubic-bezier(.2,1.4,.5,1)" }}>
-              <BookCover title={title} subtitle="制作中" paletteIdx={paletteIdx} pages={null} size="md" style={{ width: 160, height: 224 }} />
+              <BookCover title={title} subtitle="制作中" paletteIdx={paletteIdx} pages={null} size="md" cover={cover} style={{ width: 160, height: 224 }} />
             </div>
           )}
           {!finished && (
@@ -279,12 +279,14 @@ function Workshop({ title, stage, stages, paletteIdx, progress }: { title: strin
   );
 }
 
+const COVERS_DIR = "/lp/covers/books";
+
 const FEATURED_BOOKS: BookData[] = [
-  { title: "屋上のしばいぬ", subtitle: "1998 文化祭", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757" },
-  { title: "ジャージのナオ", subtitle: "陸上部のはなし", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F" },
-  { title: "音楽室の三浦先生", subtitle: "ピアノと夕陽", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D" },
-  { title: "夏の図書館", subtitle: "ふたりだけの席", paletteIdx: 3, pages: 10, author: "ケン", authorColor: "#7A5AE0" },
-  { title: "卒業式の朝", subtitle: "桜が早かった年", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E" },
+  { title: "屋上のしばいぬ", subtitle: "1998 文化祭", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-rooftop-shiba.webp` },
+  { title: "ジャージのナオ", subtitle: "陸上部のはなし", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/featured-track-nao.webp` },
+  { title: "音楽室の三浦先生", subtitle: "ピアノと夕陽", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D", cover: `${COVERS_DIR}/featured-music-room-piano.webp` },
+  { title: "夏の図書館", subtitle: "ふたりだけの席", paletteIdx: 3, pages: 10, author: "ケン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/featured-summer-library.webp` },
+  { title: "卒業式の朝", subtitle: "桜が早かった年", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/featured-graduation-morning.webp` },
 ];
 
 const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
@@ -292,39 +294,39 @@ const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
     title: "3年A組",
     count: 24,
     books: [
-      { title: "プールの蛇口", paletteIdx: 5, pages: 4, author: "ハル", authorColor: "#7A5AE0" },
-      { title: "三日月の校門", paletteIdx: 6, pages: 6, author: "リョウ", authorColor: "#C99C42" },
-      { title: "通学路の犬", paletteIdx: 7, pages: 5, author: "アヤ", authorColor: "#4D7BB6" },
-      { title: "雪の朝のバス停", paletteIdx: 8, pages: 5, author: "ジン", authorColor: "#B85478" },
-      { title: "理科室のメダカ", paletteIdx: 9, pages: 4, author: "ノブ", authorColor: "#3F6F4F" },
-      { title: "あだ名のはなし", paletteIdx: 0, pages: 6, author: "ミナ", authorColor: "#D97757" },
-      { title: "あの日の傘", paletteIdx: 2, pages: 5, author: "タツ", authorColor: "#A9774D" },
+      { title: "プールの蛇口", paletteIdx: 5, pages: 4, author: "ハル", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-pool-faucet.webp` },
+      { title: "三日月の校門", paletteIdx: 6, pages: 6, author: "リョウ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-crescent-gate.webp` },
+      { title: "通学路の犬", paletteIdx: 7, pages: 5, author: "アヤ", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-commute-dog.webp` },
+      { title: "雪の朝のバス停", paletteIdx: 8, pages: 5, author: "ジン", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-snowy-busstop.webp` },
+      { title: "理科室のメダカ", paletteIdx: 9, pages: 4, author: "ノブ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-science-medaka.webp` },
+      { title: "あだ名のはなし", paletteIdx: 0, pages: 6, author: "ミナ", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-nickname-note.webp` },
+      { title: "あの日の傘", paletteIdx: 2, pages: 5, author: "タツ", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-rainy-umbrellas.webp` },
     ],
   },
   {
     title: "3年B組",
     count: 22,
     books: [
-      { title: "ベランダの星", paletteIdx: 3, pages: 6, author: "コウ", authorColor: "#7A5AE0" },
-      { title: "ラジオ体操の朝", paletteIdx: 6, pages: 4, author: "ハナ", authorColor: "#C99C42" },
-      { title: "弁当の卵焼き", paletteIdx: 1, pages: 5, author: "ユイ", authorColor: "#3F6F4F" },
-      { title: "夏休みの工作", paletteIdx: 5, pages: 8, author: "シン", authorColor: "#7A5AE0" },
-      { title: "ジャングルジム", paletteIdx: 7, pages: 4, author: "ナル", authorColor: "#4D7BB6" },
-      { title: "プールの鍵", paletteIdx: 9, pages: 5, author: "テル", authorColor: "#3F6F4F" },
-      { title: "図工の手紙", paletteIdx: 4, pages: 6, author: "アキ", authorColor: "#C7565E" },
+      { title: "ベランダの星", paletteIdx: 3, pages: 6, author: "コウ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-balcony-stars.webp` },
+      { title: "ラジオ体操の朝", paletteIdx: 6, pages: 4, author: "ハナ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-radio-calisthenics.webp` },
+      { title: "弁当の卵焼き", paletteIdx: 1, pages: 5, author: "ユイ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-bento-tamagoyaki.webp` },
+      { title: "夏休みの工作", paletteIdx: 5, pages: 8, author: "シン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-summer-craft.webp` },
+      { title: "ジャングルジム", paletteIdx: 7, pages: 4, author: "ナル", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-jungle-gym.webp` },
+      { title: "プールの鍵", paletteIdx: 9, pages: 5, author: "テル", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-pool-key.webp` },
+      { title: "図工の手紙", paletteIdx: 4, pages: 6, author: "アキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-craft-letter.webp` },
     ],
   },
   {
     title: "3年C組",
     count: 19,
     books: [
-      { title: "美術室の油絵", paletteIdx: 4, pages: 5, author: "リン", authorColor: "#C7565E" },
-      { title: "図書委員のしおり", paletteIdx: 2, pages: 4, author: "サト", authorColor: "#A9774D" },
-      { title: "校庭の桜", paletteIdx: 8, pages: 6, author: "マイ", authorColor: "#B85478" },
-      { title: "黒板の落書き", paletteIdx: 1, pages: 4, author: "ヨウ", authorColor: "#3F6F4F" },
-      { title: "下駄箱のラブレター", paletteIdx: 0, pages: 8, author: "エミ", authorColor: "#D97757" },
-      { title: "保健室の窓", paletteIdx: 6, pages: 5, author: "リカ", authorColor: "#C99C42" },
-      { title: "終業式の歌", paletteIdx: 3, pages: 6, author: "イチ", authorColor: "#7A5AE0" },
+      { title: "美術室の油絵", paletteIdx: 4, pages: 5, author: "リン", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-art-room-painting.webp` },
+      { title: "図書委員のしおり", paletteIdx: 2, pages: 4, author: "サト", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-library-bookmark.webp` },
+      { title: "校庭の桜", paletteIdx: 8, pages: 6, author: "マイ", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-schoolyard-sakura.webp` },
+      { title: "黒板の落書き", paletteIdx: 1, pages: 4, author: "ヨウ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-chalkboard-doodle.webp` },
+      { title: "下駄箱のラブレター", paletteIdx: 0, pages: 8, author: "エミ", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-shoe-locker-letter.webp` },
+      { title: "保健室の窓", paletteIdx: 6, pages: 5, author: "リカ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-health-room-window.webp` },
+      { title: "終業式の歌", paletteIdx: 3, pages: 6, author: "イチ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-closing-ceremony.webp` },
     ],
   },
 ];
@@ -396,7 +398,7 @@ export function ShelfScene({ embedded = false }: { embedded?: boolean }) {
       )}
 
       <div className="omoide-grid-shelf" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: 36, position: "relative", zIndex: 2 }}>
-        <Workshop title={currentBook.title} stage={stage} stages={STAGES} paletteIdx={currentBook.paletteIdx} progress={progress} />
+        <Workshop title={currentBook.title} stage={stage} stages={STAGES} paletteIdx={currentBook.paletteIdx} progress={progress} cover={currentBook.cover} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 36, minWidth: 0 }}>
           <FeaturedRow books={FEATURED_BOOKS} filledCount={filled} activeIdx={-1} />
