@@ -279,14 +279,14 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title
   );
 }
 
-const COVERS_DIR = "/lp/covers/books";
+const COVERS_DIR = "/lp/covers/life";
 
 const FEATURED_BOOKS: BookData[] = [
-  { title: "屋上のしばいぬ", subtitle: "1998 文化祭", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-rooftop-shiba.webp` },
-  { title: "ジャージのナオ", subtitle: "陸上部のはなし", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/featured-track-nao.webp` },
-  { title: "音楽室の三浦先生", subtitle: "ピアノと夕陽", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D", cover: `${COVERS_DIR}/featured-music-room-piano.webp` },
-  { title: "夏の図書館", subtitle: "ふたりだけの席", paletteIdx: 3, pages: 10, author: "ケン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/featured-summer-library.webp` },
-  { title: "卒業式の朝", subtitle: "桜が早かった年", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/featured-graduation-morning.webp` },
+  { title: "看護師になった私", subtitle: "夜勤明けの空", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-nurse-dawn.webp` },
+  { title: "三代目のラーメン屋", subtitle: "父の味を継いで", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/featured-ramen-shop.webp` },
+  { title: "保育士の毎日", subtitle: "園庭でのひととき", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D", cover: `${COVERS_DIR}/featured-nursery-teacher.webp` },
+  { title: "プログラマーの夜", subtitle: "画面の向こうの世界", paletteIdx: 3, pages: 10, author: "ケン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/featured-programmer-night.webp` },
+  { title: "花屋を始めた朝", subtitle: "小さな店からのスタート", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/featured-flower-shop.webp` },
 ];
 
 const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
@@ -294,39 +294,39 @@ const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
     title: "3年A組",
     count: 24,
     books: [
-      { title: "プールの蛇口", paletteIdx: 5, pages: 4, author: "ハル", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-pool-faucet.webp` },
-      { title: "三日月の校門", paletteIdx: 6, pages: 6, author: "リョウ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-crescent-gate.webp` },
-      { title: "通学路の犬", paletteIdx: 7, pages: 5, author: "アヤ", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-commute-dog.webp` },
-      { title: "雪の朝のバス停", paletteIdx: 8, pages: 5, author: "ジン", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-snowy-busstop.webp` },
-      { title: "理科室のメダカ", paletteIdx: 9, pages: 4, author: "ノブ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-science-medaka.webp` },
-      { title: "あだ名のはなし", paletteIdx: 0, pages: 6, author: "ミナ", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-nickname-note.webp` },
-      { title: "あの日の傘", paletteIdx: 2, pages: 5, author: "タツ", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-rainy-umbrellas.webp` },
+      { title: "農家を継いで", subtitle: "実家の畑に立つ", paletteIdx: 5, pages: 4, author: "ハル", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-farmer-field.webp` },
+      { title: "旅行会社で働く", subtitle: "空港のロビーにて", paletteIdx: 6, pages: 6, author: "リョウ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-travel-agent.webp` },
+      { title: "獣医になった", subtitle: "動物病院の朝", paletteIdx: 7, pages: 5, author: "アヤ", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-veterinarian.webp` },
+      { title: "消防士の出動", subtitle: "夜のサイレン", paletteIdx: 8, pages: 5, author: "ジン", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-firefighter.webp` },
+      { title: "パン屋の朝", subtitle: "焼きたての香り", paletteIdx: 9, pages: 4, author: "ノブ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-bakery-morning.webp` },
+      { title: "美容師になって", subtitle: "鏡の前のお客様", paletteIdx: 0, pages: 6, author: "ミナ", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-hairdresser.webp` },
+      { title: "工務店の二代目", subtitle: "現場での一日", paletteIdx: 2, pages: 5, author: "タツ", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-construction.webp` },
     ],
   },
   {
     title: "3年B組",
     count: 22,
     books: [
-      { title: "ベランダの星", paletteIdx: 3, pages: 6, author: "コウ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-balcony-stars.webp` },
-      { title: "ラジオ体操の朝", paletteIdx: 6, pages: 4, author: "ハナ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-radio-calisthenics.webp` },
-      { title: "弁当の卵焼き", paletteIdx: 1, pages: 5, author: "ユイ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-bento-tamagoyaki.webp` },
-      { title: "夏休みの工作", paletteIdx: 5, pages: 8, author: "シン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-summer-craft.webp` },
-      { title: "ジャングルジム", paletteIdx: 7, pages: 4, author: "ナル", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-jungle-gym.webp` },
-      { title: "プールの鍵", paletteIdx: 9, pages: 5, author: "テル", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-pool-key.webp` },
-      { title: "図工の手紙", paletteIdx: 4, pages: 6, author: "アキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-craft-letter.webp` },
+      { title: "タクシー運転手の夜", subtitle: "街の灯りを乗せて", paletteIdx: 3, pages: 6, author: "コウ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-taxi-driver.webp` },
+      { title: "中学校の音楽教師", subtitle: "放課後の音楽室", paletteIdx: 6, pages: 4, author: "ハナ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-music-teacher.webp` },
+      { title: "図書館司書になって", subtitle: "静かな書架のあいだ", paletteIdx: 1, pages: 5, author: "ユイ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-librarian.webp` },
+      { title: "自動車整備士", subtitle: "工場でのひととき", paletteIdx: 5, pages: 8, author: "シン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-mechanic.webp` },
+      { title: "漁師になった", subtitle: "夜明けの港", paletteIdx: 7, pages: 4, author: "ナル", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-fisherman.webp` },
+      { title: "介護の仕事", subtitle: "朝の見守り", paletteIdx: 9, pages: 5, author: "テル", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-caregiver.webp` },
+      { title: "パティシエの朝", subtitle: "ケーキの仕上げ", paletteIdx: 4, pages: 6, author: "アキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-patissier.webp` },
     ],
   },
   {
     title: "3年C組",
     count: 19,
     books: [
-      { title: "美術室の油絵", paletteIdx: 4, pages: 5, author: "リン", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-art-room-painting.webp` },
-      { title: "図書委員のしおり", paletteIdx: 2, pages: 4, author: "サト", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-library-bookmark.webp` },
-      { title: "校庭の桜", paletteIdx: 8, pages: 6, author: "マイ", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-schoolyard-sakura.webp` },
-      { title: "黒板の落書き", paletteIdx: 1, pages: 4, author: "ヨウ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-chalkboard-doodle.webp` },
-      { title: "下駄箱のラブレター", paletteIdx: 0, pages: 8, author: "エミ", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-shoe-locker-letter.webp` },
-      { title: "保健室の窓", paletteIdx: 6, pages: 5, author: "リカ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-health-room-window.webp` },
-      { title: "終業式の歌", paletteIdx: 3, pages: 6, author: "イチ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-closing-ceremony.webp` },
+      { title: "イラストレーターの仕事部屋", subtitle: "締め切り前の一枚", paletteIdx: 4, pages: 5, author: "リン", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-illustrator.webp` },
+      { title: "地元に戻って農業", subtitle: "田んぼに立つ朝", paletteIdx: 2, pages: 4, author: "サト", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-rice-farmer.webp` },
+      { title: "助産師になった", subtitle: "産院の夜勤", paletteIdx: 8, pages: 6, author: "マイ", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-midwife.webp` },
+      { title: "ITエンジニアの日々", subtitle: "在宅勤務の窓辺", paletteIdx: 1, pages: 4, author: "ヨウ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-it-engineer.webp` },
+      { title: "雑貨店をひらく", subtitle: "開店準備の朝", paletteIdx: 0, pages: 8, author: "エミ", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-zakka-shop.webp` },
+      { title: "高校の体育教師", subtitle: "グラウンドの朝礼", paletteIdx: 6, pages: 5, author: "リカ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-pe-teacher.webp` },
+      { title: "市役所で働く", subtitle: "窓口のある一日", paletteIdx: 3, pages: 6, author: "イチ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-city-hall.webp` },
     ],
   },
 ];
