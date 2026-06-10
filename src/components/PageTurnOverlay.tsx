@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import CoverFace from "./CoverFace";
 import { FiligreeCorner } from "./decorations";
+import MobileBookPage from "./MobileBookPage";
 import type { PageData } from "@/types";
 import type { ViewerTurnFace, ViewerTurnSpec } from "@/lib/bookLayout";
 
@@ -15,7 +16,15 @@ interface PageTurnOverlayProps {
 }
 
 function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
-  const pageMode = layout === "single" ? "single" : layout === "left" ? "text" : "image";
+  if (layout === "single") {
+    return (
+      <div className="page-turn-overlay__sheet overflow-hidden h-full relative">
+        <MobileBookPage page={page} />
+      </div>
+    );
+  }
+
+  const pageMode = layout === "left" ? "text" : "image";
   const isImagePage = pageMode === "image";
 
   return (
@@ -63,6 +72,12 @@ function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
       )}
     </article>
   );
+}
+
+function getCurlCorner(spec: ViewerTurnSpec): "br" | "bl" {
+  if (spec.overlaySide === "right") return "br";
+  if (spec.overlaySide === "left") return "bl";
+  return spec.kind === "backward" || spec.kind === "cover-close" ? "bl" : "br";
 }
 
 function renderCoverFace(title: string, coverImagePath: string | null) {
@@ -128,6 +143,7 @@ export default function PageTurnOverlay({
       }}
     >
       <div className="page-turn-overlay__shadow" />
+      <div className={`page-turn-overlay__curl page-turn-overlay__curl--${getCurlCorner(spec)}`} />
       <div className="page-turn-overlay__front">
         {renderFace(spec.frontFace, title, pages)}
       </div>

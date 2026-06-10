@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { useCallback, useEffect, useState } from "react";
 import CoverFace from "./CoverFace";
 import { FiligreeCorner } from "./decorations";
+import MobileBookPage from "./MobileBookPage";
 import PageTurnOverlay from "./PageTurnOverlay";
 import {
   CheckIcon,
@@ -40,6 +41,16 @@ export default function BookViewer({
 }: Props) {
   const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
   const [turnSpec, setTurnSpec] = useState<ViewerTurnSpec | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mql = window.matchMedia("(max-width: 639px)");
+    const updateIsMobile = () => setIsMobile(mql.matches);
+    updateIsMobile();
+    mql.addEventListener("change", updateIsMobile);
+    return () => mql.removeEventListener("change", updateIsMobile);
+  }, []);
 
   // Editable state
   const [localPages, setLocalPages] = useState<PageData[]>(pages);
@@ -62,8 +73,8 @@ export default function BookViewer({
 
   const totalPages = localPages.length;
   const visiblePage = turnSpec ? turnSpec.underlayPage : displayPage;
-  const displaySpread = getViewerSpread(displayPage, totalPages, false);
-  const visibleSpread = getViewerSpread(visiblePage, totalPages, false);
+  const displaySpread = getViewerSpread(displayPage, totalPages, isMobile);
+  const visibleSpread = getViewerSpread(visiblePage, totalPages, isMobile);
   const isOnCover = displaySpread.kind === "cover";
   const visibleIsOnCover = visibleSpread.kind === "cover";
   const leftPage =
@@ -73,7 +84,7 @@ export default function BookViewer({
       ? localPages[visibleSpread.rightIndex]
       : null;
   const primaryPage = leftPage ?? rightPage ?? null;
-  const pageLabel = getViewerPageLabel(displayPage, totalPages, false);
+  const pageLabel = getViewerPageLabel(displayPage, totalPages, isMobile);
 
   const goToPage = useCallback(
     (newPage: number) => {
@@ -85,7 +96,7 @@ export default function BookViewer({
         displayPage,
         newPage,
         totalPages,
-        false
+        isMobile
       );
 
       if (!nextTurnSpec) {
@@ -94,7 +105,7 @@ export default function BookViewer({
 
       setTurnSpec(nextTurnSpec);
     },
-    [displayPage, totalPages, turnSpec, isEditing]
+    [displayPage, totalPages, turnSpec, isEditing, isMobile]
   );
 
   const handleTurnComplete = useCallback(() => {
@@ -108,12 +119,12 @@ export default function BookViewer({
 
   const goNext = () => {
     if (isEditing) return;
-    const nextPage = getNextViewerPage(displayPage, totalPages, false);
+    const nextPage = getNextViewerPage(displayPage, totalPages, isMobile);
     if (nextPage !== displayPage) goToPage(nextPage);
   };
   const goPrev = () => {
     if (isEditing) return;
-    const prevPage = getPrevViewerPage(displayPage, false);
+    const prevPage = getPrevViewerPage(displayPage, isMobile);
     if (prevPage !== displayPage) goToPage(prevPage);
   };
 
@@ -232,6 +243,10 @@ export default function BookViewer({
               onCancelTitleEdit={cancelEditTitle}
               isSaving={savingTitle}
             />
+          ) : primaryPage && isMobile ? (
+            <div className="mobile-book-page-frame rounded-[18px] overflow-hidden">
+              <MobileBookPage page={primaryPage} />
+            </div>
           ) : primaryPage ? (
             <div
               className="picture-book-spread rounded-[18px] overflow-hidden aspect-[8/5.2] h-auto min-h-[180px] sm:min-h-[420px]"
@@ -358,7 +373,7 @@ export default function BookViewer({
             spec={turnSpec}
             title={localTitle}
             pages={localPages}
-            isMobile={false}
+            isMobile={isMobile}
             onComplete={handleTurnComplete}
           />
         )}
