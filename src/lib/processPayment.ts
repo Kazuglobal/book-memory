@@ -277,6 +277,14 @@ export async function processPaymentAndGenerateBook(params: {
           }))
         );
 
+        if (status === null) {
+          // The stale-generation watchdog already claimed this book as
+          // "failed" (and refunded the payment) while this run was still in
+          // flight. Finalizing now would overwrite that with "completed" and
+          // hand a refunded user a finished book — so stop here.
+          return;
+        }
+
         await finalizeGeneratedBook({
           bookId: book.id,
           interviewId: targetInterviewId,

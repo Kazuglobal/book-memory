@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
+  bookUpdateMany: vi.fn(),
   bookFindUnique: vi.fn(),
   shelfBookUpsert: vi.fn(),
   transaction: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: {
       update: mocks.bookUpdate,
+      updateMany: mocks.bookUpdateMany,
       findUnique: mocks.bookFindUnique,
     },
     shelfBook: {
@@ -27,7 +29,7 @@ vi.mock("@/lib/geminiClient", () => ({
 
 describe("persistBookGenerationStatus", () => {
   beforeEach(() => {
-    mocks.bookUpdate.mockResolvedValue({});
+    mocks.bookUpdateMany.mockResolvedValue({ count: 1 });
   });
 
   afterEach(() => {
@@ -44,8 +46,8 @@ describe("persistBookGenerationStatus", () => {
       persistBookGenerationStatus("book_new", "completed")
     ).resolves.toBe("completed");
 
-    expect(mocks.bookUpdate).toHaveBeenCalledWith({
-      where: { id: "book_new" },
+    expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+      where: { id: "book_new", status: "generating" },
       data: { status: "completed" },
     });
     expect(mocks.bookFindUnique).not.toHaveBeenCalled();
@@ -60,10 +62,23 @@ describe("persistBookGenerationStatus", () => {
       persistBookGenerationStatus("book_failed", "failed")
     ).resolves.toBe("failed");
 
-    expect(mocks.bookUpdate).toHaveBeenCalledWith({
-      where: { id: "book_failed" },
+    expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+      where: { id: "book_failed", status: "generating" },
       data: { status: "failed" },
     });
+    expect(mocks.bookFindUnique).not.toHaveBeenCalled();
+    expect(mocks.shelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("returns null without finalizing when the watchdog already claimed the book", async () => {
+    mocks.bookUpdateMany.mockResolvedValue({ count: 0 });
+    const { persistBookGenerationStatus } = await import("@/lib/geminiImage");
+
+    await expect(
+      persistBookGenerationStatus("book_claimed", "completed")
+    ).resolves.toBeNull();
+
     expect(mocks.bookFindUnique).not.toHaveBeenCalled();
     expect(mocks.shelfBookUpsert).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();

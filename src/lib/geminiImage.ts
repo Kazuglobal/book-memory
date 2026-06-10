@@ -6,6 +6,10 @@ import type { GeminiImageResult } from "@/types";
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 2000;
+// Bounds how long a single image request can hang. Without this, a stalled
+// request never throws, so the retry loop below never engages and the page
+// stays stuck in "generating" forever.
+const IMAGE_GENERATION_TIMEOUT_MS = 90_000;
 const DEFAULT_IMAGE_CONCURRENCY = 3;
 const MIN_IMAGE_CONCURRENCY = 1;
 const MAX_IMAGE_CONCURRENCY = 4;
@@ -47,6 +51,7 @@ async function generateSingleImage(
       contents: [{ parts: [{ text: prompt }] }],
       config: {
         responseModalities: [Modality.IMAGE, Modality.TEXT],
+        abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
       },
     });
 
@@ -109,21 +114,39 @@ This is page ${page.pageIndex + 1} of ${totalPages}.`,
   ];
 }
 
+/**
+ * Transitions a book out of "generating" once image work finishes.
+ *
+ * Guarded with an atomic `updateMany` so a generation that finishes late
+ * (after the stale-generation watchdog already claimed and refunded it)
+ * cannot silently overwrite that "failed" state with "completed"/"partial" —
+ * which would leave a refunded user holding a finished book. Returns null
+ * when the transition didn't apply, signalling the caller to skip
+ * finalization entirely.
+ */
 export async function persistBookGenerationStatus(
   bookId: string,
   status: GenerationStatus
-): Promise<GenerationStatus> {
-  await prisma.book.update({
-    where: { id: bookId },
+): Promise<GenerationStatus | null> {
+  const claimed = await prisma.book.updateMany({
+    where: { id: bookId, status: "generating" },
     data: { status },
   });
+
+  if (claimed.count === 0) {
+    console.warn(
+      `[geminiImage] Skipped status update for bookId=${bookId}; book left "generating" before completion (likely claimed by the stale-generation watchdog).`
+    );
+    return null;
+  }
+
   return status;
 }
 
 export async function generateBookImages(
   bookId: string,
   pages: ImagePromptInput[]
-): Promise<GenerationStatus> {
+): Promise<GenerationStatus | null> {
   const anchoredPages = buildAnchoredImagePrompts(pages);
 
   let allSuccess = true;

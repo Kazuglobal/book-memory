@@ -4,6 +4,7 @@ import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { buildGenerationStatusPayload } from "@/lib/generationStatus";
+import { failStaleGenerationIfNeeded } from "@/lib/staleGeneration";
 
 export async function GET(
   request: Request,
@@ -48,9 +49,12 @@ export async function GET(
       );
     }
 
+    const markedStale = await failStaleGenerationIfNeeded(book);
+    const effectiveStatus = markedStale ? "failed" : book.status;
+
     return NextResponse.json({
       success: true,
-      data: buildGenerationStatusPayload(book),
+      data: buildGenerationStatusPayload({ ...book, status: effectiveStatus }),
     });
   } catch (error) {
     return internalServerError(error, "api.books.status.GET");

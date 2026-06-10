@@ -139,6 +139,8 @@ describe("book generation access", () => {
   });
 
   it("returns illustrating progress while images are being generated", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-14T00:05:00.000Z"));
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxbookidvalidabcde12345",
       ownerTokenSalt: "salt_123",

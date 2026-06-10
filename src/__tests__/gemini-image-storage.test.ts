@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
+  bookUpdateMany: vi.fn(),
   pageFindFirst: vi.fn(),
   pageUpdate: vi.fn(),
   savePageImage: vi.fn(),
@@ -12,6 +13,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: {
       update: mocks.bookUpdate,
+      updateMany: mocks.bookUpdateMany,
     },
     page: {
       findFirst: mocks.pageFindFirst,
@@ -42,6 +44,7 @@ describe("generateBookImages storage write path", () => {
     mocks.pageFindFirst.mockResolvedValue({ id: "page_1" });
     mocks.pageUpdate.mockResolvedValue({});
     mocks.bookUpdate.mockResolvedValue({});
+    mocks.bookUpdateMany.mockResolvedValue({ count: 1 });
     mocks.savePageImage.mockResolvedValue({
       storageKey: "books/book_1/pages/page_1.png",
     });
@@ -116,8 +119,8 @@ describe("generateBookImages storage write path", () => {
       },
     });
 
-    expect(mocks.bookUpdate).toHaveBeenCalledWith({
-      where: { id: "book_1" },
+    expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+      where: { id: "book_1", status: "generating" },
       data: { status: "partial" },
     });
   });
