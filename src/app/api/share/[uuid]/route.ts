@@ -62,18 +62,20 @@ async function getShareNavigation(params: {
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  if (entries.length <= 1) {
-    return { previous: null, next: null };
-  }
-
   const currentIndex = entries.findIndex((entry) => entry.bookId === bookId);
   if (currentIndex === -1) {
-    return { previous: null, next: null };
+    return { previous: null, next: null, position: null };
+  }
+
+  const position = { current: currentIndex + 1, total: entries.length };
+  if (entries.length === 1) {
+    return { previous: null, next: null, position };
   }
 
   return {
     previous: entries[(currentIndex - 1 + entries.length) % entries.length],
     next: entries[(currentIndex + 1) % entries.length],
+    position,
   };
 }
 

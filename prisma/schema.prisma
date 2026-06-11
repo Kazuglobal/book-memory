@@ -102,6 +102,8 @@ model Payment {
 model Shelf {
   id             String      @id @default(cuid())
   name           String
+  eventDate      DateTime?
+  description    String?
   joinToken      String      @unique @default(uuid())
   shareUuid      String      @unique @default(uuid())
   ownerTokenSalt String      @default(uuid())

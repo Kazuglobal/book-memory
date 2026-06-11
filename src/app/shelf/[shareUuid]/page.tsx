@@ -4,6 +4,7 @@ import ShelfBookGrid from "@/components/ShelfBookGrid";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
+import { getEventCountdown, selectInProgressAuthorNames } from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
 
@@ -13,6 +14,65 @@ export const metadata: Metadata = {
     follow: false,
   },
 };
+
+const EVENT_DATE_FORMATTER = new Intl.DateTimeFormat("ja-JP", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+function CountdownBadge({ eventDate, now }: { eventDate: Date; now: Date }) {
+  const countdown = getEventCountdown(eventDate, now);
+
+  if (countdown.kind === "past") {
+    return null;
+  }
+
+  return (
+    <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
+      {countdown.kind === "today"
+        ? "いよいよ今日が同窓会です"
+        : `同窓会まであと${countdown.daysLeft}日`}
+    </p>
+  );
+}
+
+function ParticipationProgress({
+  participantCount,
+  completedCount,
+}: {
+  participantCount: number;
+  completedCount: number;
+}) {
+  if (participantCount === 0) {
+    return null;
+  }
+
+  const percent = Math.min(
+    100,
+    Math.round((completedCount / participantCount) * 100)
+  );
+
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-bold text-charcoal">
+        {participantCount}人が参加 ・ {completedCount}冊完成
+      </p>
+      <div
+        className="h-2 w-full max-w-sm overflow-hidden rounded-full bg-charcoal/10"
+        role="progressbar"
+        aria-valuenow={completedCount}
+        aria-valuemin={0}
+        aria-valuemax={participantCount}
+        aria-label="絵本の完成状況"
+      >
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-mint to-sky"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default async function ShelfPage({
   params,
@@ -29,6 +89,17 @@ export default async function ShelfPage({
   const shelf = await prisma.shelf.findUnique({
     where: { shareUuid },
     include: {
+      interviews: {
+        where: { authorName: { not: null } },
+        select: {
+          authorName: true,
+          books: {
+            where: { isLatest: true },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
       books: {
         where: {
           book: {
@@ -89,6 +160,22 @@ export default async function ShelfPage({
     commentCount: book._count?.comments ?? 0,
     publicShareUuid: book.shareLinks[0]?.uuid ?? null,
   }));
+
+  const visibleBookIds = books.map((book) => book.id);
+  const participants = shelf.interviews.map((interview) => ({
+    authorName: interview.authorName,
+    latestBookId: interview.books[0]?.id ?? null,
+  }));
+  const inProgressAuthors = selectInProgressAuthorNames(
+    participants,
+    visibleBookIds
+  );
+  const participantNames = new Set(
+    participants
+      .map((participant) => participant.authorName?.trim() ?? "")
+      .filter((name) => name.length > 0)
+  );
+
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
 
   return (
@@ -96,8 +183,25 @@ export default async function ShelfPage({
       <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
-            <p className="text-sm font-bold text-sky">公開本棚</p>
+            <p className="text-sm font-bold text-sky">みんなの絵本棚</p>
             <h1 className="text-3xl font-bold text-charcoal">{shelf.name}</h1>
+            {shelf.eventDate && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm font-bold text-charcoal">
+                  開催日: {EVENT_DATE_FORMATTER.format(shelf.eventDate)}
+                </p>
+                <CountdownBadge eventDate={shelf.eventDate} now={now} />
+              </div>
+            )}
+            {shelf.description && (
+              <p className="max-w-2xl whitespace-pre-line rounded-2xl bg-sunshine/10 px-4 py-3 text-sm leading-relaxed text-charcoal">
+                {shelf.description}
+              </p>
+            )}
+            <ParticipationProgress
+              participantCount={participantNames.size}
+              completedCount={books.length}
+            />
             <p className="text-base text-charcoal-light max-w-2xl">
               完成した最新版の絵本だけを一覧表示しています。カードを開くとそのまま読めます。
             </p>
@@ -118,6 +222,7 @@ export default async function ShelfPage({
         books={books}
         joinHref={joinHref}
         shareUuid={shelf.shareUuid}
+        inProgressAuthors={inProgressAuthors}
       />
 
       <section className="rounded-3xl border border-sky/20 bg-gradient-to-br from-sky/10 via-white to-lavender/10 p-6 text-center shadow-book">

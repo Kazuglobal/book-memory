@@ -5,6 +5,7 @@ import type { PageData } from "@/types";
 
 interface MobileBookPageProps {
   page: PageData;
+  textClassName?: string;
 }
 
 /**
@@ -12,7 +13,7 @@ interface MobileBookPageProps {
  * text as a caption below — the "open a picture book to one page" feel,
  * instead of squeezing a two-column spread into a narrow screen.
  */
-export default function MobileBookPage({ page }: MobileBookPageProps) {
+export default function MobileBookPage({ page, textClassName }: MobileBookPageProps) {
   return (
     <article className="mobile-book-page">
       <div className="mobile-book-page__art">
@@ -36,7 +37,7 @@ export default function MobileBookPage({ page }: MobileBookPageProps) {
           CHAPTER {page.pageIndex + 1}
         </div>
 
-        <p className="text-charcoal font-serif tracking-wide select-none">
+        <p className={`text-charcoal font-serif tracking-wide select-none ${textClassName ?? ""}`.trim()}>
           {page.text}
         </p>
 

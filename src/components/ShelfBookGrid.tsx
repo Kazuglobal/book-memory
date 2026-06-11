@@ -1,10 +1,16 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import type { BookSummary } from "@/types";
 import { ChatBubbleIcon, HeartIcon, BookOpenIcon } from "@/components/Icons";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
+import { getReadBookIds } from "@/lib/readBooks";
 
 type ShelfBookCard = BookSummary & {
   publicShareUuid?: string | null;
 };
+
+type SortKey = "newest" | "name";
 
 const CARD_ACCENTS = [
   "from-candy to-coral",
@@ -13,18 +19,97 @@ const CARD_ACCENTS = [
   "from-sunshine to-coral",
 ];
 
+function sortBooks(books: ShelfBookCard[], sortKey: SortKey): ShelfBookCard[] {
+  const sorted = [...books];
+  if (sortKey === "name") {
+    sorted.sort((a, b) =>
+      (a.authorName ?? "").localeCompare(b.authorName ?? "", "ja")
+    );
+  } else {
+    sorted.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+  return sorted;
+}
+
+function SortToggle({
+  sortKey,
+  onChange,
+}: {
+  sortKey: SortKey;
+  onChange: (key: SortKey) => void;
+}) {
+  const options: { key: SortKey; label: string }[] = [
+    { key: "newest", label: "新着順" },
+    { key: "name", label: "名前順" },
+  ];
+
+  return (
+    <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-1" role="group" aria-label="絵本の並び替え">
+      {options.map((option) => (
+        <button
+          key={option.key}
+          type="button"
+          onClick={() => onChange(option.key)}
+          aria-pressed={sortKey === option.key}
+          className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+            sortKey === option.key
+              ? "bg-charcoal text-white"
+              : "text-charcoal-light hover:text-charcoal"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function InProgressCard({ authorName }: { authorName: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-lavender/40 bg-lavender/5 p-6 text-center min-h-[220px]">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-lavender/15 text-lg font-bold text-lavender-dark">
+        {authorName.slice(0, 1)}
+      </span>
+      <p className="text-sm font-bold text-charcoal">
+        {authorName}さんが作成中です
+      </p>
+      <p className="text-xs text-charcoal-light">完成するとここに並びます</p>
+    </div>
+  );
+}
+
 export default function ShelfBookGrid({
   shelfName,
   books,
   joinHref,
   shareUuid,
+  inProgressAuthors,
 }: {
   shelfName: string;
   books: ShelfBookCard[];
   joinHref?: string;
   shareUuid?: string;
+  inProgressAuthors?: string[];
 }) {
-  if (books.length === 0) {
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
+  const [readBookIds, setReadBookIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    setReadBookIds(getReadBookIds());
+  }, []);
+
+  const sortedBooks = useMemo(() => sortBooks(books, sortKey), [books, sortKey]);
+  const readSet = useMemo(() => new Set(readBookIds ?? []), [readBookIds]);
+  const unreadCount =
+    readBookIds === null
+      ? 0
+      : books.filter((book) => !readSet.has(book.id)).length;
+
+  const placeholders = inProgressAuthors ?? [];
+
+  if (books.length === 0 && placeholders.length === 0) {
     return (
       <div className="bg-gradient-to-br from-white via-lavender/5 to-sky/10 rounded-3xl border border-lavender/15 shadow-book p-10 text-center">
         <p className="text-lg font-bold text-charcoal">まだ絵本がありません</p>
@@ -46,110 +131,131 @@ export default function ShelfBookGrid({
   }
 
   return (
-    <div className="flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory">
-      {books.map((book) => {
-        const publicShareHref =
-          book.publicShareUuid != null ? `/share/${book.publicShareUuid}` : null;
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <SortToggle sortKey={sortKey} onChange={setSortKey} />
+        {readBookIds !== null && unreadCount > 0 && (
+          <p className="text-sm font-bold text-coral" role="status">
+            まだ読んでいない絵本が{unreadCount}冊あります
+          </p>
+        )}
+      </div>
 
-        const cardClassName =
-          "group min-w-[230px] max-w-[270px] sm:min-w-[260px] sm:max-w-[300px] snap-start bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift";
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+        {sortedBooks.map((book) => {
+          const publicShareHref =
+            book.publicShareUuid != null ? `/share/${book.publicShareUuid}` : null;
+          const isUnread = readBookIds !== null && !readSet.has(book.id);
 
-        const accentIndex = book.id.charCodeAt(0) % CARD_ACCENTS.length;
+          const cardClassName =
+            "group bg-white rounded-3xl border border-lavender/15 shadow-book overflow-hidden card-lift";
 
-        const cardContent = (
-          <>
-          <div className="p-6 flex justify-center bg-gradient-to-br from-sunshine/5 via-lavender/5 to-sky/5 relative">
-            <div className={`realistic-book-card realistic-book-card--hoverable w-full max-w-[220px] sm:max-w-[240px] bg-gradient-to-br ${CARD_ACCENTS[accentIndex]}`}>
-              {/* Spine */}
-              <div className="realistic-book-card__spine" />
-              <div className="realistic-book-card__crease" />
-              
-              {/* Pages edges simulating book thickness */}
-              <div className="realistic-book-card__pages-right" />
-              <div className="realistic-book-card__pages-bottom" />
-              
-              {/* Pressed frame inside the cover */}
-              <div className="realistic-book-card__pressed-frame" />
-              
-              {/* Glare/lighting overlay */}
-              <div className="realistic-book-card__glare" />
+          const accentIndex = book.id.charCodeAt(0) % CARD_ACCENTS.length;
 
-              {/* Cover Art */}
-              <div className="realistic-book-card__cover-art">
-                {/* Cloth texture */}
-                <div className="realistic-book-card__cloth" />
-                
-                {book.coverImagePath ? (
-                  <img
-                    src={book.coverImagePath}
-                    alt={`${book.title} の表紙`}
-                    className="realistic-book-card__image"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-charcoal/10 text-charcoal-light/60">
-                    <BookOpenIcon className="w-12 h-12" />
+          const cardContent = (
+            <>
+            <div className="p-4 sm:p-6 flex justify-center bg-gradient-to-br from-sunshine/5 via-lavender/5 to-sky/5 relative">
+              <div className={`realistic-book-card realistic-book-card--hoverable w-full max-w-[220px] sm:max-w-[240px] bg-gradient-to-br ${CARD_ACCENTS[accentIndex]}`}>
+                {/* Spine */}
+                <div className="realistic-book-card__spine" />
+                <div className="realistic-book-card__crease" />
+
+                {/* Pages edges simulating book thickness */}
+                <div className="realistic-book-card__pages-right" />
+                <div className="realistic-book-card__pages-bottom" />
+
+                {/* Pressed frame inside the cover */}
+                <div className="realistic-book-card__pressed-frame" />
+
+                {/* Glare/lighting overlay */}
+                <div className="realistic-book-card__glare" />
+
+                {/* Cover Art */}
+                <div className="realistic-book-card__cover-art">
+                  {/* Cloth texture */}
+                  <div className="realistic-book-card__cloth" />
+
+                  {book.coverImagePath ? (
+                    <img
+                      src={book.coverImagePath}
+                      alt={`${book.title} の表紙`}
+                      className="realistic-book-card__image"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-charcoal/10 text-charcoal-light/60">
+                      <BookOpenIcon className="w-12 h-12" />
+                    </div>
+                  )}
+
+                  {/* Integrated label strip for title inside cover artwork */}
+                  <div className="realistic-book-card__label-strip">
+                    <div className="realistic-book-card__volume">Memory Book</div>
+                    <h4 className="realistic-book-card__title">{book.title}</h4>
                   </div>
-                )}
-                
-                {/* Integrated label strip for title inside cover artwork */}
-                <div className="realistic-book-card__label-strip">
-                  <div className="realistic-book-card__volume">Memory Book</div>
-                  <h4 className="realistic-book-card__title">{book.title}</h4>
                 </div>
               </div>
-            </div>
 
-            <div className="absolute bottom-4 left-4 flex items-center gap-2 z-[25]">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-charcoal shadow-md backdrop-blur">
-                <HeartIcon className="h-3.5 w-3.5 text-coral" />
-                {book.likeCount}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-charcoal shadow-md backdrop-blur">
-                <ChatBubbleIcon className="h-3.5 w-3.5 text-lavender" />
-                {book.commentCount}
-              </span>
+              {isUnread && (
+                <span className="absolute top-3 right-3 z-[25] rounded-full bg-coral px-2.5 py-1 text-xs font-bold text-white shadow-md">
+                  未読
+                </span>
+              )}
+
+              <div className="absolute bottom-3 left-3 flex items-center gap-2 z-[25]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-charcoal shadow-md backdrop-blur">
+                  <HeartIcon className="h-3.5 w-3.5 text-coral" />
+                  {book.likeCount}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-charcoal shadow-md backdrop-blur">
+                  <ChatBubbleIcon className="h-3.5 w-3.5 text-lavender" />
+                  {book.commentCount}
+                </span>
+              </div>
             </div>
-          </div>
-          <div className="p-5 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-bold text-charcoal">{book.title}</h3>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-lavender/10 text-lavender-dark font-bold">
-                {book.status === "partial" ? "一部生成" : "完成"}
-              </span>
-            </div>
-            <p className="text-sm text-charcoal-light">
-              作者: {book.authorName || "匿名"}
-            </p>
-            <p className="text-xs text-charcoal-light/80">
-              本棚: {shelfName}
-            </p>
-            {!publicShareHref && (
-              <p className="text-xs font-bold text-charcoal-light/70">
-                公開リンクを準備中
+            <div className="p-4 sm:p-5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-base sm:text-lg font-bold text-charcoal">{book.title}</h3>
+                <span className="shrink-0 text-xs px-2.5 py-1 rounded-full bg-lavender/10 text-lavender-dark font-bold">
+                  {book.status === "partial" ? "一部生成" : "完成"}
+                </span>
+              </div>
+              <p className="text-sm text-charcoal-light">
+                作者: {book.authorName || "匿名"}
               </p>
-            )}
-          </div>
-          </>
-        );
-
-        if (!publicShareHref) {
-          return (
-            <div key={book.id} className={cardClassName}>
-              {cardContent}
+              {!publicShareHref && (
+                <p className="text-xs font-bold text-charcoal-light/70">
+                  公開リンクを準備中
+                </p>
+              )}
             </div>
+            </>
           );
-        }
 
-        return (
-          <a
-            key={book.id}
-            href={publicShareHref}
-            className={cardClassName}
-          >
-            {cardContent}
-          </a>
-        );
-      })}
+          if (!publicShareHref) {
+            return (
+              <div key={book.id} className={cardClassName}>
+                {cardContent}
+              </div>
+            );
+          }
+
+          return (
+            <a
+              key={book.id}
+              href={publicShareHref}
+              className={cardClassName}
+            >
+              {cardContent}
+            </a>
+          );
+        })}
+
+        {placeholders.map((authorName) => (
+          <InProgressCard key={authorName} authorName={authorName} />
+        ))}
+      </div>
+
+      <p className="text-xs text-charcoal-light/80">本棚: {shelfName}</p>
     </div>
   );
 }

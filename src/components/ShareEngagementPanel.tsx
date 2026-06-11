@@ -7,6 +7,7 @@ import {
   MAX_COMMENT_DISPLAY_NAME_LENGTH,
 } from "@/lib/validation";
 import { safeGetLocalStorage, safeSetLocalStorage } from "@/lib/browserStorage";
+import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import type { BookCommentData, BookEngagementData } from "@/types";
 
 const VISITOR_ID_STORAGE_KEY = "ehon_engagement_visitor_id";
@@ -52,6 +53,10 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
 
   useEffect(() => {
     setVisitorId(getOrCreateVisitorId());
+    const storedName = getStoredDisplayName();
+    if (storedName) {
+      setDisplayName((current) => current || storedName);
+    }
   }, []);
 
   const fetchEngagement = useCallback(async () => {
@@ -164,6 +169,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
             }
           : current
       );
+      storeDisplayName(displayName);
       setCommentBody("");
       setCommentsOpen(true);
       setMessage("コメントを追加しました");

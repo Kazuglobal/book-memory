@@ -23,6 +23,14 @@ import {
   type ViewerTurnSpec,
 } from "@/lib/bookLayout";
 import { MAX_PAGE_TEXT_LENGTH } from "@/lib/validation";
+import {
+  READER_FONT_SIZES,
+  READER_FONT_SIZE_LABELS,
+  READER_FONT_SIZE_TEXT_CLASSNAMES,
+  getStoredReaderFontSize,
+  storeReaderFontSize,
+  type ReaderFontSize,
+} from "@/lib/readerFontSize";
 
 interface Props {
   title: string;
@@ -42,6 +50,18 @@ export default function BookViewer({
   const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
   const [turnSpec, setTurnSpec] = useState<ViewerTurnSpec | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [fontSize, setFontSize] = useState<ReaderFontSize>("medium");
+
+  useEffect(() => {
+    setFontSize(getStoredReaderFontSize());
+  }, []);
+
+  const changeFontSize = (size: ReaderFontSize) => {
+    setFontSize(size);
+    storeReaderFontSize(size);
+  };
+
+  const textClassName = READER_FONT_SIZE_TEXT_CLASSNAMES[fontSize];
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -223,6 +243,26 @@ export default function BookViewer({
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs font-bold text-charcoal-light">文字サイズ</span>
+        <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label="本文の文字サイズ">
+          {READER_FONT_SIZES.map((size) => (
+            <button
+              key={size}
+              type="button"
+              onClick={() => changeFontSize(size)}
+              aria-pressed={fontSize === size}
+              className={`rounded-full px-3 py-1 text-sm font-bold transition-colors ${
+                fontSize === size
+                  ? "bg-charcoal text-white"
+                  : "text-charcoal-light hover:text-charcoal"
+              }`}
+            >
+              {READER_FONT_SIZE_LABELS[size]}
+            </button>
+          ))}
+        </div>
+      </div>
       <div
         className="book-page picture-book-shell"
         style={{ "--page-edge-opacity": visibleIsOnCover ? "0" : "1" } as CSSProperties}
@@ -245,7 +285,7 @@ export default function BookViewer({
             />
           ) : primaryPage && isMobile ? (
             <div className="mobile-book-page-frame rounded-[18px] overflow-hidden">
-              <MobileBookPage page={primaryPage} />
+              <MobileBookPage page={primaryPage} textClassName={textClassName} />
             </div>
           ) : primaryPage ? (
             <div
@@ -324,7 +364,7 @@ export default function BookViewer({
                                     </button>
                                   </div>
                                 )}
-                                <p className="text-charcoal font-serif tracking-wide select-none">
+                                <p className={`text-charcoal font-serif tracking-wide select-none ${textClassName}`.trim()}>
                                   {page.text}
                                 </p>
                               </div>
@@ -375,6 +415,7 @@ export default function BookViewer({
             pages={localPages}
             isMobile={isMobile}
             onComplete={handleTurnComplete}
+            textClassName={textClassName}
           />
         )}
       </div>

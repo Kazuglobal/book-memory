@@ -78,6 +78,8 @@ export async function GET(
         shelf: {
           id: shelf.id,
           name: shelf.name,
+          eventDate: shelf.eventDate ? shelf.eventDate.toISOString() : null,
+          description: shelf.description ?? null,
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),
           books: shelf.books.map(({ book }) => ({

@@ -34,6 +34,8 @@ describe("shelf APIs", () => {
     mocks.shelfCreate.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      eventDate: null,
+      description: null,
       joinToken: "550e8400-e29b-41d4-a716-446655440000",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       createdAt: new Date("2026-04-10T00:00:00.000Z"),
@@ -59,11 +61,88 @@ describe("shelf APIs", () => {
         shelf: {
           id: "shelf_1",
           name: "同期会 2026",
+          eventDate: null,
+          description: null,
           joinToken: "550e8400-e29b-41d4-a716-446655440000",
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
         },
       },
+    });
+  });
+
+  it("creates a shelf with an event date and organizer message", async () => {
+    mocks.shelfCreate.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+    });
+
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "同期会 2026",
+          eventDate: "2026-08-15",
+          description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfCreate).toHaveBeenCalledWith({
+      data: {
+        name: "同期会 2026",
+        ownerTokenSalt: expect.any(String),
+        eventDate: new Date("2026-08-15T00:00:00.000Z"),
+        description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+      },
+    });
+    expect(json.data.shelf.eventDate).toBe("2026-08-15T00:00:00.000Z");
+    expect(json.data.shelf.description).toBe(
+      "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね"
+    );
+  });
+
+  it("rejects an invalid event date before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026", eventDate: "2026-02-31" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "開催日の形式が正しくありません",
+    });
+  });
+
+  it("rejects an oversized organizer message before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026", description: "あ".repeat(501) }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "メッセージは500文字以内で入力してください",
     });
   });
 
@@ -277,6 +356,8 @@ describe("shelf APIs", () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      description: "事前にみんなの絵本を読んでおいてね",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       createdAt: new Date("2026-04-10T00:00:00.000Z"),
       books: [
@@ -374,6 +455,8 @@ describe("shelf APIs", () => {
         shelf: {
           id: "shelf_1",
           name: "同期会 2026",
+          eventDate: "2026-08-15T00:00:00.000Z",
+          description: "事前にみんなの絵本を読んでおいてね",
           joinToken: undefined,
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
@@ -565,6 +648,7 @@ describe("shelf APIs", () => {
         bookId: "book_next",
         title: "次の絵本",
       },
+      position: { current: 2, total: 3 },
     });
   });
 });

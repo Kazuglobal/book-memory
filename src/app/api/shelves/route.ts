@@ -7,9 +7,11 @@ import {
   getShelfCreationClientKey,
 } from "@/lib/rateLimit";
 import {
+  MAX_SHELF_DESCRIPTION_LENGTH,
   MAX_SHELF_NAME_LENGTH,
   assertSameOriginRequest,
   internalServerError,
+  parseDateOnlyField,
   parseStringField,
   readJsonObject,
   sameOriginError,
@@ -56,9 +58,36 @@ export async function POST(request: Request) {
       );
     }
 
+    const eventDateResult = parseDateOnlyField(body.eventDate);
+    if (!eventDateResult.ok) {
+      return NextResponse.json(
+        { success: false, error: "開催日の形式が正しくありません" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof body.description === "string" &&
+      body.description.trim().length > MAX_SHELF_DESCRIPTION_LENGTH
+    ) {
+      return NextResponse.json(
+        { success: false, error: `メッセージは${MAX_SHELF_DESCRIPTION_LENGTH}文字以内で入力してください` },
+        { status: 400 }
+      );
+    }
+
+    const description = parseStringField(body.description, {
+      maxLength: MAX_SHELF_DESCRIPTION_LENGTH,
+    });
+
     const ownerTokenSalt = randomUUID();
     const shelf = await prisma.shelf.create({
-      data: { name, ownerTokenSalt },
+      data: {
+        name,
+        ownerTokenSalt,
+        ...(eventDateResult.value ? { eventDate: eventDateResult.value } : {}),
+        ...(description ? { description } : {}),
+      },
     });
 
     const response = NextResponse.json({
@@ -67,6 +96,8 @@ export async function POST(request: Request) {
         shelf: {
           id: shelf.id,
           name: shelf.name,
+          eventDate: shelf.eventDate ? shelf.eventDate.toISOString() : null,
+          description: shelf.description ?? null,
           joinToken: shelf.joinToken,
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
+import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation } from "@/types";
 
 export default function SharePage() {
@@ -42,6 +43,12 @@ export default function SharePage() {
     }
     fetchBook();
   }, [uuid]);
+
+  useEffect(() => {
+    if (book) {
+      markBookAsRead(book.id);
+    }
+  }, [book]);
 
   const navigateVertical = useCallback(
     (direction: "next" | "previous") => {
@@ -150,9 +157,28 @@ export default function SharePage() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <p className="text-center text-sumi-light text-sm mb-4">
-        共有された絵本
-      </p>
+      <div className="mb-4 flex flex-col items-center gap-1">
+        {book.authorName ? (
+          <div className="flex items-center justify-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-lavender/15 text-base font-bold text-lavender-dark"
+            >
+              {book.authorName.trim().slice(0, 1)}
+            </span>
+            <h1 className="text-lg font-bold text-charcoal">
+              {book.authorName}さんのおもいで
+            </h1>
+          </div>
+        ) : (
+          <p className="text-center text-sumi-light text-sm">共有された絵本</p>
+        )}
+        {navigation?.position && navigation.position.total > 1 && (
+          <p className="text-xs font-bold text-charcoal-light">
+            本棚の{navigation.position.current}冊目 / 全{navigation.position.total}冊
+          </p>
+        )}
+      </div>
       <div className="share-reader-layout">
         <BookViewer
           title={book.title}

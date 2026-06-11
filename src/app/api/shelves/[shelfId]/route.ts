@@ -4,9 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { assertCanManageShelf } from "@/lib/shelfOwnership";
 import { isValidId } from "@/lib/validation";
 import {
+  MAX_SHELF_DESCRIPTION_LENGTH,
   MAX_SHELF_NAME_LENGTH,
   assertSameOriginRequest,
   internalServerError,
+  parseDateOnlyField,
   parseStringField,
   readJsonObject,
   sameOriginError,
@@ -57,8 +59,10 @@ export async function PATCH(
 
     const wantsRename = body.name !== undefined;
     const wantsRotation = body.rotateJoinToken === true;
+    const wantsEventDate = body.eventDate !== undefined;
+    const wantsDescription = body.description !== undefined;
 
-    if (!wantsRename && !wantsRotation) {
+    if (!wantsRename && !wantsRotation && !wantsEventDate && !wantsDescription) {
       return NextResponse.json(
         { success: false, error: "変更内容が指定されていません" },
         { status: 400 }
@@ -86,13 +90,50 @@ export async function PATCH(
       }
     }
 
+    let eventDate: Date | null | undefined;
+    if (wantsEventDate) {
+      const eventDateResult = parseDateOnlyField(body.eventDate);
+      if (!eventDateResult.ok) {
+        return NextResponse.json(
+          { success: false, error: "開催日の形式が正しくありません" },
+          { status: 400 }
+        );
+      }
+      eventDate = eventDateResult.value;
+    }
+
+    let description: string | null | undefined;
+    if (wantsDescription) {
+      if (
+        typeof body.description === "string" &&
+        body.description.trim().length > MAX_SHELF_DESCRIPTION_LENGTH
+      ) {
+        return NextResponse.json(
+          { success: false, error: `メッセージは${MAX_SHELF_DESCRIPTION_LENGTH}文字以内で入力してください` },
+          { status: 400 }
+        );
+      }
+      description = parseStringField(body.description, {
+        maxLength: MAX_SHELF_DESCRIPTION_LENGTH,
+      });
+    }
+
     const updated = await prisma.shelf.update({
       where: { id: shelfId },
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(wantsRotation ? { joinToken: randomUUID() } : {}),
+        ...(wantsEventDate ? { eventDate } : {}),
+        ...(wantsDescription ? { description } : {}),
       },
-      select: { id: true, name: true, joinToken: true, shareUuid: true },
+      select: {
+        id: true,
+        name: true,
+        eventDate: true,
+        description: true,
+        joinToken: true,
+        shareUuid: true,
+      },
     });
 
     return NextResponse.json({
@@ -101,6 +142,8 @@ export async function PATCH(
         shelf: {
           id: updated.id,
           name: updated.name,
+          eventDate: updated.eventDate ? updated.eventDate.toISOString() : null,
+          description: updated.description,
           joinToken: updated.joinToken,
           shareUuid: updated.shareUuid,
         },

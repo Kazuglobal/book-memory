@@ -13,13 +13,18 @@ interface PageTurnOverlayProps {
   pages: PageData[];
   isMobile: boolean;
   onComplete: () => void;
+  textClassName?: string;
 }
 
-function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
+function renderPageFace(
+  page: PageData,
+  layout: "left" | "right" | "single",
+  textClassName?: string
+) {
   if (layout === "single") {
     return (
       <div className="page-turn-overlay__sheet overflow-hidden h-full relative">
-        <MobileBookPage page={page} />
+        <MobileBookPage page={page} textClassName={textClassName} />
       </div>
     );
   }
@@ -43,7 +48,7 @@ function renderPageFace(page: PageData, layout: "left" | "right" | "single") {
           </div>
           
           <div className="flex-1 flex flex-col justify-center my-3 z-10">
-            <p className="text-charcoal font-serif tracking-wide select-none">
+            <p className={`text-charcoal font-serif tracking-wide select-none ${textClassName ?? ""}`.trim()}>
               {page.text}
             </p>
           </div>
@@ -95,7 +100,8 @@ function renderInsideCoverFace() {
 function renderFace(
   face: ViewerTurnFace,
   title: string,
-  pages: PageData[]
+  pages: PageData[],
+  textClassName?: string
 ) {
   if (face.kind === "cover") {
     return renderCoverFace(title, pages[0]?.imagePath ?? null);
@@ -105,7 +111,7 @@ function renderFace(
     return renderInsideCoverFace();
   }
 
-  return renderPageFace(pages[face.pageIndex], face.layout);
+  return renderPageFace(pages[face.pageIndex], face.layout, textClassName);
 }
 
 export default function PageTurnOverlay({
@@ -114,6 +120,7 @@ export default function PageTurnOverlay({
   pages,
   isMobile,
   onComplete,
+  textClassName,
 }: PageTurnOverlayProps) {
   useEffect(() => {
     if (
@@ -145,10 +152,10 @@ export default function PageTurnOverlay({
       <div className="page-turn-overlay__shadow" />
       <div className={`page-turn-overlay__curl page-turn-overlay__curl--${getCurlCorner(spec)}`} />
       <div className="page-turn-overlay__front">
-        {renderFace(spec.frontFace, title, pages)}
+        {renderFace(spec.frontFace, title, pages, textClassName)}
       </div>
       <div className="page-turn-overlay__back">
-        {renderFace(spec.backFace, title, pages)}
+        {renderFace(spec.backFace, title, pages, textClassName)}
       </div>
     </div>
   );

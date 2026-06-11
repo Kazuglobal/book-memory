@@ -2,7 +2,30 @@ import { NextResponse } from "next/server";
 
 export const MAX_AUTHOR_NAME_LENGTH = 60;
 export const MAX_SHELF_NAME_LENGTH = 80;
+export const MAX_SHELF_DESCRIPTION_LENGTH = 500;
 export const MAX_EMAIL_LENGTH = 254;
+
+export type DateOnlyFieldResult =
+  | { ok: true; value: Date | null }
+  | { ok: false };
+
+// Accepts "YYYY-MM-DD" (date input value). Empty / null / undefined mean "not set".
+export function parseDateOnlyField(value: unknown): DateOnlyFieldResult {
+  if (value === undefined || value === null || value === "") {
+    return { ok: true, value: null };
+  }
+
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { ok: false };
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(value)) {
+    return { ok: false };
+  }
+
+  return { ok: true, value: parsed };
+}
 
 export function parseStringField(
   value: unknown,

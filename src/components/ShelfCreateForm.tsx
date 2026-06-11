@@ -6,10 +6,14 @@ import { toDataURL } from "qrcode";
 type CreatedShelf = {
   id: string;
   name: string;
+  eventDate: string | null;
+  description: string | null;
   joinToken: string;
   shareUuid: string;
   createdAt: string;
 };
+
+const MAX_DESCRIPTION_LENGTH = 500;
 
 async function copyTextToClipboard(value: string): Promise<boolean> {
   try {
@@ -187,6 +191,8 @@ function UrlShareBlock({
 
 export default function ShelfCreateForm() {
   const [name, setName] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdShelf, setCreatedShelf] = useState<CreatedShelf | null>(null);
@@ -210,7 +216,11 @@ export default function ShelfCreateForm() {
       const response = await fetch("/api/shelves", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({
+          name,
+          eventDate: eventDate || undefined,
+          description: description.trim() || undefined,
+        }),
       });
       const json = await response.json();
 
@@ -249,6 +259,38 @@ export default function ShelfCreateForm() {
           placeholder="本棚の名前を入力"
           className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
         />
+        <div className="space-y-1">
+          <label htmlFor="shelf-event-date" className="text-sm font-bold text-charcoal">
+            開催日(任意)
+          </label>
+          <p className="text-sm text-charcoal-light">
+            設定すると本棚に「同窓会まであと◯日」のカウントダウンが表示されます。
+          </p>
+          <input
+            id="shelf-event-date"
+            type="date"
+            value={eventDate}
+            onChange={(event) => setEventDate(event.target.value)}
+            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="shelf-description" className="text-sm font-bold text-charcoal">
+            幹事からのメッセージ(任意)
+          </label>
+          <p className="text-sm text-charcoal-light">
+            例: 当日までにみんなの絵本を読んでおいてね。会場は◯◯ホテルです。
+          </p>
+          <textarea
+            id="shelf-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            rows={3}
+            placeholder="本棚を見た人に伝えたいことを入力"
+            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+          />
+        </div>
         {error && (
           <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
             {error}
