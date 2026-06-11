@@ -7,7 +7,13 @@ const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
 // Bounds how long a single Gemini text request can hang. Without this, a
 // stalled request never resolves or rejects, leaving book generation stuck
 // in "writing" forever instead of failing into the existing refund path.
-export const TEXT_GENERATION_TIMEOUT_MS = 120_000;
+// 180s because full-book JSON generation (up to 30 pages) regularly needs
+// more than the previous 120s on the flash-lite model.
+export const TEXT_GENERATION_TIMEOUT_MS = 180_000;
+
+// A timed-out request is usually transient (slow model sampling), so retry
+// once with a fresh signal before giving up and triggering the refund path.
+const MAX_TIMEOUT_RETRIES = 1;
 
 let clientInstance: GoogleGenAI | null = null;
 
@@ -21,20 +27,50 @@ function getClient(): GoogleGenAI {
   return clientInstance;
 }
 
+function isTimeoutAbortError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  );
+}
+
+// Issues one text request with a per-attempt timeout signal. AbortSignal
+// instances are single-use, so each retry must create a fresh one.
+async function requestTextFromGemini(
+  ai: GoogleGenAI,
+  prompt: string,
+  config: { responseMimeType?: string },
+  attempt: number = 1
+): Promise<string> {
+  try {
+    const response = await ai.models.generateContent({
+      model: TEXT_MODEL,
+      contents: [{ parts: [{ text: prompt }] }],
+      config: {
+        ...config,
+        abortSignal: AbortSignal.timeout(TEXT_GENERATION_TIMEOUT_MS),
+      },
+    });
+    const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) {
+      throw new Error("No text in Gemini response");
+    }
+    return text;
+  } catch (error) {
+    if (isTimeoutAbortError(error) && attempt <= MAX_TIMEOUT_RETRIES) {
+      console.error(
+        `[geminiClient] Gemini text request timed out after ${TEXT_GENERATION_TIMEOUT_MS}ms (attempt ${attempt}/${MAX_TIMEOUT_RETRIES + 1}). Retrying with a fresh signal.`
+      );
+      return requestTextFromGemini(ai, prompt, config, attempt + 1);
+    }
+    throw error;
+  }
+}
+
 export async function generateText(prompt: string): Promise<string> {
   await consumeGeminiQuota();
   const ai = getClient();
-  const response = await ai.models.generateContent({
-    model: TEXT_MODEL,
-    contents: [{ parts: [{ text: prompt }] }],
-    config: {
-      abortSignal: AbortSignal.timeout(TEXT_GENERATION_TIMEOUT_MS),
-    },
-  });
-  const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error("No text in Gemini response");
-  }
+  const text = await requestTextFromGemini(ai, prompt, {});
   return text.trim();
 }
 
@@ -60,18 +96,9 @@ async function requestJsonFromGemini<T>(
   prompt: string,
   attempt: number = 1
 ): Promise<T> {
-  const response = await ai.models.generateContent({
-    model: TEXT_MODEL,
-    contents: [{ parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      abortSignal: AbortSignal.timeout(TEXT_GENERATION_TIMEOUT_MS),
-    },
+  const text = await requestTextFromGemini(ai, prompt, {
+    responseMimeType: "application/json",
   });
-  const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error("No text in Gemini response");
-  }
 
   try {
     return JSON.parse(stripJsonCodeFence(text)) as T;

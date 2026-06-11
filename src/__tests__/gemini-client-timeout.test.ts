@@ -53,29 +53,58 @@ describe("Gemini text request timeouts", () => {
     expect(TEXT_GENERATION_TIMEOUT_MS).toBeLessThanOrEqual(300_000);
   });
 
-  it("rejects once the request's abort signal fires, instead of hanging forever", async () => {
+  it("retries once after a timeout abort, then succeeds with a fresh signal", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
-    mocks.generateContent.mockImplementation(
-      (request: CapturedRequest) =>
-        new Promise((_resolve, reject) => {
-          request.config?.abortSignal?.addEventListener("abort", () => {
-            reject(new DOMException("The operation was aborted", "TimeoutError"));
-          });
-        })
+    mocks.generateContent
+      .mockRejectedValueOnce(new DOMException("This operation was aborted", "AbortError"))
+      .mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: "hello" }] } }],
+      });
+
+    const { generateText } = await import("@/lib/geminiClient");
+    await expect(generateText("prompt")).resolves.toBe("hello");
+
+    expect(mocks.generateContent).toHaveBeenCalledTimes(2);
+    const calls = mocks.generateContent.mock.calls as [CapturedRequest][];
+    // Each attempt must get its own (un-fired) abort signal.
+    expect(calls[0][0].config?.abortSignal).not.toBe(calls[1][0].config?.abortSignal);
+    expect(calls[1][0].config?.abortSignal?.aborted).toBe(false);
+  });
+
+  it("retries generateTextWithJson once after a timeout abort, then succeeds", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    mocks.generateContent
+      .mockRejectedValueOnce(new DOMException("The operation timed out", "TimeoutError"))
+      .mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
+      });
+
+    const { generateTextWithJson } = await import("@/lib/geminiClient");
+    await expect(generateTextWithJson("prompt")).resolves.toEqual({ ok: true });
+
+    expect(mocks.generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects after exhausting timeout retries, instead of hanging or looping forever", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    mocks.generateContent.mockRejectedValue(
+      new DOMException("This operation was aborted", "AbortError")
     );
 
     const { generateText } = await import("@/lib/geminiClient");
-    const pending = generateText("prompt");
+    await expect(generateText("prompt")).rejects.toThrow("aborted");
 
-    // generateText awaits the quota guard before calling Gemini, so wait for
-    // the call to be issued instead of assuming it happens synchronously.
-    await vi.waitFor(() => {
-      expect(mocks.generateContent).toHaveBeenCalled();
-    });
+    // Initial attempt + exactly one retry — no infinite retry loop.
+    expect(mocks.generateContent).toHaveBeenCalledTimes(2);
+  });
 
-    const [request] = mocks.generateContent.mock.calls[0] as [CapturedRequest];
-    request.config?.abortSignal?.dispatchEvent(new Event("abort"));
+  it("does not retry non-timeout errors", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    mocks.generateContent.mockRejectedValue(new Error("invalid api key"));
 
-    await expect(pending).rejects.toThrow("The operation was aborted");
+    const { generateText } = await import("@/lib/geminiClient");
+    await expect(generateText("prompt")).rejects.toThrow("invalid api key");
+
+    expect(mocks.generateContent).toHaveBeenCalledTimes(1);
   });
 });
