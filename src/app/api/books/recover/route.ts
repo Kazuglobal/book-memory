@@ -1,0 +1,139 @@
+import { NextResponse } from "next/server";
+import { getBaseUrl } from "@/lib/appConfig";
+import { createBookOwnerCookie } from "@/lib/bookOwnership";
+import {
+  buildRecoveryEmail,
+  createRecoveryToken,
+  findRecoverableBooks,
+  normalizeRecoveryEmail,
+  verifyRecoveryToken,
+} from "@/lib/bookRecovery";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { checkBookRecoveryRateLimit, getClientKey } from "@/lib/rateLimit";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
+
+// Audit H-1: magic-link recovery for purchased books.
+// POST { email } — sends a recovery link to the Stripe Checkout email.
+//   Always responds success (no account enumeration); the mail is only sent
+//   when paid books actually exist for that address.
+// GET ?token=...  — verifies the link, re-issues the owner cookies for every
+//   recoverable book, then redirects to /library.
+
+const MAX_EMAIL_LENGTH = 254;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function POST(request: Request) {
+  try {
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    if (!isEmailConfigured()) {
+      return NextResponse.json(
+        { success: false, error: "現在この機能は利用できません。お問い合わせ窓口にご連絡ください" },
+        { status: 503 }
+      );
+    }
+
+    const body = await readJsonObject(request);
+    const rawEmail = typeof body.email === "string" ? body.email.trim() : "";
+
+    if (
+      !rawEmail ||
+      rawEmail.length > MAX_EMAIL_LENGTH ||
+      !EMAIL_PATTERN.test(rawEmail)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "メールアドレスを正しく入力してください" },
+        { status: 400 }
+      );
+    }
+
+    const email = normalizeRecoveryEmail(rawEmail);
+    const books = await findRecoverableBooks(email);
+
+    if (books.length > 0) {
+      const token = createRecoveryToken(email);
+      const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
+      const mail = buildRecoveryEmail({ recoveryUrl });
+
+      try {
+        await sendEmail({ to: email, subject: mail.subject, text: mail.text });
+      } catch (error) {
+        console.error("[ALERT][book_recovery_email_failed] Failed to send recovery email", error);
+        return NextResponse.json(
+          { success: false, error: "メールの送信に失敗しました。時間をおいて再度お試しください" },
+          { status: 502 }
+        );
+      }
+    }
+
+    // Same response whether or not books were found — prevents using this
+    // endpoint to probe which email addresses have purchased books.
+    return NextResponse.json({
+      success: true,
+      data: {
+        message: "購入記録が見つかった場合、復元リンクをメールでお送りしました",
+      },
+    });
+  } catch (error) {
+    return internalServerError(error, "api.books.recover.POST");
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const baseUrl = getBaseUrl(request.url);
+    const token = new URL(request.url).searchParams.get("token") ?? "";
+    const verified = token ? verifyRecoveryToken(token) : null;
+
+    if (!verified) {
+      return NextResponse.redirect(`${baseUrl}/recover?error=invalid`);
+    }
+
+    const books = await findRecoverableBooks(verified.email);
+
+    if (books.length === 0) {
+      return NextResponse.redirect(`${baseUrl}/recover?error=notfound`);
+    }
+
+    const response = NextResponse.redirect(
+      `${baseUrl}/library?recovered=${books.length}`
+    );
+
+    for (const book of books) {
+      const cookie = createBookOwnerCookie(book.id, book.ownerTokenSalt);
+      response.cookies.set(cookie.name, cookie.value, cookie.options);
+    }
+
+    return response;
+  } catch (error) {
+    return internalServerError(error, "api.books.recover.GET");
+  }
+}

@@ -6,7 +6,10 @@ import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
 
-export const maxDuration = 300;
+// 600s requires the Vercel Pro plan (Hobby caps at 300s). The 30-page custom
+// plan needs ~250-300s typical, so 600s leaves retry headroom. Keep this BELOW
+// the stale-generation watchdog (12 min) so timed-out runs still auto-refund.
+export const maxDuration = 600;
 
 export async function POST(request: Request) {
   // Read raw body FIRST — can only be read once

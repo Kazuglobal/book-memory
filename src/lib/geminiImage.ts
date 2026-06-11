@@ -1,5 +1,6 @@
 import { Modality } from "@google/genai";
 import { getClient, IMAGE_MODEL } from "./geminiClient";
+import { consumeGeminiQuota } from "./geminiQuota";
 import { prisma } from "./prisma";
 import { bookAssetStorage } from "./storage";
 import type { GeminiImageResult } from "@/types";
@@ -45,6 +46,7 @@ async function generateSingleImage(
   attempt: number = 1
 ): Promise<GeminiImageResult> {
   try {
+    await consumeGeminiQuota();
     const ai = getClient();
     const response = await ai.models.generateContent({
       model: IMAGE_MODEL,

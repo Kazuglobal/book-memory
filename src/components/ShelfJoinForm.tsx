@@ -13,6 +13,7 @@ export default function ShelfJoinForm({
 }) {
   const router = useRouter();
   const [authorName, setAuthorName] = useState("");
+  const [consented, setConsented] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,6 +68,22 @@ export default function ShelfJoinForm({
         </p>
       </div>
 
+      <div className="bg-snow rounded-2xl border border-charcoal/10 px-4 py-3 space-y-2">
+        <p className="text-xs text-charcoal-light leading-relaxed">
+          完成した絵本は、この本棚を見られる人（本棚のURLを知っている全員）に自動で公開されます。
+          公開をやめたいときは、完成後に絵本ページの共有設定からいつでも非公開にできます。
+        </p>
+        <label className="flex items-start gap-2 text-sm text-charcoal cursor-pointer">
+          <input
+            type="checkbox"
+            checked={consented}
+            onChange={(event) => setConsented(event.target.checked)}
+            className="mt-1"
+          />
+          <span>完成した絵本がこの本棚に公開されることに同意します</span>
+        </label>
+      </div>
+
       <div className="space-y-2">
         <label htmlFor="author-name" className="text-sm font-bold text-charcoal">
           表示する名前
@@ -86,7 +103,11 @@ export default function ShelfJoinForm({
         </div>
       )}
 
-      <button type="submit" disabled={loading || !authorName.trim()} className="btn-primary disabled:opacity-50 self-start">
+      <button
+        type="submit"
+        disabled={loading || !authorName.trim() || !consented}
+        className="btn-primary disabled:opacity-50 self-start"
+      >
         {loading ? "インタビューを準備しています..." : "この名前で参加する"}
       </button>
     </form>

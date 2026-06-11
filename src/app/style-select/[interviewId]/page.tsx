@@ -11,16 +11,23 @@ export default async function StyleSelectPage({ params }: Props) {
   const { interviewId } = await params;
   const canEdit = await canEditInterviewById(interviewId);
 
-  if (!canEdit) notFound();
+  if (!canEdit) {
+    notFound();
+    return null;
+  }
 
   const interview = await prisma.interview.findUnique({
     where: { id: interviewId },
   });
 
-  if (!interview) notFound();
+  if (!interview) {
+    notFound();
+    return null;
+  }
 
   if (interview.status !== "completed") {
     redirect(`/interview/${interviewId}`);
+    return null;
   }
 
   // Check if book already exists for this interview

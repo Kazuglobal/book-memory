@@ -12,14 +12,20 @@ export default async function InterviewPage({ params }: Props) {
   const { interviewId } = await params;
   const canEdit = await canEditInterviewById(interviewId);
 
-  if (!canEdit) notFound();
+  if (!canEdit) {
+    notFound();
+    return null;
+  }
 
   const interview = await prisma.interview.findUnique({
     where: { id: interviewId },
     include: { turns: { orderBy: { turnIndex: "asc" } } },
   });
 
-  if (!interview) notFound();
+  if (!interview) {
+    notFound();
+    return null;
+  }
 
   const turns: TurnData[] = interview.turns.map((t) => ({
     id: t.id,

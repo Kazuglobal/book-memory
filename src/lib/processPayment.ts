@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
 import { SHARE_EXPIRY_DAYS } from "./constants";
-import { generateBookContent } from "./geminiText";
+import { generateBookContent, moderateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
 import { isValidIllustrationStyle } from "./validation";
@@ -34,6 +34,48 @@ function buildPublicShareLinkCreateInput(bookId: string) {
     isPublic: true,
     expiresAt,
   };
+}
+
+type BookTextContent = {
+  title: string;
+  pageTexts: string[];
+};
+
+// Audit M-5: shelf books are auto-published to everyone holding the shelf URL,
+// so the generated text passes a moderation gate first. Fail closed — any
+// moderation error keeps the book private to its owner (the purchase itself is
+// unaffected; only the automatic shelf publication is skipped).
+async function canPublishToShelf(
+  bookId: string,
+  content: BookTextContent | null
+): Promise<boolean> {
+  try {
+    if (!content) {
+      console.error(
+        `[ALERT][book_moderation_failed] Book ${bookId} has no text content to moderate; ` +
+          `failing closed (not publishing to shelf).`
+      );
+      return false;
+    }
+
+    const verdict = await moderateBookContent(content);
+    if (!verdict.allowed) {
+      console.error(
+        `[ALERT][book_moderation_blocked] Book ${bookId} was not auto-published to its shelf: ` +
+          `${verdict.reason ?? "(no reason)"}. The book stays private to its owner.`
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(
+      `[ALERT][book_moderation_failed] Book ${bookId} moderation errored; ` +
+        `failing closed (not publishing to shelf).`,
+      error
+    );
+    return false;
+  }
 }
 
 async function ensurePublicShareLink(bookId: string): Promise<void> {
@@ -76,15 +118,27 @@ export async function finalizeGeneratedBook(params: {
   shelfId?: string | null;
   status: GenerationStatus;
   sourceBookId?: string | null;
+  content?: BookTextContent | null;
 }): Promise<void> {
-  const { bookId, interviewId, shelfId = null, status, sourceBookId = null } = params;
+  const {
+    bookId,
+    interviewId,
+    shelfId = null,
+    status,
+    sourceBookId = null,
+    content = null,
+  } = params;
 
   if (status !== "completed" && status !== "partial") {
     return;
   }
 
+  const publishToShelf = shelfId
+    ? await canPublishToShelf(bookId, content)
+    : false;
+
   if (!sourceBookId) {
-    if (!shelfId) {
+    if (!shelfId || !publishToShelf) {
       return;
     }
 
@@ -115,7 +169,7 @@ export async function finalizeGeneratedBook(params: {
       data: { isLatest: true },
     });
 
-    if (!shelfId) {
+    if (!shelfId || !publishToShelf) {
       return;
     }
 
@@ -291,6 +345,10 @@ export async function processPaymentAndGenerateBook(params: {
           shelfId,
           status,
           sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
+          content: {
+            title: bookContent.title,
+            pageTexts: bookContent.pages.map((page) => page.text),
+          },
         });
       } catch (error) {
         console.error("[PROCESS_PAYMENT] Background book generation failed:", error);

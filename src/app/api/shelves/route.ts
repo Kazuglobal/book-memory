@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { createShelfOwnerCookie } from "@/lib/shelfOwnership";
 import {
   checkShelfCreationRateLimit,
   getShelfCreationClientKey,
@@ -54,11 +56,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const ownerTokenSalt = randomUUID();
     const shelf = await prisma.shelf.create({
-      data: { name },
+      data: { name, ownerTokenSalt },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         shelf: {
@@ -70,6 +73,11 @@ export async function POST(request: Request) {
         },
       },
     });
+
+    const ownerCookie = createShelfOwnerCookie(shelf.id, ownerTokenSalt);
+    response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
+
+    return response;
   } catch (error) {
     return internalServerError(error, "api.shelves.POST");
   }

@@ -58,6 +58,13 @@ export default async function LibraryPage() {
         </div>
 
         <EmptyLibraryState />
+
+        <p className="text-sm text-sumi-light mt-6">
+          以前購入した絵本が表示されない場合は{" "}
+          <a href="/recover" className="underline">
+            購入した絵本を復元する
+          </a>
+        </p>
       </div>
     );
   }

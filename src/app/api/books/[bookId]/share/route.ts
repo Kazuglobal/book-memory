@@ -45,12 +45,20 @@ export async function POST(
       );
     }
 
-    // Check for existing share link
+    // Reuse any existing share link (re-publish if it was set private)
+    // instead of accumulating duplicate links per book.
     const existing = await prisma.shareLink.findFirst({
-      where: { bookId, isPublic: true },
+      where: { bookId },
+      orderBy: { createdAt: "desc" },
     });
 
     if (existing) {
+      if (!existing.isPublic) {
+        await prisma.shareLink.update({
+          where: { id: existing.id },
+          data: { isPublic: true },
+        });
+      }
       return NextResponse.json({
         success: true,
         data: {

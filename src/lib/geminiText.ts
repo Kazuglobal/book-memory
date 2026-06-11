@@ -6,6 +6,7 @@ import {
   buildFirstQuestionPrompt,
   buildNextQuestionPrompt,
   buildBookGenerationPrompt,
+  buildBookModerationPrompt,
   buildCommentModerationPrompt,
 } from "./prompts";
 import { CommentModerationSchema } from "./schemas";
@@ -97,6 +98,28 @@ export async function generateBookContent(
     title: parsed.data.title,
     pages: validPages.slice(0, pageCount),
   };
+}
+
+// Audit M-5: books linked to a shelf are auto-published on completion, so the
+// generated text passes one moderation gate first (same shape as comment
+// moderation). Callers fail closed: on error the book is NOT published.
+export async function moderateBookContent(content: {
+  title: string;
+  pageTexts: string[];
+}): Promise<{ allowed: boolean; reason?: string }> {
+  const prompt = buildBookModerationPrompt(content.title, content.pageTexts);
+  const raw = await generateTextWithJson<unknown>(prompt);
+  const parsed = CommentModerationSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid book moderation from Gemini: ${parsed.error.issues
+        .map((i) => i.message)
+        .join(", ")}`
+    );
+  }
+
+  return parsed.data;
 }
 
 export async function moderateShareComment(

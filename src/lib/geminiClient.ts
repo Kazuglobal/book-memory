@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { consumeGeminiQuota } from "./geminiQuota";
 
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
 const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
@@ -21,6 +22,7 @@ function getClient(): GoogleGenAI {
 }
 
 export async function generateText(prompt: string): Promise<string> {
+  await consumeGeminiQuota();
   const ai = getClient();
   const response = await ai.models.generateContent({
     model: TEXT_MODEL,
@@ -89,6 +91,7 @@ async function requestJsonFromGemini<T>(
 }
 
 export async function generateTextWithJson<T>(prompt: string): Promise<T> {
+  await consumeGeminiQuota();
   const ai = getClient();
   return requestJsonFromGemini<T>(ai, prompt);
 }

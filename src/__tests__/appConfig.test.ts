@@ -33,6 +33,7 @@ const PRODUCTION_ENV = {
   BOOK_ENGAGEMENT_SECRET: "engagement-token-1234567890abcdef",
   KV_REST_API_URL: "https://kv.example.com",
   KV_REST_API_TOKEN: "kv-token",
+  RATELIMIT_TRUSTED_PROXY: "vercel",
   NEXT_PUBLIC_BASE_URL: "https://app.example.com",
   NEXT_PUBLIC_SITE_URL: "https://app.example.com",
   STRIPE_SECRET_KEY: "rk_live_1234567890abcdef",
@@ -336,6 +337,19 @@ describe("appConfig", () => {
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
     expect(() => assertProductionRuntimeConfig()).toThrow("Production rate limiting");
+  });
+
+  it("requires a trusted client identity source in production runtime config", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      RATELIMIT_TRUSTED_PROXY: "",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow(
+      "Production rate limiting cannot identify clients"
+    );
   });
 
   it("requires a support monitoring owner in production runtime config", async () => {

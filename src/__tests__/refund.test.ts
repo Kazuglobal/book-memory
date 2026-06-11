@@ -74,4 +74,49 @@ describe("handleGenerationFailure", () => {
     expect(mocks.refundsCreate).not.toHaveBeenCalled();
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
+
+  it("emits an [ALERT][refund_unavailable] log when payment intent is missing", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({ stripePaymentIntent: null });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_3");
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][refund_unavailable]")
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("retries the Stripe refund on transient failure and still marks refunded", async () => {
+    mocks.refundsCreate
+      .mockRejectedValueOnce(new Error("stripe down"))
+      .mockRejectedValueOnce(new Error("stripe down"))
+      .mockResolvedValueOnce({});
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_4", { retryDelayMs: 0 });
+
+    expect(mocks.refundsCreate).toHaveBeenCalledTimes(3);
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_4" },
+      data: { status: "refunded" },
+    });
+  });
+
+  it("emits an [ALERT][refund_failed] log and keeps paid_generation_failed when all attempts fail", async () => {
+    mocks.refundsCreate.mockRejectedValue(new Error("stripe down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_5", { retryDelayMs: 0 });
+
+    expect(mocks.refundsCreate).toHaveBeenCalledTimes(3);
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][refund_failed]"),
+      expect.anything()
+    );
+    errorSpy.mockRestore();
+  });
 });

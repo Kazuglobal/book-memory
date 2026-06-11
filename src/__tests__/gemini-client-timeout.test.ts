@@ -67,6 +67,12 @@ describe("Gemini text request timeouts", () => {
     const { generateText } = await import("@/lib/geminiClient");
     const pending = generateText("prompt");
 
+    // generateText awaits the quota guard before calling Gemini, so wait for
+    // the call to be issued instead of assuming it happens synchronously.
+    await vi.waitFor(() => {
+      expect(mocks.generateContent).toHaveBeenCalled();
+    });
+
     const [request] = mocks.generateContent.mock.calls[0] as [CapturedRequest];
     request.config?.abortSignal?.dispatchEvent(new Event("abort"));
 

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   txShareLinkFindFirst: vi.fn(),
   txShareLinkCreate: vi.fn(),
   generateBookContent: vi.fn(),
+  moderateBookContent: vi.fn(),
   generateBookImages: vi.fn(),
   handleGenerationFailure: vi.fn(),
   after: vi.fn((task: () => unknown) => {
@@ -64,6 +65,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/geminiText", () => ({
   generateBookContent: mocks.generateBookContent,
+  moderateBookContent: mocks.moderateBookContent,
 }));
 
 vi.mock("@/lib/geminiImage", () => ({
@@ -97,6 +99,7 @@ describe("processPaymentAndGenerateBook", () => {
     });
     mocks.bookCreate.mockResolvedValue({ id: "book_new" });
     mocks.generateBookImages.mockResolvedValue("completed");
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
     mocks.shareLinkFindFirst.mockResolvedValue(null);
 
     const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
@@ -236,6 +239,7 @@ describe("processPaymentAndGenerateBook", () => {
 
     // generateBookImages は成功 (completed) を返す
     mocks.generateBookImages.mockResolvedValue("completed");
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
     // finalizeGeneratedBook 内の shelfBook.upsert を失敗させる
     mocks.shelfBookUpsert.mockRejectedValue(new Error("db error in finalize"));
 
@@ -337,6 +341,7 @@ describe("processPaymentAndGenerateBook", () => {
     );
     mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
     mocks.txShareLinkFindFirst.mockResolvedValue(null);
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
 
     const { finalizeGeneratedBook } = await import("@/lib/processPayment");
     await finalizeGeneratedBook({
@@ -345,6 +350,7 @@ describe("processPaymentAndGenerateBook", () => {
       shelfId: "shelf_1",
       status: "completed",
       sourceBookId: "source_book",
+      content: { title: "改訂版", pageTexts: ["本文"] },
     });
 
     expect(mocks.transaction).toHaveBeenCalledTimes(1);
@@ -389,6 +395,96 @@ describe("processPaymentAndGenerateBook", () => {
         expiresAt: expect.any(Date),
       },
     });
+  });
+
+  it("does not auto-publish a shelf book when moderation blocks it (audit M-5)", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.moderateBookContent.mockResolvedValue({ allowed: false, reason: "攻撃的な内容" });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_blocked",
+      interviewId: "clxinterviewabcdefghij",
+      shelfId: "shelf_1",
+      status: "completed",
+      content: { title: "タイトル", pageTexts: ["本文"] },
+    });
+
+    expect(mocks.shelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.shareLinkCreate).not.toHaveBeenCalled();
+    expect(
+      consoleErrorSpy.mock.calls.some(([message]) =>
+        String(message).includes("[ALERT][book_moderation_blocked]")
+      )
+    ).toBe(true);
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("fails closed (no shelf publication) when moderation errors (audit M-5)", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.moderateBookContent.mockRejectedValue(new Error("gemini down"));
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_mod_error",
+      interviewId: "clxinterviewabcdefghij",
+      shelfId: "shelf_1",
+      status: "completed",
+      content: { title: "タイトル", pageTexts: ["本文"] },
+    });
+
+    expect(mocks.shelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.shareLinkCreate).not.toHaveBeenCalled();
+    expect(
+      consoleErrorSpy.mock.calls.some(([message]) =>
+        String(message).includes("[ALERT][book_moderation_failed]")
+      )
+    ).toBe(true);
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("still swaps isLatest for regenerate when moderation blocks shelf publication", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.transaction.mockImplementation(async (callback) =>
+      callback({
+        book: {
+          findFirst: mocks.txBookFindFirst,
+          update: mocks.txBookUpdate,
+        },
+        shelfBook: {
+          deleteMany: mocks.txShelfBookDeleteMany,
+          upsert: mocks.txShelfBookUpsert,
+        },
+        shareLink: {
+          findFirst: mocks.txShareLinkFindFirst,
+          create: mocks.txShareLinkCreate,
+        },
+      })
+    );
+    mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.moderateBookContent.mockResolvedValue({ allowed: false, reason: "spam" });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_regenerated",
+      interviewId: "clxinterviewabcdefghij",
+      shelfId: "shelf_1",
+      status: "completed",
+      sourceBookId: "source_book",
+      content: { title: "改訂版", pageTexts: ["本文"] },
+    });
+
+    expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(1, {
+      where: { id: "source_book" },
+      data: { isLatest: false },
+    });
+    expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(2, {
+      where: { id: "book_regenerated" },
+      data: { isLatest: true },
+    });
+    expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.txShareLinkCreate).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
   });
 });
 

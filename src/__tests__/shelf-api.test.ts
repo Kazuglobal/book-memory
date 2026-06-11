@@ -25,8 +25,8 @@ vi.mock("@/lib/prisma", () => ({
 describe("shelf APIs", () => {
   afterEach(async () => {
     vi.clearAllMocks();
-    const { resetShelfCreationRateLimit } = await import("@/lib/rateLimit");
-    resetShelfCreationRateLimit();
+    const { resetRateLimitStateForTests } = await import("@/lib/rateLimit");
+    resetRateLimitStateForTests();
     vi.resetModules();
   });
 
@@ -50,8 +50,9 @@ describe("shelf APIs", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.shelfCreate).toHaveBeenCalledWith({
-      data: { name: "同期会 2026" },
+      data: { name: "同期会 2026", ownerTokenSalt: expect.any(String) },
     });
+    expect(response.headers.get("set-cookie")).toContain("ehon_shelf_owner_shelf_1=");
     expect(json).toEqual({
       success: true,
       data: {

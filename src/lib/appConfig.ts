@@ -1,5 +1,7 @@
 import "server-only";
 
+import { hasTrustedClientKeySource } from "./rateLimit";
+
 export interface LegalDisclosure {
   sellerName: string;
   operatorName: string;
@@ -170,6 +172,16 @@ function requireSharedRateLimitStore(): void {
   }
 }
 
+function requireTrustedClientKeySource(): void {
+  if (!hasTrustedClientKeySource()) {
+    throw new Error(
+      "Production rate limiting cannot identify clients: set RATELIMIT_TRUSTED_PROXY " +
+        "(vercel|cloudflare|fly|akamai|netlify) for your platform, or TRUST_PROXY_HEADERS=true " +
+        "behind a proxy that overwrites x-forwarded-for. Vercel is auto-detected via VERCEL=1."
+    );
+  }
+}
+
 function requireSupportMonitoring(): void {
   requireEnv("SUPPORT_MONITORING_OWNER");
   getSupportConfig();
@@ -295,6 +307,7 @@ export function assertProductionRuntimeConfig(): void {
   requireStrongSecret("INTERVIEW_OWNER_SECRET");
   requireStrongSecret("BOOK_ENGAGEMENT_SECRET");
   requireSharedRateLimitStore();
+  requireTrustedClientKeySource();
   getLegalDisclosure();
   requireSupportMonitoring();
   requireProductionStripeConfig();

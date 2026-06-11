@@ -17,7 +17,7 @@ export default async function BookPage({ params }: Props) {
     where: { id: bookId },
     include: {
       pages: { orderBy: { pageIndex: "asc" } },
-      shareLinks: { where: { isPublic: true }, take: 1 },
+      shareLinks: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
 
@@ -51,7 +51,9 @@ export default async function BookPage({ params }: Props) {
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));
 
-  const existingShareUuid = book.shareLinks[0]?.uuid ?? null;
+  const existingShareLink = book.shareLinks[0] ?? null;
+  const existingShareUuid = existingShareLink?.uuid ?? null;
+  const existingShareIsPublic = existingShareLink?.isPublic ?? true;
 
   return (
     <div className="share-reader-shell py-4">
@@ -64,7 +66,11 @@ export default async function BookPage({ params }: Props) {
       />
       {editable && (
         <div className="mt-6">
-          <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />
+          <ShareDialog
+            bookId={book.id}
+            existingUuid={existingShareUuid}
+            existingIsPublic={existingShareIsPublic}
+          />
         </div>
       )}
       {editable &&

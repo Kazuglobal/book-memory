@@ -12,10 +12,10 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
-    const { checkShelfCreationRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShelfCreationRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     expect((await checkShelfCreationRateLimit("203.0.113.1")).allowed).toBe(true);
     expect((await checkShelfCreationRateLimit("203.0.113.1")).allowed).toBe(true);
@@ -30,10 +30,10 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
-    const { checkShelfCreationRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShelfCreationRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     expect((await checkShelfCreationRateLimit("203.0.113.2")).allowed).toBe(true);
     expect((await checkShelfCreationRateLimit("203.0.113.2")).allowed).toBe(true);
@@ -48,10 +48,10 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
-    const { checkShelfCreationRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShelfCreationRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     expect((await checkShelfCreationRateLimit("unknown")).allowed).toBe(true);
     expect((await checkShelfCreationRateLimit("unknown")).allowed).toBe(true);
@@ -63,10 +63,10 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
-    const { checkShelfCreationRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShelfCreationRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     expect((await checkShelfCreationRateLimit("203.0.113.10")).allowed).toBe(true);
     expect((await checkShelfCreationRateLimit("203.0.113.10")).allowed).toBe(true);
@@ -136,13 +136,14 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-11T00:00:00.000Z"));
 
-    const { checkCheckoutVerifyRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkCheckoutVerifyRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
-    // 5 minutes of 2-second polling (~150 requests) must never be throttled.
-    for (let i = 0; i < 300; i++) {
+    // 10 minutes of 2-second polling (~300 requests, the full maxDuration=600s
+    // generation window plus reloads) must never be throttled.
+    for (let i = 0; i < 600; i++) {
       expect((await checkCheckoutVerifyRateLimit("203.0.113.30")).allowed).toBe(true);
     }
 
@@ -158,9 +159,9 @@ describe("shelf rate limit", () => {
     const {
       checkCheckoutRateLimit,
       checkCheckoutVerifyRateLimit,
-      resetShelfCreationRateLimit,
+      resetRateLimitStateForTests,
     } = await import("@/lib/rateLimit");
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     // Exhaust the checkout-creation bucket for this key.
     for (let i = 0; i < 10; i++) {
@@ -211,10 +212,10 @@ describe("shelf rate limit", () => {
   });
 
   it("limits public engagement reads to protect the shared store", async () => {
-    const { checkShareEngagementRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShareEngagementRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     for (let i = 0; i < 120; i++) {
       expect(
@@ -231,10 +232,10 @@ describe("shelf rate limit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-17T00:00:00.000Z"));
 
-    const { checkShareCommentRateLimit, resetShelfCreationRateLimit } = await import(
+    const { checkShareCommentRateLimit, resetRateLimitStateForTests } = await import(
       "@/lib/rateLimit"
     );
-    resetShelfCreationRateLimit();
+    resetRateLimitStateForTests();
 
     for (let i = 0; i < 5; i++) {
       expect((await checkShareCommentRateLimit("198.51.100.70")).allowed).toBe(true);
@@ -254,5 +255,91 @@ describe("shelf rate limit", () => {
 
     expect(result).toEqual({ allowed: false, retryAfterSeconds: 60 });
     consoleError.mockRestore();
+  });
+});
+
+describe("trusted client key source (audit M-3)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("reports no trusted source by default", async () => {
+    const { hasTrustedClientKeySource } = await import("@/lib/rateLimit");
+    expect(hasTrustedClientKeySource()).toBe(false);
+  });
+
+  it("reports a trusted source on Vercel auto-detection", async () => {
+    vi.stubEnv("VERCEL", "1");
+    const { hasTrustedClientKeySource } = await import("@/lib/rateLimit");
+    expect(hasTrustedClientKeySource()).toBe(true);
+  });
+
+  it("reports a trusted source with an explicit platform selection", async () => {
+    vi.stubEnv("RATELIMIT_TRUSTED_PROXY", "cloudflare");
+    const { hasTrustedClientKeySource } = await import("@/lib/rateLimit");
+    expect(hasTrustedClientKeySource()).toBe(true);
+  });
+
+  it("reports a trusted source when TRUST_PROXY_HEADERS is enabled", async () => {
+    vi.stubEnv("TRUST_PROXY_HEADERS", "true");
+    const { hasTrustedClientKeySource } = await import("@/lib/rateLimit");
+    expect(hasTrustedClientKeySource()).toBe(true);
+  });
+
+  it("emits [ALERT][rate_limit_unknown_client] once when degrading to unknown in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { getClientKey } = await import("@/lib/rateLimit");
+    const request = new Request("http://localhost/api/shelves");
+
+    expect(getClientKey(request)).toBe("unknown");
+    expect(getClientKey(request)).toBe("unknown");
+
+    const alertCalls = consoleError.mock.calls.filter((call) =>
+      String(call[0]).includes("[ALERT][rate_limit_unknown_client]")
+    );
+    expect(alertCalls).toHaveLength(1);
+    consoleError.mockRestore();
+  });
+
+  it("does not alert when degrading to unknown outside production", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { getClientKey } = await import("@/lib/rateLimit");
+    const request = new Request("http://localhost/api/shelves");
+
+    expect(getClientKey(request)).toBe("unknown");
+
+    const alertCalls = consoleError.mock.calls.filter((call) =>
+      String(call[0]).includes("[ALERT][rate_limit_unknown_client]")
+    );
+    expect(alertCalls).toHaveLength(0);
+    consoleError.mockRestore();
+  });
+});
+
+describe("share view rate limit (audit L-3)", () => {
+  afterEach(async () => {
+    const { resetRateLimitStateForTests } = await import("@/lib/rateLimit");
+    resetRateLimitStateForTests();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("allows generous public share reading, then caps bulk scraping", async () => {
+    const { checkShareViewRateLimit, resetRateLimitStateForTests } = await import(
+      "@/lib/rateLimit"
+    );
+    resetRateLimitStateForTests();
+
+    for (let i = 0; i < 300; i += 1) {
+      expect((await checkShareViewRateLimit("198.51.100.90")).allowed).toBe(true);
+    }
+
+    const blocked = await checkShareViewRateLimit("198.51.100.90");
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
   });
 });

@@ -20,7 +20,9 @@ import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
 import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+// 600s requires the Vercel Pro plan (Hobby caps at 300s). Must stay below the
+// stale-generation watchdog (12 min) so timed-out runs still auto-refund.
+export const maxDuration = 600;
 
 type PaymentForClaim = {
   id: string;

@@ -167,8 +167,8 @@ describe("Price resolution", () => {
     expect(await getPriceYenForPlan("custom", 15)).toBe(4880);
   });
 
-  it("should return dynamic price for custom (40 pages, max)", async () => {
-    expect(await getPriceYenForPlan("custom", 40)).toBe(12380);
+  it("should return dynamic price for custom (30 pages, max)", async () => {
+    expect(await getPriceYenForPlan("custom", 30)).toBe(9380);
   });
 
   it("should return null for custom without pageCount", async () => {
@@ -196,12 +196,12 @@ describe("calculateCustomPriceYen", () => {
     expect(await calculateCustomPriceYen(13)).toBe(4280);
   });
 
-  it("should compute correct price for 25 pages", async () => {
-    expect(await calculateCustomPriceYen(25)).toBe(7880);
+  it("should compute correct price for 18 pages", async () => {
+    expect(await calculateCustomPriceYen(18)).toBe(5780);
   });
 
-  it("should compute correct price for 40 pages (max)", async () => {
-    expect(await calculateCustomPriceYen(40)).toBe(12380);
+  it("should compute correct price for 30 pages (max)", async () => {
+    expect(await calculateCustomPriceYen(30)).toBe(9380);
   });
 });
 

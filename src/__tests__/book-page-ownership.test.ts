@@ -105,6 +105,7 @@ describe("/book/[bookId] ownership gating", () => {
     expect(mocks.shareDialogProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       existingUuid: null,
+      existingIsPublic: true,
     });
     expect(mocks.bookViewerProps).toHaveBeenCalledWith(
       expect.objectContaining({

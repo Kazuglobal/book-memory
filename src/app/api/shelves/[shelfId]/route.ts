@@ -1,0 +1,139 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { assertCanManageShelf } from "@/lib/shelfOwnership";
+import { isValidId } from "@/lib/validation";
+import {
+  MAX_SHELF_NAME_LENGTH,
+  assertSameOriginRequest,
+  internalServerError,
+  parseStringField,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
+
+// Audit M-6: shelf management for the owner (HMAC cookie issued at creation).
+// PATCH  — rename the shelf and/or rotate the join token (invalidates old join URL)
+// DELETE — delete the shelf (interviews are detached, shelf entries removed;
+//          books themselves stay with their owners)
+
+function notFoundResponse() {
+  return NextResponse.json(
+    { success: false, error: "本棚が見つかりません" },
+    { status: 404 }
+  );
+}
+
+async function loadManagedShelf(request: Request, shelfId: string) {
+  if (!isValidId(shelfId)) {
+    return null;
+  }
+
+  const shelf = await prisma.shelf.findUnique({
+    where: { id: shelfId },
+    select: { id: true, ownerTokenSalt: true },
+  });
+
+  if (!shelf || !assertCanManageShelf(request, shelfId, shelf.ownerTokenSalt)) {
+    return null;
+  }
+
+  return shelf;
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ shelfId: string }> }
+) {
+  try {
+    const { shelfId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const shelf = await loadManagedShelf(request, shelfId);
+    if (!shelf) return notFoundResponse();
+
+    const body = await readJsonObject(request);
+
+    const wantsRename = body.name !== undefined;
+    const wantsRotation = body.rotateJoinToken === true;
+
+    if (!wantsRename && !wantsRotation) {
+      return NextResponse.json(
+        { success: false, error: "変更内容が指定されていません" },
+        { status: 400 }
+      );
+    }
+
+    let name: string | undefined;
+    if (wantsRename) {
+      if (
+        typeof body.name !== "string" ||
+        body.name.trim().length > MAX_SHELF_NAME_LENGTH
+      ) {
+        return NextResponse.json(
+          { success: false, error: `本棚名は${MAX_SHELF_NAME_LENGTH}文字以内で入力してください` },
+          { status: 400 }
+        );
+      }
+
+      name = parseStringField(body.name, { maxLength: MAX_SHELF_NAME_LENGTH }) ?? "";
+      if (!name) {
+        return NextResponse.json(
+          { success: false, error: "本棚名を入力してください" },
+          { status: 400 }
+        );
+      }
+    }
+
+    const updated = await prisma.shelf.update({
+      where: { id: shelfId },
+      data: {
+        ...(name !== undefined ? { name } : {}),
+        ...(wantsRotation ? { joinToken: randomUUID() } : {}),
+      },
+      select: { id: true, name: true, joinToken: true, shareUuid: true },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        shelf: {
+          id: updated.id,
+          name: updated.name,
+          joinToken: updated.joinToken,
+          shareUuid: updated.shareUuid,
+        },
+      },
+    });
+  } catch (error) {
+    return internalServerError(error, "api.shelves.shelfId.PATCH");
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ shelfId: string }> }
+) {
+  try {
+    const { shelfId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const shelf = await loadManagedShelf(request, shelfId);
+    if (!shelf) return notFoundResponse();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.interview.updateMany({
+        where: { shelfId },
+        data: { shelfId: null },
+      });
+      await tx.shelfBook.deleteMany({ where: { shelfId } });
+      await tx.shelf.delete({ where: { id: shelfId } });
+    });
+
+    return NextResponse.json({ success: true, data: { deleted: true } });
+  } catch (error) {
+    return internalServerError(error, "api.shelves.shelfId.DELETE");
+  }
+}

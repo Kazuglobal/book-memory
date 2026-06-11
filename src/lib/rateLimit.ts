@@ -7,10 +7,10 @@ const INTERVIEW_TURN_WINDOW_MS = 10 * 60 * 1000;
 const CHECKOUT_LIMIT = 10;
 const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
 // Verify is polled by the success page every ~2s while the book is generating
-// (up to the 5-minute maxDuration), so it needs a far more generous bucket than
-// checkout creation. The cap still bounds how often an attacker holding a
-// session_id can force Stripe `sessions.retrieve` calls.
-const CHECKOUT_VERIFY_LIMIT = 300;
+// (up to the 10-minute maxDuration=600s), so it needs a far more generous
+// bucket than checkout creation. The cap still bounds how often an attacker
+// holding a session_id can force Stripe `sessions.retrieve` calls.
+const CHECKOUT_VERIFY_LIMIT = 600;
 const CHECKOUT_VERIFY_WINDOW_MS = 10 * 60 * 1000;
 const SHARE_COMMENT_LIMIT = 5;
 const SHARE_COMMENT_WINDOW_MS = 10 * 60 * 1000;
@@ -18,6 +18,13 @@ const SHARE_LIKE_LIMIT = 60;
 const SHARE_LIKE_WINDOW_MS = 10 * 60 * 1000;
 const SHARE_ENGAGEMENT_LIMIT = 120;
 const SHARE_ENGAGEMENT_WINDOW_MS = 10 * 60 * 1000;
+// Public share views are unauthenticated; the UUID is unguessable so the limit
+// only needs to bound bulk scraping, not normal reading (audit L-3).
+const SHARE_VIEW_LIMIT = 300;
+const SHARE_VIEW_WINDOW_MS = 10 * 60 * 1000;
+// Recovery emails are expensive and enumeration-sensitive (audit H-1).
+const BOOK_RECOVER_LIMIT = 5;
+const BOOK_RECOVER_WINDOW_MS = 10 * 60 * 1000;
 
 type RateLimitScope =
   | "shelf:create"
@@ -27,7 +34,9 @@ type RateLimitScope =
   | "checkout:verify"
   | "share:comment"
   | "share:like"
-  | "share:engagement";
+  | "share:engagement"
+  | "share:view"
+  | "book:recover";
 
 const attemptsByScope = new Map<RateLimitScope, Map<string, number[]>>();
 
@@ -243,6 +252,20 @@ export function checkShareEngagementRateLimit(clientKey: string) {
   });
 }
 
+export function checkBookRecoveryRateLimit(clientKey: string) {
+  return checkRateLimit("book:recover", clientKey, {
+    limit: BOOK_RECOVER_LIMIT,
+    windowMs: BOOK_RECOVER_WINDOW_MS,
+  });
+}
+
+export function checkShareViewRateLimit(clientKey: string) {
+  return checkRateLimit("share:view", clientKey, {
+    limit: SHARE_VIEW_LIMIT,
+    windowMs: SHARE_VIEW_WINDOW_MS,
+  });
+}
+
 export function getShelfCreationClientKey(request: Request): string {
   return getClientKey(request);
 }
@@ -303,10 +326,36 @@ function getTrustedHeaderClientKey(request: Request): string | null {
   );
 }
 
-export function getClientKey(request: Request): string {
-  return getTrustedHeaderClientKey(request) ?? "unknown";
+// Audit M-3: when no trusted proxy header resolves, every client shares the
+// "unknown" bucket — one attacker can lock out all users on low-limit scopes.
+// assertProductionRuntimeConfig() fails closed at startup when no trusted
+// source is configured; this export lets it check, and the runtime alert below
+// catches the residual case (trusted header configured but missing at runtime).
+export function hasTrustedClientKeySource(): boolean {
+  return (
+    getTrustedProxyHeaderName() !== null ||
+    process.env.TRUST_PROXY_HEADERS === "true"
+  );
 }
 
-export function resetShelfCreationRateLimit(): void {
+let alertedUnknownClientKey = false;
+
+export function getClientKey(request: Request): string {
+  const trustedKey = getTrustedHeaderClientKey(request);
+  if (trustedKey) return trustedKey;
+
+  if (isProductionLike() && !alertedUnknownClientKey) {
+    alertedUnknownClientKey = true;
+    console.error(
+      "[ALERT][rate_limit_unknown_client] Client identity could not be resolved from " +
+        "trusted proxy headers; all clients now share one rate-limit bucket. Check " +
+        "RATELIMIT_TRUSTED_PROXY / VERCEL / TRUST_PROXY_HEADERS configuration."
+    );
+  }
+
+  return "unknown";
+}
+
+export function resetRateLimitStateForTests(): void {
   attemptsByScope.clear();
 }

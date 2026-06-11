@@ -98,6 +98,45 @@ ${styleInfo.promptModifier}
 JSONのみを出力してください。`;
 }
 
+export function buildBookModerationPrompt(
+  title: string,
+  pageTexts: string[]
+): string {
+  return `あなたは思い出絵本サービスのモデレーターです。以下は、ユーザーの人生の思い出から生成された絵本の本文です。この絵本を、同窓会の共有本棚（URLを知っている人全員が閲覧可能）に公開してよいか判定してください。
+
+## 許可する
+- 個人の人生の思い出・回顧録（戦争、病気、死別、貧困など重いテーマも、敬意をもって語られていれば許可する）
+- 家族・友人・恩師へのあたたかい言葉や感謝
+- 日常の出来事、喜び、後悔、教訓
+
+## 拒否する
+- 特定の実在人物への悪口、嘲笑、攻撃、晒し
+- ハラスメント、差別、ヘイト、脅し
+- 露骨な性的表現、グロテスクな暴力描写
+- 第三者の個人情報（住所・連絡先など）の暴露
+- スパム、宣伝、絵本の体裁を借りた無関係なコンテンツ
+
+## 絵本タイトル
+${JSON.stringify(title)}
+
+## 絵本本文（ページごと）
+${JSON.stringify(pageTexts)}
+
+## 出力形式
+{
+  "allowed": true
+}
+
+または
+
+{
+  "allowed": false,
+  "reason": "短い理由"
+}
+
+JSONのみを出力してください。`;
+}
+
 export function buildCommentModerationPrompt(comment: string): string {
   return `あなたは公開絵本コメント欄のモデレーターです。以下のコメントが、同窓会や思い出の絵本に添える公開コメントとして表示してよいか判定してください。
 

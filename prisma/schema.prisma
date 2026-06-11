@@ -100,13 +100,14 @@ model Payment {
 }
 
 model Shelf {
-  id         String      @id @default(cuid())
-  name       String
-  joinToken  String      @unique @default(uuid())
-  shareUuid  String      @unique @default(uuid())
-  createdAt  DateTime    @default(now())
-  interviews Interview[]
-  books      ShelfBook[]
+  id             String      @id @default(cuid())
+  name           String
+  joinToken      String      @unique @default(uuid())
+  shareUuid      String      @unique @default(uuid())
+  ownerTokenSalt String      @default(uuid())
+  createdAt      DateTime    @default(now())
+  interviews     Interview[]
+  books          ShelfBook[]
 }
 
 model ShelfBook {

@@ -1,12 +1,13 @@
 import { prisma } from "./prisma";
 import { handleGenerationFailure } from "./refund";
 
-// The routes that kick off generation cap background work at maxDuration=300s
+// The routes that kick off generation cap background work at maxDuration=600s
 // (see api/checkout/verify, api/webhooks/stripe). A book still "generating"
 // well beyond that has almost certainly had its background `after()` work
 // killed mid-flight — without ever reaching the try/catch that would mark it
-// failed and trigger a refund. This margin sits comfortably above that ceiling
-// so legitimately-running generations are never misclassified as stale.
+// failed and trigger a refund. This margin (12 min = 720s) sits above that
+// ceiling so legitimately-running generations are never misclassified as
+// stale. If maxDuration is ever raised again, raise this with it.
 export const STALE_GENERATION_TIMEOUT_MS = 12 * 60 * 1000;
 
 type StaleGenerationCandidate = {

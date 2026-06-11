@@ -94,13 +94,18 @@ export type CustomPlanKey = typeof CUSTOM_PLAN_KEY;
 export type CheckoutPlan = PricingPlan | CustomPlanKey;
 
 // カスタム（一代記）プラン: 同窓会で「厚い本にして見せたい」層向けに、premium の先を
-// 1ページ ¥300 で 40 ページまで延長する（13-40p, 最大 ¥12,380）。
+// 1ページ ¥300 で延長する（13-20p, 最大 ¥6,380）。
 // basePriceYen=380 は premium(12p/¥3,980)と境界で連続するよう設定: 380 + 300*12 = 3980。
 // premium 12p/¥3,980 → custom 13p/¥4,280 と段差なく連続する。
+// maxPages は監査 H-2 で 40→20 に引き下げ後、Vercel Pro 化（maxDuration=600s）と
+// GEMINI_IMAGE_CONCURRENCY=4 を前提に 30 へ拡大（2026-06-11）。
+// 30p の見積り: アンカー1巡 + ceil(29/4)=8巡 ≒ 9巡 × ~25s + 本文生成 ≒ 250〜300s ≪ 600s。
+// stale watchdog（12分=720s）は maxDuration より長く、返金判定は維持される。
+// これ以上の拡大は生成ジョブ化（ロードマップ Phase 3）とセットで行うこと。
 export const CUSTOM_PLAN_CONFIG = {
   label: "カスタム",
   minPages: 13,
-  maxPages: 40,
+  maxPages: 30,
   basePriceYen: 380,
   perPagePriceYen: 300,
 } as const;

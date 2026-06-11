@@ -67,7 +67,7 @@ export default function EnglishLegalPage() {
               <li>Light plan, 4 pages: JPY 1,280, tax included</li>
               <li>Standard plan, 6 pages: JPY 2,480, tax included</li>
               <li>Premium plan, 12 pages: JPY 3,980, tax included</li>
-              <li>Custom plan, 13 to 40 pages: JPY 380 plus JPY 300 per page, tax included</li>
+              <li>Custom plan, 13 to 30 pages: JPY 380 plus JPY 300 per page, tax included</li>
             </ul>
           </div>
           <div>

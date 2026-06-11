@@ -13,14 +13,20 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
   const { style: requestedStyle } = await searchParams;
   const canEdit = await canEditInterviewById(interviewId);
 
-  if (!canEdit) notFound();
+  if (!canEdit) {
+    notFound();
+    return null;
+  }
 
   const interview = await prisma.interview.findUnique({
     where: { id: interviewId },
     include: { turns: true },
   });
 
-  if (!interview || interview.status !== "completed") notFound();
+  if (!interview || interview.status !== "completed") {
+    notFound();
+    return null;
+  }
 
   const style = requestedStyle || "watercolor";
   const answerCount = interview.turns.filter((t) => t.role === "user").length;

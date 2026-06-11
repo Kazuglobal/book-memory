@@ -52,6 +52,7 @@ describe("ShelfJoinForm", () => {
     fireEvent.change(screen.getByLabelText("表示する名前"), {
       target: { value: "山田太郎" },
     });
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "この名前で参加する" }));
 
     await waitFor(() => {
@@ -63,5 +64,31 @@ describe("ShelfJoinForm", () => {
       });
     });
     expect(mocks.push).toHaveBeenCalledWith("/interview/interview_1");
+  });
+
+  it("requires explicit consent to shelf publication before joining (audit M-1)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
+    render(
+      <ShelfJoinForm
+        shelfName="同期会 2026"
+        joinToken="550e8400-e29b-41d4-a716-446655440000"
+      />
+    );
+
+    expect(screen.getByText(/本棚を見られる人/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("表示する名前"), {
+      target: { value: "山田太郎" },
+    });
+
+    const submit = screen.getByRole("button", { name: "この名前で参加する" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(submit.disabled).toBe(false);
   });
 });
