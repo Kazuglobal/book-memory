@@ -46,3 +46,8 @@ next-env.d.ts
 
 # local one-off verification specs
 /tmp-*.spec.ts
+
+# local dev artifacts (logs, analysis reports, scratch scripts)
+.codex-next-dev.*.log
+/.reports/
+/scratch/
