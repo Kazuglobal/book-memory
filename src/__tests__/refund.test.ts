@@ -120,3 +120,100 @@ describe("handleGenerationFailure", () => {
     errorSpy.mockRestore();
   });
 });
+
+describe("retryRefundForFailedPayment", () => {
+  beforeEach(() => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      status: "paid_generation_failed",
+      stripePaymentIntent: "pi_123",
+    });
+    mocks.paymentUpdate.mockResolvedValue({});
+    mocks.refundsCreate.mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    vi.resetModules();
+  });
+
+  it("does NOT atomically re-claim (the payment is already paid_generation_failed)", async () => {
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    await retryRefundForFailedPayment("pay_1", { retryDelayMs: 0 });
+
+    // Unlike handleGenerationFailure, the retry must not touch updateMany — the
+    // payment is already in the failed state; flipping it again would be wrong.
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("refunds and flips status to refunded, returning 'refunded'", async () => {
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    const outcome = await retryRefundForFailedPayment("pay_1", { retryDelayMs: 0 });
+
+    expect(outcome).toBe("refunded");
+    expect(mocks.refundsCreate).toHaveBeenCalledWith({ payment_intent: "pi_123" });
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { status: "refunded" },
+    });
+  });
+
+  it("returns 'skipped' when the payment is no longer in paid_generation_failed", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      status: "refunded",
+      stripePaymentIntent: "pi_123",
+    });
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    const outcome = await retryRefundForFailedPayment("pay_2", { retryDelayMs: 0 });
+
+    expect(outcome).toBe("skipped");
+    expect(mocks.refundsCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+  });
+
+  it("returns 'skipped' when the payment id is unknown", async () => {
+    mocks.paymentFindUnique.mockResolvedValue(null);
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    const outcome = await retryRefundForFailedPayment("pay_missing", { retryDelayMs: 0 });
+
+    expect(outcome).toBe("skipped");
+    expect(mocks.refundsCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns 'manual_required' + alert when there is no payment intent", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      status: "paid_generation_failed",
+      stripePaymentIntent: null,
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    const outcome = await retryRefundForFailedPayment("pay_3", { retryDelayMs: 0 });
+
+    expect(outcome).toBe("manual_required");
+    expect(mocks.refundsCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][refund_unavailable]")
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("returns 'still_failed' and leaves status untouched when all attempts fail", async () => {
+    mocks.refundsCreate.mockRejectedValue(new Error("stripe down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { retryRefundForFailedPayment } = await import("@/lib/refund");
+
+    const outcome = await retryRefundForFailedPayment("pay_4", { retryDelayMs: 0 });
+
+    expect(outcome).toBe("still_failed");
+    expect(mocks.refundsCreate).toHaveBeenCalledTimes(3);
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+});

@@ -20,7 +20,8 @@
 - [x] **(H-4)** ShareDialog に公開/非公開トグル UI を実装(2026-06-11)
 - [ ] **(H-3)** Sentry 導入 + ログドレイン配線(インフラ作業のみ残。コード側の [ALERT] 構造化ログは 2026-06-11 実装済み)
 - [x] **(M-1)** join 画面に公開範囲の明示と同意チェックボックスを追加(2026-06-11)
-- [ ] 不明点の事実確認: Supabase バックアップ/PITR 設定、ログドレインの基盤側設定、join 画面の現行文言
+- [ ] 不明点の事実確認: Supabase バックアップ/PITR 設定、ログドレインの基盤側設定（インフラ側の確認が残）
+  - [x] **join 画面の現行文言を確認(2026-06-13)** — `ShelfJoinForm.tsx` に①公開範囲の明示(「本棚のURLを知っている全員に自動公開」+「共有設定からいつでも非公開」)②同意チェックボックス③未同意時は参加ボタン無効、が実装済み。テスト `shelf-join-form.test.tsx` の M-1 ケースで担保。**不足なし=追加修正不要。**
 
 ---
 
@@ -34,8 +35,8 @@
 
 ### 作業
 
-- [ ] **(H-3)** `paid_generation_failed` 滞留の自動再試行(返金リトライキュー)+ 滞留アラート
-- [ ] **(H-3)** `stripePaymentIntent` 欠落時の手動返金フローを runbook + 管理スクリプト化
+- [x] **(H-3)** `paid_generation_failed` 滞留の自動再試行(返金リトライキュー)+ 滞留アラート(2026-06-14)— `src/lib/refundSweep.ts`(`runRefundSweep`)+ 日次cron `GET /api/cron/refund-sweep`(`vercel.json`, 03:00 UTC, `CRON_SECRET` で fail-closed)。未解決時 `[ALERT][refund_sweep_unresolved]`。`src/lib/refund.ts` に `retryRefundForFailedPayment` を追加。テスト: refund/refund-sweep/cron-route 計15件追加(全543件パス)。**残: `[ALERT]` 行のログドレイン/Sentry アラートルール設定(インフラ)。**
+- [x] **(H-3)** `stripePaymentIntent` 欠落時の手動返金フローを runbook + 管理スクリプト化(2026-06-14)— `scripts/list-stuck-refunds.mjs`(読み取り専用、手動対象を可視化)+ `docs/operations/refund-recovery-runbook.md`(手動返金手順・アラート対応表)。
 - [ ] リストア演習を1回実施し記録(`docs/operations/database-backup-restore-runbook.md` の実効性検証)
 - [x] **(M-3)** 起動時チェック + 実行時 [ALERT] を実装(2026-06-11)
 
@@ -52,7 +53,7 @@
 ### 作業
 
 - [x] **(H-1)** メールマジックリンク再クレームを実装(2026-06-11)。本番有効化には EMAIL_DRIVER 設定が必要
-- [ ] Stripe ダッシュボード照合の週次ジョブ(Payment 状態 vs Stripe 実態の突合)
+- [x] Stripe ダッシュボード照合の週次ジョブ(Payment 状態 vs Stripe 実態の突合)(2026-06-14)— `src/lib/stripeReconcile.ts`(`runStripeReconciliation`)+ 週次cron `GET /api/cron/stripe-reconcile`(`vercel.json`, 月曜04:00 UTC, `CRON_SECRET` 保護)。Stripe全額返金済みでDB未反映→`refunded`へ自己修復、DB=refundedだがStripe未返金→`[ALERT][stripe_reconcile_mismatch]`(手動レビュー)。cron認証は `src/lib/cronAuth.ts` に共通化。テスト11件追加(全554件パス)。runbook に照合節を追記。**残: `[ALERT]` 行のアラートルール設定(インフラ)。**
 - [ ] **(M-8)** Gemini 課金アラート(GCP側)+ 稼働監視(コード側の日次クォータガードは 2026-06-11 実装済み)
 
 ---
@@ -83,10 +84,18 @@
 
 ### 作業
 
-- [ ] **(M-4)** nonce ベース CSP へ移行(移行計画は docs/security/csp-nonce-migration-plan.md に策定済み 2026-06-11)
+- [x] **(M-4)** nonce ベース CSP の仕組みを実装(2026-06-14)— `CSP_MODE` で3段階(`off`既定=無変更/`report-only`/`enforce`)。`src/lib/csp.ts`(テスト7件)+ `src/middleware.ts`(リクエスト毎 nonce, edge安全)+ `next.config.mjs`(enforce時に静的CSP除外で二重定義回避)。dev実機で report-only/enforce 両モードのヘッダと Next による script nonce 付与(11個一致)を確認。**残: 本番で `CSP_MODE=report-only` 1〜2週間運用→違反ゼロ確認後 `enforce` 切替(運用作業)。詳細は docs/security/csp-nonce-migration-plan.md。**
 - [x] **(L-1)** CLAUDE.md 同期済み(2026-06-11)
-- [ ] Playwright E2E: 決済 → 生成 → 共有のクリティカルパス
-- [ ] レガシー `imagePath`(`public/books/` 配下)残存資産の棚卸しと削除(SEC-007 残課題)
+- [~] Playwright E2E: 決済 → 生成 → 共有のクリティカルパス — **共有 + 生成tailパス完了(2026-06-14)**。Playwright 導入(`playwright.config.ts`, `npm run test:e2e`)。
+  - `e2e/share.spec.ts`: 匿名公開共有の閲覧/エラー導線を①APIモック(DB不要・常時green)②シードDB(`npm run qa:book-data`、未到達時skip)の2層で担保。
+  - `e2e/generation.spec.ts`: 生成完了の tail(owner cookie → `/generate` が `/book` へリダイレクト・描画 / cookie 無しは 404 で所有権ゲート)を DB-backed で担保。funnel(interview/style/plan)と generate/book は全て Prisma 直読みの server component のため client モック不可 → DB-backed のみ。
+  - 検証: モック2件pass・DB4件skip(このマシンは Docker 未起動で local Supabase 到達不可)。CI でDBシード時に full green 想定。
+  - **残: 実 Stripe Checkout 投入ステップ(Stripe test mode 認証情報 + Checkout hosted page。CI 環境変数が必要)。**
+- [x] レガシー `imagePath`(`public/books/` 配下)残存資産の棚卸しと削除(SEC-007 残課題)(2026-06-14)
+  - **棚卸しツール**: `scripts/audit-legacy-image-assets.mjs`(`npm run audit:legacy-images`)。DB Page を gated/legacy_ungated/none に分類し、`public/books/` ファイルを live Page 参照と突合して orphan を検出。読み取り専用既定、`--apply` は **DB確認済み orphan のみ**削除(参照中ファイル・DB行は不可侵、DB不通時は拒否)。
+  - **重要所見(本番リスク評価)**: `public/books/` は `.gitignore` 済み・**git 追跡0件 → 本番に一切デプロイされない**。さらに gated 画像ルートは `imageStorageKey` が canonical(`books/<id>/pages/<id>.png`)でないと 404 を返す(`route.ts:46`)。よって legacy_ungated レコードは **本番では静的ファイル不在で 404(画像欠け)になるだけで情報漏えいは発生しない**。ungated 露出は **ローカル開発環境のみ**。
+  - **ローカル実測(2026-06-14)**: `public/books/` に 297 ファイル / 261 MiB。DB 未起動(Docker 不在)のため orphan 判定・削除はDB起動時に実施(`npm run audit:legacy-images --apply`)。
+  - **DBレコードの恒久対応**: legacy_ungated は該当 book の再生成で canonical storageKey に移行(スクリプトが一覧出力)。
 - [x] **(L-3)** 改名 + share:view レート制限を実装(2026-06-11)
 
 ---

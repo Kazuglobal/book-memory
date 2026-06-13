@@ -63,6 +63,69 @@ export async function handleGenerationFailure(
   );
 }
 
+// Outcome of retrying a refund for a payment that is ALREADY stuck in
+// "paid_generation_failed" (i.e. the initial automatic refund never succeeded).
+// Consumed by the daily refund sweep (refundSweep.ts) and the ops script.
+export type RefundRetryOutcome =
+  | "refunded" // refund issued, status flipped to "refunded"
+  | "still_failed" // Stripe still rejected the refund after retries
+  | "manual_required" // no stripePaymentIntent on record — needs dashboard refund
+  | "skipped"; // not in paid_generation_failed (already resolved / unknown id)
+
+/**
+ * Retries the refund for a payment left in "paid_generation_failed" — the
+ * recovery path for refunds that the in-flight failure handler could not
+ * complete (transient Stripe outage, etc.).
+ *
+ * Idempotent and race-tolerant: only flips to "refunded" after Stripe confirms
+ * the refund. A concurrent retry that loses the race gets Stripe's
+ * already-refunded rejection (caught) and reports "still_failed" without
+ * double-refunding. Status is never moved out of "paid_generation_failed"
+ * unless the refund actually succeeded, so an unresolved payment stays visible
+ * to the next sweep.
+ */
+export async function retryRefundForFailedPayment(
+  paymentId: string,
+  options: RefundOptions = {}
+): Promise<RefundRetryOutcome> {
+  const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { status: true, stripePaymentIntent: true },
+  });
+
+  if (!payment || payment.status !== "paid_generation_failed") {
+    return "skipped";
+  }
+
+  if (!payment.stripePaymentIntent) {
+    console.error(
+      `[ALERT][refund_unavailable] Payment ${paymentId} is stuck in paid_generation_failed ` +
+        `with no Stripe payment_intent on record; automatic refund is impossible. Manual refund required.`
+    );
+    return "manual_required";
+  }
+
+  const refunded = await refundWithRetry(
+    paymentId,
+    payment.stripePaymentIntent,
+    retryDelayMs
+  );
+
+  if (!refunded) {
+    return "still_failed";
+  }
+
+  await prisma.payment.update({
+    where: { id: paymentId },
+    data: { status: "refunded" },
+  });
+
+  console.error(`[REFUND] Payment ${paymentId} refunded by retry sweep`);
+  return "refunded";
+}
+
 async function refundWithRetry(
   paymentId: string,
   paymentIntent: string,

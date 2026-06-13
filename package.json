@@ -16,7 +16,10 @@
     "stripe:verify": "node scripts/verify-stripe-config.mjs",
     "stripe:verify:live": "node scripts/verify-stripe-config.mjs --live",
     "stripe:create": "node scripts/create-stripe-prices.mjs",
-    "qa:book-data": "node scripts/prepare-book-qa-data.mjs"
+    "qa:book-data": "node scripts/prepare-book-qa-data.mjs",
+    "audit:legacy-images": "node scripts/audit-legacy-image-assets.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@google/genai": "^1.47.0",
@@ -35,6 +38,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^20",

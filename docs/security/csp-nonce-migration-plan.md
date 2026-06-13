@@ -1,6 +1,30 @@
 # CSP nonce 移行計画(監査 M-4)
 
-最終更新: 2026-06-11 / ステータス: 計画(Phase 4)
+最終更新: 2026-06-14 / ステータス: **実装完了・段階ロールアウト待ち**
+
+## 実装状況(2026-06-14)
+
+nonce CSP の**仕組みは実装・検証済み**。`CSP_MODE` 環境変数で3段階ロールアウト:
+
+| `CSP_MODE` | 挙動 |
+|-----------|------|
+| `off`(既定) | `next.config.mjs` の静的CSP(`unsafe-inline`)のまま。**マージしても無変更=無リスク**。 |
+| `report-only` | 静的enforcing CSPは維持しつつ、`Content-Security-Policy-Report-Only`(nonce + strict-dynamic, `unsafe-inline`無し)を追加。違反収集のみ・ブロックなし。 |
+| `enforce` | nonce CSP を enforcing で発行。`next.config.mjs` 側は静的CSPを外し二重定義回避。 |
+
+実装: `src/lib/csp.ts`(`buildCsp`/`resolveCspMode`、ユニットテスト7件)、`src/middleware.ts`(リクエスト毎 nonce、edge安全)、`next.config.mjs`(enforce時に静的CSP除外)。
+
+実機検証(dev, `next dev`):
+- report-only: enforcing CSP と report-only CSP の**両方**が出力。Next が自前の bootstrap `<script>` 11個すべてに**一致する nonce** を付与することを確認 → enforce 切替後もスクリプトは通る。
+- enforce: `Content-Security-Policy` が**1本のみ**・nonce付き・`unsafe-inline`無しを確認(二重定義なし)。
+
+**残りは運用作業**: 本番で `CSP_MODE=report-only` を1〜2週間運用し、Stripe Checkout / Three.js / Web Speech との違反が無いことを確認 → `CSP_MODE=enforce` に切替。
+
+---
+
+## (以下、当初計画 — 2026-06-11)
+
+ステータス: 計画(Phase 4)
 
 ## 現状
 
