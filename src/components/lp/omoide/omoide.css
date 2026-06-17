@@ -523,6 +523,17 @@ body:has(.omoide-root) > main {
   .omoide .omoide-bookshelf-wrap {
     margin-top: 16px !important;
   }
+  /* shrink the hero "book opens" Lottie so the headline stays above the fold */
+  .omoide .omoide-hero-lottie {
+    width: 120px !important;
+    height: 120px !important;
+    margin-bottom: 2px !important;
+  }
+}
+
+.omoide .omoide-hero-lottie {
+  margin-top: -8px;
+  margin-bottom: 4px;
 }
 
 /* keep the page-flip book's nav arrows from poking outside the viewport on
