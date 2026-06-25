@@ -106,4 +106,26 @@ describe("ShelfBookGrid", () => {
     expect(markup).toContain("さんが作成中です");
     expect(markup).toContain("鈴木一郎");
   });
+
+  it("does not show remove button when isOwner is false", async () => {
+    const markup = await renderGrid({
+      shelfName: "同期会 2026",
+      books: [makeBook({})],
+      isOwner: false,
+      shelfId: "clxshelfidvalidabcde1234",
+    });
+
+    expect(markup).not.toContain("除名");
+  });
+
+  it("shows remove button when isOwner is true and shelfId is provided", async () => {
+    const markup = await renderGrid({
+      shelfName: "同期会 2026",
+      books: [makeBook({})],
+      isOwner: true,
+      shelfId: "clxshelfidvalidabcde1234",
+    });
+
+    expect(markup).toContain("除名");
+  });
 });

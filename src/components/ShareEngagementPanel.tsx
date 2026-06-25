@@ -55,7 +55,10 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
     setVisitorId(getOrCreateVisitorId());
     const storedName = getStoredDisplayName();
     if (storedName) {
-      setDisplayName((current) => current || storedName);
+      setDisplayName(
+        (current) =>
+          current || storedName.slice(0, MAX_COMMENT_DISPLAY_NAME_LENGTH)
+      );
     }
   }, []);
 
@@ -141,6 +144,9 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       setMessage("コメントを入力してください");
       return;
     }
+    const submittedDisplayName = displayName
+      .trim()
+      .slice(0, MAX_COMMENT_DISPLAY_NAME_LENGTH);
 
     setCommentSaving(true);
     setMessage(null);
@@ -150,7 +156,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           visitorId,
-          displayName,
+          displayName: submittedDisplayName,
           body,
         }),
       });
@@ -169,7 +175,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
             }
           : current
       );
-      storeDisplayName(displayName);
+      storeDisplayName(submittedDisplayName);
       setCommentBody("");
       setCommentsOpen(true);
       setMessage("コメントを追加しました");

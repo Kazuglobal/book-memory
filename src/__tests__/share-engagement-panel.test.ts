@@ -159,4 +159,32 @@ describe("ShareEngagementPanel", () => {
       await screen.findByText("あたたかい言葉に直してもう一度送ってください")
     ).toBeTruthy();
   });
+
+  it("clamps a restored display name to the comment API limit", async () => {
+    installLocalStorageMock();
+    const storedName = "あ".repeat(40);
+    window.localStorage.setItem("ehon_display_name", storedName);
+
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({
+        success: true,
+        data: {
+          likeCount: 0,
+          commentCount: 0,
+          viewerLiked: false,
+          comments: [],
+        },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
+      .default;
+    render(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+
+    const input = await screen.findByPlaceholderText("匿名");
+    await waitFor(() => {
+      expect((input as HTMLInputElement).value).toBe("あ".repeat(24));
+    });
+  });
 });

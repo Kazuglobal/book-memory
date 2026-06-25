@@ -16,9 +16,9 @@ export const READER_FONT_SIZE_LABELS: Record<ReaderFontSize, string> = {
 
 // Applied to the page-body <p> elements; "medium" keeps the existing default.
 export const READER_FONT_SIZE_TEXT_CLASSNAMES: Record<ReaderFontSize, string> = {
-  small: "text-sm",
+  small: "reader-font-size--small",
   medium: "",
-  large: "text-xl leading-relaxed",
+  large: "reader-font-size--large",
 };
 
 function isReaderFontSize(value: string): value is ReaderFontSize {

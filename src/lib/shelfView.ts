@@ -31,11 +31,14 @@ export function getEventCountdown(eventDate: Date, now: Date): EventCountdown {
 
 export interface ShelfParticipant {
   authorName: string | null;
+  interviewStatus: string;
   latestBookId: string | null;
+  latestBookStatus: string | null;
 }
 
-// Participants who joined (entered a display name) but whose book is not yet
-// visible on the shelf — shown as "作成中" placeholder cards.
+// Participants who are still interviewing or whose latest book is actively
+// generating are shown as "作成中". Finished, failed, private, removed, and
+// abandoned entries must not leave permanent placeholders.
 export function selectInProgressAuthorNames(
   participants: ShelfParticipant[],
   visibleBookIds: string[]
@@ -44,7 +47,10 @@ export function selectInProgressAuthorNames(
   const names = participants
     .filter(
       (participant) =>
-        participant.latestBookId === null || !visible.has(participant.latestBookId)
+        participant.interviewStatus !== "abandoned" &&
+        (participant.latestBookId === null ||
+          (participant.latestBookStatus === "generating" &&
+            !visible.has(participant.latestBookId)))
     )
     .map((participant) => participant.authorName?.trim() ?? "")
     .filter((name) => name.length > 0);

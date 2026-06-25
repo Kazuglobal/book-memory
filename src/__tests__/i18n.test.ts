@@ -10,7 +10,7 @@ describe("i18n", () => {
     expect(SUPPORTED_LOCALES).toEqual(["ja", "en"]);
     expect(isSupportedLocale("ja")).toBe(true);
     expect(isSupportedLocale("en")).toBe(true);
-    expect(marketingCopy.en.headline).toContain("picture books");
+    expect(marketingCopy.en.headline).toContain("illustrated");
   });
 
   it("renders the English landing page", async () => {
@@ -19,7 +19,7 @@ describe("i18n", () => {
 
     expect(markup).toContain("omoide");
     expect(markup).toContain("ehon");
-    expect(markup).toContain("Create a shelf");
+    expect(markup).toContain("Start your shelf");
     expect(markup).toContain("/en/legal/privacy");
   });
 });

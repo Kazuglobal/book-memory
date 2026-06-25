@@ -45,9 +45,24 @@ describe("selectInProgressAuthorNames", () => {
   it("lists participants whose books are not yet visible on the shelf", () => {
     const names = selectInProgressAuthorNames(
       [
-        { authorName: "山田太郎", latestBookId: "book_visible" },
-        { authorName: "佐藤花子", latestBookId: "book_generating" },
-        { authorName: "鈴木一郎", latestBookId: null },
+        {
+          authorName: "山田太郎",
+          interviewStatus: "completed",
+          latestBookId: "book_visible",
+          latestBookStatus: "completed",
+        },
+        {
+          authorName: "佐藤花子",
+          interviewStatus: "completed",
+          latestBookId: "book_generating",
+          latestBookStatus: "generating",
+        },
+        {
+          authorName: "鈴木一郎",
+          interviewStatus: "active",
+          latestBookId: null,
+          latestBookStatus: null,
+        },
       ],
       ["book_visible"]
     );
@@ -57,13 +72,73 @@ describe("selectInProgressAuthorNames", () => {
   it("ignores participants without a display name and deduplicates names", () => {
     const names = selectInProgressAuthorNames(
       [
-        { authorName: null, latestBookId: null },
-        { authorName: "  ", latestBookId: null },
-        { authorName: "佐藤花子", latestBookId: null },
-        { authorName: "佐藤花子", latestBookId: "book_retry" },
+        {
+          authorName: null,
+          interviewStatus: "active",
+          latestBookId: null,
+          latestBookStatus: null,
+        },
+        {
+          authorName: "  ",
+          interviewStatus: "active",
+          latestBookId: null,
+          latestBookStatus: null,
+        },
+        {
+          authorName: "佐藤花子",
+          interviewStatus: "active",
+          latestBookId: null,
+          latestBookStatus: null,
+        },
+        {
+          authorName: "佐藤花子",
+          interviewStatus: "completed",
+          latestBookId: "book_retry",
+          latestBookStatus: "generating",
+        },
       ],
       []
     );
     expect(names).toEqual(["佐藤花子"]);
+  });
+
+  it("excludes abandoned interviews and books that are no longer generating", () => {
+    const names = selectInProgressAuthorNames(
+      [
+        {
+          authorName: "生成中",
+          interviewStatus: "completed",
+          latestBookId: "book_generating",
+          latestBookStatus: "generating",
+        },
+        {
+          authorName: "生成失敗",
+          interviewStatus: "completed",
+          latestBookId: "book_failed",
+          latestBookStatus: "failed",
+        },
+        {
+          authorName: "非公開",
+          interviewStatus: "completed",
+          latestBookId: "book_private",
+          latestBookStatus: "completed",
+        },
+        {
+          authorName: "本棚から削除",
+          interviewStatus: "completed",
+          latestBookId: "book_removed",
+          latestBookStatus: "partial",
+        },
+        {
+          authorName: "中断",
+          interviewStatus: "abandoned",
+          latestBookId: null,
+          latestBookStatus: null,
+        },
+      ],
+      []
+    );
+
+    expect(names).toEqual(["生成中"]);
   });
 });

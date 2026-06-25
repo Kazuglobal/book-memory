@@ -26,10 +26,10 @@ export const marketingCopy = {
   },
   en: {
     appName: "Omoide Ehon",
-    headline: "Turn reunion stories into picture books people can revisit.",
+    headline: "Every life story, beautifully illustrated.",
     lead:
-      "Create a shared bookshelf, invite participants, collect their stories through an interview, and publish each memory as a private picture book.",
-    primaryCta: "Create a bookshelf",
+      "Create a shared shelf, invite your group, and let each person's memories become their own illustrated book — yours to keep, shareable in one link.",
+    primaryCta: "Start your shelf — free",
     secondaryCta: "My library",
     privacy: "Privacy Policy",
     legal: "Legal Disclosure",

@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ShelfBookGrid from "@/components/ShelfBookGrid";
+import ShelfDeleteButton from "@/components/ShelfDeleteButton";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
+import ShelfManagePanel from "@/components/ShelfManagePanel";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
+import { isShelfOwner } from "@/lib/shelfOwnership";
 import { getEventCountdown, selectInProgressAuthorNames } from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
@@ -88,14 +91,22 @@ export default async function ShelfPage({
 
   const shelf = await prisma.shelf.findUnique({
     where: { shareUuid },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      eventDate: true,
+      description: true,
+      joinToken: true,
+      shareUuid: true,
+      ownerTokenSalt: true,
       interviews: {
         where: { authorName: { not: null } },
         select: {
           authorName: true,
+          status: true,
           books: {
             where: { isLatest: true },
-            select: { id: true },
+            select: { id: true, status: true },
             take: 1,
           },
         },
@@ -164,19 +175,20 @@ export default async function ShelfPage({
   const visibleBookIds = books.map((book) => book.id);
   const participants = shelf.interviews.map((interview) => ({
     authorName: interview.authorName,
+    interviewStatus: interview.status,
     latestBookId: interview.books[0]?.id ?? null,
+    latestBookStatus: interview.books[0]?.status ?? null,
   }));
   const inProgressAuthors = selectInProgressAuthorNames(
     participants,
     visibleBookIds
   );
-  const participantNames = new Set(
-    participants
-      .map((participant) => participant.authorName?.trim() ?? "")
-      .filter((name) => name.length > 0)
-  );
+  const participantCount = participants.filter(
+    (participant) => (participant.authorName?.trim().length ?? 0) > 0
+  ).length;
 
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
+  const canManage = await isShelfOwner(shelf.id, shelf.ownerTokenSalt);
 
   return (
     <div className="flex flex-col gap-8 py-4">
@@ -199,7 +211,7 @@ export default async function ShelfPage({
               </p>
             )}
             <ParticipationProgress
-              participantCount={participantNames.size}
+              participantCount={participantCount}
               completedCount={books.length}
             />
             <p className="text-base text-charcoal-light max-w-2xl">
@@ -217,12 +229,33 @@ export default async function ShelfPage({
         </div>
       </section>
 
+      {canManage && (
+        <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
+          <ShelfManagePanel
+            shelfId={shelf.id}
+            initialName={shelf.name}
+            initialEventDate={
+              shelf.eventDate
+                ? shelf.eventDate.toISOString().slice(0, 10)
+                : null
+            }
+            initialDescription={shelf.description}
+            initialJoinToken={shelf.joinToken}
+          />
+          <div className="mt-6 border-t border-charcoal/10 pt-6">
+            <ShelfDeleteButton shelfId={shelf.id} />
+          </div>
+        </section>
+      )}
+
       <ShelfBookGrid
         shelfName={shelf.name}
         books={books}
         joinHref={joinHref}
         shareUuid={shelf.shareUuid}
         inProgressAuthors={inProgressAuthors}
+        isOwner={canManage}
+        shelfId={shelf.id}
       />
 
       <section className="rounded-3xl border border-sky/20 bg-gradient-to-br from-sky/10 via-white to-lavender/10 p-6 text-center shadow-book">

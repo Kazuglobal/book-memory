@@ -14,9 +14,9 @@ describe("english home page", () => {
 
     // brand + hero (English copy)
     expect(markup).toContain("omoide");
-    expect(markup).toContain("Once upon a time");
-    expect(markup).toContain("we were here together.");
-    expect(markup).toContain("Create a shelf");
+    expect(markup).toContain("The years between, finally written down");
+    expect(markup).toContain("beautifully illustrated.");
+    expect(markup).toContain("Start your shelf");
 
     // CTAs wired to real app routes
     expect(markup).toContain('href="/shelf/new"');

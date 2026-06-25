@@ -138,9 +138,17 @@ describe("/shelf/[shareUuid] page", () => {
       joinToken: "550e8400-e29b-41d4-a716-446655440000",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       interviews: [
-        { authorName: "山田太郎", books: [{ id: "book_1" }] },
-        { authorName: "佐藤花子", books: [{ id: "book_2" }] },
-        { authorName: "鈴木一郎", books: [] },
+        {
+          authorName: "山田太郎",
+          status: "completed",
+          books: [{ id: "book_1", status: "completed" }],
+        },
+        {
+          authorName: "佐藤花子",
+          status: "completed",
+          books: [{ id: "book_2", status: "generating" }],
+        },
+        { authorName: "鈴木一郎", status: "active", books: [] },
       ],
       books: [
         {
@@ -178,5 +186,70 @@ describe("/shelf/[shareUuid] page", () => {
         inProgressAuthors: ["佐藤花子", "鈴木一郎"],
       })
     );
+  });
+
+  it("counts separate interviews even when participants use the same display name", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [
+        {
+          authorName: "同じ名前",
+          status: "completed",
+          books: [{ id: "book_1", status: "completed" }],
+        },
+        {
+          authorName: "同じ名前",
+          status: "completed",
+          books: [{ id: "book_2", status: "completed" }],
+        },
+      ],
+      books: [
+        {
+          book: {
+            id: "book_1",
+            title: "一冊目",
+            authorName: "同じ名前",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-22T00:00:00.000Z"),
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+        {
+          book: {
+            id: "book_2",
+            title: "二冊目",
+            authorName: "同じ名前",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-23T00:00:00.000Z"),
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-2" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+      ],
+    });
+
+    const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
+    const markup = renderToStaticMarkup(
+      await ShelfPage({
+        params: Promise.resolve({
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+        }),
+      })
+    );
+
+    expect(markup).toContain("2人が参加");
+    expect(markup).toContain("2冊完成");
   });
 });

@@ -3,7 +3,7 @@
 // Share & comments section with a readable sample book. Ported from the handoff
 // (sections.jsx).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Copy, ShareComment } from "./copy";
 import { Book } from "./Book";
 
@@ -12,6 +12,10 @@ export function ShareSection({ copy }: { copy: Copy }) {
   const [likes, setLikes] = useState(47);
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState<ShareComment[]>(copy.share.comments);
+
+  useEffect(() => {
+    setComments(copy.share.comments);
+  }, [copy.locale]);
   const [input, setInput] = useState("");
 
   const submit = () => {

@@ -6,7 +6,7 @@
 // slotPulse) live in omoide.css.
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import type { Copy } from "./copy";
+import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
 
 interface BookData {
@@ -142,13 +142,14 @@ function EmptySlot({ size = "md", state = "empty" }: { size?: Size; state?: "emp
   );
 }
 
-function FeaturedRow({ books, filledCount, activeIdx }: { books: BookData[]; filledCount: number; activeIdx: number }) {
+function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: BookData[]; filledCount: number; activeIdx: number; locale?: Locale }) {
+  const en = locale === "en";
   return (
     <div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 24, fontFamily: "var(--font-display)", fontWeight: 700 }}>みんなの絵本</h3>
+        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 24, fontFamily: "var(--font-display)", fontWeight: 700 }}>{en ? "Everyone's Books" : "みんなの絵本"}</h3>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>
-          1998年 3年同期会 · {filledCount}/{books.length}冊
+          {en ? `Class of '98 Reunion · ${filledCount}/${books.length} books` : `1998年 3年同期会 · ${filledCount}/${books.length}冊`}
         </span>
         <div style={{ flex: 1 }} />
         <span style={{ display: "flex", gap: 4 }}>
@@ -176,12 +177,13 @@ function FeaturedRow({ books, filledCount, activeIdx }: { books: BookData[]; fil
   );
 }
 
-function ClassRow({ title, count, books }: { title: string; count: number; books: BookData[] }) {
+function ClassRow({ title, count, books, locale = "ja" }: { title: string; count: number; books: BookData[]; locale?: Locale }) {
+  const en = locale === "en";
   return (
     <div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 12 }}>
         <h4 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)", fontWeight: 600 }}>{title}</h4>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".08em" }}>{count}冊</span>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".08em" }}>{count}{en ? " books" : "冊"}</span>
       </div>
       <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}>
         {books.map((b, i) => (
@@ -195,7 +197,8 @@ function ClassRow({ title, count, books }: { title: string; count: number; books
   );
 }
 
-function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string }) {
+function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = "ja" }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string; locale?: Locale }) {
+  const en = locale === "en";
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
   const shown = stage >= 1;
   const finished = stage >= 5;
@@ -203,7 +206,7 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title
     <div style={{ width: "100%", padding: "28px 24px", background: "var(--paper)", borderRadius: 18, border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", display: "flex", flexDirection: "column", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
         <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", boxShadow: "0 0 8px var(--accent)", animation: "float-y 1.2s ease-in-out infinite", alignSelf: "center" }} />
-        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)" }}>いま、生まれている絵本</h3>
+        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)" }}>{en ? "Being made right now" : "いま、生まれている絵本"}</h3>
       </div>
 
       <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: 280, position: "relative", background: "var(--bg)", borderRadius: 12, border: "1px solid var(--line-2)" }}>
@@ -215,7 +218,7 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title
           )}
           {finished && (
             <div style={{ animation: "bookPop .5s cubic-bezier(.2,1.4,.5,1)" }}>
-              <BookCover title={title} subtitle="制作中" paletteIdx={paletteIdx} pages={null} size="md" cover={cover} style={{ width: 160, height: 224 }} />
+              <BookCover title={title} subtitle={en ? "In progress" : "制作中"} paletteIdx={paletteIdx} pages={null} size="md" cover={cover} style={{ width: 160, height: 224 }} />
             </div>
           )}
           {!finished && (
@@ -268,7 +271,7 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".1em" }}>
-          <span>進行</span>
+          <span>{en ? "Progress" : "進行"}</span>
           <span>{Math.round(progress * 100)}%</span>
         </div>
         <div style={{ height: 3, background: "var(--paper-2)", borderRadius: 2, overflow: "hidden" }}>
@@ -281,7 +284,7 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover }: { title
 
 const COVERS_DIR = "/lp/covers/life";
 
-const FEATURED_BOOKS: BookData[] = [
+const FEATURED_BOOKS_JA: BookData[] = [
   { title: "看護師になった私", subtitle: "夜勤明けの空", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-nurse-dawn.webp` },
   { title: "三代目のラーメン屋", subtitle: "父の味を継いで", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/featured-ramen-shop.webp` },
   { title: "保育士の毎日", subtitle: "園庭でのひととき", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D", cover: `${COVERS_DIR}/featured-nursery-teacher.webp` },
@@ -289,7 +292,7 @@ const FEATURED_BOOKS: BookData[] = [
   { title: "花屋を始めた朝", subtitle: "小さな店からのスタート", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/featured-flower-shop.webp` },
 ];
 
-const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
+const CLASS_ROWS_JA: { title: string; count: number; books: BookData[] }[] = [
   {
     title: "3年A組",
     count: 24,
@@ -331,9 +334,66 @@ const CLASS_ROWS: { title: string; count: number; books: BookData[] }[] = [
   },
 ];
 
-const STAGES = ["シナリオ要約", "下絵スケッチ", "本文の生成", "配色と装丁", "印刷データ", "完成・配本"];
+const STAGES_JA = ["シナリオ要約", "下絵スケッチ", "本文の生成", "配色と装丁", "印刷データ", "完成・配本"];
+const STAGES_EN = ["Summarizing your story", "Sketching illustrations", "Writing the text", "Layout & design", "Print-ready files", "Done"];
 
-export function ShelfScene({ embedded = false }: { embedded?: boolean }) {
+const COVERS_DIR_EN = COVERS_DIR;
+
+const FEATURED_BOOKS_EN: BookData[] = [
+  { title: "Becoming a Nurse", subtitle: "Dawn after the night shift", paletteIdx: 0, pages: 6, author: "Yuki", authorColor: "#D97757", cover: `${COVERS_DIR_EN}/featured-nurse-dawn.webp` },
+  { title: "Third-Generation Ramen", subtitle: "Carrying on my father's recipe", paletteIdx: 1, pages: 8, author: "Nao", authorColor: "#3F6F4F", cover: `${COVERS_DIR_EN}/featured-ramen-shop.webp` },
+  { title: "Life as a Nursery Teacher", subtitle: "Afternoons in the schoolyard", paletteIdx: 2, pages: 5, author: "Mika", authorColor: "#A9774D", cover: `${COVERS_DIR_EN}/featured-nursery-teacher.webp` },
+  { title: "A Programmer's Night", subtitle: "World behind the screen", paletteIdx: 3, pages: 10, author: "Ken", authorColor: "#7A5AE0", cover: `${COVERS_DIR_EN}/featured-programmer-night.webp` },
+  { title: "Opening a Flower Shop", subtitle: "The morning it all began", paletteIdx: 4, pages: 6, author: "Saki", authorColor: "#C7565E", cover: `${COVERS_DIR_EN}/featured-flower-shop.webp` },
+];
+
+const CLASS_ROWS_EN: { title: string; count: number; books: BookData[] }[] = [
+  {
+    title: "Class 3-A",
+    count: 24,
+    books: [
+      { title: "Taking Over the Farm", subtitle: "Back on my family's land", paletteIdx: 5, pages: 4, author: "Hal", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-farmer-field.webp` },
+      { title: "Life at a Travel Agency", subtitle: "Airport lobby, every day", paletteIdx: 6, pages: 6, author: "Leo", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-travel-agent.webp` },
+      { title: "Becoming a Vet", subtitle: "Mornings at the animal clinic", paletteIdx: 7, pages: 5, author: "Ava", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-veterinarian.webp` },
+      { title: "On Call as a Firefighter", subtitle: "Sirens in the night", paletteIdx: 8, pages: 5, author: "Jin", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-firefighter.webp` },
+      { title: "The Bakery at Dawn", subtitle: "Smell of fresh bread", paletteIdx: 9, pages: 4, author: "Nobu", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-bakery-morning.webp` },
+      { title: "Becoming a Hairstylist", subtitle: "In front of the mirror", paletteIdx: 0, pages: 6, author: "Mina", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-hairdresser.webp` },
+      { title: "Running the Family Business", subtitle: "A day on the job site", paletteIdx: 2, pages: 5, author: "Tats", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-construction.webp` },
+    ],
+  },
+  {
+    title: "Class 3-B",
+    count: 22,
+    books: [
+      { title: "Night Shifts as a Taxi Driver", subtitle: "City lights in the mirror", paletteIdx: 3, pages: 6, author: "Ko", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-taxi-driver.webp` },
+      { title: "Teaching Music at Middle School", subtitle: "After school in the music room", paletteIdx: 6, pages: 4, author: "Hana", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-music-teacher.webp` },
+      { title: "A Life in the Library", subtitle: "Between the quiet stacks", paletteIdx: 1, pages: 5, author: "Yui", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-librarian.webp` },
+      { title: "Car Mechanic", subtitle: "A moment at the garage", paletteIdx: 5, pages: 8, author: "Shin", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-mechanic.webp` },
+      { title: "Becoming a Fisherman", subtitle: "The harbor at dawn", paletteIdx: 7, pages: 4, author: "Naru", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-fisherman.webp` },
+      { title: "Working in Care", subtitle: "Morning rounds", paletteIdx: 9, pages: 5, author: "Teru", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-caregiver.webp` },
+      { title: "Mornings as a Pastry Chef", subtitle: "Finishing the cake", paletteIdx: 4, pages: 6, author: "Aki", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-patissier.webp` },
+    ],
+  },
+  {
+    title: "Class 3-C",
+    count: 19,
+    books: [
+      { title: "Life as an Illustrator", subtitle: "One last drawing before the deadline", paletteIdx: 4, pages: 5, author: "Lin", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-illustrator.webp` },
+      { title: "Back Home, Back to Farming", subtitle: "Standing in the rice fields", paletteIdx: 2, pages: 4, author: "Sato", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-rice-farmer.webp` },
+      { title: "Becoming a Midwife", subtitle: "Night shift at the maternity ward", paletteIdx: 8, pages: 6, author: "Mai", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-midwife.webp` },
+      { title: "Days as an IT Engineer", subtitle: "Working from the window", paletteIdx: 1, pages: 4, author: "Yo", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-it-engineer.webp` },
+      { title: "Opening a Gift Shop", subtitle: "Before the doors open", paletteIdx: 0, pages: 8, author: "Emi", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-zakka-shop.webp` },
+      { title: "Teaching P.E. at High School", subtitle: "Morning assembly on the field", paletteIdx: 6, pages: 5, author: "Rika", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-pe-teacher.webp` },
+      { title: "Working at City Hall", subtitle: "A day at the service window", paletteIdx: 3, pages: 6, author: "Ichi", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-city-hall.webp` },
+    ],
+  },
+];
+
+export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boolean; locale?: Locale }) {
+  const en = locale === "en";
+  const stages = en ? STAGES_EN : STAGES_JA;
+  const featuredBooks = en ? FEATURED_BOOKS_EN : FEATURED_BOOKS_JA;
+  const classRows = en ? CLASS_ROWS_EN : CLASS_ROWS_JA;
   const [filled, setFilled] = useState(0);
   const [stage, setStage] = useState(0);
 
@@ -341,18 +401,18 @@ export function ShelfScene({ embedded = false }: { embedded?: boolean }) {
     const stageMs = 950;
     const id = setInterval(() => {
       setStage((prev) => {
-        if (prev >= STAGES.length) {
-          setFilled((f) => (f >= FEATURED_BOOKS.length ? 1 : f + 1));
+        if (prev >= stages.length) {
+          setFilled((f) => (f >= featuredBooks.length ? 1 : f + 1));
           return 0;
         }
         return prev + 1;
       });
     }, stageMs);
     return () => clearInterval(id);
-  }, []);
+  }, [stages.length, featuredBooks.length]);
 
-  const progress = Math.min(1, stage / STAGES.length);
-  const currentBook = FEATURED_BOOKS[filled % FEATURED_BOOKS.length];
+  const progress = Math.min(1, stage / stages.length);
+  const currentBook = featuredBooks[filled % featuredBooks.length];
 
   return (
     <div
@@ -385,25 +445,27 @@ export function ShelfScene({ embedded = false }: { embedded?: boolean }) {
           <div style={{ display: "flex", gap: 22, alignItems: "center" }}>
             <div style={{ fontSize: 12, color: "var(--ink-2)" }}>
               <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>{65 + filled}</strong>
-              <span style={{ marginLeft: 6 }}>冊</span>
+              <span style={{ marginLeft: 6 }}>{en ? "books" : "冊"}</span>
             </div>
             <div style={{ width: 1, height: 22, background: "var(--line)" }} />
             <div style={{ fontSize: 12, color: "var(--ink-2)" }}>
               <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>3</strong>
-              <span style={{ marginLeft: 6 }}>クラス</span>
+              <span style={{ marginLeft: 6 }}>{en ? "classes" : "クラス"}</span>
             </div>
-            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>＋ 絵本をつくる</button>
+            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+              {en ? "+ Make a book" : "＋ 絵本をつくる"}
+            </button>
           </div>
         </header>
       )}
 
       <div className="omoide-grid-shelf" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: 36, position: "relative", zIndex: 2 }}>
-        <Workshop title={currentBook.title} stage={stage} stages={STAGES} paletteIdx={currentBook.paletteIdx} progress={progress} cover={currentBook.cover} />
+        <Workshop title={currentBook.title} stage={stage} stages={stages} paletteIdx={currentBook.paletteIdx} progress={progress} cover={currentBook.cover} locale={locale} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 36, minWidth: 0 }}>
-          <FeaturedRow books={FEATURED_BOOKS} filledCount={filled} activeIdx={-1} />
-          {CLASS_ROWS.map((row, i) => (
-            <ClassRow key={i} title={row.title} count={row.count} books={row.books} />
+          <FeaturedRow books={featuredBooks} filledCount={filled} activeIdx={-1} locale={locale} />
+          {classRows.map((row, i) => (
+            <ClassRow key={i} title={row.title} count={row.count} books={row.books} locale={locale} />
           ))}
         </div>
       </div>
@@ -428,10 +490,12 @@ export function ShelfSection({ copy }: { copy: Copy }) {
                 : 'Each book leaves the workshop and lands on "Everyone\'s Books." One book reaches many shelves.'}
             </p>
           </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".15em", color: "var(--ink-3)" }}>1998年 3年同期会 · 65冊</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".15em", color: "var(--ink-3)" }}>
+            {ja ? "1998年 3年同期会 · 65冊" : "Class of '98 Reunion · 65 books"}
+          </div>
         </div>
         <div className="omoide-shelf-card" style={{ borderRadius: 24, background: "var(--paper)", border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", padding: "40px 40px 44px" }}>
-          <ShelfScene embedded={true} />
+          <ShelfScene embedded={true} locale={copy.locale} />
         </div>
       </div>
     </section>

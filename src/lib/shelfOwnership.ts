@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { matchesOwnershipToken, signOwnershipToken } from "@/lib/ownershipSigning";
 
 // Audit M-6: shelves previously had no owner concept — nobody (not even the
@@ -22,7 +23,7 @@ export function getShelfOwnerCookieName(shelfId: string): string {
   return `${COOKIE_PREFIX}${shelfId}`;
 }
 
-function signShelfOwnerToken(shelfId: string, ownerTokenSalt: string): string {
+export function signShelfOwnerToken(shelfId: string, ownerTokenSalt: string): string {
   return signOwnershipToken(
     {
       primaryEnvVar: "SHELF_OWNER_SECRET",
@@ -52,6 +53,19 @@ export function createShelfOwnerCookie(
       maxAge: COOKIE_MAX_AGE_SECONDS,
     },
   };
+}
+
+export async function isShelfOwner(
+  shelfId: string,
+  ownerTokenSalt: string | null | undefined
+): Promise<boolean> {
+  if (!ownerTokenSalt) return false;
+  const cookieStore = await cookies();
+  const cookieValue = cookieStore.get(getShelfOwnerCookieName(shelfId))?.value ?? null;
+  return matchesOwnershipToken(
+    signShelfOwnerToken(shelfId, ownerTokenSalt),
+    cookieValue
+  );
 }
 
 function parseCookieHeader(cookieHeader: string | null, cookieName: string): string | null {

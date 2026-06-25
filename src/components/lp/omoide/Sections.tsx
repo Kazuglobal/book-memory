@@ -215,7 +215,7 @@ export function CtaBand({ copy, variant = "default", primaryHref }: { copy: Copy
           <span style={{ fontStyle: "italic", color: isWarm ? "var(--accent-2)" : "var(--accent)" }}>{ja ? "あの日をひらく。" : " all over again."}</span>
         </h2>
         <p style={{ fontSize: 16, opacity: 0.8, margin: "0 0 32px", maxWidth: 480, marginInline: "auto" }}>
-          {ja ? "今日のあなたが、あの日のあなたに、贈れる絵本。3〜5分のインタビューから始まります。" : "A picture book that today-you can send to past-you. Begins with a 3–5 minute conversation."}
+          {ja ? "今日のあなたが、あの日のあなたに、贈れる絵本。3〜5分のインタビューから始まります。" : "Your story, illustrated and yours to keep. Just answer a few questions to get started."}
         </p>
         <a className="btn btn-accent" href={primaryHref} style={{ padding: "18px 32px", fontSize: 15, textDecoration: "none" }}>
           {copy.hero.ctaPrimary} →

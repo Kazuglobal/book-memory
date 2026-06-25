@@ -88,7 +88,7 @@ Severity 定義: Critical = リリース停止 / High = リリース前必須ま
 ### M-4: CSP が script-src 'unsafe-inline'
 
 - **Severity**: Medium(セキュリティ)
-- **Status**: in-progress(2026-06-11)— アプリ内 inline script / `dangerouslySetInnerHTML` が 0 件であることを確認し、nonce 化の段階移行計画を `docs/security/csp-nonce-migration-plan.md` に策定(Report-Only 運用→enforce)。即時の nonce 強制は全ページ動的化・実機検証必須のため Phase 4 で実施。
+- **Status**: done(コード実装 2026-06-14)— `src/lib/csp.ts`・`src/middleware.ts`・`next.config.mjs` に nonce CSP を実装済み(`CSP_MODE` 環境変数で off/report-only/enforce の3段階)。dev 環境での実機検証完了(Next.js bootstrap script 11個すべて nonce 付与確認)。**残タスク(運用): 本番環境で `CSP_MODE=report-only` を設定し1〜2週間違反を収集 → ゼロ確認後 `CSP_MODE=enforce` に切替(詳細: `docs/security/csp-nonce-migration-plan.md`)。**
 - **根拠**: `next.config.mjs` — 本番でも `script-src 'self' 'unsafe-inline'`。ユーザー/AI 生成テキストを描画するアプリとして XSS 最終防壁が弱い。
 - **推奨対応**: nonce ベース CSP へ移行(Next.js の nonce 対応を利用)。
 
@@ -102,7 +102,7 @@ Severity 定義: Critical = リリース停止 / High = リリース前必須ま
 ### M-6: Shelf に所有者・管理権限の概念がない
 
 - **Severity**: Medium(運用)
-- **Status**: done(2026-06-11)— `Shelf.ownerTokenSalt` 追加(migration `20260611000000_shelf_owner_token_salt`)+ `src/lib/shelfOwnership.ts`(HMAC Cookie、`shelf:` プレフィックスでドメイン分離)。作成時に owner Cookie 発行。管理API: `PATCH /api/shelves/[shelfId]`(改名・joinToken ローテーション)、`DELETE /api/shelves/[shelfId]`(削除)、`DELETE /api/shelves/[shelfId]/books/[bookId]`(1冊除去)。管理UIは未実装(API先行)。
+- **Status**: done(API 2026-06-11 / UI 2026-06-25)— `Shelf.ownerTokenSalt` 追加(migration `20260611000000_shelf_owner_token_salt`)+ `src/lib/shelfOwnership.ts`(HMAC Cookie、`shelf:` プレフィックスでドメイン分離)。作成時に owner Cookie 発行。管理API: `PATCH /api/shelves/[shelfId]`(改名・joinToken ローテーション)、`DELETE /api/shelves/[shelfId]`(削除)、`DELETE /api/shelves/[shelfId]/books/[bookId]`(1冊除去)。2026-06-25: 管理UI実装完了 — `isShelfOwner()`(Server Component 対応)+ `ShelfManagePanel`(編集・joinToken ローテーション)+ `ShelfDeleteButton`(削除確認)+ `ShelfBookGrid` 除名ボタン追加。`/shelf/[shareUuid]` で所有者判定し管理セクションを条件表示。全573テスト通過。
 - **根拠**: `prisma/schema.prisma` の Shelf モデルに owner トークンなし。作成者でも本棚削除・本の除去・改名・joinToken 失効が不可(DB 直叩きのみ)。
 - **推奨対応**: 既存の HMAC 所有権パターンを流用し Shelf owner トークン + 管理 API を追加。
 

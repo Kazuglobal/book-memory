@@ -6,9 +6,9 @@ import { LandingC } from "@/components/lp/omoide/LandingC";
 // switch lets visitors flip to Japanese without leaving the page; the metadata
 // below keeps the canonical/hreflang signals pointed at the dedicated routes.
 export const metadata = {
-  title: "Omoide Ehon - Reunion picture books",
+  title: "Omoide Ehon — AI Memory Books for Reunions",
   description:
-    "Create a shared bookshelf, collect reunion stories, and turn each memory into a private AI-generated picture book.",
+    "Answer a few questions, get a beautifully illustrated memory book. Share with your reunion group — shareable link, no expiry, no account needed.",
   alternates: {
     canonical: "/en",
     languages: {

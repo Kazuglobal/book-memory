@@ -86,19 +86,68 @@ export default function ShelfBookGrid({
   joinHref,
   shareUuid,
   inProgressAuthors,
+  isOwner,
+  shelfId,
 }: {
   shelfName: string;
   books: ShelfBookCard[];
   joinHref?: string;
   shareUuid?: string;
   inProgressAuthors?: string[];
+  isOwner?: boolean;
+  shelfId?: string;
 }) {
   const [sortKey, setSortKey] = useState<SortKey>("newest");
   const [readBookIds, setReadBookIds] = useState<string[] | null>(null);
+  const [removedBookIds, setRemovedBookIds] = useState<Set<string>>(new Set());
+  const [removeErrors, setRemoveErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setReadBookIds(getReadBookIds());
   }, []);
+
+  const handleRemoveBook = async (bookId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!shelfId) return;
+
+    setRemovedBookIds((prev) => new Set(prev).add(bookId));
+    setRemoveErrors((prev) => {
+      const next = { ...prev };
+      delete next[bookId];
+      return next;
+    });
+
+    try {
+      const response = await fetch(`/api/shelves/${shelfId}/books/${bookId}`, {
+        method: "DELETE",
+      });
+      const json = await response.json();
+
+      if (!json.success) {
+        setRemovedBookIds((prev) => {
+          const next = new Set(prev);
+          next.delete(bookId);
+          return next;
+        });
+        setRemoveErrors((prev) => ({
+          ...prev,
+          [bookId]: json.error || "除名に失敗しました",
+        }));
+      }
+    } catch {
+      setRemovedBookIds((prev) => {
+        const next = new Set(prev);
+        next.delete(bookId);
+        return next;
+      });
+      setRemoveErrors((prev) => ({
+        ...prev,
+        [bookId]: "通信エラーが発生しました",
+      }));
+    }
+  };
 
   const sortedBooks = useMemo(() => sortBooks(books, sortKey), [books, sortKey]);
   const readSet = useMemo(() => new Set(readBookIds ?? []), [readBookIds]);
@@ -143,6 +192,8 @@ export default function ShelfBookGrid({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
         {sortedBooks.map((book) => {
+          if (removedBookIds.has(book.id)) return null;
+
           const publicShareHref =
             book.publicShareUuid != null ? `/share/${book.publicShareUuid}` : null;
           const isUnread = readBookIds !== null && !readSet.has(book.id);
@@ -152,27 +203,35 @@ export default function ShelfBookGrid({
 
           const accentIndex = book.id.charCodeAt(0) % CARD_ACCENTS.length;
 
+          const removeButton = isOwner && shelfId ? (
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={(e) => handleRemoveBook(book.id, e)}
+                className="w-full rounded-b-3xl border-t border-shu/20 bg-shu/5 px-4 py-2 text-xs font-bold text-shu hover:bg-shu/10"
+                data-testid={`remove-book-${book.id}`}
+              >
+                除名
+              </button>
+              {removeErrors[book.id] && (
+                <p className="px-4 pb-2 text-xs text-shu" role="alert">
+                  {removeErrors[book.id]}
+                </p>
+              )}
+            </div>
+          ) : null;
+
           const cardContent = (
             <>
             <div className="p-4 sm:p-6 flex justify-center bg-gradient-to-br from-sunshine/5 via-lavender/5 to-sky/5 relative">
               <div className={`realistic-book-card realistic-book-card--hoverable w-full max-w-[220px] sm:max-w-[240px] bg-gradient-to-br ${CARD_ACCENTS[accentIndex]}`}>
-                {/* Spine */}
                 <div className="realistic-book-card__spine" />
                 <div className="realistic-book-card__crease" />
-
-                {/* Pages edges simulating book thickness */}
                 <div className="realistic-book-card__pages-right" />
                 <div className="realistic-book-card__pages-bottom" />
-
-                {/* Pressed frame inside the cover */}
                 <div className="realistic-book-card__pressed-frame" />
-
-                {/* Glare/lighting overlay */}
                 <div className="realistic-book-card__glare" />
-
-                {/* Cover Art */}
                 <div className="realistic-book-card__cover-art">
-                  {/* Cloth texture */}
                   <div className="realistic-book-card__cloth" />
 
                   {book.coverImagePath ? (
@@ -187,7 +246,6 @@ export default function ShelfBookGrid({
                     </div>
                   )}
 
-                  {/* Integrated label strip for title inside cover artwork */}
                   <div className="realistic-book-card__label-strip">
                     <div className="realistic-book-card__volume">Memory Book</div>
                     <h4 className="realistic-book-card__title">{book.title}</h4>
@@ -228,6 +286,7 @@ export default function ShelfBookGrid({
                 </p>
               )}
             </div>
+            {removeButton}
             </>
           );
 
