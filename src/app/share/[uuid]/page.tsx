@@ -1,20 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
+import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
-import type { PageData, BookWithPages } from "@/types";
+import { markBookAsRead } from "@/lib/readBooks";
+import type { PageData, BookWithPages, ShareNavigation } from "@/types";
 
 export default function SharePage() {
   const params = useParams();
+  const router = useRouter();
   const uuid = params.uuid as string;
   const [book, setBook] = useState<BookWithPages | null>(null);
+  const [navigation, setNavigation] = useState<ShareNavigation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const navigatingRef = useRef(false);
 
   useEffect(() => {
     async function fetchBook() {
+      setLoading(true);
+      setError(null);
+      setBook(null);
+      setNavigation(null);
       try {
         const res = await fetch(`/api/share/${uuid}`);
         const json = await res.json();
@@ -22,15 +32,83 @@ export default function SharePage() {
           setError(json.error || "絵本の取得に失敗しました");
         } else {
           setBook(json.data.book);
+          setNavigation(json.data.navigation ?? null);
         }
       } catch {
         setError("通信エラーが発生しました");
       } finally {
         setLoading(false);
+        navigatingRef.current = false;
       }
     }
     fetchBook();
   }, [uuid]);
+
+  useEffect(() => {
+    if (book) {
+      markBookAsRead(book.id);
+    }
+  }, [book]);
+
+  const navigateVertical = useCallback(
+    (direction: "next" | "previous") => {
+      const target =
+        direction === "next" ? navigation?.next : navigation?.previous;
+      if (!target || navigatingRef.current) return;
+
+      navigatingRef.current = true;
+      router.push(`/share/${target.uuid}`);
+    },
+    [navigation, router]
+  );
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      if (event.key === "ArrowDown" || event.key === "PageDown") {
+        event.preventDefault();
+        navigateVertical("next");
+      } else if (event.key === "ArrowUp" || event.key === "PageUp") {
+        event.preventDefault();
+        navigateVertical("previous");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [navigateVertical]);
+
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(event.deltaY) < 70) return;
+    navigateVertical(event.deltaY > 0 ? "next" : "previous");
+  };
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+
+    const touch = event.changedTouches[0];
+    const deltaY = touch.clientY - start.y;
+    const deltaX = touch.clientX - start.x;
+    if (Math.abs(deltaY) < 76 || Math.abs(deltaY) < Math.abs(deltaX) * 1.25) {
+      return;
+    }
+
+    navigateVertical(deltaY < 0 ? "next" : "previous");
+  };
 
   if (loading) {
     return (
@@ -64,17 +142,81 @@ export default function SharePage() {
     imagePath: p.imagePath,
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));
+  const previousBook = navigation?.previous ?? null;
+  const nextBook = navigation?.next ?? null;
+  const showSingleNavigation = Boolean(
+    previousBook &&
+      nextBook &&
+      previousBook.uuid === nextBook.uuid
+  );
 
   return (
-    <div className="py-4">
-      <p className="text-center text-sumi-light text-sm mb-4">
-        共有された絵本
-      </p>
-      <BookViewer
-        title={book.title}
-        pages={pages}
-        showShareButton={false}
-      />
+    <div
+      className="share-reader-shell py-4"
+      onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div className="mb-4 flex flex-col items-center gap-1">
+        {book.authorName ? (
+          <div className="flex items-center justify-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-lavender/15 text-base font-bold text-lavender-dark"
+            >
+              {book.authorName.trim().slice(0, 1)}
+            </span>
+            <h1 className="text-lg font-bold text-charcoal">
+              {book.authorName}さんのおもいで
+            </h1>
+          </div>
+        ) : (
+          <p className="text-center text-sumi-light text-sm">共有された絵本</p>
+        )}
+        {navigation?.position && navigation.position.total > 1 && (
+          <p className="text-xs font-bold text-charcoal-light">
+            本棚の{navigation.position.current}冊目 / 全{navigation.position.total}冊
+          </p>
+        )}
+      </div>
+      <div className="share-reader-layout">
+        <BookViewer
+          title={book.title}
+          pages={pages}
+          showShareButton={false}
+        />
+        <ShareEngagementPanel shareUuid={uuid} />
+      </div>
+      {(navigation?.previous || navigation?.next) && (
+        <div className="share-swipe-navigation" aria-label="本棚内の絵本移動">
+          {showSingleNavigation ? (
+            <>
+              <span>上スワイプで次へ</span>
+              <button type="button" onClick={() => navigateVertical("next")}>
+                次の絵本: {nextBook?.title ?? "次の絵本"}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => navigateVertical("next")}
+                disabled={!nextBook}
+              >
+                次の絵本: {nextBook?.title ?? "次の絵本"}
+              </button>
+              <span>上スワイプで次へ</span>
+              <button
+                type="button"
+                onClick={() => navigateVertical("previous")}
+                disabled={!previousBook}
+              >
+                前の絵本: {previousBook?.title ?? "前の絵本"}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

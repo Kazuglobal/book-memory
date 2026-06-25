@@ -86,23 +86,31 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).not.toContain("高齢者");
   });
 
-  it("should instruct 100〜150文字程度 per page, not 40文字以内", () => {
+  it("should instruct 200〜300文字程度 per page, not 40文字以内", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
-    expect(prompt).toContain("100〜150文字程度");
+    expect(prompt).toContain("200〜300文字程度");
     expect(prompt).not.toContain("40文字以内");
   });
 
   it("should ask body text to use kanji naturally for adult readers", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
-    expect(prompt).toContain("一般的な漢字は自然に使う");
-    expect(prompt).toContain("大人向けの自然な語り口");
+    expect(prompt).toContain("意味が伝わる一般的な漢字は自然に使い");
+    expect(prompt).toContain("大人向けの自然な物語調");
     expect(prompt).toContain("ひらがなばかりにしない");
-    expect(prompt).toContain("幼すぎるかな書きにはしない");
   });
 
   it("should request JSON output", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
     expect(prompt).toContain("JSON");
+  });
+
+  it("should require recurring character details in every image prompt", () => {
+    const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
+    expect(prompt).toContain("キャラクター一貫性");
+    expect(prompt).toContain("年齢層、髪型、髪色、体型、服装、服の色");
+    expect(prompt).toContain("same recurring main character");
+    expect(prompt).toContain("同一の英語キャラクター記述を必ず繰り返す");
+    expect(prompt).toContain("2ページ目以降も、その固定デザインを省略しない");
   });
 });
 
@@ -117,6 +125,9 @@ describe("buildAnchoredImagePrompts", () => {
     expect(prompts[0].finalPrompt).toBe("storybook cover anchor");
     expect(prompts[1].finalPrompt).toContain("[Style reference – established in page 0]");
     expect(prompts[1].finalPrompt).toContain("storybook cover anchor");
+    expect(prompts[1].finalPrompt).toContain("recurring character silhouette");
+    expect(prompts[1].finalPrompt).toContain("signature accessories");
+    expect(prompts[1].finalPrompt).toContain("Do not introduce visible facial details");
     expect(prompts[1].finalPrompt).toContain("This is page 2 of 3.");
     expect(prompts[2].finalPrompt).toContain("storybook cover anchor");
     expect(prompts[2].finalPrompt).toContain("This is page 3 of 3.");

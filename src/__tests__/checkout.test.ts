@@ -116,8 +116,8 @@ describe("Page count resolution", () => {
     expect(await getPageCountForPlan("standard")).toBe(6);
   });
 
-  it("should return 10 for premium plan", async () => {
-    expect(await getPageCountForPlan("premium")).toBe(10);
+  it("should return 12 for premium plan", async () => {
+    expect(await getPageCountForPlan("premium")).toBe(12);
   });
 
   it("should return null for invalid plan", async () => {
@@ -133,7 +133,7 @@ describe("Page count resolution", () => {
   });
 
   it("should return null for custom plan with out-of-range customPageCount", async () => {
-    expect(await getPageCountForPlan("custom", 31)).toBeNull();
+    expect(await getPageCountForPlan("custom", 41)).toBeNull();
     expect(await getPageCountForPlan("custom", 3)).toBeNull();
   });
 });
@@ -148,27 +148,27 @@ describe("Price resolution", () => {
   }
 
   it("should return fixed price for light", async () => {
-    expect(await getPriceYenForPlan("light")).toBe(300);
+    expect(await getPriceYenForPlan("light")).toBe(1280);
   });
 
   it("should return fixed price for standard", async () => {
-    expect(await getPriceYenForPlan("standard")).toBe(500);
+    expect(await getPriceYenForPlan("standard")).toBe(2480);
   });
 
   it("should return fixed price for premium", async () => {
-    expect(await getPriceYenForPlan("premium")).toBe(980);
+    expect(await getPriceYenForPlan("premium")).toBe(3980);
   });
 
-  it("should return dynamic price for custom (11 pages)", async () => {
-    expect(await getPriceYenForPlan("custom", 11)).toBe(1180);
+  it("should return dynamic price for custom (13 pages, min)", async () => {
+    expect(await getPriceYenForPlan("custom", 13)).toBe(4280);
   });
 
   it("should return dynamic price for custom (15 pages)", async () => {
-    expect(await getPriceYenForPlan("custom", 15)).toBe(1500);
+    expect(await getPriceYenForPlan("custom", 15)).toBe(4880);
   });
 
-  it("should return dynamic price for custom (30 pages)", async () => {
-    expect(await getPriceYenForPlan("custom", 30)).toBe(2700);
+  it("should return dynamic price for custom (30 pages, max)", async () => {
+    expect(await getPriceYenForPlan("custom", 30)).toBe(9380);
   });
 
   it("should return null for custom without pageCount", async () => {
@@ -192,16 +192,16 @@ describe("calculateCustomPriceYen", () => {
     );
   });
 
-  it("should compute correct price for 10 pages", async () => {
-    expect(await calculateCustomPriceYen(10)).toBe(1100);
+  it("should compute correct price for 13 pages (min)", async () => {
+    expect(await calculateCustomPriceYen(13)).toBe(4280);
   });
 
-  it("should compute correct price for 20 pages", async () => {
-    expect(await calculateCustomPriceYen(20)).toBe(1900);
+  it("should compute correct price for 18 pages", async () => {
+    expect(await calculateCustomPriceYen(18)).toBe(5780);
   });
 
-  it("should compute correct price for 30 pages", async () => {
-    expect(await calculateCustomPriceYen(30)).toBe(2700);
+  it("should compute correct price for 30 pages (max)", async () => {
+    expect(await calculateCustomPriceYen(30)).toBe(9380);
   });
 });
 
@@ -237,7 +237,7 @@ describe("validateCheckoutRequest - custom plan", () => {
       interviewId: "clx1234567890abcdefghij",
       illustrationStyle: "watercolor",
       plan: "custom",
-      customPageCount: 31,
+      customPageCount: 41,
       email: "test@example.com",
     });
     expect(result.valid).toBe(false);
@@ -506,6 +506,12 @@ describe("Checkout success page status mapping", () => {
 
   it("should treat refunded payment as refunded UI state", async () => {
     expect(await getCheckoutSuccessPageStatus("refunded")).toBe("refunded");
+  });
+
+  it("should map integrity mismatch to an integrity_error UI state", async () => {
+    expect(
+      await getCheckoutSuccessPageStatus("paid_integrity_mismatch")
+    ).toBe("integrity_error");
   });
 
   it("should treat generation failure as a distinct UI state", async () => {

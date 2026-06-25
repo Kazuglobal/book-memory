@@ -8,15 +8,16 @@ import RegenerateCheckoutCard from "@/components/RegenerateCheckoutCard";
 import type { PageData } from "@/types";
 
 interface Props {
-  params: { bookId: string };
+  params: Promise<{ bookId: string }>;
 }
 
 export default async function BookPage({ params }: Props) {
+  const { bookId } = await params;
   const book = await prisma.book.findUnique({
-    where: { id: params.bookId },
+    where: { id: bookId },
     include: {
       pages: { orderBy: { pageIndex: "asc" } },
-      shareLinks: { where: { isPublic: true }, take: 1 },
+      shareLinks: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
 
@@ -33,7 +34,7 @@ export default async function BookPage({ params }: Props) {
   }
 
   if (book.status === "generating") {
-    redirect(`/generate/${params.bookId}`);
+    redirect(`/generate/${bookId}`);
     return null;
   }
 
@@ -50,10 +51,12 @@ export default async function BookPage({ params }: Props) {
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));
 
-  const existingShareUuid = book.shareLinks[0]?.uuid ?? null;
+  const existingShareLink = book.shareLinks[0] ?? null;
+  const existingShareUuid = existingShareLink?.uuid ?? null;
+  const existingShareIsPublic = existingShareLink?.isPublic ?? true;
 
   return (
-    <div className="py-4">
+    <div className="share-reader-shell py-4">
       <BookViewer
         title={book.title}
         pages={pages}
@@ -63,7 +66,11 @@ export default async function BookPage({ params }: Props) {
       />
       {editable && (
         <div className="mt-6">
-          <ShareDialog bookId={book.id} existingUuid={existingShareUuid} />
+          <ShareDialog
+            bookId={book.id}
+            existingUuid={existingShareUuid}
+            existingIsPublic={existingShareIsPublic}
+          />
         </div>
       )}
       {editable &&

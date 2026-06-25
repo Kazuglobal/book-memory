@@ -1,4 +1,4 @@
-import { bookAssetStorage } from "@/lib/storage";
+import { parsePageImageStorageKey } from "@/lib/storage/storageKey";
 
 type ImageLike = {
   imagePath: string | null;
@@ -27,7 +27,12 @@ type BookLike = {
 
 export function resolveImagePath(image: ImageLike): string | null {
   if (image.imageStorageKey) {
-    return bookAssetStorage.resolvePageImageUrl(image.imageStorageKey);
+    const parsed = parsePageImageStorageKey(image.imageStorageKey);
+    if (parsed) {
+      // Storage-backed images are only reachable through the access-checked
+      // image route; raw storage URLs are never exposed (SEC-007).
+      return `/api/books/${parsed.bookId}/pages/${parsed.pageId}/image`;
+    }
   }
 
   return image.imagePath;

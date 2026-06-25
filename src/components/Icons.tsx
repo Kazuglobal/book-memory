@@ -42,6 +42,24 @@ export function ChatBubbleIcon({ className = "", size = 24 }: IconProps) {
   );
 }
 
+export function HeartIcon({ className = "", size = 24 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M20.8 4.6c-1.6-1.5-4.1-1.5-5.7.1L12 7.8 8.9 4.7C7.3 3.1 4.8 3.1 3.2 4.6 1.4 6.3 1.3 9.1 3 10.9l9 8.8 9-8.8c1.7-1.8 1.6-4.6-.2-6.3z" />
+    </svg>
+  );
+}
+
 export function PaintbrushIcon({ className = "", size = 24 }: IconProps) {
   return (
     <svg

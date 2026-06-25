@@ -1,0 +1,66 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  shelfFindUnique: vi.fn(),
+  notFound: vi.fn(),
+  shelfJoinFormProps: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    shelf: {
+      findUnique: mocks.shelfFindUnique,
+    },
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  notFound: mocks.notFound,
+}));
+
+vi.mock("@/components/ShelfJoinForm", () => ({
+  default: (props: unknown) => {
+    mocks.shelfJoinFormProps(props);
+    return React.createElement("div");
+  },
+}));
+
+describe("/join/[joinToken] page", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("renders the shelf join form and opts the participation page out of indexing", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const pageModule = await import("@/app/join/[joinToken]/page");
+    const markup = renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(markup).toContain("この本棚に絵本を追加する");
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+      select: { id: true, name: true, joinToken: true },
+    });
+    expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
+      shelfName: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+    });
+    expect(pageModule.metadata).toEqual({
+      robots: {
+        index: false,
+        follow: false,
+      },
+    });
+  });
+});

@@ -118,7 +118,7 @@ export async function canEditInterviewById(interviewId: string): Promise<boolean
     return false;
   }
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const cookieValue = cookieStore.get(getInterviewOwnerCookieName(interviewId))?.value ?? null;
 
   return matchesOwnershipToken(

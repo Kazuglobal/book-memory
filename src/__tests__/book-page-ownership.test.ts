@@ -83,7 +83,7 @@ describe("/book/[bookId] ownership gating", () => {
 
     const BookPage = (await import("@/app/book/[bookId]/page")).default;
     const markup = renderToStaticMarkup(
-      await BookPage({ params: { bookId: completedBook.id } })
+      await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
     );
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
@@ -98,19 +98,20 @@ describe("/book/[bookId] ownership gating", () => {
 
     const BookPage = (await import("@/app/book/[bookId]/page")).default;
     const markup = renderToStaticMarkup(
-      await BookPage({ params: { bookId: completedBook.id } })
+      await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
     );
 
     expect(markup).toContain('data-editable="true"');
     expect(mocks.shareDialogProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       existingUuid: null,
+      existingIsPublic: true,
     });
     expect(mocks.bookViewerProps).toHaveBeenCalledWith(
       expect.objectContaining({
         pages: [
           expect.objectContaining({
-            imagePath: "/books/book_1/pages/clxpageidvalidabcde12345.png",
+            imagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
           }),
         ],
       })

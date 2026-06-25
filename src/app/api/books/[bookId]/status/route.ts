@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
+import { internalServerError } from "@/lib/apiSecurity";
+import { buildGenerationStatusPayload } from "@/lib/generationStatus";
+import { failStaleGenerationIfNeeded } from "@/lib/staleGeneration";
 
 export async function GET(
   request: Request,
-  { params }: { params: { bookId: string } }
+  { params }: { params: Promise<{ bookId: string }> }
 ) {
   try {
-    if (!isValidId(params.bookId)) {
+    const { bookId } = await params;
+    if (!isValidId(bookId)) {
       return NextResponse.json(
         { success: false, error: "無効なIDです" },
         { status: 400 }
@@ -16,7 +20,7 @@ export async function GET(
     }
 
     const book = await prisma.book.findUnique({
-      where: { id: params.bookId },
+      where: { id: bookId },
       include: {
         pages: {
           orderBy: { pageIndex: "asc" },
@@ -34,7 +38,7 @@ export async function GET(
 
     const canEdit = await assertCanEditBook(
       request,
-      params.bookId,
+      bookId,
       book.ownerTokenSalt
     );
 
@@ -45,18 +49,14 @@ export async function GET(
       );
     }
 
+    const markedStale = await failStaleGenerationIfNeeded(book);
+    const effectiveStatus = markedStale ? "failed" : book.status;
+
     return NextResponse.json({
       success: true,
-      data: {
-        status: book.status,
-        pages: book.pages,
-      },
+      data: buildGenerationStatusPayload({ ...book, status: effectiveStatus }),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.books.status.GET");
   }
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getBaseUrl } from "@/lib/appConfig";
+import { getBaseUrl, getStripeTaxMode } from "@/lib/appConfig";
 import {
   assertCanEditBook,
   createCheckoutClaimCookie,
@@ -14,8 +14,23 @@ import {
   getPageCountForPlan,
   getPriceYenForPlan,
 } from "@/lib/checkout";
+import {
+  assertSameOriginRequest,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
+import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
 
 function getCheckoutErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "Unknown error";
@@ -27,12 +42,27 @@ function getCheckoutErrorMessage(error: unknown): string {
     return "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。";
   }
 
-  return message;
+  console.error("[api.checkout.POST]", error);
+  return "決済処理を開始できませんでした。時間をおいて再度お試しください。";
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as CheckoutRequest;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const body = (await readJsonObject(request)) as unknown as CheckoutRequest;
 
     const validation = validateCheckoutRequest(body);
     if (!validation.valid) {
@@ -212,11 +242,17 @@ export async function POST(request: Request) {
       };
     }
 
+    // 総額表示（税込）の前提を automatic_tax でも保つため inclusive を明示する。
+    // これにより amount_total == amountYen が維持され、Webhook/verify の整合チェックが
+    // 正常購入を誤って弾かない。定額プランは Stripe Price ID 側の tax_behavior 設定
+    // （ダッシュボードで inclusive に設定）に従う必要がある（runbook 参照）。
+    const taxModeAutomatic = getStripeTaxMode() === "automatic";
     const lineItem = isCustomPlan(plan)
       ? {
           price_data: {
             currency: "jpy",
             unit_amount: amountYen,
+            ...(taxModeAutomatic ? { tax_behavior: "inclusive" as const } : {}),
             product_data: {
               name: `おもいで絵本 カスタム (${pageCount}ページ)`,
               description: "ご指定ページ数で生成",
@@ -233,17 +269,50 @@ export async function POST(request: Request) {
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,
+      ...(taxModeAutomatic ? { automatic_tax: { enabled: true } } : {}),
     });
 
     const ownerClaimToken = createCheckoutClaimToken();
 
-    await prisma.payment.create({
-      data: {
-        ...paymentData,
-        stripeSessionId: session.id,
-        ownerClaimToken,
-      },
-    });
+    try {
+      await prisma.payment.create({
+        data: {
+          ...paymentData,
+          stripeSessionId: session.id,
+          ownerClaimToken,
+        },
+      });
+    } catch (error) {
+      // A concurrent request won the race and already created the in-flight
+      // (pending) payment for this interview / source book. The partial unique
+      // index on Payment is the DB-level backstop for the app-level findFirst
+      // guard above (which has a TOCTOU window). Surface a conflict rather than
+      // a 500 so the user is not double-charged via a second Stripe session.
+      if (isUniqueConstraintError(error)) {
+        // The Stripe session created just above is now orphaned (no Payment row
+        // references it). Expire it best-effort so it can never be paid and left
+        // stranded; never let cleanup failure mask the conflict response.
+        try {
+          await stripe.checkout.sessions.expire(session.id);
+        } catch (expireError) {
+          console.error(
+            "[api.checkout.POST] failed to expire orphaned checkout session",
+            expireError
+          );
+        }
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              checkoutType === "regenerate"
+                ? "すでに再生成の決済処理中です"
+                : "すでに決済処理中です",
+          },
+          { status: 409 }
+        );
+      }
+      throw error;
+    }
 
     const response = NextResponse.json({
       success: true,

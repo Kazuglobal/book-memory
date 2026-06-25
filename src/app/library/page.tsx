@@ -1,45 +1,70 @@
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
-import { BookStackIcon } from "@/components/Icons";
 import { resolveImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
+
+function EmptyLibraryState() {
+  return (
+    <section className="library-empty-card" aria-labelledby="empty-library-title">
+      <div className="library-empty-card__art" aria-hidden>
+        <div className="library-empty-card__shelf library-empty-card__shelf--top">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="library-empty-card__first-book">
+          <span />
+        </div>
+        <div className="library-empty-card__shelf library-empty-card__shelf--bottom">
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+      <div className="library-empty-card__copy">
+        <p className="library-empty-card__eyebrow">最初の一冊</p>
+        <h2 id="empty-library-title">まだ絵本がありません</h2>
+        <p>最初の一冊を作って、思い出を本棚に並べましょう。</p>
+      </div>
+      <a href="/" className="library-empty-card__button">
+        思い出を絵本にする
+      </a>
+    </section>
+  );
+}
 
 export default async function LibraryPage() {
   const ownedBookIds = await getOwnedBookIdsFromCookies();
 
   if (ownedBookIds.length === 0) {
     return (
-      <div className="py-4">
-        <div className="flex items-center justify-between mb-8">
+      <div className="library-page">
+        <div className="library-page__header">
           <div>
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-candy via-lavender to-sky bg-clip-text text-transparent">
-              マイライブラリ
-            </h1>
+            <p className="library-page__eyebrow">私の本棚</p>
+            <h1>マイライブラリ</h1>
           </div>
-          <div className="flex items-center gap-3">
-            <a href="/shelf/new" className="btn-secondary text-sm">
+          <div className="library-page__actions">
+            <a href="/shelf/new" className="library-page__action">
               共有本棚をつくる
             </a>
-            <a href="/" className="btn-secondary text-sm">
+            <a href="/" className="library-page__action">
               ＋ 新しく作る
             </a>
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-5 py-16 bg-gradient-to-b from-lavender/5 to-sky/5 rounded-3xl border border-lavender/10">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-lavender/20 to-sky/10 animate-float border border-lavender/10">
-            <BookStackIcon className="w-12 h-12 text-lavender/60" />
-          </div>
-          <div className="text-center space-y-1">
-            <p className="text-charcoal font-bold">まだ絵本がありません</p>
-            <p className="text-charcoal-light text-sm">思い出を絵本にしてみましょう。</p>
-          </div>
-          <a href="/" className="btn-primary">
-            思い出を絵本にする ✨
+        <EmptyLibraryState />
+
+        <p className="text-sm text-sumi-light mt-6">
+          以前購入した絵本が表示されない場合は{" "}
+          <a href="/recover" className="underline">
+            購入した絵本を復元する
           </a>
-        </div>
+        </p>
       </div>
     );
   }
@@ -68,45 +93,35 @@ export default async function LibraryPage() {
     status: b.status as BookSummary["status"],
     createdAt: b.createdAt.toISOString(),
     coverImagePath: b.pages[0] ? resolveImagePath(b.pages[0]) : null,
+    likeCount: 0,
+    commentCount: 0,
   }));
   const shelfRows = getShelfRows(bookSummaries, 4);
 
   return (
-    <div className="py-4">
-      <div className="flex items-center justify-between mb-8">
+    <div className="library-page">
+      <div className="library-page__header">
         <div>
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-candy via-lavender to-sky bg-clip-text text-transparent">
-            マイライブラリ
-          </h1>
+          <p className="library-page__eyebrow">私の本棚</p>
+          <h1>マイライブラリ</h1>
           {bookSummaries.length > 0 && (
-            <p className="text-sm text-charcoal-light mt-1">
+            <p className="library-page__count">
               {bookSummaries.length}冊の絵本
             </p>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          <a href="/shelf/new" className="btn-secondary text-sm">
+        <div className="library-page__actions">
+          <a href="/shelf/new" className="library-page__action">
             共有本棚をつくる
           </a>
-          <a href="/" className="btn-secondary text-sm">
+          <a href="/" className="library-page__action">
             ＋ 新しく作る
           </a>
         </div>
       </div>
 
       {bookSummaries.length === 0 ? (
-        <div className="flex flex-col items-center gap-5 py-16 bg-gradient-to-b from-lavender/5 to-sky/5 rounded-3xl border border-lavender/10">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-lavender/20 to-sky/10 animate-float border border-lavender/10">
-            <BookStackIcon className="w-12 h-12 text-lavender/60" />
-          </div>
-          <div className="text-center space-y-1">
-            <p className="text-charcoal font-bold">まだ絵本がありません</p>
-            <p className="text-charcoal-light text-sm">思い出を絵本にしてみましょう。</p>
-          </div>
-          <a href="/" className="btn-primary">
-            思い出を絵本にする ✨
-          </a>
-        </div>
+        <EmptyLibraryState />
       ) : (
         <div className="bookshelf-scene flex flex-col gap-8">
           {shelfRows.map((row, rowIndex) => (

@@ -55,7 +55,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
   it("returns 400 for invalid bookId", async () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: "invalid-id", pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: "invalid-id", pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(400);
   });
@@ -63,7 +63,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
   it("returns 400 for invalid pageId", async () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: "invalid-id" },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: "invalid-id" }),
     });
     expect(response.status).toBe(400);
   });
@@ -73,7 +73,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(404);
   });
@@ -86,7 +86,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(404);
   });
@@ -99,7 +99,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(400);
   });
@@ -110,7 +110,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(400);
   });
@@ -121,7 +121,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "   " }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(400);
   });
@@ -132,7 +132,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     const json = await response.json();
 
@@ -151,7 +151,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(
       makeRequest({ text: "あ".repeat(MAX_PAGE_TEXT_LENGTH + 1) }),
-      { params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID } }
+      { params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }) }
     );
     expect(response.status).toBe(400);
   });
@@ -166,7 +166,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     const json = await response.json();
 
@@ -197,7 +197,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(
       makeRequest({ text: "新しいテキスト", narration: "別のナレーション" }),
-      { params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID } }
+      { params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }) }
     );
     const json = await response.json();
 
@@ -224,7 +224,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
 
     const { PATCH } = await import("@/app/api/books/[bookId]/pages/[pageId]/route");
     const response = await PATCH(makeRequest({ text: "新しいテキスト" }), {
-      params: { bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID },
+      params: Promise.resolve({ bookId: VALID_BOOK_ID, pageId: VALID_PAGE_ID }),
     });
     expect(response.status).toBe(200);
   });

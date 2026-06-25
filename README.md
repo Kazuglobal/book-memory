@@ -8,12 +8,16 @@
 - Direct `/book/{bookId}` access is owner-only. Public reading should use `/share/{uuid}` links.
 - Public shelf pages only show books that currently have a live public share link.
 - If `BOOK_OWNER_SECRET` or `INTERVIEW_OWNER_SECRET` changes, previously issued owner cookies stop working.
+- Page images are revocation-aware (`SEC-007` fixed): storage-backed images are only served through `GET /api/books/{bookId}/pages/{pageId}/image`, which allows the book owner (cookie) or anyone while the book has a live public share link, and returns 404 once every share link is private or expired. Records that still carry only a legacy `imagePath` (pre-`imageStorageKey` data) remain statically served and are not gated.
 
 ## Book Asset Storage
 
-- Book page images now persist a canonical `imageStorageKey` instead of relying on raw public URLs.
-- New reads resolve image URLs from the storage driver and still fall back to legacy `imagePath` values for older records.
-- `BOOK_STORAGE_DRIVER` currently supports only `local`, which stores assets under `public/books/...`.
+- Book page images persist a canonical `imageStorageKey`; display URLs always point at the access-checked image route above, never at the raw storage location.
+- Reads fall back to legacy `imagePath` values for older records.
+- `BOOK_STORAGE_DRIVER` supports:
+  - `local` (dev only) — writes under `storage/books/...` (outside `public/`), with read fallback to legacy `public/books/...` files.
+  - `remote` — generic HTTP origin (`PUT`/`GET`/`DELETE` with a bearer token); the image route streams bytes through the app.
+  - `supabase` — Supabase Storage private bucket (`BOOK_STORAGE_BUCKET`); the image route 302-redirects to a short-lived (300s) signed URL after the access check passes.
 - Unsupported `BOOK_STORAGE_DRIVER` values fail fast so misconfigured deployments do not silently ship with broken image paths.
 
 ## Setup

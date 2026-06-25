@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   paymentFindUnique: vi.fn(),
   bookFindUnique: vi.fn(),
+  interviewFindUnique: vi.fn(),
   getStripe: vi.fn(),
   shouldProcessWebhook: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
@@ -17,6 +18,9 @@ vi.mock("@/lib/prisma", () => ({
     },
     book: {
       findUnique: mocks.bookFindUnique,
+    },
+    interview: {
+      findUnique: mocks.interviewFindUnique,
     },
   },
 }));
@@ -68,13 +72,19 @@ describe("checkout route regressions", () => {
   it("does not set the owner cookie when the checkout claim cookie is missing", async () => {
     mocks.paymentFindUnique.mockResolvedValue({
       id: "pay_123",
+      interviewId: "clxinterviewvalidabcde123",
       status: "paid",
       bookId: "clxbookidvalidabcde12345",
       ownerClaimToken: "claim-token",
+      sourceBookId: null,
+      type: "initial",
     });
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxbookidvalidabcde12345",
       ownerTokenSalt: "salt_123",
+    });
+    mocks.interviewFindUnique.mockResolvedValue({
+      ownerTokenSalt: "interview_salt",
     });
     mocks.readCheckoutClaimCookie.mockReturnValue(null);
     mocks.createBookOwnerCookie.mockReturnValue({

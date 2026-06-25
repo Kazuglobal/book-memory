@@ -37,7 +37,11 @@ describe("/shelf/[shareUuid] page", () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [],
       books: [
         {
           book: {
@@ -55,6 +59,7 @@ describe("/shelf/[shareUuid] page", () => {
               },
             ],
             shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 4, comments: 2 },
           },
         },
       ],
@@ -63,7 +68,7 @@ describe("/shelf/[shareUuid] page", () => {
     const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
     renderToStaticMarkup(
       await ShelfPage({
-        params: { shareUuid: "660e8400-e29b-41d4-a716-446655440000" },
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
       })
     );
 
@@ -71,10 +76,180 @@ describe("/shelf/[shareUuid] page", () => {
       expect.objectContaining({
         books: [
           expect.objectContaining({
-            coverImagePath: "/books/book_1/pages/page_1.png",
+            coverImagePath: "/api/books/book_1/pages/page_1/image",
+            likeCount: 4,
+            commentCount: 2,
+            publicShareUuid: "share-uuid-1",
           }),
         ],
+        joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       })
     );
+  });
+
+  it("renders shelf join CTAs and opts public shelves out of indexing", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [],
+      books: [],
+    });
+
+    const pageModule = await import("@/app/shelf/[shareUuid]/page");
+    const markup = renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(markup).toContain(
+      'href="/join/550e8400-e29b-41d4-a716-446655440000?from=shelf"'
+    );
+    expect(markup).toContain('data-engagement-event="shelf_join_cta_click"');
+    expect(pageModule.metadata).toEqual({
+      robots: {
+        index: false,
+        follow: false,
+      },
+    });
+    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      })
+    );
+  });
+
+  it("renders reunion context (countdown, organizer message, progress, in-progress authors)", async () => {
+    const { getEventCountdown } = await import("@/lib/shelfView");
+    const eventDate = new Date(Date.now() + 10 * 86_400_000);
+    const countdown = getEventCountdown(eventDate, new Date());
+
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate,
+      description: "当日までにみんなの絵本を読んでおいてね",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [
+        {
+          authorName: "山田太郎",
+          status: "completed",
+          books: [{ id: "book_1", status: "completed" }],
+        },
+        {
+          authorName: "佐藤花子",
+          status: "completed",
+          books: [{ id: "book_2", status: "generating" }],
+        },
+        { authorName: "鈴木一郎", status: "active", books: [] },
+      ],
+      books: [
+        {
+          book: {
+            id: "book_1",
+            title: "思い出の絵本",
+            authorName: "山田太郎",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-22T00:00:00.000Z"),
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+      ],
+    });
+
+    const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
+    const markup = renderToStaticMarkup(
+      await ShelfPage({
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    if (countdown.kind === "upcoming") {
+      expect(markup).toContain(`あと${countdown.daysLeft}日`);
+    }
+    expect(markup).toContain("当日までにみんなの絵本を読んでおいてね");
+    expect(markup).toContain("3人が参加");
+    expect(markup).toContain("1冊完成");
+    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inProgressAuthors: ["佐藤花子", "鈴木一郎"],
+      })
+    );
+  });
+
+  it("counts separate interviews even when participants use the same display name", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [
+        {
+          authorName: "同じ名前",
+          status: "completed",
+          books: [{ id: "book_1", status: "completed" }],
+        },
+        {
+          authorName: "同じ名前",
+          status: "completed",
+          books: [{ id: "book_2", status: "completed" }],
+        },
+      ],
+      books: [
+        {
+          book: {
+            id: "book_1",
+            title: "一冊目",
+            authorName: "同じ名前",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-22T00:00:00.000Z"),
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+        {
+          book: {
+            id: "book_2",
+            title: "二冊目",
+            authorName: "同じ名前",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-23T00:00:00.000Z"),
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-2" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+      ],
+    });
+
+    const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
+    const markup = renderToStaticMarkup(
+      await ShelfPage({
+        params: Promise.resolve({
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+        }),
+      })
+    );
+
+    expect(markup).toContain("2人が参加");
+    expect(markup).toContain("2冊完成");
   });
 });

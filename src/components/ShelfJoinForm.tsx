@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackShelfEngagement } from "@/components/ShelfJoinCta";
+import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
+
+const JOIN_STEPS = [
+  "名前を入力",
+  "思い出インタビュー(3〜10問)",
+  "絵のスタイルを選ぶ",
+  "完成・本棚に追加",
+];
 
 export default function ShelfJoinForm({
   shelfName,
@@ -12,8 +21,16 @@ export default function ShelfJoinForm({
 }) {
   const router = useRouter();
   const [authorName, setAuthorName] = useState("");
+  const [consented, setConsented] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const storedName = getStoredDisplayName();
+    if (storedName) {
+      setAuthorName((current) => current || storedName);
+    }
+  }, []);
 
   const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -23,6 +40,7 @@ export default function ShelfJoinForm({
     try {
       const response = await fetch("/api/interviews", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shelfToken: joinToken,
@@ -35,6 +53,16 @@ export default function ShelfJoinForm({
         setError(json.error || "参加の開始に失敗しました");
         return;
       }
+
+      storeDisplayName(authorName);
+
+      const source = new URLSearchParams(window.location.search).get("from");
+      trackShelfEngagement({
+        eventType: "interview_started",
+        joinToken,
+        location: "join_form",
+        source,
+      });
 
       router.push(`/interview/${json.data.interviewId}`);
     } catch {
@@ -57,6 +85,44 @@ export default function ShelfJoinForm({
         </p>
       </div>
 
+      <ol
+        className="flex flex-col gap-2 rounded-2xl bg-sky/5 px-4 py-3 sm:flex-row sm:items-center sm:gap-1"
+        aria-label="絵本完成までのステップ"
+      >
+        {JOIN_STEPS.map((step, index) => (
+          <li key={step} className="flex items-center gap-2 text-xs text-charcoal">
+            <span
+              aria-hidden="true"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky/20 text-[11px] font-bold text-sky"
+            >
+              {index + 1}
+            </span>
+            <span className="font-bold">{step}</span>
+            {index < JOIN_STEPS.length - 1 && (
+              <span aria-hidden="true" className="hidden text-charcoal-light/40 sm:inline">
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <div className="bg-snow rounded-2xl border border-charcoal/10 px-4 py-3 space-y-2">
+        <p className="text-xs text-charcoal-light leading-relaxed">
+          完成した絵本は、この本棚を見られる人（本棚のURLを知っている全員）に自動で公開されます。
+          公開をやめたいときは、完成後に絵本ページの共有設定からいつでも非公開にできます。
+        </p>
+        <label className="flex items-start gap-2 text-sm text-charcoal cursor-pointer">
+          <input
+            type="checkbox"
+            checked={consented}
+            onChange={(event) => setConsented(event.target.checked)}
+            className="mt-1"
+          />
+          <span>完成した絵本がこの本棚に公開されることに同意します</span>
+        </label>
+      </div>
+
       <div className="space-y-2">
         <label htmlFor="author-name" className="text-sm font-bold text-charcoal">
           表示する名前
@@ -76,7 +142,11 @@ export default function ShelfJoinForm({
         </div>
       )}
 
-      <button type="submit" disabled={loading || !authorName.trim()} className="btn-primary disabled:opacity-50 self-start">
+      <button
+        type="submit"
+        disabled={loading || !authorName.trim() || !consented}
+        className="btn-primary disabled:opacity-50 self-start"
+      >
         {loading ? "インタビューを準備しています..." : "この名前で参加する"}
       </button>
     </form>

@@ -81,9 +81,9 @@ export type IllustrationStyle = keyof typeof ILLUSTRATION_STYLES;
 
 // --- Pricing Plans ---
 export const PRICING_PLANS = {
-  light: { label: "ライト", pages: 4, priceYen: 300 },
-  standard: { label: "スタンダード", pages: 6, priceYen: 500 },
-  premium: { label: "プレミアム", pages: 10, priceYen: 980 },
+  light: { label: "ライト", pages: 4, priceYen: 1280 },
+  standard: { label: "スタンダード", pages: 6, priceYen: 2480 },
+  premium: { label: "プレミアム", pages: 12, priceYen: 3980 },
 } as const;
 
 export type PricingPlan = keyof typeof PRICING_PLANS;
@@ -93,12 +93,21 @@ export const CUSTOM_PLAN_KEY = "custom" as const;
 export type CustomPlanKey = typeof CUSTOM_PLAN_KEY;
 export type CheckoutPlan = PricingPlan | CustomPlanKey;
 
+// カスタム（一代記）プラン: 同窓会で「厚い本にして見せたい」層向けに、premium の先を
+// 1ページ ¥300 で延長する（13-20p, 最大 ¥6,380）。
+// basePriceYen=380 は premium(12p/¥3,980)と境界で連続するよう設定: 380 + 300*12 = 3980。
+// premium 12p/¥3,980 → custom 13p/¥4,280 と段差なく連続する。
+// maxPages は監査 H-2 で 40→20 に引き下げ後、Vercel Pro 化（maxDuration=600s）と
+// GEMINI_IMAGE_CONCURRENCY=4 を前提に 30 へ拡大（2026-06-11）。
+// 30p の見積り: アンカー1巡 + ceil(29/4)=8巡 ≒ 9巡 × ~25s + 本文生成 ≒ 250〜300s ≪ 600s。
+// stale watchdog（12分=720s）は maxDuration より長く、返金判定は維持される。
+// これ以上の拡大は生成ジョブ化（ロードマップ Phase 3）とセットで行うこと。
 export const CUSTOM_PLAN_CONFIG = {
   label: "カスタム",
-  minPages: 11,
+  minPages: 13,
   maxPages: 30,
-  basePriceYen: 300,
-  perPagePriceYen: 80,
+  basePriceYen: 380,
+  perPagePriceYen: 300,
 } as const;
 
 export function calculateCustomPriceYen(pageCount: number): number {
@@ -125,4 +134,7 @@ export const COLORS = {
 // --- Interview Config ---
 export const INTERVIEW_MIN_TURNS = 3;
 export const INTERVIEW_MAX_TURNS = 10;
-export const SHARE_EXPIRY_DAYS = 30;
+// Share links no longer expire in practice. Existing access-control flows still
+// compare against `expiresAt`, so we set it 100 years out instead of removing
+// the column/checks.
+export const SHARE_EXPIRY_DAYS = 36500;

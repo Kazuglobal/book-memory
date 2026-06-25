@@ -10,7 +10,7 @@ describe("BookViewer layout", () => {
     );
 
     expect(source).toContain(
-      'picture-book-spread ${isMobile ? "picture-book-spread--mobile" : ""} min-h-[420px] sm:min-h-[560px]'
+      "picture-book-spread rounded-[18px] overflow-hidden"
     );
   });
 
@@ -20,7 +20,7 @@ describe("BookViewer layout", () => {
       "utf8"
     );
 
-    expect(source).toContain('className="picture-book-sheet__body flex h-full flex-col"');
-    expect(source).toContain('className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/70"');
+    expect(source).toContain('picture-book-sheet__body picture-book-sheet__body--serif flex h-full flex-col relative');
+    expect(source).toContain('className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/50 font-serif"');
   });
 });

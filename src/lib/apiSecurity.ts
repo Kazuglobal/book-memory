@@ -1,0 +1,165 @@
+import { NextResponse } from "next/server";
+
+export const MAX_AUTHOR_NAME_LENGTH = 60;
+export const MAX_SHELF_NAME_LENGTH = 80;
+export const MAX_SHELF_DESCRIPTION_LENGTH = 500;
+export const MAX_EMAIL_LENGTH = 254;
+
+export type DateOnlyFieldResult =
+  | { ok: true; value: Date | null }
+  | { ok: false };
+
+// Accepts "YYYY-MM-DD" (date input value). Empty / null / undefined mean "not set".
+export function parseDateOnlyField(value: unknown): DateOnlyFieldResult {
+  if (value === undefined || value === null || value === "") {
+    return { ok: true, value: null };
+  }
+
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { ok: false };
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(value)) {
+    return { ok: false };
+  }
+
+  return { ok: true, value: parsed };
+}
+
+export function parseStringField(
+  value: unknown,
+  options: { maxLength: number }
+): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > options.maxLength) {
+    return null;
+  }
+
+  return trimmed;
+}
+
+export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+function isProductionLike(): boolean {
+  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+}
+
+function isLoopbackUrl(url: URL): boolean {
+  return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+}
+
+function areOriginsEquivalent(candidateOrigin: string, expectedOrigin: string): boolean {
+  if (candidateOrigin === expectedOrigin) {
+    return true;
+  }
+
+  if (isProductionLike()) {
+    return false;
+  }
+
+  try {
+    const candidate = new URL(candidateOrigin);
+    const expected = new URL(expectedOrigin);
+    return (
+      isLoopbackUrl(candidate) &&
+      isLoopbackUrl(expected) &&
+      candidate.protocol === expected.protocol &&
+      candidate.port === expected.port
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function assertSameOriginRequest(
+  request: Request
+): { ok: true } | { ok: false; status: 403 } {
+  if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
+    return { ok: true };
+  }
+
+  const requestOrigin = new URL(request.url).origin;
+  let expectedOrigin: string;
+  try {
+    const configuredBaseUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+    expectedOrigin = new URL(configuredBaseUrl || request.url).origin;
+  } catch {
+    expectedOrigin = requestOrigin;
+  }
+
+  const allowedOrigins = [expectedOrigin];
+  if (!isProductionLike()) {
+    try {
+      const configured = new URL(expectedOrigin);
+      const current = new URL(requestOrigin);
+      if (isLoopbackUrl(configured) && isLoopbackUrl(current)) {
+        allowedOrigins.push(requestOrigin);
+      }
+    } catch {
+      // Keep the configured origin as the only allowed origin.
+    }
+  }
+
+  const isAllowedOrigin = (candidateOrigin: string) =>
+    allowedOrigins.some((allowedOrigin) =>
+      areOriginsEquivalent(candidateOrigin, allowedOrigin)
+    );
+
+  const origin = request.headers.get("origin");
+  if (origin) {
+    return isAllowedOrigin(origin)
+      ? { ok: true }
+      : { ok: false, status: 403 };
+  }
+
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return isAllowedOrigin(new URL(referer).origin)
+        ? { ok: true }
+        : { ok: false, status: 403 };
+    } catch {
+      return { ok: false, status: 403 };
+    }
+  }
+
+  if (!process.env.NEXT_PUBLIC_BASE_URL?.trim()) {
+    if (
+      requestOrigin === "http://localhost" ||
+      requestOrigin.startsWith("http://localhost:") ||
+      requestOrigin === "http://127.0.0.1" ||
+      requestOrigin.startsWith("http://127.0.0.1:")
+    ) {
+      return { ok: true };
+    }
+  }
+
+  return { ok: false, status: 403 };
+}
+
+export function sameOriginError() {
+  return NextResponse.json(
+    { success: false, error: "不正なリクエストです" },
+    { status: 403 }
+  );
+}
+
+export function internalServerError(error: unknown, context: string) {
+  console.error(`[${context}]`, error);
+  return NextResponse.json(
+    { success: false, error: "サーバーエラーが発生しました" },
+    { status: 500 }
+  );
+}

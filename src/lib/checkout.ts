@@ -8,6 +8,7 @@ import {
   isValidCustomPageCount,
   isValidPaymentType,
 } from "./validation";
+import { MAX_EMAIL_LENGTH } from "./apiSecurity";
 import type { CheckoutRequest } from "@/types";
 import type Stripe from "stripe";
 
@@ -16,7 +17,15 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validateCheckoutRequest(
   params: CheckoutRequest
 ): { valid: boolean; error?: string } {
+  if (!params || typeof params !== "object") {
+    return { valid: false, error: "入力内容が正しくありません" };
+  }
+
   const checkoutType = params.type ?? "initial";
+
+  if (!isValidPaymentType(checkoutType)) {
+    return { valid: false, error: "無効な決済種別です" };
+  }
 
   if (checkoutType === "regenerate") {
     if (!params.bookId || !isValidId(params.bookId)) {
@@ -43,7 +52,11 @@ export function validateCheckoutRequest(
     }
   }
 
-  if (!params.email || !EMAIL_PATTERN.test(params.email)) {
+  if (
+    typeof params.email !== "string" ||
+    params.email.length > MAX_EMAIL_LENGTH ||
+    !EMAIL_PATTERN.test(params.email)
+  ) {
     return { valid: false, error: "有効なメールアドレスを入力してください" };
   }
 
@@ -92,6 +105,7 @@ export type CheckoutSuccessPageStatus =
   | "processing"
   | "refunded"
   | "generation_failed"
+  | "integrity_error"
   | "error";
 
 export function getCheckoutSuccessPageStatus(
@@ -107,6 +121,10 @@ export function getCheckoutSuccessPageStatus(
 
   if (paymentStatus === "paid_generation_failed") {
     return "generation_failed";
+  }
+
+  if (paymentStatus === "paid_integrity_mismatch") {
+    return "integrity_error";
   }
 
   return "error";

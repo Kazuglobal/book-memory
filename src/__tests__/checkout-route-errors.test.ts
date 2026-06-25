@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   checkoutCreate: vi.fn(),
   getBaseUrl: vi.fn(() => "http://127.0.0.1:3000"),
+  getStripeTaxMode: vi.fn(() => "manual"),
   assertCanEditInterview: vi.fn(),
 }));
 
@@ -26,6 +27,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/appConfig", () => ({
   getBaseUrl: mocks.getBaseUrl,
+  getStripeTaxMode: mocks.getStripeTaxMode,
 }));
 
 vi.mock("@/lib/interviewOwnership", () => ({
@@ -114,7 +116,46 @@ describe("checkout route - custom plan validation", () => {
     expect(json.success).toBe(false);
   });
 
-  it("returns 400 when customPageCount is out of range (31)", async () => {
+  it("returns 400 for malformed checkout JSON without touching Stripe", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: "{",
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.success).toBe(false);
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when email exceeds the maximum address length", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "light",
+          email: `${"a".repeat(245)}@example.com`,
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "有効なメールアドレスを入力してください",
+    });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when customPageCount is out of range (41)", async () => {
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
       new Request("http://localhost:3000/api/checkout", {
@@ -123,7 +164,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 31,
+          customPageCount: 41,
           email: "test@example.com",
         }),
       })
@@ -178,7 +219,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 1500,
+              unit_amount: 4880,
             }),
           }),
         ],
@@ -189,10 +230,119 @@ describe("checkout route - custom plan validation", () => {
         data: expect.objectContaining({
           plan: "custom",
           pageCount: 15,
-          amountYen: 1500,
+          amountYen: 4880,
         }),
       })
     );
+  });
+
+  it("enables Stripe automatic tax when configured", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("automatic");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_tax", url: "https://checkout.stripe.com/tax" });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_tax" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "standard",
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+      })
+    );
+  });
+
+  it("adds inclusive tax_behavior to custom price_data when automatic tax is enabled", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("automatic");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_custom_tax",
+      url: "https://checkout.stripe.com/custom-tax",
+    });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_tax" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 15,
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              unit_amount: 4880,
+              tax_behavior: "inclusive",
+            }),
+          }),
+        ],
+      })
+    );
+  });
+
+  it("does not add tax_behavior to custom price_data in manual tax mode", async () => {
+    mocks.getStripeTaxMode.mockReturnValue("manual");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "completed",
+    });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_custom_manual",
+      url: "https://checkout.stripe.com/custom-manual",
+    });
+    mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_manual" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 15,
+          email: "test@example.com",
+        }),
+      })
+    );
+
+    const createArgs = mocks.checkoutCreate.mock.calls[0][0];
+    expect(createArgs.line_items[0].price_data).not.toHaveProperty("tax_behavior");
+    expect(createArgs).not.toHaveProperty("automatic_tax");
   });
 
   it("conceals completed interviews from non-owners during initial checkout", async () => {

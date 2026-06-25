@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   shelfCreate: vi.fn(),
   shelfFindUnique: vi.fn(),
   shareLinkFindUnique: vi.fn(),
+  shelfBookFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -11,6 +12,9 @@ vi.mock("@/lib/prisma", () => ({
     shelf: {
       create: mocks.shelfCreate,
       findUnique: mocks.shelfFindUnique,
+    },
+    shelfBook: {
+      findMany: mocks.shelfBookFindMany,
     },
     shareLink: {
       findUnique: mocks.shareLinkFindUnique,
@@ -21,8 +25,8 @@ vi.mock("@/lib/prisma", () => ({
 describe("shelf APIs", () => {
   afterEach(async () => {
     vi.clearAllMocks();
-    const { resetShelfCreationRateLimit } = await import("@/lib/rateLimit");
-    resetShelfCreationRateLimit();
+    const { resetRateLimitStateForTests } = await import("@/lib/rateLimit");
+    resetRateLimitStateForTests();
     vi.resetModules();
   });
 
@@ -30,6 +34,8 @@ describe("shelf APIs", () => {
     mocks.shelfCreate.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      eventDate: null,
+      description: null,
       joinToken: "550e8400-e29b-41d4-a716-446655440000",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       createdAt: new Date("2026-04-10T00:00:00.000Z"),
@@ -46,19 +52,97 @@ describe("shelf APIs", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.shelfCreate).toHaveBeenCalledWith({
-      data: { name: "同期会 2026" },
+      data: { name: "同期会 2026", ownerTokenSalt: expect.any(String) },
     });
+    expect(response.headers.get("set-cookie")).toContain("ehon_shelf_owner_shelf_1=");
     expect(json).toEqual({
       success: true,
       data: {
         shelf: {
           id: "shelf_1",
           name: "同期会 2026",
+          eventDate: null,
+          description: null,
           joinToken: "550e8400-e29b-41d4-a716-446655440000",
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
         },
       },
+    });
+  });
+
+  it("creates a shelf with an event date and organizer message", async () => {
+    mocks.shelfCreate.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+    });
+
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "同期会 2026",
+          eventDate: "2026-08-15",
+          description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfCreate).toHaveBeenCalledWith({
+      data: {
+        name: "同期会 2026",
+        ownerTokenSalt: expect.any(String),
+        eventDate: new Date("2026-08-15T00:00:00.000Z"),
+        description: "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね",
+      },
+    });
+    expect(json.data.shelf.eventDate).toBe("2026-08-15T00:00:00.000Z");
+    expect(json.data.shelf.description).toBe(
+      "8月15日にホテルで開催します。事前にみんなの絵本を読んでおいてね"
+    );
+  });
+
+  it("rejects an invalid event date before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026", eventDate: "2026-02-31" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "開催日の形式が正しくありません",
+    });
+  });
+
+  it("rejects an oversized organizer message before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026", description: "あ".repeat(501) }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "メッセージは500文字以内で入力してください",
     });
   });
 
@@ -77,6 +161,24 @@ describe("shelf APIs", () => {
     expect(json).toEqual({
       success: false,
       error: "本棚名を入力してください",
+    });
+  });
+
+  it("rejects oversized shelf names before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同".repeat(81) }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "本棚名は80文字以内で入力してください",
     });
   });
 
@@ -123,7 +225,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -143,7 +245,7 @@ describe("shelf APIs", () => {
   it("rejects an invalid join token before querying the database", async () => {
     const { GET } = await import("@/app/api/shelves/join/[joinToken]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { joinToken: "invalid-token" },
+      params: Promise.resolve({ joinToken: "invalid-token" }),
     });
     const json = await response.json();
 
@@ -155,10 +257,107 @@ describe("shelf APIs", () => {
     });
   });
 
+  it("accepts a shelf join CTA engagement event and logs it without PII", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: "shelf_1" });
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "join_cta_click",
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+          location: "shelf_header",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { shareUuid: "660e8400-e29b-41d4-a716-446655440000" },
+      select: { id: true },
+    });
+    expect(infoSpy).toHaveBeenCalledWith(
+      "[shelf.engagement]",
+      expect.objectContaining({
+        eventType: "join_cta_click",
+        shelfId: "shelf_1",
+        location: "shelf_header",
+      })
+    );
+    expect(JSON.stringify(infoSpy.mock.calls)).not.toContain("山田");
+    expect(json).toEqual({
+      success: true,
+      data: { eventType: "join_cta_click" },
+    });
+
+    infoSpy.mockRestore();
+  });
+
+  it("accepts an interview-started engagement event from a join token", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: "shelf_1" });
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "interview_started",
+          joinToken: "550e8400-e29b-41d4-a716-446655440000",
+          location: "join_form",
+          source: "shelf",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
+      where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
+      select: { id: true },
+    });
+    expect(infoSpy).toHaveBeenCalledWith(
+      "[shelf.engagement]",
+      expect.objectContaining({
+        eventType: "interview_started",
+        shelfId: "shelf_1",
+        location: "join_form",
+        source: "shelf",
+      })
+    );
+
+    infoSpy.mockRestore();
+  });
+
+  it("rejects invalid shelf engagement events before querying", async () => {
+    const { POST } = await import("@/app/api/shelves/engagement/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves/engagement", {
+        method: "POST",
+        body: JSON.stringify({
+          eventType: "checkout_completed",
+          shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "イベント種別が不正です",
+    });
+  });
+
   it("returns only latest completed and partial books for a public shelf", async () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      description: "事前にみんなの絵本を読んでおいてね",
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       createdAt: new Date("2026-04-10T00:00:00.000Z"),
       books: [
@@ -178,6 +377,7 @@ describe("shelf APIs", () => {
               },
             ],
             shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
+            _count: { likes: 3, comments: 2 },
           },
         },
         {
@@ -191,6 +391,7 @@ describe("shelf APIs", () => {
             createdAt: new Date("2026-04-10T02:00:00.000Z"),
             pages: [],
             shareLinks: [{ uuid: "880e8400-e29b-41d4-a716-446655440000" }],
+            _count: { likes: 0, comments: 1 },
           },
         },
       ],
@@ -198,7 +399,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ uuid: "660e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -236,6 +437,12 @@ describe("shelf APIs", () => {
                   take: 1,
                   select: { uuid: true },
                 },
+                _count: {
+                  select: {
+                    likes: true,
+                    comments: true,
+                  },
+                },
               },
             },
           },
@@ -248,6 +455,8 @@ describe("shelf APIs", () => {
         shelf: {
           id: "shelf_1",
           name: "同期会 2026",
+          eventDate: "2026-08-15T00:00:00.000Z",
+          description: "事前にみんなの絵本を読んでおいてね",
           joinToken: undefined,
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
@@ -260,7 +469,9 @@ describe("shelf APIs", () => {
               illustrationStyle: "watercolor",
               status: "completed",
               createdAt: "2026-04-10T01:00:00.000Z",
-              coverImagePath: "/books/book_completed/pages/page_1.png",
+              coverImagePath: "/api/books/book_completed/pages/page_1/image",
+              likeCount: 3,
+              commentCount: 2,
               publicShareUuid: "770e8400-e29b-41d4-a716-446655440000",
             },
             {
@@ -272,6 +483,8 @@ describe("shelf APIs", () => {
               status: "partial",
               createdAt: "2026-04-10T02:00:00.000Z",
               coverImagePath: null,
+              likeCount: 0,
+              commentCount: 1,
               publicShareUuid: "880e8400-e29b-41d4-a716-446655440000",
             },
           ],
@@ -283,7 +496,7 @@ describe("shelf APIs", () => {
   it("rejects invalid public shelf UUIDs", async () => {
     const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "shelf" },
+      params: Promise.resolve({ uuid: "shelf" }),
     });
     const json = await response.json();
 
@@ -298,7 +511,7 @@ describe("shelf APIs", () => {
   it("rejects invalid individual share UUIDs before querying", async () => {
     const { GET } = await import("@/app/api/share/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "shelf" },
+      params: Promise.resolve({ uuid: "shelf" }),
     });
     const json = await response.json();
 
@@ -314,7 +527,7 @@ describe("shelf APIs", () => {
     mocks.shareLinkFindUnique.mockResolvedValue({
       uuid: "660e8400-e29b-41d4-a716-446655440000",
       isPublic: true,
-      expiresAt: new Date("2026-05-10T00:00:00.000Z"),
+      expiresAt: new Date("2099-05-10T00:00:00.000Z"),
       book: {
         id: "book_completed",
         title: "公開絵本",
@@ -339,7 +552,7 @@ describe("shelf APIs", () => {
 
     const { GET } = await import("@/app/api/share/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
-      params: { uuid: "660e8400-e29b-41d4-a716-446655440000" },
+      params: Promise.resolve({ uuid: "660e8400-e29b-41d4-a716-446655440000" }),
     });
     const json = await response.json();
 
@@ -360,13 +573,82 @@ describe("shelf APIs", () => {
               id: "page_1",
               pageIndex: 0,
               text: "本文",
-              imagePath: "/books/book_completed/pages/page_1.png",
+              imagePath: "/api/books/book_completed/pages/page_1/image",
               imageStatus: "completed",
             },
           ],
         },
+        navigation: null,
       },
     });
     expect(json.data.book.pages[0]).not.toHaveProperty("narration");
+  });
+
+  it("returns previous and next share links for books on the same shelf", async () => {
+    mocks.shareLinkFindUnique.mockResolvedValue({
+      uuid: "770e8400-e29b-41d4-a716-446655440000",
+      isPublic: true,
+      expiresAt: new Date("2099-05-10T00:00:00.000Z"),
+      book: {
+        id: "book_current",
+        title: "現在の絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "watercolor",
+        status: "completed",
+        createdAt: new Date("2026-04-10T01:00:00.000Z"),
+        shelfBooks: [{ shelfId: "shelf_1" }],
+        pages: [],
+      },
+    });
+    mocks.shelfBookFindMany.mockResolvedValue([
+      {
+        book: {
+          id: "book_previous",
+          title: "前の絵本",
+          shareLinks: [{ uuid: "660e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+      {
+        book: {
+          id: "book_current",
+          title: "現在の絵本",
+          shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+      {
+        book: {
+          id: "book_next",
+          title: "次の絵本",
+          shareLinks: [{ uuid: "880e8400-e29b-41d4-a716-446655440000" }],
+        },
+      },
+    ]);
+
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: Promise.resolve({ uuid: "770e8400-e29b-41d4-a716-446655440000" }),
+    });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfBookFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ shelfId: "shelf_1" }),
+      })
+    );
+    expect(json.data.navigation).toEqual({
+      previous: {
+        uuid: "660e8400-e29b-41d4-a716-446655440000",
+        bookId: "book_previous",
+        title: "前の絵本",
+      },
+      next: {
+        uuid: "880e8400-e29b-41d4-a716-446655440000",
+        bookId: "book_next",
+        title: "次の絵本",
+      },
+      position: { current: 2, total: 3 },
+    });
   });
 });

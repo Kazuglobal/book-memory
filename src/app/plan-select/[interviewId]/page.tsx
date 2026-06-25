@@ -4,23 +4,31 @@ import PlanSelector from "@/components/PlanSelector";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
-  params: { interviewId: string };
-  searchParams: { style?: string };
+  params: Promise<{ interviewId: string }>;
+  searchParams: Promise<{ style?: string }>;
 }
 
 export default async function PlanSelectPage({ params, searchParams }: Props) {
-  const canEdit = await canEditInterviewById(params.interviewId);
+  const { interviewId } = await params;
+  const { style: requestedStyle } = await searchParams;
+  const canEdit = await canEditInterviewById(interviewId);
 
-  if (!canEdit) notFound();
+  if (!canEdit) {
+    notFound();
+    return null;
+  }
 
   const interview = await prisma.interview.findUnique({
-    where: { id: params.interviewId },
+    where: { id: interviewId },
     include: { turns: true },
   });
 
-  if (!interview || interview.status !== "completed") notFound();
+  if (!interview || interview.status !== "completed") {
+    notFound();
+    return null;
+  }
 
-  const style = searchParams.style || "watercolor";
+  const style = requestedStyle || "watercolor";
   const answerCount = interview.turns.filter((t) => t.role === "user").length;
 
   return (
@@ -32,7 +40,7 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
         回答数に合わせたおすすめプランを表示しています。
       </p>
       <PlanSelector
-        interviewId={params.interviewId}
+        interviewId={interviewId}
         illustrationStyle={style}
         answerCount={answerCount}
       />

@@ -1,12 +1,32 @@
 import type { Metadata } from "next";
-import { Noto_Sans_JP } from "next/font/google";
+import localFont from "next/font/local";
+import { Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
 import { getLegalDisclosure } from "@/lib/appConfig";
 import "./globals.css";
 
-const notoSansJP = Noto_Sans_JP({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const siteSans = localFont({
+  src: [
+    {
+      path: "./fonts/GeistVF.woff",
+      weight: "100 900",
+      style: "normal",
+    },
+  ],
   variable: "--font-noto-sans-jp",
+});
+
+const zenKaku = Zen_Kaku_Gothic_New({
+  weight: ["300", "400", "500", "700"],
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-zen-kaku-gothic",
+});
+
+const zenOldMincho = Zen_Old_Mincho({
+  weight: ["400", "500", "700"],
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-zen-old-mincho",
 });
 
 const SITE_TITLE = "おもいでえほん — 同窓会が、近況報告だけで終わらなくなる";
@@ -73,21 +93,21 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <body
-        className={`${notoSansJP.variable} font-sans antialiased bg-snow text-charcoal min-h-screen`}
+        className={`${siteSans.variable} ${zenKaku.variable} ${zenOldMincho.variable} font-sans antialiased bg-snow text-charcoal min-h-screen`}
       >
         <header className="sticky top-0 z-50 header-glass">
-          <div className="max-w-6xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
-            <a href="/" className="flex items-center gap-2.5">
+          <div className="app-header__inner max-w-6xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+            <a href="/" className="app-header__brand flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#111111]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
                 </svg>
               </span>
-              <span className="text-base font-medium text-[#111111] tracking-tight">
+              <span className="app-header__brand-text text-base font-medium text-[#111111] tracking-tight">
                 おもいでえほん
               </span>
             </a>
-            <div className="flex items-center gap-2">
+            <div className="app-header__nav flex items-center gap-2">
               <a
                 href="/library"
                 className="flex items-center gap-1.5 text-sm font-medium text-[#707072] hover:text-[#111111] transition-colors px-3 py-1.5"
@@ -134,6 +154,12 @@ export default function RootLayout({
                 className="hover:text-[#111111] underline-offset-2 hover:underline"
               >
                 お問合せ
+              </a>
+              <a
+                href="/support"
+                className="hover:text-[#111111] underline-offset-2 hover:underline"
+              >
+                サポート / Support
               </a>
               <a
                 href="/library"

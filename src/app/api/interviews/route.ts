@@ -4,23 +4,54 @@ import { prisma } from "@/lib/prisma";
 import { generateFirstQuestion } from "@/lib/geminiText";
 import { createInterviewOwnerCookie } from "@/lib/interviewOwnership";
 import { isValidUuid } from "@/lib/validation";
+import {
+  MAX_AUTHOR_NAME_LENGTH,
+  assertSameOriginRequest,
+  internalServerError,
+  parseStringField,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
+import {
+  checkInterviewCreationRateLimit,
+  getClientKey,
+} from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
-    let body: {
-      shelfToken?: string;
-      authorName?: string;
-    };
-    try {
-      body = (await request.json()) as typeof body;
-    } catch {
-      body = {};
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkInterviewCreationRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "インタビューを開始しすぎています。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
     }
-    const shelfToken = body.shelfToken?.trim();
-    const authorName = body.authorName?.trim();
+
+    const body = await readJsonObject(request);
+    const shelfToken =
+      typeof body.shelfToken === "string" ? body.shelfToken.trim() : "";
+    const authorName = parseStringField(body.authorName, {
+      maxLength: MAX_AUTHOR_NAME_LENGTH,
+    });
     let interviewData: { shelfId?: string; authorName?: string } = {};
 
     if (shelfToken) {
+      if (
+        typeof body.authorName === "string" &&
+        body.authorName.trim().length > MAX_AUTHOR_NAME_LENGTH
+      ) {
+        return NextResponse.json(
+          { success: false, error: `参加者名は${MAX_AUTHOR_NAME_LENGTH}文字以内で入力してください` },
+          { status: 400 }
+        );
+      }
+
       if (!authorName) {
         return NextResponse.json(
           { success: false, error: "参加者名を入力してください" },
@@ -89,10 +120,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.interviews.POST");
   }
 }

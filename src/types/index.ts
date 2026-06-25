@@ -31,6 +31,7 @@ export type ImageStatus = "pending" | "generating" | "completed" | "failed";
 export interface BookWithPages {
   id: string;
   title: string;
+  authorName: string | null;
   illustrationStyle: string;
   status: BookStatus;
   createdAt: string;
@@ -54,12 +55,16 @@ export interface BookSummary {
   status: BookStatus;
   createdAt: string;
   coverImagePath: string | null;
+  likeCount: number;
+  commentCount: number;
   publicShareUuid?: string | null;
 }
 
 export interface Shelf {
   id: string;
   name: string;
+  eventDate: string | null;
+  description: string | null;
   joinToken: string;
   shareUuid: string;
   createdAt: string;
@@ -82,6 +87,38 @@ export interface ShareData {
   isPublic: boolean;
   expiresAt: string;
   book: BookWithPages;
+  navigation?: ShareNavigation | null;
+}
+
+export interface ShareNavigationItem {
+  uuid: string;
+  bookId: string;
+  title: string;
+}
+
+export interface ShareNavigationPosition {
+  current: number;
+  total: number;
+}
+
+export interface ShareNavigation {
+  previous: ShareNavigationItem | null;
+  next: ShareNavigationItem | null;
+  position: ShareNavigationPosition | null;
+}
+
+export interface BookCommentData {
+  id: string;
+  displayName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface BookEngagementData {
+  likeCount: number;
+  commentCount: number;
+  viewerLiked: boolean;
+  comments: BookCommentData[];
 }
 
 // --- Generation ---

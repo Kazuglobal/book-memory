@@ -1,24 +1,27 @@
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
   provider      = "prisma-client-js"
   binaryTargets = ["native", "windows"]
+  output        = "../src/generated/prisma"
 }
 
 model Interview {
-  id        String          @id @default(cuid())
-  status    String          @default("active") // active | completed | abandoned
-  shelfId   String?
-  authorName String?
+  id             String          @id @default(cuid())
+  status         String          @default("active") // active | completed | abandoned
+  shelfId        String?
+  authorName     String?
   ownerTokenSalt String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  turns     InterviewTurn[]
-  shelf     Shelf?          @relation(fields: [shelfId], references: [id])
-  books     Book[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  turns          InterviewTurn[]
+  shelf          Shelf?          @relation(fields: [shelfId], references: [id])
+  books          Book[]
+  payments       Payment[]
 }
 
 model InterviewTurn {
@@ -49,50 +52,64 @@ model Book {
   shareLinks        ShareLink[]
   payment           Payment?
   shelfBooks        ShelfBook[]
+  likes             BookLike[]
+  comments          BookComment[]
 }
 
 model Page {
-  id          String   @id @default(cuid())
-  bookId      String
-  pageIndex   Int
-  text        String
-  imagePath   String?
+  id              String   @id @default(cuid())
+  bookId          String
+  pageIndex       Int
+  text            String
+  imagePath       String?
   imageStorageKey String?
-  imageStatus String   @default("pending") // pending | generating | completed | failed
-  createdAt   DateTime @default(now())
-  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  imageStatus     String   @default("pending") // pending | generating | completed | failed
+  createdAt       DateTime @default(now())
+  book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@unique([bookId, pageIndex])
 }
 
 model Payment {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   interviewId         String
+  interview           Interview @relation(fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   email               String
   type                String   @default("initial")
   illustrationStyle   String
-  plan                String   // light | standard | premium
+  plan                String // light | standard | premium
   pageCount           Int
   amountYen           Int
   stripeSessionId     String   @unique
   stripePaymentIntent String?
   ownerClaimToken     String?
   sourceBookId        String?
-  status              String   @default("pending") // pending | paid | paid_generation_failed | failed | refunded
+  status              String   @default("pending") // pending | paid | paid_generation_failed | paid_integrity_mismatch | failed | refunded
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   book                Book?    @relation(fields: [bookId], references: [id])
   bookId              String?  @unique
+  // NOTE: Two PARTIAL UNIQUE indexes are defined via raw SQL in
+  // prisma/migrations/20260610000000_payment_pending_unique and cannot be
+  // expressed in this schema (Prisma has no partial-index syntax):
+  //   - Payment_interviewId_pending_initial_key     UNIQUE(interviewId)  WHERE status='pending' AND type='initial'
+  //   - Payment_sourceBookId_pending_regenerate_key UNIQUE(sourceBookId) WHERE status='pending' AND type='regenerate'
+  // They guarantee at most one in-flight payment per interview / source book.
+  // Do NOT remove them; `prisma migrate dev` may not detect them, so keep using
+  // `prisma migrate deploy` for production.
 }
 
 model Shelf {
-  id         String      @id @default(cuid())
-  name       String
-  joinToken  String      @unique @default(uuid())
-  shareUuid  String      @unique @default(uuid())
-  createdAt  DateTime    @default(now())
-  interviews Interview[]
-  books      ShelfBook[]
+  id             String      @id @default(cuid())
+  name           String
+  eventDate      DateTime?
+  description    String?
+  joinToken      String      @unique @default(uuid())
+  shareUuid      String      @unique @default(uuid())
+  ownerTokenSalt String      @default(uuid())
+  createdAt      DateTime    @default(now())
+  interviews     Interview[]
+  books          ShelfBook[]
 }
 
 model ShelfBook {
@@ -115,4 +132,25 @@ model ShareLink {
   expiresAt DateTime
   createdAt DateTime @default(now())
   book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model BookLike {
+  id            String   @id @default(cuid())
+  bookId        String
+  visitorIdHash String
+  createdAt     DateTime @default(now())
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, visitorIdHash])
+}
+
+model BookComment {
+  id          String   @id @default(cuid())
+  bookId      String
+  displayName String
+  body        String
+  createdAt   DateTime @default(now())
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, createdAt])
 }

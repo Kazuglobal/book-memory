@@ -96,7 +96,7 @@ describe("library page", () => {
     expect(mocks.getShelfRows).toHaveBeenCalledWith(
       [
         expect.objectContaining({
-          coverImagePath: "/books/book_1/pages/page_1.png",
+          coverImagePath: "/api/books/book_1/pages/page_1/image",
         }),
       ],
       4

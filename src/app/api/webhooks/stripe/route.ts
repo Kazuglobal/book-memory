@@ -4,6 +4,12 @@ import { getStripe, getStripeWebhookSecret } from "@/lib/stripe";
 import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
+
+// 600s requires the Vercel Pro plan (Hobby caps at 300s). The 30-page custom
+// plan needs ~250-300s typical, so 600s leaves retry headroom. Keep this BELOW
+// the stale-generation watchdog (12 min) so timed-out runs still auto-refund.
+export const maxDuration = 600;
 
 export async function POST(request: Request) {
   // Read raw body FIRST — can only be read once
@@ -26,9 +32,9 @@ export async function POST(request: Request) {
       getStripeWebhookSecret()
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Invalid signature";
+    console.error("[api.webhooks.stripe.POST] signature verification failed", err);
     return NextResponse.json(
-      { error: `Webhook signature verification failed: ${message}` },
+      { error: "Webhook signature verification failed" },
       { status: 400 }
     );
   }
@@ -36,6 +42,10 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const metadata = session.metadata;
+
+    if (session.payment_status !== "paid") {
+      return NextResponse.json({ received: true });
+    }
 
     if (
       !metadata?.illustrationStyle ||
@@ -61,8 +71,21 @@ export async function POST(request: Request) {
     // Validate payment row matches Stripe session
     const matchResult = assertPaymentMatchesStripeSession(payment, session, metadata);
     if (!matchResult.ok) {
-      console.error(`[WEBHOOK] Payment mismatch: reason=${matchResult.reason}, paymentId=${payment.id}`);
-      // Return 200 so Stripe stops retrying — this mismatch requires manual investigation.
+      // Integrity drift (server-side config or bug; metadata is Stripe-signed and cannot be
+      // tampered by the client). Mark a terminal status so Stripe retries stop and the success
+      // page can surface a support prompt. Refund is intentionally MANUAL — we never auto-move
+      // money from a path that triggers on our own integrity bugs.
+      const claimed = await prisma.payment.updateMany({
+        where: { id: payment.id, status: "pending" },
+        data: { status: "paid_integrity_mismatch" },
+      });
+      if (claimed.count > 0) {
+        alertPaymentIntegrityMismatch({
+          paymentId: payment.id,
+          reason: matchResult.reason,
+          source: "webhook",
+        });
+      }
       return NextResponse.json({ received: true });
     }
 

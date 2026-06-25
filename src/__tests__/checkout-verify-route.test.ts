@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   paymentFindUnique: vi.fn(),
   paymentUpdate: vi.fn(),
+  paymentUpdateMany: vi.fn(),
   bookFindUnique: vi.fn(),
+  interviewFindUnique: vi.fn(),
   stripeSessionsRetrieve: vi.fn(),
   assertPaymentMatchesStripeSession: vi.fn(),
   isValidPaymentType: vi.fn(),
@@ -12,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   readCheckoutClaimCookie: vi.fn(),
   createBookOwnerCookie: vi.fn(),
   clearCheckoutClaimCookie: vi.fn(),
+  assertCanEditBook: vi.fn(),
+  assertCanEditInterview: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -19,9 +23,13 @@ vi.mock("@/lib/prisma", () => ({
     payment: {
       findUnique: mocks.paymentFindUnique,
       update: mocks.paymentUpdate,
+      updateMany: mocks.paymentUpdateMany,
     },
     book: {
       findUnique: mocks.bookFindUnique,
+    },
+    interview: {
+      findUnique: mocks.interviewFindUnique,
     },
   },
 }));
@@ -53,6 +61,11 @@ vi.mock("@/lib/bookOwnership", () => ({
   readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
   createBookOwnerCookie: mocks.createBookOwnerCookie,
   clearCheckoutClaimCookie: mocks.clearCheckoutClaimCookie,
+  assertCanEditBook: mocks.assertCanEditBook,
+}));
+
+vi.mock("@/lib/interviewOwnership", () => ({
+  assertCanEditInterview: mocks.assertCanEditInterview,
 }));
 
 const BASE_PAYMENT = {
@@ -60,13 +73,15 @@ const BASE_PAYMENT = {
   interviewId: "clxinterviewabcdefghij",
   illustrationStyle: "storybook",
   plan: "premium",
-  pageCount: 10,
-  amountYen: 980,
+  pageCount: 12,
+  amountYen: 3980,
   type: "initial",
   sourceBookId: null,
   status: "pending",
   bookId: null,
   ownerClaimToken: null,
+  // Recent by default so the integrity-mismatch grace window has not elapsed.
+  createdAt: new Date(),
 };
 
 describe("checkout verify route: integrity check in fallback path", () => {
@@ -81,7 +96,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
       amount_total: 9999, // mismatch
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });
@@ -104,8 +119,8 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
-      amount_total: 980,
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      amount_total: 3980,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: true });
@@ -123,19 +138,42 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
+  it("does not process payment when Stripe session is not paid", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({ ...BASE_PAYMENT });
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.stripeSessionsRetrieve.mockResolvedValue({
+      payment_status: "unpaid",
+      amount_total: 3980,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
+      payment_intent: "pi_test",
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_test")
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ success: true, data: { status: "pending" } });
+    expect(mocks.assertPaymentMatchesStripeSession).not.toHaveBeenCalled();
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+  });
+
   it("calls processPayment when all fields match for custom plan", async () => {
     const customPayment = {
       ...BASE_PAYMENT,
       plan: "custom",
       pageCount: 15,
-      amountYen: 300 + 80 * 15,
+      amountYen: 4880,
       type: "initial",
     };
     mocks.paymentFindUnique.mockResolvedValue(customPayment);
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
-      amount_total: 300 + 80 * 15,
+      amount_total: 4880,
       metadata: { plan: "custom", pageCount: "15", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_custom",
     });
@@ -144,6 +182,8 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.processPaymentAndGenerateBook.mockResolvedValue("book_custom");
     mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "salt" });
     mocks.readCheckoutClaimCookie.mockReturnValue(null);
+    mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
+    mocks.assertCanEditInterview.mockResolvedValue(false);
 
     const { GET } = await import("@/app/api/checkout/verify/route");
     const response = await GET(
@@ -162,13 +202,158 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(json.data.status).toBe("paid");
   });
 
-  it("payment.status stays pending on mismatch (Webhook can still process)", async () => {
+  it("sets the book owner cookie when checkout claim cookie is present", async () => {
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.readCheckoutClaimCookie.mockReturnValue("claim_token");
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_book_paid",
+      value: "owner-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    mocks.clearCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_paid",
+      value: "",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 0 },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_paid")
+    );
+    const json = await response.json();
+
+    expect(json).toEqual({ success: true, data: { status: "paid", bookId: "book_paid" } });
+    expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { ownerClaimToken: null },
+    });
+  });
+
+  it("recovers the book owner cookie from an existing interview owner cookie", async () => {
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.readCheckoutClaimCookie.mockReturnValue(null);
+    mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_book_paid",
+      value: "owner-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    mocks.clearCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_paid",
+      value: "",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 0 },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_paid")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid", bookId: "book_paid" });
+    expect(mocks.assertCanEditInterview).toHaveBeenCalledWith(
+      expect.any(Request),
+      paidPayment.interviewId,
+      "interview_salt"
+    );
+    expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { ownerClaimToken: null },
+    });
+  });
+
+  it("recovers the book owner cookie on loopback development callbacks", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.readCheckoutClaimCookie.mockReturnValue(null);
+    mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
+    mocks.assertCanEditInterview.mockResolvedValue(false);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_book_paid",
+      value: "owner-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    mocks.clearCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_paid",
+      value: "",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 0 },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://127.0.0.1:3103/api/checkout/verify?session_id=cs_paid")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid", bookId: "book_paid" });
+    expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { ownerClaimToken: null },
+    });
+  });
+
+  it("recovers the book owner cookie on loopback development callbacks after claim token was cleared", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: null,
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_book_paid",
+      value: "owner-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://127.0.0.1:3103/api/checkout/verify?session_id=cs_paid")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid", bookId: "book_paid" });
+    expect(mocks.readCheckoutClaimCookie).not.toHaveBeenCalled();
+    expect(mocks.assertCanEditInterview).not.toHaveBeenCalled();
+    expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
+    expect(mocks.clearCheckoutClaimCookie).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+  });
+
+  it("payment.status stays pending on mismatch within the grace window (Webhook can still process)", async () => {
     mocks.paymentFindUnique.mockResolvedValue({ ...BASE_PAYMENT });
     mocks.shouldProcessWebhook.mockReturnValue(true);
     mocks.stripeSessionsRetrieve.mockResolvedValue({
       payment_status: "paid",
       amount_total: 9999,
-      metadata: { plan: "premium", pageCount: "10", type: "initial", illustrationStyle: "storybook" },
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
       payment_intent: "pi_test",
     });
     mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });
@@ -176,7 +361,38 @@ describe("checkout verify route: integrity check in fallback path", () => {
     const { GET } = await import("@/app/api/checkout/verify/route");
     await GET(new Request("http://localhost/api/checkout/verify?session_id=cs_test"));
 
-    // Crucially, payment.status must NOT be changed to "failed"
+    // Within the grace window the status must NOT be touched at all.
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("force-resolves a stuck pending mismatch to terminal status after the grace window", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      ...BASE_PAYMENT,
+      createdAt: new Date(Date.now() - 30 * 60 * 1000),
+    });
+    mocks.shouldProcessWebhook.mockReturnValue(true);
+    mocks.stripeSessionsRetrieve.mockResolvedValue({
+      payment_status: "paid",
+      amount_total: 9999,
+      metadata: { plan: "premium", pageCount: "12", type: "initial", illustrationStyle: "storybook" },
+      payment_intent: "pi_test",
+    });
+    mocks.assertPaymentMatchesStripeSession.mockReturnValue({ ok: false, reason: "amount" });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_test")
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ success: true, data: { status: "error" } });
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", status: "pending" },
+      data: { status: "paid_integrity_mismatch" },
+    });
   });
 });

@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  assertCanEditBook,
   clearCheckoutClaimCookie,
   createBookOwnerCookie,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
+import { matchesOwnershipToken } from "@/lib/ownershipSigning";
+import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe } from "@/lib/stripe";
 import {
   shouldProcessWebhook,
@@ -12,6 +15,64 @@ import {
 } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { internalServerError } from "@/lib/apiSecurity";
+import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
+import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
+
+export const dynamic = "force-dynamic";
+// 600s requires the Vercel Pro plan (Hobby caps at 300s). Must stay below the
+// stale-generation watchdog (12 min) so timed-out runs still auto-refund.
+export const maxDuration = 600;
+
+type PaymentForClaim = {
+  id: string;
+  interviewId: string;
+  ownerClaimToken: string | null;
+  sourceBookId: string | null;
+  type: string;
+};
+
+async function canClaimGeneratedBookFromExistingOwner(
+  request: Request,
+  payment: PaymentForClaim
+): Promise<boolean> {
+  if (payment.type === "regenerate" && payment.sourceBookId) {
+    const sourceBook = await prisma.book.findUnique({
+      where: { id: payment.sourceBookId },
+      select: { ownerTokenSalt: true },
+    });
+
+    return assertCanEditBook(
+      request,
+      payment.sourceBookId,
+      sourceBook?.ownerTokenSalt
+    );
+  }
+
+  const interview = await prisma.interview.findUnique({
+    where: { id: payment.interviewId },
+    select: { ownerTokenSalt: true },
+  });
+
+  return assertCanEditInterview(
+    request,
+    payment.interviewId,
+    interview?.ownerTokenSalt
+  );
+}
+
+function isDevelopmentLoopbackRequest(request: Request): boolean {
+  if (process.env.NODE_ENV !== "development") {
+    return false;
+  }
+
+  try {
+    const url = new URL(request.url);
+    return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -25,22 +86,42 @@ export async function GET(request: Request) {
       );
     }
 
+    const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const buildPaidResponse = async (
       bookId: string,
-      ownerClaimToken: string | null,
-      paymentId: string | null
+      paymentForClaim: PaymentForClaim | null
     ) => {
       const response = NextResponse.json({
         success: true,
         data: { status: "paid", bookId },
       });
 
-      if (!ownerClaimToken) {
-        return response;
-      }
+      const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
+      const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
+      if (!ownerClaimToken && !hasLocalDevelopmentClaim) return response;
 
-      const claimCookieValue = readCheckoutClaimCookie(request, sessionId);
-      if (claimCookieValue !== ownerClaimToken) {
+      const hasCheckoutClaim =
+        ownerClaimToken !== null &&
+        matchesOwnershipToken(
+          ownerClaimToken,
+          readCheckoutClaimCookie(request, sessionId)
+        );
+      const hasExistingOwnerClaim = ownerClaimToken
+        ? paymentForClaim !== null &&
+          (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim))
+        : false;
+
+      if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
         return response;
       }
 
@@ -56,16 +137,18 @@ export async function GET(request: Request) {
       const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
       response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
 
-      const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
-      response.cookies.set(
-        clearedClaimCookie.name,
-        clearedClaimCookie.value,
-        clearedClaimCookie.options
-      );
+      if (ownerClaimToken) {
+        const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
+        response.cookies.set(
+          clearedClaimCookie.name,
+          clearedClaimCookie.value,
+          clearedClaimCookie.options
+        );
+      }
 
-      if (paymentId) {
+      if (paymentForClaim && ownerClaimToken) {
         await prisma.payment.update({
-          where: { id: paymentId },
+          where: { id: paymentForClaim.id },
           data: { ownerClaimToken: null },
         });
       }
@@ -89,8 +172,7 @@ export async function GET(request: Request) {
       if (payment.bookId) {
         return buildPaidResponse(
           payment.bookId,
-          payment.ownerClaimToken ?? null,
-          payment.id
+          payment
         );
       }
 
@@ -116,9 +198,20 @@ export async function GET(request: Request) {
         );
 
         if (!matchResult.ok) {
-          console.error(`[VERIFY] Payment mismatch: reason=${matchResult.reason}`);
-          // Return error status but do NOT update payment.status
-          // so the Webhook retry path remains viable
+          // Leave the payment pending while the webhook retry window is open, but
+          // once the grace period elapses force-resolve it to a terminal status so
+          // captured funds are never stranded in "pending" forever (the webhook
+          // may never arrive if the webhook secret is misconfigured).
+          const transitioned = await resolveStalePendingIntegrityMismatch({
+            paymentId: payment.id,
+            createdAt: payment.createdAt,
+            reason: matchResult.reason,
+          });
+          console.error(
+            `[VERIFY] Payment mismatch: reason=${matchResult.reason}${
+              transitioned ? " — grace elapsed, marked paid_integrity_mismatch" : ""
+            }`
+          );
           return NextResponse.json({
             success: true,
             data: { status: "error" },
@@ -152,7 +245,7 @@ export async function GET(request: Request) {
         });
 
         if (bookId) {
-          return buildPaidResponse(bookId, payment.ownerClaimToken ?? null, payment.id);
+          return buildPaidResponse(bookId, payment);
         }
 
         return NextResponse.json({
@@ -167,10 +260,6 @@ export async function GET(request: Request) {
       data: { status: payment.status },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.checkout.verify.GET");
   }
 }

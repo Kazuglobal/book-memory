@@ -140,7 +140,7 @@ export async function canEditBookById(bookId: string): Promise<boolean> {
     return false;
   }
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const cookieValue = cookieStore.get(getBookOwnerCookieName(bookId))?.value ?? null;
 
   return matchesOwnershipToken(signBookOwnerToken(bookId, book.ownerTokenSalt), cookieValue);
@@ -177,7 +177,7 @@ async function resolveOwnedBookIds(cookieMap: Map<string, string>): Promise<stri
 }
 
 export async function getOwnedBookIdsFromCookies(): Promise<string[]> {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const cookieMap = new Map(
     cookieStore.getAll().map((cookie) => [cookie.name, cookie.value])
   );

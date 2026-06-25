@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { BookContentSchema } from "@/lib/schemas";
+import { CUSTOM_PLAN_CONFIG } from "@/lib/constants";
 import {
+  MAX_IMAGE_PROMPT_LENGTH,
   MAX_PAGE_TEXT_LENGTH,
   MAX_TITLE_LENGTH,
 } from "@/lib/validation";
@@ -44,8 +46,8 @@ describe("BookContentSchema (Zod validation)", () => {
     expect(result.success).toBe(false);
   });
 
-  it("should accept up to 30 pages (CUSTOM_PLAN_CONFIG.maxPages)", () => {
-    const pages = Array.from({ length: 30 }, (_, i) => ({
+  it("should accept up to CUSTOM_PLAN_CONFIG.maxPages pages", () => {
+    const pages = Array.from({ length: CUSTOM_PLAN_CONFIG.maxPages }, (_, i) => ({
       text: `page ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
@@ -53,8 +55,8 @@ describe("BookContentSchema (Zod validation)", () => {
     expect(result.success).toBe(true);
   });
 
-  it("should reject more than 30 pages", () => {
-    const pages = Array.from({ length: 31 }, (_, i) => ({
+  it("should reject more than CUSTOM_PLAN_CONFIG.maxPages pages", () => {
+    const pages = Array.from({ length: CUSTOM_PLAN_CONFIG.maxPages + 1 }, (_, i) => ({
       text: `page ${i}`,
       imagePrompt: `prompt ${i}`,
     }));
@@ -174,5 +176,31 @@ describe("BookContentSchema (Zod validation)", () => {
     };
     const result = BookContentSchema.safeParse(invalid);
     expect(result.success).toBe(false);
+  });
+
+  it("should reject imagePrompt exceeding max length", () => {
+    const invalid = {
+      title: "テスト",
+      pages: [
+        { text: "a", imagePrompt: "x".repeat(MAX_IMAGE_PROMPT_LENGTH + 1) },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
+      ],
+    };
+    const result = BookContentSchema.safeParse(invalid);
+    expect(result.success).toBe(false);
+  });
+
+  it("should accept imagePrompt at exact max length", () => {
+    const valid = {
+      title: "テスト",
+      pages: [
+        { text: "a", imagePrompt: "x".repeat(MAX_IMAGE_PROMPT_LENGTH) },
+        { text: "b", imagePrompt: "b" },
+        { text: "c", imagePrompt: "c" },
+      ],
+    };
+    const result = BookContentSchema.safeParse(valid);
+    expect(result.success).toBe(true);
   });
 });

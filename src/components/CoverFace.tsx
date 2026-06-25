@@ -29,20 +29,41 @@ export default function CoverFace({
   isSaving = false,
 }: CoverFaceProps) {
   return (
-    <div className="picture-book-cover h-full min-h-[420px] sm:min-h-[560px] p-3 sm:p-4">
-      <div className="picture-book-cover__panel">
+    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none" role="img" aria-label={`${title} の表紙`}>
+      {/* 3D Spine and creasing */}
+      <div className="realistic-book-card__spine" style={{ width: 20 }} />
+      <div className="realistic-book-card__crease" style={{ left: 20 }} />
+      
+      {/* Page stacks visible on the edges of the cover */}
+      <div className="realistic-book-card__pages-right" style={{ width: 8, top: 8, bottom: 8 }} />
+      <div className="realistic-book-card__pages-bottom" style={{ height: 8, left: 24, right: 8 }} />
+
+      {/* Outer cloth background covering the book face (offset by spine) */}
+      <div className="absolute inset-0 left-[20px] right-[8px] bottom-[8px] top-0 overflow-hidden bg-[#1c2b30] shadow-inner">
+        {/* Cloth pattern texture overlay */}
+        <div className="realistic-book-card__cloth" style={{ opacity: 0.45 }} />
+
+        {/* Embossed pressed border frame */}
+        <div className="realistic-book-card__pressed-frame" style={{ inset: "16px 14px 14px 16px" }} />
+        
+        {/* Ambient lighting glare */}
+        <div className="realistic-book-card__glare" />
+
+        {/* Cover Art Image */}
         {coverImagePath ? (
           <img
             src={coverImagePath}
             alt="表紙"
-            className="picture-book-cover__image"
+            className="w-full h-full object-cover transition-transform duration-500 hover:scale-102"
           />
         ) : (
-          <div className="flex flex-1 items-center justify-center text-charcoal-light">
+          <div className="w-full h-full flex items-center justify-center bg-charcoal/10 text-white/50 font-bold text-lg">
             表紙イラストを準備中
           </div>
         )}
-        <div className="picture-book-cover__title-strip">
+
+        {/* Integrated classic label strip for title, absolutely positioned at bottom center */}
+        <div className="absolute left-6 right-6 bottom-8 p-4 bg-gradient-to-br from-[#fffdfa] to-[#f4edd9] border-2 border-[#1a3d3c] rounded-lg shadow-xl text-center z-10">
           {editable && isEditingTitle ? (
             <div className="flex flex-col gap-2">
               <input
@@ -50,50 +71,52 @@ export default function CoverFace({
                 value={editTitleValue}
                 onChange={(e) => onChangeTitle?.(e.target.value)}
                 maxLength={MAX_TITLE_LENGTH}
-                className="w-full rounded-lg border border-charcoal-light/30 bg-washi px-2 py-1 text-xl font-bold text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
+                className="w-full rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-base font-bold text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
                 autoFocus
               />
               <div className="flex items-center justify-between">
-                <span className={`text-xs ${editTitleValue.length >= MAX_TITLE_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
+                <span className={`text-[10px] ${editTitleValue.length >= MAX_TITLE_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
                   {editTitleValue.length} / {MAX_TITLE_LENGTH}
                 </span>
                 <div className="flex gap-1">
                   <button
                     onClick={onSaveTitle}
                     disabled={isSaving || editTitleValue.trim().length === 0}
-                    className="rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
+                    className="rounded bg-lavender px-2 py-1 text-xs text-white hover:bg-lavender/80 disabled:opacity-40"
                     title="保存"
                   >
-                    <CheckIcon size={16} />
+                    保存
                   </button>
                   <button
                     onClick={onCancelTitleEdit}
                     disabled={isSaving}
-                    className="rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
+                    className="rounded bg-charcoal-light/20 px-2 py-1 text-xs text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
                     title="キャンセル"
                   >
-                    <XMarkIcon size={16} />
+                    取消
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="relative">
-              <h2 className="text-2xl sm:text-3xl font-bold text-charcoal leading-tight line-clamp-2">
+            <div>
+              {editable && (
+                <div className="mb-1 flex justify-end">
+                  <button
+                    onClick={onStartTitleEdit}
+                    className="edit-affordance scale-90"
+                    title="タイトルを編集"
+                    aria-label="タイトルを編集できます"
+                  >
+                    <PencilIcon size={12} />
+                    <span>編集</span>
+                  </button>
+                </div>
+              )}
+              <p className="text-[10px] font-bold text-[#8a6a36] tracking-[0.18em] uppercase mb-1 font-serif">Memory Picture Book</p>
+              <h2 className="text-xl sm:text-2xl font-black text-charcoal leading-tight font-serif select-none line-clamp-2">
                 {title}
               </h2>
-              {editable && (
-                <button
-                  onClick={onStartTitleEdit}
-                  className="absolute -right-1 -top-1 rounded-lg p-1 text-charcoal-light/50 hover:bg-charcoal-light/10 hover:text-charcoal"
-                  title="タイトルを編集"
-                >
-                  <PencilIcon size={16} />
-                </button>
-              )}
-              <p className="mt-1 text-[10px] sm:text-xs font-bold tracking-[0.2em] text-charcoal-light/60">
-                OMOIDE EHON
-              </p>
             </div>
           )}
         </div>

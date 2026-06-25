@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// Audit M-2: Payment.email had no retention limit — purchase emails lived
+// forever even after books were deleted. This script redacts the email column
+// on payments older than the retention window while keeping the payment row
+// itself (amount/status/Stripe IDs) for bookkeeping.
+//
+// Usage:
+//   node scripts/redact-old-payment-emails.mjs            # dry run (default 1095 days)
+//   node scripts/redact-old-payment-emails.mjs --days 730 # dry run, custom window
+//   node scripts/redact-old-payment-emails.mjs --apply    # actually redact
+//
+// NOTE: redacted payments can no longer be used for the email-based book
+// recovery flow (/recover). Pick a window longer than the period you want
+// customers to be able to self-recover purchases.
+
+import { PrismaClient } from "../src/generated/prisma/index.js";
+
+const REDACTED_EMAIL = "redacted@retention.invalid";
+const DEFAULT_RETENTION_DAYS = 1095; // 3 years
+
+function parseArgs(argv) {
+  const args = { apply: false, days: DEFAULT_RETENTION_DAYS };
+  for (let i = 2; i < argv.length; i += 1) {
+    if (argv[i] === "--apply") {
+      args.apply = true;
+    } else if (argv[i] === "--days") {
+      const value = Number(argv[i + 1]);
+      if (!Number.isInteger(value) || value < 30) {
+        throw new Error("--days must be an integer >= 30");
+      }
+      args.days = value;
+      i += 1;
+    } else {
+      throw new Error(`Unknown argument: ${argv[i]}`);
+    }
+  }
+  return args;
+}
+
+async function main() {
+  const { apply, days } = parseArgs(process.argv);
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const prisma = new PrismaClient();
+
+  try {
+    const where = {
+      createdAt: { lt: cutoff },
+      email: { not: REDACTED_EMAIL },
+    };
+
+    const candidates = await prisma.payment.count({ where });
+    console.log(
+      `[redact-payment-emails] retention=${days}d cutoff=${cutoff.toISOString()} candidates=${candidates}`
+    );
+
+    if (candidates === 0) {
+      return;
+    }
+
+    if (!apply) {
+      console.log("[redact-payment-emails] dry run — pass --apply to redact");
+      return;
+    }
+
+    const result = await prisma.payment.updateMany({
+      where,
+      data: { email: REDACTED_EMAIL },
+    });
+    console.log(`[redact-payment-emails] redacted=${result.count}`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error) => {
+  console.error("[redact-payment-emails] failed:", error);
+  process.exitCode = 1;
+});

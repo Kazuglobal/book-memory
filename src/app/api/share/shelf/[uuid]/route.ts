@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
+import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { uuid: string } }
+  { params }: { params: Promise<{ uuid: string }> }
 ) {
   try {
     const now = new Date();
+    const { uuid } = await params;
 
-    if (!isValidUuid(params.uuid)) {
+    if (!isValidUuid(uuid)) {
       return NextResponse.json(
         { success: false, error: "本棚が見つかりません" },
         { status: 404 }
@@ -18,7 +20,7 @@ export async function GET(
     }
 
     const shelf = await prisma.shelf.findUnique({
-      where: { shareUuid: params.uuid },
+      where: { shareUuid: uuid },
       include: {
         books: {
           where: {
@@ -50,6 +52,12 @@ export async function GET(
                   take: 1,
                   select: { uuid: true },
                 },
+                _count: {
+                  select: {
+                    likes: true,
+                    comments: true,
+                  },
+                },
               },
             },
           },
@@ -70,6 +78,8 @@ export async function GET(
         shelf: {
           id: shelf.id,
           name: shelf.name,
+          eventDate: shelf.eventDate ? shelf.eventDate.toISOString() : null,
+          description: shelf.description ?? null,
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),
           books: shelf.books.map(({ book }) => ({
@@ -81,16 +91,14 @@ export async function GET(
             status: book.status,
             createdAt: book.createdAt.toISOString(),
             coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+            likeCount: book._count?.likes ?? 0,
+            commentCount: book._count?.comments ?? 0,
             publicShareUuid: book.shareLinks[0]?.uuid ?? null,
           })),
         },
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return internalServerError(error, "api.share.shelf.GET");
   }
 }

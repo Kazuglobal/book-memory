@@ -1,0 +1,564 @@
+/* omoide-ehon · LP (Storybook Shelf / variant C) design tokens
+   Ported from the Claude Design handoff (storybook/project/components/tokens.css).
+   All tokens are scoped to `.omoide` so they never collide with globals.css. */
+
+.omoide {
+  --bg: #faf7f2;
+  --paper: #fdfaf3;
+  --paper-2: #f5efe3;
+  --ink: #1f1b16;
+  --ink-2: #4a4239;
+  --ink-3: #847a6e;
+  --line: rgba(31, 27, 22, 0.1);
+  --line-2: rgba(31, 27, 22, 0.06);
+  --accent: oklch(0.66 0.13 40); /* warm coral */
+  --accent-2: oklch(0.55 0.15 40); /* deeper */
+  --accent-soft: oklch(0.93 0.04 40);
+  --leaf: oklch(0.62 0.1 150); /* sage hint */
+  --gold: oklch(0.78 0.1 80); /* warm gold */
+  --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.04), 0 4px 16px rgba(31, 27, 22, 0.05);
+  --shadow-2: 0 10px 40px rgba(31, 27, 22, 0.08), 0 2px 6px rgba(31, 27, 22, 0.04);
+  --shadow-book: 0 30px 60px -20px rgba(31, 27, 22, 0.35), 0 18px 30px -15px rgba(31, 27, 22, 0.18);
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --font-display: var(--font-zen-old-mincho), "Hiragino Mincho ProN", "YuMincho", "Times New Roman", serif;
+  --font-body: var(--font-zen-kaku-gothic), "Hiragino Sans", -apple-system, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", monospace;
+
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--bg);
+  font-feature-settings: "palt";
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.omoide * {
+  box-sizing: border-box;
+}
+
+.omoide h1,
+.omoide h2,
+.omoide h3,
+.omoide .serif {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+.omoide .mono {
+  font-family: var(--font-mono);
+}
+
+.omoide button {
+  font-family: inherit;
+}
+
+/* primary CTA */
+.omoide .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.omoide .btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.omoide .btn-primary:hover {
+  background: var(--accent-2);
+}
+.omoide .btn-accent {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 20px -6px var(--accent-2);
+}
+.omoide .btn-accent:hover {
+  background: var(--accent-2);
+}
+.omoide .btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.omoide .btn-ghost:hover {
+  background: var(--paper-2);
+}
+
+.omoide .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--line-2);
+}
+.omoide .pill-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.omoide .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.omoide hr.divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+/* paper texture utility */
+.omoide .paper-tex {
+  background-image:
+    radial-gradient(rgba(31, 27, 22, 0.025) 1px, transparent 1px),
+    radial-gradient(rgba(31, 27, 22, 0.015) 1px, transparent 1px);
+  background-size: 3px 3px, 11px 11px;
+  background-position: 0 0, 2px 2px;
+}
+
+/* ─── page-flip book ────────────────────────────── */
+.omoide .book-stage {
+  perspective: 2400px;
+  position: relative;
+}
+.omoide .book-stage[data-page="0"] .book-leaf-cover {
+  box-shadow: var(--shadow-book);
+}
+.omoide .book-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--paper);
+  border-radius: 4px 12px 12px 4px;
+  box-shadow: var(--shadow-book);
+  transform-style: preserve-3d;
+}
+.omoide .book-spread::before {
+  /* center gutter shadow */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 48%, rgba(31, 27, 22, 0.12) 50%, transparent 52%);
+  border-radius: inherit;
+}
+.omoide .book-spread::after {
+  /* page edge stack */
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 4px;
+  bottom: 4px;
+  width: 4px;
+  background: repeating-linear-gradient(180deg, #fdfaf3 0 1px, rgba(31, 27, 22, 0.06) 1px 2px);
+  border-radius: 0 4px 4px 0;
+}
+.omoide .book-page {
+  position: relative;
+  padding: 28px 24px;
+  overflow: hidden;
+}
+.omoide .book-page.left {
+  border-right: 1px solid var(--line-2);
+}
+
+.omoide .book-leaf {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.4, 0.05, 0.25, 1);
+  will-change: transform;
+}
+.omoide .book-leaf-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--paper);
+  overflow: hidden;
+}
+.omoide .book-leaf-face.back {
+  transform: rotateY(180deg);
+}
+.omoide .book-leaf.flipped {
+  transform: rotateY(-180deg);
+}
+
+/* page corner curl hover */
+.omoide .book-leaf:not(.flipped):hover .corner-curl {
+  opacity: 1;
+  transform: scale(1);
+}
+.omoide .corner-curl {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 50px;
+  height: 50px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.25s, transform 0.25s;
+  background: linear-gradient(135deg, transparent 50%, rgba(31, 27, 22, 0.15) 50%, rgba(31, 27, 22, 0.08));
+  border-radius: 0 0 4px 0;
+}
+
+/* dotted paper texture for inside pages */
+.omoide .book-page-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(31, 27, 22, 0.02) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+/* nav arrows */
+.omoide .book-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-1);
+  transition: transform 0.15s, background 0.15s;
+}
+.omoide .book-nav:hover {
+  background: var(--ink);
+  color: var(--paper);
+  transform: translateY(-50%) scale(1.05);
+}
+.omoide .book-nav.prev {
+  left: -52px;
+}
+.omoide .book-nav.next {
+  right: -52px;
+}
+.omoide .book-nav[disabled] {
+  opacity: 0.3;
+  cursor: default;
+  transform: translateY(-50%) scale(1);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* illustration placeholders (striped) */
+.omoide .illus-ph {
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  background:
+    repeating-linear-gradient(135deg, rgba(31, 27, 22, 0.06) 0 1px, transparent 1px 9px),
+    var(--paper-2);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: center;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+}
+
+/* gentle float anim */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes float-y-2 {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(-3deg);
+  }
+}
+
+/* chat bubble */
+.omoide .bubble {
+  padding: 12px 16px;
+  border-radius: 18px;
+  max-width: 80%;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.omoide .bubble.ai {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-bottom-left-radius: 4px;
+}
+.omoide .bubble.me {
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom-right-radius: 4px;
+  align-self: flex-end;
+}
+
+/* skeleton shimmer for progress */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.omoide .shimmer {
+  background: linear-gradient(90deg, var(--paper-2) 0%, var(--paper) 50%, var(--paper-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* chat message entrance */
+@keyframes msgIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) translateX(0);
+  }
+}
+@keyframes msgInR {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) translateX(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) translateX(0);
+  }
+}
+@keyframes dot-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* shelf-scene animations */
+@keyframes bookLand {
+  0% {
+    transform: translateY(-180px) scale(0.5) rotate(-12deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(8px) scale(1.04) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes bookPop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes sparkle {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.5) translate(20px, -20px);
+    opacity: 0;
+  }
+}
+@keyframes slotPulse {
+  0%,
+  100% {
+    border-color: var(--line);
+  }
+  50% {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+/* ── full-bleed chrome: hide the global app header/footer + reset <main>
+   only on pages that render the omoide LP. Mirrors the existing
+   `body:has(.lp-full-bleed)` mechanism but targets DIRECT children so the
+   LP's own <footer> is preserved. */
+body:has(.omoide-root) {
+  background: var(--bg, #faf7f2);
+}
+body:has(.omoide-root) > header,
+body:has(.omoide-root) > footer {
+  display: none;
+}
+body:has(.omoide-root) > main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* prevent any stray fixed-width child from forcing a page-wide horizontal
+   scrollbar on narrow viewports (defensive net on top of the per-component
+   fixes below). */
+.omoide.omoide-root {
+  overflow-x: hidden;
+}
+
+/* responsive: collapse the desktop grids on small screens */
+@media (max-width: 880px) {
+  .omoide .omoide-grid-2,
+  .omoide .omoide-grid-2r,
+  .omoide .omoide-grid-3,
+  .omoide .omoide-grid-shelf,
+  .omoide .omoide-grid-summary {
+    grid-template-columns: 1fr !important;
+  }
+  .omoide .omoide-grid-summary {
+    text-align: left !important;
+  }
+  .omoide .omoide-grid-summary > div:nth-child(2) {
+    text-align: left !important;
+  }
+  .omoide .omoide-pad {
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+  .omoide .omoide-hide-sm {
+    display: none !important;
+  }
+  .omoide .omoide-plans {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .omoide .omoide-h1 {
+    font-size: clamp(2rem, 9vw, 3.5rem) !important;
+  }
+  .omoide .omoide-shelf-card {
+    padding: 16px !important;
+  }
+  .omoide .omoide-hero-shelf-row {
+    padding: 12px 16px 8px !important;
+  }
+  .omoide .omoide-book-hero {
+    width: 100%;
+    margin: 0 !important;
+  }
+  /* Pull the hero copy in tight so the flip-book animation lands inside the
+     first viewport on phones (and short desktop windows). */
+  .omoide .omoide-hero-section {
+    padding-top: 16px !important;
+    padding-bottom: 32px !important;
+  }
+  .omoide .omoide-hero-inner {
+    padding: 8px 16px 0 !important;
+  }
+  .omoide .omoide-hero-pill {
+    margin-bottom: 8px !important;
+    font-size: 13px !important;
+  }
+  .omoide .omoide-h1 {
+    margin-bottom: 10px !important;
+  }
+  .omoide .omoide-hero-sub {
+    font-size: 14px !important;
+    max-width: 100% !important;
+    margin-bottom: 16px !important;
+  }
+  .omoide .omoide-bookshelf-wrap {
+    margin-top: 16px !important;
+  }
+  /* shrink the hero "book opens" Lottie so the headline stays above the fold */
+  .omoide .omoide-hero-lottie {
+    width: 120px !important;
+    height: 120px !important;
+    margin-bottom: 2px !important;
+  }
+}
+
+.omoide .omoide-hero-lottie {
+  margin-top: -8px;
+  margin-bottom: 4px;
+}
+
+/* keep the page-flip book's nav arrows from poking outside the viewport on
+   narrow screens — pull them inside the book's edges instead of -52px. */
+@media (max-width: 640px) {
+  .omoide .book-nav {
+    width: 32px;
+    height: 32px;
+  }
+  .omoide .book-nav.prev {
+    left: 6px;
+  }
+  .omoide .book-nav.next {
+    right: 6px;
+  }
+}
+
+/* phones: section h2/h3 are set with large fixed px values inline (40-56px),
+   which overflow/wrap awkwardly on narrow screens. !important is required to
+   win over the inline styles. */
+@media (max-width: 540px) {
+  .omoide section h2 {
+    font-size: clamp(1.75rem, 9vw, 2.25rem) !important;
+  }
+  .omoide section h3 {
+    font-size: clamp(0.95rem, 5.5vw, 1.375rem) !important;
+  }
+}

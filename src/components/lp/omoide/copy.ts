@@ -1,0 +1,306 @@
+// JP / EN copy for the omoide-ehon landing page (variant C · Storybook Shelf).
+// Ported from the Claude Design handoff (storybook/project/components/i18n.js).
+
+export type Locale = "ja" | "en";
+
+export interface PlanFixed {
+  id: string;
+  name: string;
+  pages: number;
+  price: number;
+  tag: string;
+  featured?: boolean;
+}
+
+export interface DemoTurn {
+  q: string;
+  a: string;
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export interface ShareComment {
+  who: string;
+  when: string;
+  txt: string;
+}
+
+export interface TestimonialItem {
+  name: string;
+  role: string;
+  color: string;
+  txt: string;
+  book: string;
+}
+
+export interface Copy {
+  locale: Locale;
+  nav: { howItWorks: string; plans: string; samples: string; faq: string; start: string };
+  hero: {
+    pill: string;
+    h1A: [string, string];
+    h1B: [string, string];
+    h1C: [string, string];
+    sub: string;
+    ctaPrimary: string;
+    ctaSecondary: string;
+    microcopy: string;
+  };
+  how: { eyebrow: string; title: string; steps: { n: string; t: string; d: string }[] };
+  demo: {
+    eyebrow: string;
+    title: string;
+    sub: string;
+    starter: string;
+    placeholder: string;
+    send: string;
+    turns: DemoTurn[];
+    progress: string;
+  };
+  plans: {
+    eyebrow: string;
+    title: string;
+    sub: string;
+    fixed: PlanFixed[];
+    customLabel: string;
+    customDesc: string;
+    pagesLabel: string;
+    includes: string;
+    bullets: string[];
+    cta: string;
+  };
+  styles: { eyebrow: string; title: string; items: string[] };
+  progress: { eyebrow: string; title: string; sub: string; stages: string[] };
+  share: {
+    eyebrow: string;
+    title: string;
+    sub: string;
+    reactions: { like: string; comment: string };
+    comments: ShareComment[];
+    input: string;
+  };
+  faq: { eyebrow: string; title: string; items: FaqItem[] };
+  foot: { tag: string; legal: string };
+  testimonials: {
+    eyebrow: string;
+    title: string;
+    items: TestimonialItem[];
+    stats: { n: string; l: string }[];
+  };
+}
+
+export const OMOIDE_COPY: Record<Locale, Copy> = {
+  ja: {
+    locale: "ja",
+    nav: { howItWorks: "つくりかた", plans: "料金", samples: "見本", faq: "よくある質問", start: "本棚をつくる" },
+    hero: {
+      pill: "同窓会・再会の思い出を、絵本に。",
+      h1A: ["みんなの記憶を、", "一冊の絵本にする。"],
+      h1B: ["話したこと、それは", "ぜんぶ絵本になる。"],
+      h1C: ["みんなの人生を、", "一冊の絵本にする。"],
+      sub: "久しぶりの再会前に、あの日の仲間の今を知る。",
+      ctaPrimary: "本棚をつくる（無料）",
+      ctaSecondary: "見本を読む",
+      microcopy: "幹事は本棚を、参加者は自分の絵本を。アカウント登録なし。",
+    },
+    how: {
+      eyebrow: "つくりかた",
+      title: "3ステップでできあがり",
+      steps: [
+        { n: "01", t: "本棚をつくる", d: "幹事が本棚名を入力し、参加URLを配るだけ。アカウント登録はいりません。" },
+        { n: "02", t: "AIがインタビュー", d: "3〜10ターンのやさしい問いかけに、思い出を話すように答えるだけ。" },
+        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後すぐ読めて、共有リンクで仲間にも届きます。" },
+      ],
+    },
+    demo: {
+      eyebrow: "AIインタビュー",
+      title: "話すように、近況を集める",
+      sub: "3〜10ターンの対話。1回の回答は最大500文字。むずかしくありません。",
+      starter: "もう一度はじめから",
+      placeholder: "おもいだしたことを、自由に書いてください…",
+      send: "送る",
+      turns: [
+        { q: "こんにちは。久しぶり！卒業してから、どんな人生を歩んできた？", a: "高校出てから一度は東京に出たんだけど、5年前に地元に帰ってきたよ。" },
+        { q: "そうなんだ。東京ではどんな日々だった？", a: "出版社で編集の仕事してた。終電で帰る毎日だったなあ。" },
+        { q: "へえ、忙しそう。地元に戻ったきっかけは？", a: "父が体を壊して。実家のパン屋を継ぐことにしたの。" },
+        { q: "今はそのパン屋さん？", a: "うん、朝4時起き。最近やっと自分のレシピが出せるようになった。" },
+        { q: "わあ、いいね。当時の自分が見たら、なんて言うかな？", a: "" },
+      ],
+      progress: "ターン {n}/{total}",
+    },
+    plans: {
+      eyebrow: "料金プラン",
+      title: "ページ数で選ぶ",
+      sub: "決済はStripe。アカウント不要、メールアドレスだけで完了します。",
+      fixed: [
+        { id: "light", name: "ライト", pages: 4, price: 1280, tag: "気軽に1冊" },
+        { id: "standard", name: "スタンダード", pages: 6, price: 2480, tag: "いちばん人気", featured: true },
+        { id: "premium", name: "プレミアム", pages: 12, price: 3980, tag: "じっくり1冊" },
+      ],
+      customLabel: "カスタム",
+      customDesc: "13〜30ページで自由に。380円 + 300円 × ページ数",
+      pagesLabel: "ページ数",
+      includes: "ふくまれるもの",
+      bullets: ["本文 + イラスト生成", "共有リンク（無期限）", "いいね・コメント機能", "再生成（再決済）にも対応"],
+      cta: "このプランで作る",
+    },
+    styles: {
+      eyebrow: "イラストスタイル",
+      title: "12のタッチから選べる",
+      items: ["水彩", "絵本風", "昭和レトロ", "浮世絵", "マンガ", "油絵", "鉛筆", "ドット絵", "アニメ", "水墨画", "クレヨン", "ポップアート"],
+    },
+    progress: {
+      eyebrow: "生成中",
+      title: "絵本ができていきます",
+      sub: "本文 → 下書き → 配色 → イラスト。完成までおよそ2〜4分。",
+      stages: ["回答の要約", "本文の生成", "ページ割り", "イラスト下絵", "彩色と仕上げ"],
+    },
+    share: {
+      eyebrow: "共有・コメント",
+      title: "あの日の仲間と、もう一度読む",
+      sub: "公開リンクは無期限。いいねとコメント、AIモデレーション付き。",
+      reactions: { like: "いいね", comment: "コメント" },
+      comments: [
+        { who: "ユキ", when: "2分前", txt: "屋上の倉庫、すっかり忘れてた…！絵もそっくり。" },
+        { who: "ナオ", when: "12分前", txt: "あの犬、結局おばあちゃんの家にもらわれたんだよね。なつかしい。" },
+        { who: "ミカ", when: "1時間前", txt: "文化祭のジャージ姿でだいたい合ってる気がする🐕" },
+      ],
+      input: "コメントを書く…",
+    },
+    faq: {
+      eyebrow: "よくある質問",
+      title: "もうすこし知りたい方へ",
+      items: [
+        { q: "アカウント登録は必要ですか？", a: "いりません。所有者の証はブラウザのCookieで保持されます。" },
+        { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
+        { q: "コメントの誹謗中傷が心配です。", a: "AIモデレーションを行います。所有者は削除も可能です。" },
+        { q: "支払い方法は？", a: "Stripeでカード決済。メールアドレスのみで完結します。" },
+      ],
+    },
+    foot: {
+      tag: "思い出を、一冊に。",
+      legal: "プライバシー · 特定商取引法 · 利用規約 · サポート",
+    },
+    testimonials: {
+      eyebrow: "お客様の声",
+      title: "1,284冊の思い出が、もう書かれています",
+      items: [
+        { name: "高橋 さやかさん", role: "幹事 · 同窓会(35期)", color: "var(--accent)", txt: "幹事として一番こわかったのは『誰が今どうしてるか分からない』気まずさ。でも届いた絵本で転職や引っ越し、家族のことまで先にわかって、当日は『え、それでどうなったの!?』ってその話で盛り上がりっぱなしでした。", book: "中学3年の修学旅行" },
+        { name: "森田 ひろきさん", role: "10年ぶりの同窓会", color: "var(--leaf)", txt: "LINEだと聞きにくい近況も、絵本になってると素直に読めるんですよね。会場で『絵本見たよ、大変だったね』って自然に声をかけられて、空気が一気にあたたかくなりました。", book: "高校2年の文化祭" },
+      ],
+      stats: [
+        { n: "1,284", l: "つくられた絵本" },
+        { n: "32,180", l: "集まった思い出" },
+        { n: "4.8★", l: "平均評価" },
+      ],
+    },
+  },
+  en: {
+    locale: "en",
+    nav: { howItWorks: "How it works", plans: "Pricing", samples: "See a sample", faq: "FAQ", start: "Start for free" },
+    hero: {
+      pill: "Reunions, remembered forever.",
+      h1A: ["Every story, every life,", "beautifully illustrated."],
+      h1B: ["The stories you shared", "deserve a book."],
+      h1C: ["Every life story,", "beautifully illustrated."],
+      sub: "Answer a few questions about your life. AI writes and illustrates a memory book — yours to keep, shareable with one link.",
+      ctaPrimary: "Start your shelf — free",
+      ctaSecondary: "See a sample",
+      microcopy: "The organizer creates the shelf. Each guest makes their own book. No account needed.",
+    },
+    how: {
+      eyebrow: "How it works",
+      title: "Three steps. One beautiful book.",
+      steps: [
+        { n: "01", t: "Create your shelf", d: "Name the shelf and share the invite link. No account needed — anyone with the URL can join." },
+        { n: "02", t: "Answer a few questions", d: "3 to 10 gentle prompts, at your own pace. Feels like catching up over coffee." },
+        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready right after checkout — share the link whenever you're ready." },
+      ],
+    },
+    demo: {
+      eyebrow: "AI interview",
+      title: "It feels like a conversation",
+      sub: "3 to 10 prompts. Write as much or as little as feels right — there are no wrong answers.",
+      starter: "Start over",
+      placeholder: "Write whatever comes to mind…",
+      send: "Send",
+      turns: [
+        { q: "Hey, long time! How's life been since graduation?", a: "I lived in Tokyo for a stretch, then moved back home five years ago." },
+        { q: "Oh wow. What were the Tokyo days like?", a: "I was an editor at a publishing house. Last train home every night." },
+        { q: "Sounds intense. What pulled you back?", a: "My dad got sick. I took over the family bakery." },
+        { q: "And that's what you do now?", a: "Yep — 4am starts. I'm finally putting my own recipes on the shelf." },
+        { q: "Lovely. What would your high-school self say if she saw you now?", a: "" },
+      ],
+      progress: "Turn {n}/{total}",
+    },
+    plans: {
+      eyebrow: "Pricing",
+      title: "Pick your page count",
+      sub: "Pay with Stripe. No account required — just an email address.",
+      fixed: [
+        { id: "light", name: "Light", pages: 4, price: 1280, tag: "Just the highlights" },
+        { id: "standard", name: "Standard", pages: 6, price: 2480, tag: "Most popular", featured: true },
+        { id: "premium", name: "Premium", pages: 12, price: 3980, tag: "The full story" },
+      ],
+      customLabel: "Custom",
+      customDesc: "13–30 pages, your way. ¥380 + ¥300 × pages.",
+      pagesLabel: "Pages",
+      includes: "Everything included",
+      bullets: ["Text + illustration generation", "Shareable link, no expiry", "Reactions & comments", "Regenerate anytime"],
+      cta: "Start with this plan",
+    },
+    styles: {
+      eyebrow: "Illustration styles",
+      title: "Twelve different looks",
+      items: ["Watercolor", "Storybook", "Showa retro", "Ukiyo-e", "Manga", "Oil paint", "Pencil", "Pixel", "Anime", "Sumi-e", "Crayon", "Pop art"],
+    },
+    progress: {
+      eyebrow: "Generating",
+      title: "Your book is taking shape",
+      sub: "Draft → text → palette → illustrations. About 2–4 minutes.",
+      stages: ["Reading your answers", "Writing your story", "Laying out the pages", "Sketching illustrations", "Adding color and polish"],
+    },
+    share: {
+      eyebrow: "Share & comment",
+      title: "Read it together — with the people who were there",
+      sub: "Shareable links never expire. Reactions and comments, AI-moderated.",
+      reactions: { like: "Like", comment: "Comment" },
+      comments: [
+        { who: "Yuki", when: "2m ago", txt: "I'd completely forgotten the storage shed… and the drawing is spot on." },
+        { who: "Nao", when: "12m ago", txt: "Wasn't that dog adopted by your grandma? Such a sweet memory." },
+        { who: "Mika", when: "1h ago", txt: "Pretty sure we were all wearing that ugly track jacket 🐕" },
+      ],
+      input: "Leave a comment…",
+    },
+    faq: {
+      eyebrow: "FAQ",
+      title: "Got questions?",
+      items: [
+        { q: "Do I need an account?", a: "No. Your book is tied to your browser — no sign-up, no login, ever." },
+        { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
+        { q: "What if someone leaves a rude comment?", a: "Every comment is AI-moderated before it goes live. Book owners can delete anything, anytime." },
+        { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
+      ],
+    },
+    foot: {
+      tag: "Memories, bound together.",
+      legal: "Privacy · Terms · Commerce law · Support",
+    },
+    testimonials: {
+      eyebrow: "What people say",
+      title: "1,284 memory books, and counting",
+      items: [
+        { name: "Sayaka T.", role: "Organizer · class of '04 reunion", color: "var(--accent)", txt: "As organizer, my biggest fear was that awkward first hour — not knowing what anyone had been up to. The books took care of it. Job changes, moves, family news — we knew it all before we arrived. The whole night turned into 'wait, tell me more about THAT!'", book: "Field trip, 3rd year" },
+        { name: "Hiroki M.", role: "10-year reunion", color: "var(--leaf)", txt: "Some things are too awkward to bring up over text. But in a picture book the same story reads completely naturally. At the reunion I could say 'I read your book — that sounded really hard' — and the whole room just warmed up.", book: "Culture fest, sophomore year" },
+      ],
+      stats: [
+        { n: "1,284", l: "books created" },
+        { n: "32,180", l: "memories collected" },
+        { n: "4.8★", l: "average rating" },
+      ],
+    },
+  },
+};

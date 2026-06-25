@@ -1,133 +1,212 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SpinnerIcon } from "@/components/Icons";
-
-interface PageStatus {
-  pageIndex: number;
-  imageStatus: string;
-}
+import GenerationBookStage from "@/components/GenerationBookStage";
+import type { GenerationStatusPayload } from "@/lib/generationStatus";
 
 interface Props {
   bookId: string;
 }
 
-const PAGE_COLORS = [
-  { done: "bg-candy text-white", active: "bg-candy/20 text-candy" },
-  { done: "bg-sunshine text-charcoal", active: "bg-sunshine/20 text-sunshine-dark" },
-  { done: "bg-mint text-white", active: "bg-mint/20 text-mint-dark" },
-  { done: "bg-sky text-white", active: "bg-sky/20 text-sky-dark" },
-  { done: "bg-lavender text-white", active: "bg-lavender/20 text-lavender-dark" },
-  { done: "bg-coral text-white", active: "bg-coral/20 text-coral-dark" },
-];
+const INITIAL_GENERATION_STATUS: GenerationStatusPayload = {
+  status: "generating",
+  phase: "writing",
+  totalPages: 0,
+  completedPages: 0,
+  failedPages: 0,
+  activePages: 0,
+  progressPercent: 10,
+  startedAt: "",
+  pages: [],
+};
 
 export default function GenerationProgress({ bookId }: Props) {
   const router = useRouter();
-  const [status, setStatus] = useState<string>("generating");
-  const [pages, setPages] = useState<PageStatus[]>([]);
+  const [generation, setGeneration] = useState<GenerationStatusPayload>(
+    INITIAL_GENERATION_STATUS
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const interval = setInterval(async () => {
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let redirectId: ReturnType<typeof setTimeout> | null = null;
+
+    const stopPolling = () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const poll = async () => {
       try {
-        const res = await fetch(`/api/books/${bookId}/status`);
+        const res = await fetch(`/api/books/${bookId}/status`, {
+          cache: "no-store",
+        });
         const json = await res.json();
-        if (!json.success) return;
+        if (cancelled) {
+          return;
+        }
 
-        setStatus(json.data.status);
-        setPages(json.data.pages);
+        if (!json.success) {
+          setError(json.error ?? "生成状況を確認できませんでした");
+          return;
+        }
 
-        if (json.data.status === "completed" || json.data.status === "partial") {
-          clearInterval(interval);
-          setTimeout(() => router.push(`/book/${bookId}`), 1500);
-        } else if (json.data.status === "failed") {
-          clearInterval(interval);
-          // 生成失敗時はページ遷移せず、エラーメッセージをそのまま表示する
+        const nextGeneration = json.data as GenerationStatusPayload;
+        setGeneration(nextGeneration);
+        setError(null);
+
+        if (
+          nextGeneration.status === "completed" ||
+          nextGeneration.status === "partial"
+        ) {
+          stopPolling();
+          redirectId = setTimeout(() => {
+            if (!cancelled) {
+              router.push(`/book/${bookId}`);
+            }
+          }, 1500);
+        } else if (nextGeneration.status === "failed") {
+          stopPolling();
         }
       } catch {
-        setError("通信エラーが発生しました");
+        if (!cancelled) {
+          setError("通信エラーが発生しました");
+        }
       }
-    }, 3000);
+    };
 
-    return () => clearInterval(interval);
+    void poll();
+    intervalId = setInterval(poll, 2500);
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+      if (redirectId) {
+        clearTimeout(redirectId);
+      }
+    };
   }, [bookId, router]);
 
-  const completedCount = pages.filter(
-    (p) => p.imageStatus === "completed" || p.imageStatus === "failed"
-  ).length;
-  const totalCount = pages.length || 1;
-  const progressPercent = Math.round((completedCount / totalCount) * 100);
+  const estimatedRemainingLabel = useMemo(
+    () => getEstimatedRemainingLabel(generation),
+    [generation]
+  );
 
   return (
-    <div className="flex flex-col items-center gap-8 py-12">
-      <div className="relative">
-        <SpinnerIcon className="w-16 h-16 text-candy animate-spin-slow" />
-        <div className="absolute inset-0 flex items-center justify-center text-2xl">
-          🎨
-        </div>
-      </div>
+    <div className="flex flex-col items-center gap-6 py-10">
+      <GenerationBookStage
+        phase={generation.phase}
+        progressPercent={generation.progressPercent}
+        totalPages={generation.totalPages}
+        completedPages={generation.completedPages}
+        failedPages={generation.failedPages}
+        activePages={generation.activePages}
+        pages={generation.pages}
+        title={getStageTitle(generation)}
+        description={getStageDescription(generation)}
+        estimatedRemainingLabel={estimatedRemainingLabel}
+      />
 
-      <h2 className="text-2xl font-bold text-charcoal text-center">
-        {status === "completed"
-          ? "絵本ができあがりました！ 🎉"
-          : status === "partial"
-          ? "絵本ができました（一部画像なし）"
-          : status === "failed"
-          ? "絵本の生成に失敗しました"
-          : "絵本をつくっています..."}
-      </h2>
-
-      <p className="text-charcoal-light text-center">
-        {status === "completed" || status === "partial"
-          ? "まもなく絵本を表示します"
-          : status === "failed"
-          ? "もう一度お試しください"
-          : "イラストを描いています。少しお待ちください。"}
-      </p>
-
-      {/* Progress bar */}
-      <div className="w-full max-w-sm">
-        <div className="h-4 bg-charcoal/5 rounded-full overflow-hidden">
-          <div
-            className="h-full progress-rainbow rounded-full transition-all duration-700"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-        <p className="text-center text-sm text-charcoal-light mt-2 font-bold">
-          {completedCount} / {pages.length} ページ
-        </p>
-      </div>
-
-      {/* Page status indicators */}
-      <div className="flex gap-2">
-        {pages.map((p) => {
-          const colorSet = PAGE_COLORS[p.pageIndex % PAGE_COLORS.length];
-          return (
-            <div
-              key={p.pageIndex}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold transition-all
-                ${
-                  p.imageStatus === "completed"
-                    ? colorSet.done
-                    : p.imageStatus === "generating"
-                    ? `${colorSet.active} animate-pulse`
-                    : p.imageStatus === "failed"
-                    ? "bg-candy/10 text-candy"
-                    : "bg-charcoal/5 text-charcoal-light"
-                }`}
+      {generation.phase === "failed" && (
+        <div className="w-full max-w-md rounded-lg border border-candy/20 bg-candy/10 px-5 py-4 text-center">
+          <p className="text-base font-bold text-candy-dark">
+            生成を完了できませんでした。決済状況を確認し、必要に応じて返金処理へ進みます。
+          </p>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <button
+              onClick={() => window.location.reload()}
+              className="btn-primary"
             >
-              {p.pageIndex + 1}
-            </div>
-          );
-        })}
-      </div>
+              もう一度確認する
+            </button>
+            <Link href="/support" className="btn-secondary">
+              サポートを見る
+            </Link>
+          </div>
+        </div>
+      )}
 
       {error && (
-        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-base border border-candy/20">
+        <div className="rounded-lg border border-candy/20 bg-candy/10 px-4 py-3 text-base text-candy-dark">
           {error}
         </div>
       )}
     </div>
   );
+}
+
+function getStageTitle(generation: GenerationStatusPayload): string {
+  if (generation.status === "completed") {
+    return "絵本ができあがりました";
+  }
+
+  if (generation.status === "partial") {
+    return "読める絵本ができました";
+  }
+
+  if (generation.phase === "failed") {
+    return "絵本の生成に失敗しました";
+  }
+
+  if (generation.phase === "writing") {
+    return "お話を組み立てています";
+  }
+
+  if (generation.phase === "finishing") {
+    return "絵本を仕上げています";
+  }
+
+  return "ページに絵を描いています";
+}
+
+function getStageDescription(generation: GenerationStatusPayload): string {
+  if (generation.status === "partial") {
+    return "一部の画像は未生成ですが、生成済みページから絵本を表示します。";
+  }
+
+  if (generation.phase === "failed") {
+    return "ページを移動せず、状況を確認できるようにしています。";
+  }
+
+  if (generation.phase === "writing") {
+    return "インタビューの回答から本文とページ構成を作成しています。";
+  }
+
+  if (generation.phase === "finishing") {
+    return "完成したページを確認して、絵本として読める状態にしています。";
+  }
+
+  return "1ページ目の画風を基準にして、残りのページを並行して描いています。";
+}
+
+function getEstimatedRemainingLabel(generation: GenerationStatusPayload): string {
+  if (generation.phase === "done") {
+    return "表示へ移動します";
+  }
+
+  if (generation.phase === "failed") {
+    return "処理が停止しました";
+  }
+
+  if (generation.phase === "writing") {
+    return "目安: あと2〜5分ほど";
+  }
+
+  if (generation.phase === "finishing") {
+    return "目安: まもなく完了";
+  }
+
+  const remainingPages = Math.max(
+    generation.totalPages - generation.completedPages - generation.failedPages,
+    0
+  );
+  const lowerMinutes = Math.max(1, Math.ceil(remainingPages / 3));
+  const upperMinutes = Math.max(lowerMinutes + 1, lowerMinutes + 2);
+
+  return `目安: あと${lowerMinutes}〜${upperMinutes}分ほど`;
 }

@@ -87,7 +87,7 @@ export default function RegenerateCheckoutCard({
               }`}
             >
               <p className="text-sm font-bold text-charcoal">{plan.label}</p>
-              <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen}</p>
+              <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen.toLocaleString()}</p>
               <p className="text-xs text-charcoal-light mt-0.5">{plan.pages}ページ</p>
             </button>
           )
@@ -111,7 +111,7 @@ export default function RegenerateCheckoutCard({
           <div className="text-right">
             <p className="text-lg font-bold text-charcoal">¥{customPrice.toLocaleString()}</p>
             <p className="text-xs text-charcoal-light mt-0.5">
-              ¥300 + ¥80 × {customPageCount}p
+              ¥{CUSTOM_PLAN_CONFIG.basePriceYen} + ¥{CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}p
             </p>
           </div>
         </div>
