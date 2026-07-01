@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { consumeGeminiQuota } from "./geminiQuota";
 
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
-const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 
 // Bounds how long a single Gemini text request can hang. Without this, a
 // stalled request never resolves or rejects, leaving book generation stuck
