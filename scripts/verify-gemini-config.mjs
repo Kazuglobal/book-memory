@@ -8,7 +8,7 @@ const { loadEnvConfig } = nextEnv;
 
 // Keep these in sync with src/lib/geminiClient.ts
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
-const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 
 const args = new Set(process.argv.slice(2));
 

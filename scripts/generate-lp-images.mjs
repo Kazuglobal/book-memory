@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "..");
 
-const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 2500;
 const CONCURRENCY = 2;
