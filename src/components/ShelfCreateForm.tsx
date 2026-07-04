@@ -237,33 +237,74 @@ export default function ShelfCreateForm() {
     }
   };
 
+  if (createdShelf) {
+    return (
+      <div className="flex flex-col gap-6 animate-fade-up">
+        <div className="rounded-3xl border border-line bg-paper-card shadow-book p-6 sm:p-8 flex flex-col gap-6">
+          <div className="text-center">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-leaf-soft text-mint-dark mb-3">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
+            <p className="text-xs font-bold text-ink-3">本棚ができました</p>
+            <h2 className="app-display text-2xl text-ink mt-1">{createdShelf.name}</h2>
+            <p className="text-sm text-ink-2 mt-3 max-w-md mx-auto leading-relaxed">
+              あとは<strong className="text-ink">参加URL</strong>を仲間に配るだけ。それぞれがインタビューに答えると、絵本がこの本棚に集まっていきます。
+            </p>
+          </div>
+
+          <UrlShareBlock
+            label="参加URL（仲間に配る）"
+            value={joinUrl}
+            fileName={`${createdShelf.name}-参加URL-QRコード`}
+            description="受け取った人は名前を入れてインタビューに答えるだけ。完成した絵本が自動でこの本棚に並びます。"
+          />
+
+          <UrlShareBlock
+            label="閲覧URL（読む専用）"
+            value={shareUrl}
+            fileName={`${createdShelf.name}-閲覧URL-QRコード`}
+            description="完成した絵本を一覧で読むための公開ページです。当日の会場で開くのにも便利です。"
+          />
+
+          <div className="flex flex-col items-center gap-2 border-t border-line pt-6">
+            <a href={`/shelf/${createdShelf.shareUuid}`} className="btn-primary">
+              できあがった本棚を見る
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
+              </svg>
+            </a>
+            <p className="text-xs text-ink-3">この本棚の管理は、いまお使いのブラウザから行えます。</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleCreate} className="bg-white rounded-3xl border border-lavender/20 shadow-book p-6 flex flex-col gap-4">
+      <form onSubmit={handleCreate} className="bg-paper-card rounded-3xl border border-line shadow-book p-6 sm:p-8 flex flex-col gap-4">
         <div className="space-y-1">
-          <label htmlFor="shelf-name" className="text-sm font-bold text-charcoal">
+          <label htmlFor="shelf-name" className="text-sm font-bold text-ink">
             本棚名
           </label>
-          <p className="text-sm text-charcoal-light">
+          <p className="text-sm text-ink-3">
             例: 2026年卒 同期会、家族旅行メモリーズ
           </p>
         </div>
-        <p className="rounded-2xl border border-lavender/20 bg-lavender/10 px-4 py-3 text-xs leading-relaxed text-charcoal-light">
-          入力された参加者の回答は、質問・本文・画像を生成するために外部AIサービスで処理されます。
-          健康情報、金融情報、本人確認書類などの機微情報は入力しないでください。
-        </p>
         <input
           id="shelf-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="本棚の名前を入力"
-          className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+          className="px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
         />
         <div className="space-y-1">
-          <label htmlFor="shelf-event-date" className="text-sm font-bold text-charcoal">
-            開催日(任意)
+          <label htmlFor="shelf-event-date" className="text-sm font-bold text-ink">
+            開催日（任意）
           </label>
-          <p className="text-sm text-charcoal-light">
+          <p className="text-sm text-ink-3">
             設定すると本棚に「同窓会まであと◯日」のカウントダウンが表示されます。
           </p>
           <input
@@ -271,14 +312,14 @@ export default function ShelfCreateForm() {
             type="date"
             value={eventDate}
             onChange={(event) => setEventDate(event.target.value)}
-            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="shelf-description" className="text-sm font-bold text-charcoal">
-            幹事からのメッセージ(任意)
+          <label htmlFor="shelf-description" className="text-sm font-bold text-ink">
+            幹事からのメッセージ（任意）
           </label>
-          <p className="text-sm text-charcoal-light">
+          <p className="text-sm text-ink-3">
             例: 当日までにみんなの絵本を読んでおいてね。会場は◯◯ホテルです。
           </p>
           <textarea
@@ -288,41 +329,22 @@ export default function ShelfCreateForm() {
             maxLength={MAX_DESCRIPTION_LENGTH}
             rows={3}
             placeholder="本棚を見た人に伝えたいことを入力"
-            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="w-full px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
           />
         </div>
+        <p className="rounded-xl border border-line bg-paper-deep px-4 py-3 text-xs leading-relaxed text-ink-2">
+          入力された参加者の回答は、質問・本文・画像を生成するために外部AIサービスで処理されます。
+          健康情報、金融情報、本人確認書類などの機微情報は入力しないでください。
+        </p>
         {error && (
-          <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+          <div className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
             {error}
           </div>
         )}
         <button type="submit" disabled={loading || !name.trim()} className="btn-primary disabled:opacity-50 self-start">
-          {loading ? "本棚を準備しています..." : "本棚をつくる"}
+          {loading ? "本棚を準備しています..." : "本棚をつくる（無料）"}
         </button>
       </form>
-
-      {createdShelf && (
-        <div className="bg-gradient-to-br from-sunshine/10 via-white to-sky/10 rounded-3xl border border-sunshine/30 shadow-book p-6 flex flex-col gap-5">
-          <div>
-            <p className="text-sm font-bold text-charcoal-light">作成完了</p>
-            <h2 className="text-2xl font-bold text-charcoal mt-1">{createdShelf.name}</h2>
-          </div>
-
-          <UrlShareBlock
-            label="参加URL"
-            value={joinUrl}
-            fileName={`${createdShelf.name}-参加URL-QRコード`}
-            description="参加者はこの URL から名前を入力して、作成した絵本を本棚に追加できます。"
-          />
-
-          <UrlShareBlock
-            label="閲覧URL"
-            value={shareUrl}
-            fileName={`${createdShelf.name}-閲覧URL-QRコード`}
-            description="こちらは完成した絵本を一覧で見るための公開 URL です。"
-          />
-        </div>
-      )}
     </div>
   );
 }

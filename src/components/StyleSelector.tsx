@@ -119,13 +119,23 @@ export default function StyleSelector({ interviewId }: Props) {
         })}
       </div>
 
-      <button
-        onClick={handleNext}
-        disabled={!selected}
-        className="style-selector__next"
-      >
-        この絵柄でプランを選ぶ
-      </button>
+      <div className="style-selector__footer">
+        <p className="style-selector__footer-hint" aria-live="polite">
+          {selected
+            ? `「${ILLUSTRATION_STYLES[selected].label}」を選択中`
+            : "絵柄をひとつ選んでください"}
+        </p>
+        <button
+          onClick={handleNext}
+          disabled={!selected}
+          className="style-selector__next"
+        >
+          この絵柄でプランを選ぶ
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }

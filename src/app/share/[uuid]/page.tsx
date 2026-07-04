@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
+import ShareOnboarding from "@/components/ShareOnboarding";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation } from "@/types";
@@ -112,22 +113,25 @@ export default function SharePage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center gap-4 py-16">
-        <SpinnerIcon className="w-12 h-12 text-shu animate-spin-slow" />
-        <p className="text-sumi-light text-lg">絵本を開いています...</p>
+      <div className="flex flex-col items-center gap-4 py-24">
+        <SpinnerIcon className="w-10 h-10 text-accent animate-spin-slow" />
+        <p className="text-ink-3 text-base font-bold">絵本を開いています...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center gap-4 py-16">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-shu/10">
-          <AlertCircleIcon className="w-8 h-8 text-shu" />
+      <div className="flex flex-col items-center gap-4 py-24 text-center">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent-soft">
+          <AlertCircleIcon className="w-8 h-8 text-accent-deep" />
         </div>
-        <p className="text-sumi text-xl font-bold">{error}</p>
-        <a href="/" className="btn-secondary">
-          トップページへ
+        <p className="text-ink text-xl font-bold">{error}</p>
+        <p className="text-ink-3 text-sm max-w-sm">
+          リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。
+        </p>
+        <a href="/" className="btn-secondary mt-2">
+          おもいでえほんのトップへ
         </a>
       </div>
     );
@@ -157,28 +161,29 @@ export default function SharePage() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="mb-4 flex flex-col items-center gap-1">
-        {book.authorName ? (
-          <div className="flex items-center justify-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-lavender/15 text-base font-bold text-lavender-dark"
-            >
-              {book.authorName.trim().slice(0, 1)}
-            </span>
-            <h1 className="text-lg font-bold text-charcoal">
-              {book.authorName}さんのおもいで
-            </h1>
-          </div>
-        ) : (
-          <p className="text-center text-sumi-light text-sm">共有された絵本</p>
-        )}
+      <header className="share-hero">
+        <a href="/" className="share-hero__brand" aria-label="おもいでえほんのトップへ">
+          <span aria-hidden className="share-hero__brand-mark">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+            </svg>
+          </span>
+          おもいでえほん
+        </a>
+        <h1 className="share-hero__title app-display">
+          {book.authorName
+            ? `${book.authorName}さんの思い出が、一冊の絵本になりました`
+            : "思い出が、一冊の絵本になりました"}
+        </h1>
+        <p className="share-hero__lead">
+          インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。
+        </p>
         {navigation?.position && navigation.position.total > 1 && (
-          <p className="text-xs font-bold text-charcoal-light">
+          <p className="share-hero__position">
             本棚の{navigation.position.current}冊目 / 全{navigation.position.total}冊
           </p>
         )}
-      </div>
+      </header>
       <div className="share-reader-layout">
         <BookViewer
           title={book.title}
@@ -217,6 +222,7 @@ export default function SharePage() {
           )}
         </div>
       )}
+      <ShareOnboarding />
     </div>
   );
 }

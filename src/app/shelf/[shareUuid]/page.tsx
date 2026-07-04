@@ -195,8 +195,8 @@ export default async function ShelfPage({
       <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
-            <p className="text-sm font-bold text-sky">みんなの絵本棚</p>
-            <h1 className="text-3xl font-bold text-charcoal">{shelf.name}</h1>
+            <p className="text-xs font-bold text-accent-deep tracking-wide">みんなの絵本棚</p>
+            <h1 className="app-display text-3xl text-ink">{shelf.name}</h1>
             {shelf.eventDate && (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm font-bold text-charcoal">
@@ -258,8 +258,8 @@ export default async function ShelfPage({
         shelfId={shelf.id}
       />
 
-      <section className="rounded-3xl border border-sky/20 bg-gradient-to-br from-sky/10 via-white to-lavender/10 p-6 text-center shadow-book">
-        <h2 className="text-xl font-bold text-charcoal">あなたの思い出も本棚に並べませんか</h2>
+      <section className="rounded-3xl border border-line bg-gradient-to-b from-paper-card to-paper-deep p-6 py-9 text-center shadow-book">
+        <h2 className="app-display text-2xl text-ink">あなたの思い出も、本棚に並べませんか</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-charcoal-light">
           名前を入力してインタビューを始めると、完成した絵本がこの本棚に追加されます。
         </p>

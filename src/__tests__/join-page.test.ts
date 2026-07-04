@@ -47,7 +47,8 @@ describe("/join/[joinToken] page", () => {
       })
     );
 
-    expect(markup).toContain("この本棚に絵本を追加する");
+    expect(markup).toContain("この本棚に、");
+    expect(markup).toContain("あなたの一冊を");
     expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
       where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
       select: { id: true, name: true, joinToken: true },

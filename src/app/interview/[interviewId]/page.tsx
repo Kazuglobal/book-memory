@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import InterviewChat from "@/components/InterviewChat";
+import FunnelSteps from "@/components/FunnelSteps";
 import type { TurnData } from "@/types";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
@@ -36,9 +37,12 @@ export default async function InterviewPage({ params }: Props) {
 
   return (
     <section className="interview-page">
+      <FunnelSteps current={1} />
       <div className="interview-page__intro">
         <p className="interview-page__eyebrow">インタビュー</p>
-        <h1>あなたの人生を絵本にしよう</h1>
+        <h1>
+          あなたの人生を<span className="whitespace-nowrap">絵本にしよう</span>
+        </h1>
         <p>久しぶりに会った友達に話すように、気軽に答えてみてください。</p>
       </div>
       <InterviewChat

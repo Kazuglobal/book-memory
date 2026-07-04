@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import PlanSelector from "@/components/PlanSelector";
+import FunnelSteps from "@/components/FunnelSteps";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
@@ -32,18 +33,22 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
   const answerCount = interview.turns.filter((t) => t.role === "user").length;
 
   return (
-    <div className="py-4">
-      <h1 className="text-2xl font-bold text-sumi mb-2">
-        プランを選んでください
-      </h1>
-      <p className="text-sumi-light mb-6">
-        回答数に合わせたおすすめプランを表示しています。
-      </p>
+    <section className="plan-select-page">
+      <FunnelSteps current={3} />
+      <div className="plan-select-page__intro">
+        <p>プラン選択</p>
+        <h1>
+          絵本の<span className="whitespace-nowrap">ボリュームを選ぶ</span>
+        </h1>
+        <span>
+          ページ数だけが違います。どのプランでも、本文・イラスト・共有リンクまですべて含まれます。
+        </span>
+      </div>
       <PlanSelector
         interviewId={interviewId}
         illustrationStyle={style}
         answerCount={answerCount}
       />
-    </div>
+    </section>
   );
 }
