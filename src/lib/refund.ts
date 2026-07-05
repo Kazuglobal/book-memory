@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { getStripe } from "./stripe";
+import { returnShelfPackSeat } from "./shelfPack";
 
 // Audit H-3: refund failures must be loud and survivable.
 // - "[ALERT][refund_unavailable]" / "[ALERT][refund_failed]" are greppable log
@@ -33,8 +34,22 @@ export async function handleGenerationFailure(
 
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { stripePaymentIntent: true },
+    select: { stripePaymentIntent: true, amountYen: true, shelfPackId: true },
   });
+
+  // 施策5: まとめ払いシート消費（amountYen=0）の失敗は Stripe 返金ではなく、
+  // シートをパックへ戻すことが「返金」に相当する。
+  if (payment && payment.shelfPackId && payment.amountYen === 0) {
+    await returnShelfPackSeat(payment.shelfPackId);
+    await prisma.payment.update({
+      where: { id: paymentId },
+      data: { status: "refunded" },
+    });
+    console.error(
+      `[REFUND] Payment ${paymentId} was shelf-pack funded; seat returned to pack ${payment.shelfPackId}`
+    );
+    return;
+  }
 
   if (!payment?.stripePaymentIntent) {
     console.error(

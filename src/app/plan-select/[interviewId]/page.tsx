@@ -2,7 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import PlanSelector from "@/components/PlanSelector";
 import FunnelSteps from "@/components/FunnelSteps";
+import CoverPreviewCard from "@/components/CoverPreviewCard";
+import PackRedeemCard from "@/components/PackRedeemCard";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
+import { getAvailableShelfPackSeat } from "@/lib/shelfPack";
 
 interface Props {
   params: Promise<{ interviewId: string }>;
@@ -31,6 +34,9 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
 
   const style = requestedStyle || "watercolor";
   const answerCount = interview.turns.filter((t) => t.role === "user").length;
+  const packSeat = interview.shelfId
+    ? await getAvailableShelfPackSeat(interview.shelfId)
+    : null;
 
   return (
     <section className="plan-select-page">
@@ -43,6 +49,23 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
         <span>
           ページ数だけが違います。どのプランでも、本文・イラスト・共有リンクまですべて含まれます。
         </span>
+      </div>
+      {packSeat && (
+        <div className="mx-auto mb-6 w-full max-w-2xl">
+          <PackRedeemCard
+            interviewId={interviewId}
+            illustrationStyle={style}
+            plan={packSeat.plan}
+            seatsLeft={packSeat.seatsLeft}
+          />
+        </div>
+      )}
+      <div className="mx-auto mb-8 w-full max-w-2xl">
+        <CoverPreviewCard
+          interviewId={interviewId}
+          illustrationStyle={style}
+          initiallyGenerated={Boolean(interview.previewGeneratedAt)}
+        />
       </div>
       <PlanSelector
         interviewId={interviewId}

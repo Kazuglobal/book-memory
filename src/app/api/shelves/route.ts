@@ -66,6 +66,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const answerDeadlineResult = parseDateOnlyField(body.answerDeadline);
+    if (!answerDeadlineResult.ok) {
+      return NextResponse.json(
+        { success: false, error: "回答締切の形式が正しくありません" },
+        { status: 400 }
+      );
+    }
+
     if (
       typeof body.description === "string" &&
       body.description.trim().length > MAX_SHELF_DESCRIPTION_LENGTH
@@ -86,6 +94,9 @@ export async function POST(request: Request) {
         name,
         ownerTokenSalt,
         ...(eventDateResult.value ? { eventDate: eventDateResult.value } : {}),
+        ...(answerDeadlineResult.value
+          ? { answerDeadline: answerDeadlineResult.value }
+          : {}),
         ...(description ? { description } : {}),
       },
     });
@@ -97,6 +108,9 @@ export async function POST(request: Request) {
           id: shelf.id,
           name: shelf.name,
           eventDate: shelf.eventDate ? shelf.eventDate.toISOString() : null,
+          answerDeadline: shelf.answerDeadline
+            ? shelf.answerDeadline.toISOString()
+            : null,
           description: shelf.description ?? null,
           joinToken: shelf.joinToken,
           shareUuid: shelf.shareUuid,

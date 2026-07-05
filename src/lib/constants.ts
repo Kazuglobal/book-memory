@@ -131,9 +131,20 @@ export const COLORS = {
   cream: "#FFF8F0",
 } as const;
 
+// --- Shelf Pack (幹事まとめ払い) ---
+// 幹事がシェルフ単位で N 人分のプランを前払いする。単価は通常プランと同じ
+// （割引は将来のプロモーション施策で検討）。
+export const SHELF_PACK_CONFIG = {
+  minSeats: 2,
+  maxSeats: 50,
+} as const;
+
 // --- Interview Config ---
+// 近況インタビューは「基本5問・約3分」で完結し、深掘りは+2問まで。
+// RECOMMENDED は UI の残数表示・プロンプトの基本構成、MAX は自動完了の上限。
 export const INTERVIEW_MIN_TURNS = 3;
-export const INTERVIEW_MAX_TURNS = 10;
+export const INTERVIEW_RECOMMENDED_TURNS = 5;
+export const INTERVIEW_MAX_TURNS = 7;
 // Share links no longer expire in practice. Existing access-control flows still
 // compare against `expiresAt`, so we set it 100 years out instead of removing
 // the column/checks.

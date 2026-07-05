@@ -8110,7 +8110,8 @@ body:has(.booklp) {
 
 .interview-progress__track {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 5px;
 }
 
@@ -8127,6 +8128,15 @@ body:has(.booklp) {
 .interview-progress strong {
   color: #26211b;
   font-variant-numeric: tabular-nums;
+}
+
+.interview-progress-hint {
+  position: relative;
+  z-index: 1;
+  margin-top: 6px;
+  color: #847a6e;
+  font-size: 0.78rem;
+  line-height: 1.6;
 }
 
 .interview-thread {

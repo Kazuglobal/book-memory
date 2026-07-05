@@ -1,0 +1,455 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  shelfPackFindMany: vi.fn(),
+  shelfPackFindUnique: vi.fn(),
+  shelfPackUpdateMany: vi.fn(),
+  shelfPackCreate: vi.fn(),
+  shelfFindUnique: vi.fn(),
+  paymentFindFirst: vi.fn(),
+  paymentFindUnique: vi.fn(),
+  paymentCreate: vi.fn(),
+  paymentUpdate: vi.fn(),
+  paymentUpdateMany: vi.fn(),
+  interviewFindUnique: vi.fn(),
+  bookFindUnique: vi.fn(),
+  stripeSessionCreate: vi.fn(),
+  processPaymentAndGenerateBook: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    shelfPack: {
+      findMany: mocks.shelfPackFindMany,
+      findUnique: mocks.shelfPackFindUnique,
+      updateMany: mocks.shelfPackUpdateMany,
+      create: mocks.shelfPackCreate,
+    },
+    shelf: { findUnique: mocks.shelfFindUnique },
+    payment: {
+      findFirst: mocks.paymentFindFirst,
+      findUnique: mocks.paymentFindUnique,
+      create: mocks.paymentCreate,
+      update: mocks.paymentUpdate,
+      updateMany: mocks.paymentUpdateMany,
+    },
+    interview: { findUnique: mocks.interviewFindUnique },
+    book: { findUnique: mocks.bookFindUnique },
+  },
+}));
+
+const SHELF_ID = "clxshelfidvalidabcde1234";
+const INTERVIEW_ID = "clxinterviewvalidabcde12";
+const SALT = "salt-1234";
+
+describe("claimShelfPackSeat", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("claims a seat from the oldest paid pack with capacity", async () => {
+    mocks.shelfPackFindMany.mockResolvedValue([
+      { id: "pack_full", plan: "light", seatsTotal: 5, seatsUsed: 5, email: "a@example.com" },
+      { id: "pack_open", plan: "standard", seatsTotal: 10, seatsUsed: 3, email: "b@example.com" },
+    ]);
+    mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { claimShelfPackSeat } = await import("@/lib/shelfPack");
+    const seat = await claimShelfPackSeat(SHELF_ID);
+
+    expect(seat).toEqual({
+      packId: "pack_open",
+      plan: "standard",
+      pageCount: 6,
+      email: "b@example.com",
+    });
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pack_open", status: "paid", seatsUsed: 3 },
+      data: { seatsUsed: { increment: 1 } },
+    });
+  });
+
+  it("returns null when no pack has seats left", async () => {
+    mocks.shelfPackFindMany.mockResolvedValue([
+      { id: "pack_full", plan: "light", seatsTotal: 5, seatsUsed: 5, email: "a@example.com" },
+    ]);
+
+    const { claimShelfPackSeat } = await import("@/lib/shelfPack");
+    const seat = await claimShelfPackSeat(SHELF_ID);
+
+    expect(seat).toBeNull();
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("retries when the optimistic claim loses a race", async () => {
+    mocks.shelfPackFindMany.mockResolvedValue([
+      { id: "pack_open", plan: "light", seatsTotal: 5, seatsUsed: 4, email: "a@example.com" },
+    ]);
+    mocks.shelfPackUpdateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 });
+
+    const { claimShelfPackSeat } = await import("@/lib/shelfPack");
+    const seat = await claimShelfPackSeat(SHELF_ID);
+
+    expect(seat?.packId).toBe("pack_open");
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("processShelfPackCheckoutSession", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  function stripeSession(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "cs_pack_1",
+      amount_total: 24800,
+      payment_intent: "pi_1",
+      metadata: {
+        type: "shelf_pack",
+        shelfId: SHELF_ID,
+        plan: "standard",
+        seats: "10",
+      },
+      ...overrides,
+    } as never;
+  }
+
+  it("marks a matching pending pack as paid", async () => {
+    mocks.shelfPackFindUnique.mockResolvedValue({
+      id: "pack_1",
+      shelfId: SHELF_ID,
+      plan: "standard",
+      seatsTotal: 10,
+      amountYen: 24800,
+      status: "pending",
+    });
+    mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { processShelfPackCheckoutSession } = await import("@/lib/shelfPack");
+    await processShelfPackCheckoutSession(stripeSession());
+
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pack_1", status: "pending" },
+      data: { status: "paid", stripePaymentIntent: "pi_1" },
+    });
+  });
+
+  it("skips packs that are already processed", async () => {
+    mocks.shelfPackFindUnique.mockResolvedValue({
+      id: "pack_1",
+      status: "paid",
+    });
+
+    const { processShelfPackCheckoutSession } = await import("@/lib/shelfPack");
+    await processShelfPackCheckoutSession(stripeSession());
+
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("marks the pack failed on an amount mismatch", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.shelfPackFindUnique.mockResolvedValue({
+      id: "pack_1",
+      shelfId: SHELF_ID,
+      plan: "standard",
+      seatsTotal: 10,
+      amountYen: 24800,
+      status: "pending",
+    });
+    mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { processShelfPackCheckoutSession } = await import("@/lib/shelfPack");
+    await processShelfPackCheckoutSession(stripeSession({ amount_total: 100 }));
+
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pack_1", status: "pending" },
+      data: { status: "failed" },
+    });
+    errorSpy.mockRestore();
+  });
+});
+
+describe("POST /api/shelves/[shelfId]/pack", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+    vi.unstubAllEnvs();
+  });
+
+  async function ownerCookieHeader(): Promise<string> {
+    const { createShelfOwnerCookie } = await import("@/lib/shelfOwnership");
+    const cookie = createShelfOwnerCookie(SHELF_ID, SALT);
+    return `${cookie.name}=${cookie.value}`;
+  }
+
+  it("creates a pending pack and returns the checkout URL for the owner", async () => {
+    // same-origin チェックとの整合のため、リクエストのオリジンに合わせる
+    vi.stubEnv("NEXT_PUBLIC_BASE_URL", "http://localhost");
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: SHELF_ID,
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      ownerTokenSalt: SALT,
+    });
+    mocks.stripeSessionCreate.mockResolvedValue({
+      id: "cs_pack_1",
+      url: "https://checkout.stripe.com/pack",
+    });
+    mocks.shelfPackCreate.mockResolvedValue({ id: "pack_1" });
+
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({ checkout: { sessions: { create: mocks.stripeSessionCreate } } }),
+      getStripePrices: () => ({
+        light: "price_light",
+        standard: "price_standard",
+        premium: "price_premium",
+      }),
+    }));
+
+    const { POST } = await import("@/app/api/shelves/[shelfId]/pack/route");
+    const response = await POST(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}/pack`, {
+        method: "POST",
+        headers: {
+          cookie: await ownerCookieHeader(),
+          origin: "http://localhost",
+        },
+        body: JSON.stringify({ plan: "standard", seats: 10, email: "kanji@example.com" }),
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.checkoutUrl).toBe("https://checkout.stripe.com/pack");
+    expect(mocks.stripeSessionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: [{ price: "price_standard", quantity: 10 }],
+        metadata: {
+          type: "shelf_pack",
+          shelfId: SHELF_ID,
+          plan: "standard",
+          seats: "10",
+        },
+      })
+    );
+    expect(mocks.shelfPackCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        shelfId: SHELF_ID,
+        plan: "standard",
+        seatsTotal: 10,
+        amountYen: 24800,
+        stripeSessionId: "cs_pack_1",
+        status: "pending",
+      }),
+    });
+  });
+
+  it("hides the pack purchase from non-owners", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: SHELF_ID,
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      ownerTokenSalt: SALT,
+    });
+
+    const { POST } = await import("@/app/api/shelves/[shelfId]/pack/route");
+    const response = await POST(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}/pack`, {
+        method: "POST",
+        body: JSON.stringify({ plan: "standard", seats: 10, email: "x@example.com" }),
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(404);
+    expect(mocks.shelfPackCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid seat counts", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: SHELF_ID,
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      ownerTokenSalt: SALT,
+    });
+
+    const { POST } = await import("@/app/api/shelves/[shelfId]/pack/route");
+    const response = await POST(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}/pack`, {
+        method: "POST",
+        headers: { cookie: await ownerCookieHeader() },
+        body: JSON.stringify({ plan: "standard", seats: 1, email: "x@example.com" }),
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfPackCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/shelf-packs/redeem", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  async function interviewOwnerCookieHeader(): Promise<string> {
+    const { createInterviewOwnerCookie } = await import("@/lib/interviewOwnership");
+    const cookie = createInterviewOwnerCookie(INTERVIEW_ID, SALT);
+    return `${cookie.name}=${cookie.value}`;
+  }
+
+  function mockRedeemHappyPath() {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      status: "completed",
+      shelfId: SHELF_ID,
+      ownerTokenSalt: SALT,
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.shelfPackFindMany.mockResolvedValue([
+      { id: "pack_1", plan: "standard", seatsTotal: 10, seatsUsed: 3, email: "kanji@example.com" },
+    ]);
+    mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.paymentCreate.mockResolvedValue({ id: "payment_1" });
+    mocks.processPaymentAndGenerateBook.mockResolvedValue("book_1");
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book-salt" });
+
+    vi.doMock("@/lib/processPayment", () => ({
+      processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
+    }));
+  }
+
+  it("consumes a seat and starts generation with a zero-amount payment", async () => {
+    mockRedeemHappyPath();
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.bookId).toBe("book_1");
+    expect(mocks.paymentCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        interviewId: INTERVIEW_ID,
+        amountYen: 0,
+        plan: "standard",
+        pageCount: 6,
+        shelfPackId: "pack_1",
+        status: "pending",
+        stripeSessionId: expect.stringMatching(/^shelfpack_/),
+      }),
+    });
+    expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: "payment_1", pageCount: 6 })
+    );
+    expect(response.headers.get("set-cookie")).toContain("ehon_owner_book_1=");
+  });
+
+  it("returns 409 when no seats are available", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      status: "completed",
+      shelfId: SHELF_ID,
+      ownerTokenSalt: SALT,
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.shelfPackFindMany.mockResolvedValue([]);
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(409);
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the seat when the payment row loses the unique-index race", async () => {
+    mockRedeemHappyPath();
+    mocks.paymentCreate.mockRejectedValue(
+      Object.assign(new Error("unique"), { code: "P2002" })
+    );
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(409);
+    // 1回目: claim（increment）、2回目: 返却（decrement）
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pack_1", seatsUsed: { gt: 0 } },
+      data: { seatsUsed: { decrement: 1 } },
+    });
+  });
+
+  it("hides interviews from non-owners", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      status: "completed",
+      shelfId: SHELF_ID,
+      ownerTokenSalt: SALT,
+    });
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("handleGenerationFailure with shelf-pack payments", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("returns the seat instead of refunding via Stripe", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.paymentFindUnique.mockResolvedValue({
+      stripePaymentIntent: null,
+      amountYen: 0,
+      shelfPackId: "pack_1",
+    });
+    mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.paymentUpdate.mockResolvedValue({});
+
+    const { handleGenerationFailure } = await import("@/lib/refund");
+    await handleGenerationFailure("payment_1");
+
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pack_1", seatsUsed: { gt: 0 } },
+      data: { seatsUsed: { decrement: 1 } },
+    });
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "payment_1" },
+      data: { status: "refunded" },
+    });
+    errorSpy.mockRestore();
+  });
+});

@@ -11,13 +11,19 @@ generator client {
 }
 
 model Interview {
-  id             String          @id @default(cuid())
-  status         String          @default("active") // active | completed | abandoned
-  shelfId        String?
-  authorName     String?
-  ownerTokenSalt String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id                 String          @id @default(cuid())
+  status             String          @default("active") // active | completed | abandoned
+  shelfId            String?
+  authorName         String?
+  ownerTokenSalt     String?
+  // 施策3: 決済前の表紙無料プレビュー（1インタビューにつき1回のみ生成）。
+  // バイト列はDB保存とし、配信は所有者チェック付きの
+  // GET /api/interviews/[interviewId]/preview/image に限定する（SEC-007と同方針）。
+  previewImage       Bytes?
+  previewStyle       String?
+  previewGeneratedAt DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
   turns          InterviewTurn[]
   shelf          Shelf?          @relation(fields: [shelfId], references: [id])
   books          Book[]
@@ -85,6 +91,10 @@ model Payment {
   ownerClaimToken     String?
   sourceBookId        String?
   status              String   @default("pending") // pending | paid | paid_generation_failed | paid_integrity_mismatch | failed | refunded
+  // 施策5: まとめ払いシート消費で生成された決済（amountYen=0）の紐付け。
+  // 生成失敗時は Stripe 返金ではなくシートをパックへ戻す（refund.ts 参照）。
+  shelfPackId         String?
+  shelfPack           ShelfPack? @relation(fields: [shelfPackId], references: [id])
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   book                Book?    @relation(fields: [bookId], references: [id])
@@ -103,6 +113,7 @@ model Shelf {
   id             String      @id @default(cuid())
   name           String
   eventDate      DateTime?
+  answerDeadline DateTime?
   description    String?
   joinToken      String      @unique @default(uuid())
   shareUuid      String      @unique @default(uuid())
@@ -110,6 +121,30 @@ model Shelf {
   createdAt      DateTime    @default(now())
   interviews     Interview[]
   books          ShelfBook[]
+  packs          ShelfPack[]
+}
+
+// 施策5: 幹事まとめ払い（人数パック）。
+// 幹事がシェルフ単位で N 人分のプランを前払いし、参加者は plan-select で
+// 残シートがあれば決済をスキップして絵本を生成できる（Payment.amountYen=0 +
+// shelfPackId で紐付け）。金銭記録のため paid のパックは削除しない。
+model ShelfPack {
+  id                  String    @id @default(cuid())
+  shelfId             String
+  plan                String // light | standard | premium
+  seatsTotal          Int
+  seatsUsed           Int       @default(0)
+  amountYen           Int
+  email               String
+  stripeSessionId     String    @unique
+  stripePaymentIntent String?
+  status              String    @default("pending") // pending | paid | failed
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  shelf               Shelf     @relation(fields: [shelfId], references: [id])
+  payments            Payment[]
+
+  @@index([shelfId])
 }
 
 model ShelfBook {

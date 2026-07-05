@@ -4,6 +4,7 @@ import {
   buildNextQuestionPrompt,
   buildFirstQuestionPrompt,
   buildBookGenerationPrompt,
+  buildCoverPreviewPrompt,
 } from "@/lib/prompts";
 import { buildAnchoredImagePrompts } from "@/lib/geminiImage";
 import type { TurnData } from "@/types";
@@ -20,13 +21,26 @@ describe("buildInterviewSystemPrompt", () => {
     expect(prompt).toContain("フランク");
   });
 
-  it("should include all 5 themes", () => {
+  it("should include all 5 kinkyo themes", () => {
     const prompt = buildInterviewSystemPrompt();
     expect(prompt).toContain("暮らし");
-    expect(prompt).toContain("ハイライト");
+    expect(prompt).toContain("ハマって");
     expect(prompt).toContain("大切");
-    expect(prompt).toContain("転機");
+    expect(prompt).toContain("変わった");
     expect(prompt).toContain("未来");
+  });
+
+  it("should focus on kinkyo (now), not past memories", () => {
+    const prompt = buildInterviewSystemPrompt();
+    expect(prompt).toContain("近況");
+    expect(prompt).not.toContain("ハイライト");
+    expect(prompt).not.toContain("転機");
+  });
+
+  it("should declare the 5-question basic flow with a max of 7", () => {
+    const prompt = buildInterviewSystemPrompt();
+    expect(prompt).toContain("5問");
+    expect(prompt).toContain("7問");
   });
 
   it("should not reference elderly/高齢者", () => {
@@ -111,6 +125,31 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).toContain("same recurring main character");
     expect(prompt).toContain("同一の英語キャラクター記述を必ず繰り返す");
     expect(prompt).toContain("2ページ目以降も、その固定デザインを省略しない");
+  });
+});
+
+describe("buildCoverPreviewPrompt", () => {
+  const turns: TurnData[] = [
+    { id: "1", turnIndex: 0, role: "assistant", content: "最近どう？" },
+    { id: "2", turnIndex: 1, role: "user", content: "福岡でカフェをはじめたよ" },
+  ];
+
+  it("includes interview answers wrapped as user_answer", () => {
+    const prompt = buildCoverPreviewPrompt(turns, "watercolor");
+    expect(prompt).toContain("福岡でカフェをはじめたよ");
+    expect(prompt).toContain("<user_answer>");
+  });
+
+  it("includes the style modifier and the no-face rule", () => {
+    const prompt = buildCoverPreviewPrompt(turns, "watercolor");
+    expect(prompt).toContain("watercolor");
+    expect(prompt).toContain("顔は描かず");
+  });
+
+  it("asks for a single cover prompt only", () => {
+    const prompt = buildCoverPreviewPrompt(turns, "storybook");
+    expect(prompt).toContain("表紙");
+    expect(prompt).toContain("英語の画像プロンプトのみ");
   });
 });
 

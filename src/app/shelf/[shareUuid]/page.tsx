@@ -4,6 +4,8 @@ import ShelfBookGrid from "@/components/ShelfBookGrid";
 import ShelfDeleteButton from "@/components/ShelfDeleteButton";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
+import ShelfPackPanel from "@/components/ShelfPackPanel";
+import ShelfReminderCard from "@/components/ShelfReminderCard";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
@@ -95,6 +97,7 @@ export default async function ShelfPage({
       id: true,
       name: true,
       eventDate: true,
+      answerDeadline: true,
       description: true,
       joinToken: true,
       shareUuid: true,
@@ -190,6 +193,20 @@ export default async function ShelfPage({
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
   const canManage = await isShelfOwner(shelf.id, shelf.ownerTokenSalt);
 
+  const packs = canManage
+    ? await prisma.shelfPack.findMany({
+        where: { shelfId: shelf.id },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          plan: true,
+          seatsTotal: true,
+          seatsUsed: true,
+          status: true,
+        },
+      })
+    : [];
+
   return (
     <div className="flex flex-col gap-8 py-4">
       <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
@@ -197,12 +214,21 @@ export default async function ShelfPage({
           <div className="space-y-3">
             <p className="text-xs font-bold text-accent-deep tracking-wide">みんなの絵本棚</p>
             <h1 className="app-display text-3xl text-ink">{shelf.name}</h1>
-            {shelf.eventDate && (
+            {(shelf.eventDate || shelf.answerDeadline) && (
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm font-bold text-charcoal">
-                  開催日: {EVENT_DATE_FORMATTER.format(shelf.eventDate)}
-                </p>
-                <CountdownBadge eventDate={shelf.eventDate} now={now} />
+                {shelf.eventDate && (
+                  <p className="text-sm font-bold text-charcoal">
+                    開催日: {EVENT_DATE_FORMATTER.format(shelf.eventDate)}
+                  </p>
+                )}
+                {shelf.answerDeadline && (
+                  <p className="text-sm font-bold text-charcoal">
+                    回答締切: {EVENT_DATE_FORMATTER.format(shelf.answerDeadline)}
+                  </p>
+                )}
+                {shelf.eventDate && (
+                  <CountdownBadge eventDate={shelf.eventDate} now={now} />
+                )}
               </div>
             )}
             {shelf.description && (
@@ -239,9 +265,29 @@ export default async function ShelfPage({
                 ? shelf.eventDate.toISOString().slice(0, 10)
                 : null
             }
+            initialAnswerDeadline={
+              shelf.answerDeadline
+                ? shelf.answerDeadline.toISOString().slice(0, 10)
+                : null
+            }
             initialDescription={shelf.description}
             initialJoinToken={shelf.joinToken}
           />
+          <div className="mt-6 border-t border-charcoal/10 pt-6">
+            <ShelfPackPanel shelfId={shelf.id} packs={packs} />
+          </div>
+          <div className="mt-6 border-t border-charcoal/10 pt-6">
+            <ShelfReminderCard
+              shelfName={shelf.name}
+              eventDate={shelf.eventDate ? shelf.eventDate.toISOString() : null}
+              answerDeadline={
+                shelf.answerDeadline ? shelf.answerDeadline.toISOString() : null
+              }
+              participantCount={participantCount}
+              completedCount={books.length}
+              joinToken={shelf.joinToken}
+            />
+          </div>
           <div className="mt-6 border-t border-charcoal/10 pt-6">
             <ShelfDeleteButton shelfId={shelf.id} />
           </div>

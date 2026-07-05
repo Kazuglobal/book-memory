@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   shelfUpdate: vi.fn(),
   shelfDelete: vi.fn(),
   shelfBookDeleteMany: vi.fn(),
+  shelfPackFindFirst: vi.fn(),
+  shelfPackDeleteMany: vi.fn(),
   interviewUpdateMany: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -17,6 +19,9 @@ vi.mock("@/lib/prisma", () => ({
     },
     shelfBook: {
       deleteMany: mocks.shelfBookDeleteMany,
+    },
+    shelfPack: {
+      findFirst: mocks.shelfPackFindFirst,
     },
     $transaction: mocks.transaction,
   },
@@ -66,6 +71,7 @@ describe("shelf management APIs (audit M-6)", () => {
         id: true,
         name: true,
         eventDate: true,
+        answerDeadline: true,
         description: true,
         joinToken: true,
         shareUuid: true,
@@ -111,6 +117,7 @@ describe("shelf management APIs (audit M-6)", () => {
         id: true,
         name: true,
         eventDate: true,
+        answerDeadline: true,
         description: true,
         joinToken: true,
         shareUuid: true,
@@ -150,6 +157,7 @@ describe("shelf management APIs (audit M-6)", () => {
         id: true,
         name: true,
         eventDate: true,
+        answerDeadline: true,
         description: true,
         joinToken: true,
         shareUuid: true,
@@ -157,6 +165,63 @@ describe("shelf management APIs (audit M-6)", () => {
     });
     expect(json.data.shelf.eventDate).toBeNull();
     expect(json.data.shelf.description).toBeNull();
+  });
+
+  it("updates the answer deadline for the owner", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfUpdate.mockResolvedValue({
+      id: SHELF_ID,
+      name: "同期会",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      answerDeadline: new Date("2026-08-10T00:00:00.000Z"),
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const { PATCH } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await PATCH(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "PATCH",
+        headers: { cookie: await ownerCookieHeader() },
+        body: JSON.stringify({ answerDeadline: "2026-08-10" }),
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfUpdate).toHaveBeenCalledWith({
+      where: { id: SHELF_ID },
+      data: { answerDeadline: new Date("2026-08-10T00:00:00.000Z") },
+      select: {
+        id: true,
+        name: true,
+        eventDate: true,
+        answerDeadline: true,
+        description: true,
+        joinToken: true,
+        shareUuid: true,
+      },
+    });
+    expect(json.data.shelf.answerDeadline).toBe("2026-08-10T00:00:00.000Z");
+  });
+
+  it("rejects an invalid answer deadline in shelf updates", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+
+    const { PATCH } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await PATCH(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "PATCH",
+        headers: { cookie: await ownerCookieHeader() },
+        body: JSON.stringify({ answerDeadline: "8月10日" }),
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfUpdate).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid event date in shelf updates", async () => {
@@ -208,6 +273,7 @@ describe("shelf management APIs (audit M-6)", () => {
         id: true,
         name: true,
         eventDate: true,
+        answerDeadline: true,
         description: true,
         joinToken: true,
         shareUuid: true,
@@ -249,10 +315,12 @@ describe("shelf management APIs (audit M-6)", () => {
 
   it("deletes a shelf for the owner, detaching interviews and shelf entries", async () => {
     mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfPackFindFirst.mockResolvedValue(null);
     mocks.transaction.mockImplementation(async (callback) =>
       callback({
         interview: { updateMany: mocks.interviewUpdateMany },
         shelfBook: { deleteMany: mocks.shelfBookDeleteMany },
+        shelfPack: { deleteMany: mocks.shelfPackDeleteMany },
         shelf: { delete: mocks.shelfDelete },
       })
     );
@@ -273,8 +341,26 @@ describe("shelf management APIs (audit M-6)", () => {
       data: { shelfId: null },
     });
     expect(mocks.shelfBookDeleteMany).toHaveBeenCalledWith({ where: { shelfId: SHELF_ID } });
+    expect(mocks.shelfPackDeleteMany).toHaveBeenCalledWith({ where: { shelfId: SHELF_ID } });
     expect(mocks.shelfDelete).toHaveBeenCalledWith({ where: { id: SHELF_ID } });
     expect(json).toEqual({ success: true, data: { deleted: true } });
+  });
+
+  it("refuses to delete a shelf that has a paid pack", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfPackFindFirst.mockResolvedValue({ id: "pack_1" });
+
+    const { DELETE } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await DELETE(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "DELETE",
+        headers: { cookie: await ownerCookieHeader() },
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
   it("refuses shelf deletion without the owner cookie", async () => {
