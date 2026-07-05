@@ -53,6 +53,25 @@ function buildSecurityHeaders(isDev) {
 }
 
 /**
+ * Mirrors src/lib/csp.ts#resolveCspMode. Can't import that module directly
+ * (next.config.mjs is loaded by plain Node, not the TS/SWC pipeline), so the
+ * same default is duplicated here: an explicit CSP_MODE always wins, and
+ * unset/invalid defaults to "enforce" in production-like environments so the
+ * nonce CSP is on by default without relying on a dashboard env var.
+ *
+ * @returns {"off" | "report-only" | "enforce"}
+ */
+function resolveCspMode() {
+  const isProductionLike =
+    process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+  const normalized = (process.env.CSP_MODE || "").trim().toLowerCase();
+  if (normalized === "off" || normalized === "report-only" || normalized === "enforce") {
+    return normalized;
+  }
+  return isProductionLike ? "enforce" : "off";
+}
+
+/**
  * Keep Turbopack dev artifacts isolated from webpack build output.
  * Mixing both in the same `.next` directory can trigger React RSC binding mismatches.
  *
@@ -66,7 +85,7 @@ export default function nextConfig(phase, _context) {
   // middleware.ts; drop the static Content-Security-Policy here so the browser
   // never sees two conflicting policies. "off" / "report-only" keep this
   // enforcing policy (report-only adds a separate report-only header).
-  const cspMode = (process.env.CSP_MODE || "off").trim().toLowerCase();
+  const cspMode = resolveCspMode();
   const securityHeaders = buildSecurityHeaders(isDev).filter(
     (header) =>
       cspMode !== "enforce" || header.key !== "Content-Security-Policy"

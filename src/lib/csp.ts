@@ -9,12 +9,22 @@
 
 export type CspMode = "off" | "report-only" | "enforce";
 
-export function resolveCspMode(value: string | undefined | null): CspMode {
+/**
+ * Resolves CSP_MODE. An explicit "off"/"report-only"/"enforce" value always
+ * wins (so production can still be rolled back by setting CSP_MODE=off).
+ * When unset/invalid, production-like deployments default to "enforce" (the
+ * nonce CSP is battle-tested per docs/security/csp-nonce-migration-plan.md);
+ * other environments keep the historical "off" default.
+ */
+export function resolveCspMode(
+  value: string | undefined | null,
+  isProductionLike = false
+): CspMode {
   const normalized = value?.trim().toLowerCase();
-  if (normalized === "report-only" || normalized === "enforce") {
+  if (normalized === "off" || normalized === "report-only" || normalized === "enforce") {
     return normalized;
   }
-  return "off";
+  return isProductionLike ? "enforce" : "off";
 }
 
 export interface BuildCspOptions {
