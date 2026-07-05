@@ -6,7 +6,8 @@ export const metadata: Metadata = {
   description: "個人情報の取扱いについて",
 };
 
-const sections: Array<{ heading: string; body: string }> = [
+function buildSections(contactEmail: string): Array<{ heading: string; body: string }> {
+  return [
   {
     heading: "1. 取得する情報",
     body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、および決済に必要なクレジットカード情報（Stripe経由で直接処理されます）を取得します。",
@@ -29,12 +30,14 @@ const sections: Array<{ heading: string; body: string }> = [
   },
   {
     heading: "6. お問合せ",
-    body: "個人情報の訂正・削除・開示のご要望は、お問合せフォームよりご連絡ください。",
+    body: `個人情報の訂正・削除・開示のご要望は、メール（${contactEmail}）よりご連絡ください。`,
   },
-];
+  ];
+}
 
 export default function PrivacyPage() {
   const legalDisclosure = getLegalDisclosure();
+  const sections = buildSections(legalDisclosure.contactEmail);
 
   return (
     <section className="space-y-6">
