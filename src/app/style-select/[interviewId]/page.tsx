@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import StyleSelector from "@/components/StyleSelector";
+import FunnelSteps from "@/components/FunnelSteps";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 
 interface Props {
@@ -46,6 +47,7 @@ export default async function StyleSelectPage({ params }: Props) {
 
   return (
     <section className="style-select-page">
+      <FunnelSteps current={2} />
       <div className="style-select-page__intro">
         <p>絵柄選択</p>
         <h1>絵のスタイルを選んでください</h1>

@@ -40,11 +40,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   const [isComplete, setIsComplete] = useState(initialStatus === "completed");
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
 
+  // Scroll only the thread container — scrolling the window here made the
+  // sticky header float mid-viewport while smooth-scroll was in flight.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [turns]);
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  }, [turns, sending]);
 
   const handleSend = async () => {
     if (!input.trim() || sending) return;
@@ -134,7 +138,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         <strong>{answerCount}/{INTERVIEW_MAX_TURNS}</strong>
       </div>
 
-      <div className="interview-thread">
+      <div className="interview-thread" ref={threadRef}>
         {turns.map((turn) => (
           <div
             key={turn.id}
@@ -182,7 +186,6 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
           </div>
         )}
 
-        <div ref={bottomRef} />
       </div>
 
       {/* Error */}

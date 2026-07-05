@@ -84,7 +84,7 @@
 
 ### 作業
 
-- [x] **(M-4)** nonce ベース CSP の仕組みを実装(2026-06-14)— `CSP_MODE` で3段階(`off`既定=無変更/`report-only`/`enforce`)。`src/lib/csp.ts`(テスト7件)+ `src/middleware.ts`(リクエスト毎 nonce, edge安全)+ `next.config.mjs`(enforce時に静的CSP除外で二重定義回避)。dev実機で report-only/enforce 両モードのヘッダと Next による script nonce 付与(11個一致)を確認。**残: 本番で `CSP_MODE=report-only` 1〜2週間運用→違反ゼロ確認後 `enforce` 切替(運用作業)。詳細は docs/security/csp-nonce-migration-plan.md。**
+- [x] **(M-4)** nonce ベース CSP の仕組みを実装(2026-06-14)、本番デフォルトを `enforce` に切替(2026-07-05)— `CSP_MODE` で3段階(`off`/`report-only`/`enforce`、未設定時は本番相当環境なら `enforce` がデフォルト)。`src/lib/csp.ts`(テスト)+ `src/middleware.ts`(リクエスト毎 nonce, edge安全, `NODE_ENV`/`VERCEL_ENV` で本番判定)+ `next.config.mjs`(同じデフォルトロジックを複製、enforce時に静的CSP除外で二重定義回避)。dev実機で report-only/enforce 両モードのヘッダと Next による script nonce 付与(11個一致)を確認。**残: デプロイ後に Stripe Checkout / Three.js / Web Speech 周りで violation が出ていないか監視。ロールバックは `CSP_MODE=off` を明示設定。詳細は docs/security/csp-nonce-migration-plan.md。**
 - [x] **(L-1)** CLAUDE.md 同期済み(2026-06-11)
 - [~] Playwright E2E: 決済 → 生成 → 共有のクリティカルパス — **共有 + 生成tailパス完了(2026-06-14)**。Playwright 導入(`playwright.config.ts`, `npm run test:e2e`)。
   - `e2e/share.spec.ts`: 匿名公開共有の閲覧/エラー導線を①APIモック(DB不要・常時green)②シードDB(`npm run qa:book-data`、未到達時skip)の2層で担保。

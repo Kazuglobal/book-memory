@@ -1,24 +1,25 @@
 # CSP nonce 移行計画(監査 M-4)
 
-最終更新: 2026-06-14 / ステータス: **実装完了・段階ロールアウト待ち**
+最終更新: 2026-07-05 / ステータス: **本番デフォルト enforce に切替済み**
 
-## 実装状況(2026-06-14)
+## 実装状況(2026-07-05)
 
 nonce CSP の**仕組みは実装・検証済み**。`CSP_MODE` 環境変数で3段階ロールアウト:
 
 | `CSP_MODE` | 挙動 |
 |-----------|------|
-| `off`(既定) | `next.config.mjs` の静的CSP(`unsafe-inline`)のまま。**マージしても無変更=無リスク**。 |
+| `off` | `next.config.mjs` の静的CSP(`unsafe-inline`)のまま。 |
 | `report-only` | 静的enforcing CSPは維持しつつ、`Content-Security-Policy-Report-Only`(nonce + strict-dynamic, `unsafe-inline`無し)を追加。違反収集のみ・ブロックなし。 |
 | `enforce` | nonce CSP を enforcing で発行。`next.config.mjs` 側は静的CSPを外し二重定義回避。 |
+| (未設定) | **本番相当環境(`NODE_ENV`/`VERCEL_ENV`=`production`)は `enforce` を既定値として扱う。** それ以外(ローカル開発等)は `off` のまま。ダッシュボードでの設定忘れに依存しない。 |
 
-実装: `src/lib/csp.ts`(`buildCsp`/`resolveCspMode`、ユニットテスト7件)、`src/middleware.ts`(リクエスト毎 nonce、edge安全)、`next.config.mjs`(enforce時に静的CSP除外)。
+実装: `src/lib/csp.ts`(`buildCsp`/`resolveCspMode`、ユニットテスト)、`src/middleware.ts`(リクエスト毎 nonce、edge安全、本番相当判定は `NODE_ENV`/`VERCEL_ENV` で実施)、`next.config.mjs`(同じ既定ロジックを複製し、enforce時に静的CSP除外)。
 
 実機検証(dev, `next dev`):
 - report-only: enforcing CSP と report-only CSP の**両方**が出力。Next が自前の bootstrap `<script>` 11個すべてに**一致する nonce** を付与することを確認 → enforce 切替後もスクリプトは通る。
 - enforce: `Content-Security-Policy` が**1本のみ**・nonce付き・`unsafe-inline`無しを確認(二重定義なし)。
 
-**残りは運用作業**: 本番で `CSP_MODE=report-only` を1〜2週間運用し、Stripe Checkout / Three.js / Web Speech との違反が無いことを確認 → `CSP_MODE=enforce` に切替。
+**2026-07-05: 本番デフォルトを `enforce` に切替。** ロールバックが必要な場合は `CSP_MODE=off`(または `report-only`)を明示的に環境変数へ設定すれば、既定値より優先される。デプロイ後は Stripe Checkout / Three.js / Web Speech 周りで CSP violation が出ていないか監視すること。
 
 ---
 

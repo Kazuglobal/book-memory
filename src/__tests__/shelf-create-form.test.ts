@@ -41,9 +41,9 @@ describe("ShelfCreateForm", () => {
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "本棚をつくる" }));
+    fireEvent.click(screen.getByRole("button", { name: "本棚をつくる（無料）" }));
 
-    await screen.findByText("作成完了");
+    await screen.findByText("本棚ができました");
   }
 
   function mockExecCommand(result: boolean) {
@@ -104,8 +104,8 @@ describe("ShelfCreateForm", () => {
 
     await createShelf();
 
-    expect(await screen.findByAltText("参加URLのQRコード")).toBeTruthy();
-    expect(await screen.findByAltText("閲覧URLのQRコード")).toBeTruthy();
+    expect(await screen.findByAltText("参加URL（仲間に配る）のQRコード")).toBeTruthy();
+    expect(await screen.findByAltText("閲覧URL（読む専用）のQRコード")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "PNGをダウンロード" })).toHaveLength(2);
   });
 
@@ -114,7 +114,7 @@ describe("ShelfCreateForm", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     await createShelf();
-    await screen.findByAltText("参加URLのQRコード");
+    await screen.findByAltText("参加URL（仲間に配る）のQRコード");
 
     fireEvent.click(screen.getAllByRole("button", { name: "PNGをダウンロード" })[0]);
 

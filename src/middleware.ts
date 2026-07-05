@@ -19,8 +19,12 @@ function generateNonce(): string {
   return btoa(crypto.randomUUID());
 }
 
+function isProductionLike(): boolean {
+  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+}
+
 export function middleware(request: NextRequest) {
-  const mode = resolveCspMode(process.env.CSP_MODE);
+  const mode = resolveCspMode(process.env.CSP_MODE, isProductionLike());
   if (mode === "off") {
     return NextResponse.next();
   }

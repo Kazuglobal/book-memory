@@ -73,33 +73,33 @@ export default function ShelfJoinForm({
   };
 
   return (
-    <form onSubmit={handleStart} className="bg-white rounded-3xl border border-lavender/20 shadow-book p-6 flex flex-col gap-5">
+    <form onSubmit={handleStart} className="bg-paper-card rounded-3xl border border-line shadow-book p-6 sm:p-8 flex flex-col gap-5">
       <div className="space-y-1">
-        <p className="text-sm font-bold text-charcoal-light">参加する本棚</p>
-        <h2 className="text-2xl font-bold text-charcoal">{shelfName}</h2>
-        <p className="text-sm text-charcoal-light">
+        <p className="text-xs font-bold text-ink-3">参加する本棚</p>
+        <h2 className="app-display text-2xl text-ink">{shelfName}</h2>
+        <p className="text-sm text-ink-2 pt-1">
           名前を入力すると、この本棚にあなたの絵本が自動で並びます。
         </p>
-        <p className="text-xs text-charcoal-light/80">
+        <p className="text-xs text-ink-3">
           インタビューの続きは、このブラウザだけで開けます。読む相手には完成後の共有リンクを渡してください。
         </p>
       </div>
 
       <ol
-        className="flex flex-col gap-2 rounded-2xl bg-sky/5 px-4 py-3 sm:flex-row sm:items-center sm:gap-1"
+        className="flex flex-col gap-2 rounded-xl bg-paper-deep px-4 py-3 sm:flex-row sm:items-center sm:gap-1.5"
         aria-label="絵本完成までのステップ"
       >
         {JOIN_STEPS.map((step, index) => (
-          <li key={step} className="flex items-center gap-2 text-xs text-charcoal">
+          <li key={step} className="flex items-center gap-2 text-xs text-ink">
             <span
               aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky/20 text-[11px] font-bold text-sky"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white"
             >
               {index + 1}
             </span>
             <span className="font-bold">{step}</span>
             {index < JOIN_STEPS.length - 1 && (
-              <span aria-hidden="true" className="hidden text-charcoal-light/40 sm:inline">
+              <span aria-hidden="true" className="hidden text-ink-3/50 sm:inline">
                 →
               </span>
             )}
@@ -107,24 +107,8 @@ export default function ShelfJoinForm({
         ))}
       </ol>
 
-      <div className="bg-snow rounded-2xl border border-charcoal/10 px-4 py-3 space-y-2">
-        <p className="text-xs text-charcoal-light leading-relaxed">
-          完成した絵本は、この本棚を見られる人（本棚のURLを知っている全員）に自動で公開されます。
-          公開をやめたいときは、完成後に絵本ページの共有設定からいつでも非公開にできます。
-        </p>
-        <label className="flex items-start gap-2 text-sm text-charcoal cursor-pointer">
-          <input
-            type="checkbox"
-            checked={consented}
-            onChange={(event) => setConsented(event.target.checked)}
-            className="mt-1"
-          />
-          <span>完成した絵本がこの本棚に公開されることに同意します</span>
-        </label>
-      </div>
-
       <div className="space-y-2">
-        <label htmlFor="author-name" className="text-sm font-bold text-charcoal">
+        <label htmlFor="author-name" className="text-sm font-bold text-ink">
           表示する名前
         </label>
         <input
@@ -132,12 +116,28 @@ export default function ShelfJoinForm({
           value={authorName}
           onChange={(event) => setAuthorName(event.target.value)}
           placeholder="例: 山田 太郎"
-          className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+          className="w-full sm:max-w-sm px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
         />
       </div>
 
+      <div className="bg-paper-deep rounded-xl border border-line px-4 py-3 space-y-2">
+        <p className="text-xs text-ink-2 leading-relaxed">
+          完成した絵本は、この本棚を見られる人（本棚のURLを知っている全員）に自動で公開されます。
+          公開をやめたいときは、完成後に絵本ページの共有設定からいつでも非公開にできます。
+        </p>
+        <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+          <input
+            type="checkbox"
+            checked={consented}
+            onChange={(event) => setConsented(event.target.checked)}
+            className="mt-1 accent-[#c0704f]"
+          />
+          <span>完成した絵本がこの本棚に公開されることに同意します</span>
+        </label>
+      </div>
+
       {error && (
-        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+        <div className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
           {error}
         </div>
       )}

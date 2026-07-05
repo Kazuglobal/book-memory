@@ -208,13 +208,13 @@ export default function ShelfBookGrid({
               <button
                 type="button"
                 onClick={(e) => handleRemoveBook(book.id, e)}
-                className="w-full rounded-b-3xl border-t border-shu/20 bg-shu/5 px-4 py-2 text-xs font-bold text-shu hover:bg-shu/10"
+                className="w-full rounded-b-3xl border-t border-[#c0392b]/15 bg-[#fff1ee]/60 px-4 py-2 text-xs font-bold text-[#9d3328] hover:bg-[#fff1ee]"
                 data-testid={`remove-book-${book.id}`}
               >
                 除名
               </button>
               {removeErrors[book.id] && (
-                <p className="px-4 pb-2 text-xs text-shu" role="alert">
+                <p className="px-4 pb-2 text-xs text-[#9d3328]" role="alert">
                   {removeErrors[book.id]}
                 </p>
               )}
@@ -247,7 +247,7 @@ export default function ShelfBookGrid({
                   )}
 
                   <div className="realistic-book-card__label-strip">
-                    <div className="realistic-book-card__volume">Memory Book</div>
+                    <div className="realistic-book-card__volume">おもいでえほん</div>
                     <h4 className="realistic-book-card__title">{book.title}</h4>
                   </div>
                 </div>
@@ -270,18 +270,22 @@ export default function ShelfBookGrid({
                 </span>
               </div>
             </div>
-            <div className="p-4 sm:p-5 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-base sm:text-lg font-bold text-charcoal">{book.title}</h3>
-                <span className="shrink-0 text-xs px-2.5 py-1 rounded-full bg-lavender/10 text-lavender-dark font-bold">
-                  {book.status === "partial" ? "一部生成" : "完成"}
-                </span>
+            <div className="p-3.5 sm:p-4 flex flex-col gap-1">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="min-w-0 flex-1 text-sm sm:text-[15px] font-bold text-ink leading-snug line-clamp-2">
+                  {book.title}
+                </h3>
+                {book.status === "partial" && (
+                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-gold-soft text-[#7d6533] font-bold">
+                    一部生成
+                  </span>
+                )}
               </div>
-              <p className="text-sm text-charcoal-light">
-                作者: {book.authorName || "匿名"}
+              <p className="text-xs text-ink-3">
+                {book.authorName || "匿名"}
               </p>
               {!publicShareHref && (
-                <p className="text-xs font-bold text-charcoal-light/70">
+                <p className="text-xs font-bold text-ink-3/80">
                   公開リンクを準備中
                 </p>
               )}

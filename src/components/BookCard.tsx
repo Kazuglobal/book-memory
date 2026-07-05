@@ -85,7 +85,7 @@ export default function BookCard({ book }: Props) {
             
             {/* Integrated label strip for title inside cover artwork */}
             <div className="realistic-book-card__label-strip">
-              <div className="realistic-book-card__volume">Memory Book</div>
+              <div className="realistic-book-card__volume">おもいでえほん</div>
               <h4 className="realistic-book-card__title">{book.title}</h4>
             </div>
           </div>

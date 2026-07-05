@@ -2,16 +2,29 @@ import { describe, expect, it } from "vitest";
 import { buildCsp, resolveCspMode } from "@/lib/csp";
 
 describe("resolveCspMode", () => {
-  it("recognizes report-only and enforce (case/space-insensitive)", () => {
+  it("recognizes off, report-only and enforce (case/space-insensitive)", () => {
     expect(resolveCspMode("report-only")).toBe("report-only");
     expect(resolveCspMode("  ENFORCE ")).toBe("enforce");
+    expect(resolveCspMode("  Off ")).toBe("off");
   });
 
-  it("defaults to off for anything else", () => {
+  it("defaults to off for anything else outside production", () => {
     expect(resolveCspMode(undefined)).toBe("off");
     expect(resolveCspMode("")).toBe("off");
     expect(resolveCspMode("on")).toBe("off");
     expect(resolveCspMode("true")).toBe("off");
+    expect(resolveCspMode(undefined, false)).toBe("off");
+  });
+
+  it("defaults to enforce when unset in production-like environments", () => {
+    expect(resolveCspMode(undefined, true)).toBe("enforce");
+    expect(resolveCspMode("", true)).toBe("enforce");
+    expect(resolveCspMode("invalid", true)).toBe("enforce");
+  });
+
+  it("lets an explicit value override the production default", () => {
+    expect(resolveCspMode("off", true)).toBe("off");
+    expect(resolveCspMode("report-only", true)).toBe("report-only");
   });
 });
 

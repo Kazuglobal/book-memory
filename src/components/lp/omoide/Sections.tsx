@@ -212,7 +212,7 @@ export function CtaBand({ copy, variant = "default", primaryHref }: { copy: Copy
       <div style={{ maxWidth: 720, margin: "0 auto", position: "relative", zIndex: 1 }}>
         <h2 style={{ fontSize: 56, margin: "0 0 16px", lineHeight: 1.15, textWrap: "balance" }}>
           {ja ? "もういちど、" : "Open it"}
-          <span style={{ fontStyle: "italic", color: isWarm ? "var(--accent-2)" : "var(--accent)" }}>{ja ? "あの日をひらく。" : " all over again."}</span>
+          <span style={{ fontStyle: "italic", color: isWarm ? "var(--accent-2)" : "var(--accent)", whiteSpace: ja ? "nowrap" : "normal" }}>{ja ? "あの日をひらく。" : " all over again."}</span>
         </h2>
         <p style={{ fontSize: 16, opacity: 0.8, margin: "0 0 32px", maxWidth: 480, marginInline: "auto" }}>
           {ja ? "今日のあなたが、あの日のあなたに、贈れる絵本。3〜5分のインタビューから始まります。" : "Your story, illustrated and yours to keep. Just answer a few questions to get started."}

@@ -32,11 +32,14 @@ export default async function JoinShelfPage({
 
   return (
     <div className="flex flex-col gap-8 py-4">
-      <section className="space-y-3">
-        <p className="text-sm font-bold text-mint">参加ページ</p>
-        <h1 className="text-3xl font-bold text-charcoal">この本棚に絵本を追加する</h1>
-        <p className="text-base text-charcoal-light max-w-2xl">
-          名前を登録してインタビューに進むと、完成した絵本が本棚に並びます。
+      <section className="relative border-l-[3px] border-ink pl-[18px] space-y-2">
+        <span aria-hidden className="absolute -left-[3px] top-0 h-8 w-[3px] bg-mint" />
+        <p className="text-xs font-bold text-ink-3">参加ページ</p>
+        <h1 className="app-display text-[2.05rem] leading-[1.32] text-ink [text-wrap:balance]">
+          この本棚に、<span className="whitespace-nowrap">あなたの一冊を</span>
+        </h1>
+        <p className="text-base text-ink-2 max-w-2xl leading-loose">
+          名前を入れてインタビューに答えると、完成した絵本がみんなの本棚に並びます。
         </p>
       </section>
 
