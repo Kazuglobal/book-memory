@@ -559,6 +559,31 @@ describe("shelf APIs", () => {
     });
   });
 
+  // 監査A-1: 公開本棚ビューにも share:view のレート制限が効くこと
+  it("rate limits public shelf reads with 429 + Retry-After", async () => {
+    mocks.shelfFindUnique.mockResolvedValue(null);
+
+    const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
+    const uuid = "660e8400-e29b-41d4-a716-446655440000";
+    const makeRequest = () =>
+      GET(
+        new Request("http://localhost/api/share/shelf/" + uuid, {
+          headers: { "x-forwarded-for": "203.0.113.51" },
+        }),
+        { params: Promise.resolve({ uuid }) }
+      );
+
+    // SHARE_VIEW_LIMIT (300) までは通過(存在しない棚なので404)、超過で429
+    for (let i = 0; i < 300; i += 1) {
+      expect((await makeRequest()).status).toBe(404);
+    }
+
+    const blocked = await makeRequest();
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
+    expect(mocks.shelfFindUnique).toHaveBeenCalledTimes(300);
+  });
+
   it("rejects invalid individual share UUIDs before querying", async () => {
     const { GET } = await import("@/app/api/share/[uuid]/route");
     const response = await GET(new Request("http://localhost"), {
