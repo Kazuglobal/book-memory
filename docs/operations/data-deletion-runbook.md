@@ -26,15 +26,19 @@ Use this runbook for support requests that ask to delete generated books, share 
 - Delete or anonymize interview turns, author names, shelf participant labels, and generated book data according to the confirmed request scope.
 - If a payment record must be retained for accounting or dispute handling, keep only the minimum required payment metadata and remove generated content references where possible.
 
-## Payment Email Retention (audit M-2)
+## Payment Email Retention (audit M-2 / D-2)
 
 - `Payment.email` is kept for bookkeeping and for the email-based book recovery flow (`/recover`).
-- Retention policy: redact emails on payments older than **3 years** (1095 days) by default.
+- `ShelfPack.email` (幹事まとめ払いの連絡先) is kept for bookkeeping and follows the
+  same retention window (audit D-2, 2026-07-07).
+- Retention policy: redact emails on payments and shelf packs older than **3 years**
+  (1095 days) by default.
 - Run monthly:
   - Dry run: `node scripts/redact-old-payment-emails.mjs`
   - Apply: `node scripts/redact-old-payment-emails.mjs --apply`
-- On an explicit deletion request, redact that requester's payment emails immediately
-  (keep the payment row itself for accounting):
+  - The script covers both `Payment.email` and `ShelfPack.email`.
+- On an explicit deletion request, redact that requester's payment and shelf-pack
+  emails immediately (keep the rows themselves for accounting):
   set `email` to `redacted@retention.invalid` for the matching rows.
 - Note: redacted payments can no longer be recovered via the `/recover` magic-link flow.
   Warn the requester before redacting if they still own books.
