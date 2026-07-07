@@ -35,6 +35,12 @@ vi.mock("@/lib/prisma", () => ({
     },
     interview: { findUnique: mocks.interviewFindUnique },
     book: { findUnique: mocks.bookFindUnique },
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        payment: { updateMany: mocks.paymentUpdateMany },
+        shelfPack: { updateMany: mocks.shelfPackUpdateMany },
+      })
+    ),
   },
 }));
 
@@ -446,8 +452,9 @@ describe("handleGenerationFailure with shelf-pack payments", () => {
       where: { id: "pack_1", seatsUsed: { gt: 0 } },
       data: { seatsUsed: { decrement: 1 } },
     });
-    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
-      where: { id: "payment_1" },
+    // 監査P-3: refunded 化はトランザクション内の原子的 claim(updateMany)で行う
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "payment_1", status: "paid_generation_failed" },
       data: { status: "refunded" },
     });
     errorSpy.mockRestore();

@@ -40,14 +40,15 @@ export async function handleGenerationFailure(
   // 施策5: まとめ払いシート消費（amountYen=0）の失敗は Stripe 返金ではなく、
   // シートをパックへ戻すことが「返金」に相当する。
   if (payment && payment.shelfPackId && payment.amountYen === 0) {
-    await returnShelfPackSeat(payment.shelfPackId);
-    await prisma.payment.update({
-      where: { id: paymentId },
-      data: { status: "refunded" },
-    });
-    console.error(
-      `[REFUND] Payment ${paymentId} was shelf-pack funded; seat returned to pack ${payment.shelfPackId}`
+    const outcome = await refundShelfPackSeatPayment(
+      paymentId,
+      payment.shelfPackId
     );
+    if (outcome === "refunded") {
+      console.error(
+        `[REFUND] Payment ${paymentId} was shelf-pack funded; seat returned to pack ${payment.shelfPackId}`
+      );
+    }
     return;
   }
 
@@ -107,11 +108,33 @@ export async function retryRefundForFailedPayment(
 
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { status: true, stripePaymentIntent: true },
+    select: {
+      status: true,
+      stripePaymentIntent: true,
+      shelfPackId: true,
+      amountYen: true,
+    },
   });
 
   if (!payment || payment.status !== "paid_generation_failed") {
     return "skipped";
+  }
+
+  // まとめ払いシート消費（¥0・stripePaymentIntent なし）は Stripe 返金ではなく
+  // シート返却で回収する。この分岐がないと sweep は manual_required 止まりで、
+  // シートが失われたまま自動復旧されない（監査P-3）。
+  if (payment.shelfPackId && payment.amountYen === 0) {
+    const outcome = await refundShelfPackSeatPayment(
+      paymentId,
+      payment.shelfPackId
+    );
+    if (outcome === "refunded") {
+      console.error(
+        `[REFUND] Payment ${paymentId} shelf-pack seat returned by retry sweep`
+      );
+      return "refunded";
+    }
+    return outcome === "already_resolved" ? "skipped" : "still_failed";
   }
 
   if (!payment.stripePaymentIntent) {
@@ -139,6 +162,39 @@ export async function retryRefundForFailedPayment(
 
   console.error(`[REFUND] Payment ${paymentId} refunded by retry sweep`);
   return "refunded";
+}
+
+type SeatRefundOutcome = "refunded" | "already_resolved" | "failed";
+
+// まとめ払いシート消費の「返金」: paid_generation_failed の claim(updateMany)と
+// シート返却を単一トランザクションで行う。片方だけ成功して「シート未返却のまま
+// refunded」「二重返却」になる中間状態を排除する(監査P-3)。失敗時は
+// paid_generation_failed のまま残り、日次 sweep が再試行する。
+async function refundShelfPackSeatPayment(
+  paymentId: string,
+  shelfPackId: string
+): Promise<SeatRefundOutcome> {
+  try {
+    let claimedCount = 0;
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.payment.updateMany({
+        where: { id: paymentId, status: "paid_generation_failed" },
+        data: { status: "refunded" },
+      });
+      claimedCount = claimed.count;
+      if (claimed.count === 1) {
+        await returnShelfPackSeat(shelfPackId, tx);
+      }
+    });
+    return claimedCount === 1 ? "refunded" : "already_resolved";
+  } catch (error) {
+    console.error(
+      `[ALERT][refund_failed] Shelf-pack seat return failed for payment ${paymentId} ` +
+        `(pack ${shelfPackId}); left in paid_generation_failed for the daily sweep.`,
+      error
+    );
+    return "failed";
+  }
 }
 
 async function refundWithRetry(

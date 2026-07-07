@@ -3,6 +3,7 @@ import { PRICING_PLANS, SHELF_PACK_CONFIG } from "./constants";
 import { isValidPricingPlan } from "./validation";
 import { MAX_EMAIL_LENGTH } from "./apiSecurity";
 import type { PricingPlan } from "./constants";
+import type { Prisma, PrismaClient } from "@/generated/prisma";
 import type Stripe from "stripe";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -111,8 +112,13 @@ export async function claimShelfPackSeat(
 }
 
 // 生成失敗時などにシートをパックへ戻す。
-export async function returnShelfPackSeat(packId: string): Promise<void> {
-  await prisma.shelfPack.updateMany({
+// 呼び出し元が Payment のステータス更新と同一トランザクションで原子的に
+// 実行できるよう、トランザクションクライアントを受け取れる(監査P-3)。
+export async function returnShelfPackSeat(
+  packId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma
+): Promise<void> {
+  await db.shelfPack.updateMany({
     where: { id: packId, seatsUsed: { gt: 0 } },
     data: { seatsUsed: { decrement: 1 } },
   });
