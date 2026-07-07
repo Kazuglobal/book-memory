@@ -62,6 +62,7 @@ describe("shelf APIs", () => {
           id: "shelf_1",
           name: "同期会 2026",
           eventDate: null,
+          answerDeadline: null,
           description: null,
           joinToken: "550e8400-e29b-41d4-a716-446655440000",
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
@@ -69,6 +70,56 @@ describe("shelf APIs", () => {
         },
       },
     });
+  });
+
+  it("creates a shelf with an answer deadline", async () => {
+    mocks.shelfCreate.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: new Date("2026-08-15T00:00:00.000Z"),
+      answerDeadline: new Date("2026-08-10T00:00:00.000Z"),
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      createdAt: new Date("2026-04-10T00:00:00.000Z"),
+    });
+
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "同期会 2026",
+          eventDate: "2026-08-15",
+          answerDeadline: "2026-08-10",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.shelfCreate).toHaveBeenCalledWith({
+      data: {
+        name: "同期会 2026",
+        ownerTokenSalt: expect.any(String),
+        eventDate: new Date("2026-08-15T00:00:00.000Z"),
+        answerDeadline: new Date("2026-08-10T00:00:00.000Z"),
+      },
+    });
+    expect(json.data.shelf.answerDeadline).toBe("2026-08-10T00:00:00.000Z");
+  });
+
+  it("rejects an invalid answer deadline before creating records", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        body: JSON.stringify({ name: "同期会 2026", answerDeadline: "8月10日" }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
   });
 
   it("creates a shelf with an event date and organizer message", async () => {
@@ -506,6 +557,31 @@ describe("shelf APIs", () => {
       success: false,
       error: "本棚が見つかりません",
     });
+  });
+
+  // 監査A-1: 公開本棚ビューにも share:view のレート制限が効くこと
+  it("rate limits public shelf reads with 429 + Retry-After", async () => {
+    mocks.shelfFindUnique.mockResolvedValue(null);
+
+    const { GET } = await import("@/app/api/share/shelf/[uuid]/route");
+    const uuid = "660e8400-e29b-41d4-a716-446655440000";
+    const makeRequest = () =>
+      GET(
+        new Request("http://localhost/api/share/shelf/" + uuid, {
+          headers: { "x-forwarded-for": "203.0.113.51" },
+        }),
+        { params: Promise.resolve({ uuid }) }
+      );
+
+    // SHARE_VIEW_LIMIT (300) までは通過(存在しない棚なので404)、超過で429
+    for (let i = 0; i < 300; i += 1) {
+      expect((await makeRequest()).status).toBe(404);
+    }
+
+    const blocked = await makeRequest();
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
+    expect(mocks.shelfFindUnique).toHaveBeenCalledTimes(300);
   });
 
   it("rejects invalid individual share UUIDs before querying", async () => {

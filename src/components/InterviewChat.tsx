@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { INTERVIEW_MIN_TURNS, INTERVIEW_MAX_TURNS } from "@/lib/constants";
+import {
+  INTERVIEW_MIN_TURNS,
+  INTERVIEW_RECOMMENDED_TURNS,
+  INTERVIEW_MAX_TURNS,
+} from "@/lib/constants";
 import type { TurnData } from "@/types";
 
 interface Props {
@@ -120,13 +124,18 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
 
   const answerCount = turns.filter((t) => t.role === "user").length;
   const canComplete = answerCount >= INTERVIEW_MIN_TURNS;
+  const inExtraRound = answerCount >= INTERVIEW_RECOMMENDED_TURNS;
+  const remaining = Math.max(0, INTERVIEW_RECOMMENDED_TURNS - answerCount);
 
   return (
     <div className="interview-chat-card">
-      <div className="interview-progress" aria-label={`質問 ${answerCount}/${INTERVIEW_MAX_TURNS}`}>
+      <div
+        className="interview-progress"
+        aria-label={`質問 ${Math.min(answerCount, INTERVIEW_RECOMMENDED_TURNS)}/${INTERVIEW_RECOMMENDED_TURNS}`}
+      >
         <span>質問</span>
         <div className="interview-progress__track" aria-hidden>
-          {Array.from({ length: INTERVIEW_MAX_TURNS }).map((_, i) => (
+          {Array.from({ length: INTERVIEW_RECOMMENDED_TURNS }).map((_, i) => (
             <div
               key={i}
               className={`interview-progress__step ${
@@ -135,8 +144,17 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
             />
           ))}
         </div>
-        <strong>{answerCount}/{INTERVIEW_MAX_TURNS}</strong>
+        <strong>
+          {Math.min(answerCount, INTERVIEW_RECOMMENDED_TURNS)}/{INTERVIEW_RECOMMENDED_TURNS}
+        </strong>
       </div>
+      {!isComplete && (
+        <p className="interview-progress-hint">
+          {inExtraRound
+            ? `基本の${INTERVIEW_RECOMMENDED_TURNS}問はおしまい！ここからは任意の深掘りです（最大${INTERVIEW_MAX_TURNS}問）`
+            : `基本は${INTERVIEW_RECOMMENDED_TURNS}問・約3分。あと${remaining}問、一言の答えでも大丈夫です`}
+        </p>
+      )}
 
       <div className="interview-thread" ref={threadRef}>
         {turns.map((turn) => (
@@ -266,7 +284,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
                   handleSend();
                 }
               }}
-              placeholder="ここに答えを入力してください..."
+              placeholder="一言でもOK。いまの近況をそのまま書いてください…"
               rows={2}
               className="interview-composer__input"
               disabled={sending}

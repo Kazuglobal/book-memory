@@ -2,11 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toDataURL } from "qrcode";
+import { copyTextToClipboard } from "@/lib/clipboard";
+import { buildShelfInviteMessage } from "@/lib/shelfMessages";
+import ShelfMessageCopyCard from "@/components/ShelfMessageCopyCard";
 
 type CreatedShelf = {
   id: string;
   name: string;
   eventDate: string | null;
+  answerDeadline: string | null;
   description: string | null;
   joinToken: string;
   shareUuid: string;
@@ -14,35 +18,6 @@ type CreatedShelf = {
 };
 
 const MAX_DESCRIPTION_LENGTH = 500;
-
-async function copyTextToClipboard(value: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return true;
-    }
-  } catch {
-    // Browser permissions can deny clipboard writes even on user click.
-  }
-
-  const textArea = document.createElement("textarea");
-  textArea.value = value;
-  textArea.setAttribute("readonly", "");
-  textArea.style.position = "fixed";
-  textArea.style.top = "0";
-  textArea.style.left = "-9999px";
-  document.body.appendChild(textArea);
-  textArea.focus();
-  textArea.select();
-
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    document.body.removeChild(textArea);
-  }
-}
 
 function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -192,6 +167,7 @@ function UrlShareBlock({
 export default function ShelfCreateForm() {
   const [name, setName] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [answerDeadline, setAnswerDeadline] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -219,6 +195,7 @@ export default function ShelfCreateForm() {
         body: JSON.stringify({
           name,
           eventDate: eventDate || undefined,
+          answerDeadline: answerDeadline || undefined,
           description: description.trim() || undefined,
         }),
       });
@@ -253,6 +230,19 @@ export default function ShelfCreateForm() {
               あとは<strong className="text-ink">参加URL</strong>を仲間に配るだけ。それぞれがインタビューに答えると、絵本がこの本棚に集まっていきます。
             </p>
           </div>
+
+          <ShelfMessageCopyCard
+            title="LINEにそのまま貼れる招待メッセージ"
+            description="LINEグループやメールにそのまま貼り付けて配れます。文面は自由に編集してください。"
+            message={buildShelfInviteMessage({
+              shelfName: createdShelf.name,
+              eventDate: createdShelf.eventDate,
+              answerDeadline: createdShelf.answerDeadline,
+              joinUrl,
+              shareUrl,
+            })}
+            copyLabel="招待メッセージをコピー"
+          />
 
           <UrlShareBlock
             label="参加URL（仲間に配る）"
@@ -312,6 +302,21 @@ export default function ShelfCreateForm() {
             type="date"
             value={eventDate}
             onChange={(event) => setEventDate(event.target.value)}
+            className="px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="shelf-answer-deadline" className="text-sm font-bold text-ink">
+            回答締切（任意）
+          </label>
+          <p className="text-sm text-ink-3">
+            設定すると招待・リマインドの文面に締切が入り、参加ページにも表示されます。開催日の数日前がおすすめです。
+          </p>
+          <input
+            id="shelf-answer-deadline"
+            type="date"
+            value={answerDeadline}
+            onChange={(event) => setAnswerDeadline(event.target.value)}
             className="px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
           />
         </div>

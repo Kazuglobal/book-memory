@@ -25,11 +25,16 @@ const SHARE_VIEW_WINDOW_MS = 10 * 60 * 1000;
 // Recovery emails are expensive and enumeration-sensitive (audit H-1).
 const BOOK_RECOVER_LIMIT = 5;
 const BOOK_RECOVER_WINDOW_MS = 10 * 60 * 1000;
+// 施策3: 表紙プレビューは Gemini テキスト+画像を1回ずつ消費する。
+// インタビュー1件につき1回のDBガードに加え、IP単位でも生成試行を絞る。
+const INTERVIEW_PREVIEW_LIMIT = 5;
+const INTERVIEW_PREVIEW_WINDOW_MS = 10 * 60 * 1000;
 
 type RateLimitScope =
   | "shelf:create"
   | "interview:create"
   | "interview:turn"
+  | "interview:preview"
   | "checkout"
   | "checkout:verify"
   | "share:comment"
@@ -214,6 +219,13 @@ export function checkInterviewTurnRateLimit(clientKey: string) {
   return checkRateLimit("interview:turn", clientKey, {
     limit: INTERVIEW_TURN_LIMIT,
     windowMs: INTERVIEW_TURN_WINDOW_MS,
+  });
+}
+
+export function checkInterviewPreviewRateLimit(clientKey: string) {
+  return checkRateLimit("interview:preview", clientKey, {
+    limit: INTERVIEW_PREVIEW_LIMIT,
+    windowMs: INTERVIEW_PREVIEW_WINDOW_MS,
   });
 }
 

@@ -1,0 +1,111 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getBaseUrl, getStripeTaxMode } from "@/lib/appConfig";
+import { getStripe, getStripePrices } from "@/lib/stripe";
+import { assertCanManageShelf } from "@/lib/shelfOwnership";
+import {
+  calculateShelfPackAmountYen,
+  validateShelfPackPurchase,
+} from "@/lib/shelfPack";
+import { isValidId } from "@/lib/validation";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  readJsonObject,
+  sameOriginError,
+} from "@/lib/apiSecurity";
+import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
+
+// 施策5: 幹事まとめ払い（人数パック）の購入開始。
+// シェルフの所有者（幹事）だけが、参加者 N 人分のプランを前払い購入できる。
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ shelfId: string }> }
+) {
+  try {
+    const { shelfId } = await params;
+    const sameOrigin = assertSameOriginRequest(request);
+    if (!sameOrigin.ok) return sameOriginError();
+
+    const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    if (!isValidId(shelfId)) {
+      return NextResponse.json(
+        { success: false, error: "本棚が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const shelf = await prisma.shelf.findUnique({
+      where: { id: shelfId },
+      select: { id: true, shareUuid: true, ownerTokenSalt: true },
+    });
+
+    if (!shelf || !assertCanManageShelf(request, shelfId, shelf.ownerTokenSalt)) {
+      return NextResponse.json(
+        { success: false, error: "本棚が見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    const body = await readJsonObject(request);
+    const validation = validateShelfPackPurchase(body);
+    if (!validation.valid) {
+      return NextResponse.json(
+        { success: false, error: validation.error },
+        { status: 400 }
+      );
+    }
+
+    const { plan, seats, email } = validation;
+    const amountYen = calculateShelfPackAmountYen(plan, seats);
+
+    const stripe = getStripe();
+    const baseUrl = getBaseUrl(request.url);
+    const shelfUrl = `${baseUrl}/shelf/${shelf.shareUuid}`;
+    const taxModeAutomatic = getStripeTaxMode() === "automatic";
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: email,
+      line_items: [{ price: getStripePrices()[plan], quantity: seats }],
+      metadata: {
+        type: "shelf_pack",
+        shelfId,
+        plan,
+        seats: String(seats),
+      },
+      success_url: `${shelfUrl}?pack=success`,
+      cancel_url: `${shelfUrl}?pack=cancel`,
+      ...(taxModeAutomatic ? { automatic_tax: { enabled: true } } : {}),
+    });
+
+    await prisma.shelfPack.create({
+      data: {
+        shelfId,
+        plan,
+        seatsTotal: seats,
+        amountYen,
+        email,
+        stripeSessionId: session.id,
+        status: "pending",
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: { checkoutUrl: session.url },
+    });
+  } catch (error) {
+    return internalServerError(error, "api.shelves.pack.POST");
+  }
+}

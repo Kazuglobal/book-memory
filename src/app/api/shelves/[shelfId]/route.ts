@@ -60,9 +60,16 @@ export async function PATCH(
     const wantsRename = body.name !== undefined;
     const wantsRotation = body.rotateJoinToken === true;
     const wantsEventDate = body.eventDate !== undefined;
+    const wantsAnswerDeadline = body.answerDeadline !== undefined;
     const wantsDescription = body.description !== undefined;
 
-    if (!wantsRename && !wantsRotation && !wantsEventDate && !wantsDescription) {
+    if (
+      !wantsRename &&
+      !wantsRotation &&
+      !wantsEventDate &&
+      !wantsAnswerDeadline &&
+      !wantsDescription
+    ) {
       return NextResponse.json(
         { success: false, error: "変更内容が指定されていません" },
         { status: 400 }
@@ -102,6 +109,18 @@ export async function PATCH(
       eventDate = eventDateResult.value;
     }
 
+    let answerDeadline: Date | null | undefined;
+    if (wantsAnswerDeadline) {
+      const answerDeadlineResult = parseDateOnlyField(body.answerDeadline);
+      if (!answerDeadlineResult.ok) {
+        return NextResponse.json(
+          { success: false, error: "回答締切の形式が正しくありません" },
+          { status: 400 }
+        );
+      }
+      answerDeadline = answerDeadlineResult.value;
+    }
+
     let description: string | null | undefined;
     if (wantsDescription) {
       if (
@@ -124,12 +143,14 @@ export async function PATCH(
         ...(name !== undefined ? { name } : {}),
         ...(wantsRotation ? { joinToken: randomUUID() } : {}),
         ...(wantsEventDate ? { eventDate } : {}),
+        ...(wantsAnswerDeadline ? { answerDeadline } : {}),
         ...(wantsDescription ? { description } : {}),
       },
       select: {
         id: true,
         name: true,
         eventDate: true,
+        answerDeadline: true,
         description: true,
         joinToken: true,
         shareUuid: true,
@@ -143,6 +164,9 @@ export async function PATCH(
           id: updated.id,
           name: updated.name,
           eventDate: updated.eventDate ? updated.eventDate.toISOString() : null,
+          answerDeadline: updated.answerDeadline
+            ? updated.answerDeadline.toISOString()
+            : null,
           description: updated.description,
           joinToken: updated.joinToken,
           shareUuid: updated.shareUuid,
@@ -166,12 +190,29 @@ export async function DELETE(
     const shelf = await loadManagedShelf(request, shelfId);
     if (!shelf) return notFoundResponse();
 
+    // 施策5: 支払い済みパックは金銭記録なので消せない。存在する場合は削除を拒否する。
+    const paidPack = await prisma.shelfPack.findFirst({
+      where: { shelfId, status: "paid" },
+      select: { id: true },
+    });
+
+    if (paidPack) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "まとめ払いを購入済みの本棚は削除できません。サポートにお問い合わせください",
+        },
+        { status: 400 }
+      );
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.interview.updateMany({
         where: { shelfId },
         data: { shelfId: null },
       });
       await tx.shelfBook.deleteMany({ where: { shelfId } });
+      await tx.shelfPack.deleteMany({ where: { shelfId } });
       await tx.shelf.delete({ where: { id: shelfId } });
     });
 

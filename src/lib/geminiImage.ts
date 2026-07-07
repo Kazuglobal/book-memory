@@ -87,6 +87,14 @@ async function generateSingleImage(
   }
 }
 
+// 施策3: 決済前の表紙プレビュー用に単発生成を公開する
+// （リトライ・タイムアウト・クォータ消費は本編の画像生成と共通）。
+export async function generatePreviewImage(
+  prompt: string
+): Promise<GeminiImageResult> {
+  return generateSingleImage(prompt);
+}
+
 export function buildAnchoredImagePrompts(
   pages: ImagePromptInput[]
 ): AnchoredImagePrompt[] {

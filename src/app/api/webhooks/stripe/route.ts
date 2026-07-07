@@ -4,6 +4,7 @@ import { getStripe, getStripeWebhookSecret } from "@/lib/stripe";
 import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { processShelfPackCheckoutSession } from "@/lib/shelfPack";
 import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
 
 // 600s requires the Vercel Pro plan (Hobby caps at 300s). The 30-page custom
@@ -44,6 +45,13 @@ export async function POST(request: Request) {
     const metadata = session.metadata;
 
     if (session.payment_status !== "paid") {
+      return NextResponse.json({ received: true });
+    }
+
+    // 施策5: 幹事まとめ払い（人数パック）のセッションは Payment ではなく
+    // ShelfPack を paid にするだけで完了する（絵本生成はシート消費時）。
+    if (metadata?.type === "shelf_pack") {
+      await processShelfPackCheckoutSession(session);
       return NextResponse.json({ received: true });
     }
 

@@ -51,7 +51,7 @@ describe("/join/[joinToken] page", () => {
     expect(markup).toContain("あなたの一冊を");
     expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
       where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
-      select: { id: true, name: true, joinToken: true },
+      select: { id: true, name: true, joinToken: true, answerDeadline: true },
     });
     expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
       shelfName: "同期会 2026",

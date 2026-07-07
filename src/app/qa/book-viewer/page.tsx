@@ -1,6 +1,12 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import BookViewer from "@/components/BookViewer";
 import type { PageData } from "@/types";
+
+// QAハーネスは検索エンジンに載せない(監査U-4)
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 const samplePages: PageData[] = [
   {
@@ -22,6 +28,20 @@ const samplePages: PageData[] = [
     pageIndex: 2,
     text: "それぞれの近況が一冊にまとまり、離れていても同じ本棚でつながっている気持ちになれました。",
     imagePath: "/lp/generated/cover-turning-point-v6.png",
+    imageStatus: "completed",
+  },
+  {
+    id: "qa-page-4",
+    pageIndex: 3,
+    text: "むかえた夜のおわり、また会おうねと約束して、それぞれの日常へ帰っていきました。",
+    imagePath: "/lp/generated/reunion-party-wide.png",
+    imageStatus: "completed",
+  },
+  {
+    id: "qa-page-5",
+    pageIndex: 4,
+    text: "この一冊は、これからも本棚でみんなの帰りを待っています。",
+    imagePath: "/lp/reunion-party-crop.png",
     imageStatus: "completed",
   },
 ];

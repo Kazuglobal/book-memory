@@ -1,0 +1,202 @@
+import { prisma } from "./prisma";
+import { PRICING_PLANS, SHELF_PACK_CONFIG } from "./constants";
+import { isValidPricingPlan } from "./validation";
+import { MAX_EMAIL_LENGTH } from "./apiSecurity";
+import type { PricingPlan } from "./constants";
+import type { Prisma, PrismaClient } from "@/generated/prisma";
+import type Stripe from "stripe";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// 楽観ロックの再試行回数。同時に叩かれても updateMany の
+// seatsUsed 条件が外れた側は次の候補パックへ進む。
+const SEAT_CLAIM_MAX_ATTEMPTS = 3;
+
+export interface ShelfPackPurchaseRequest {
+  plan?: unknown;
+  seats?: unknown;
+  email?: unknown;
+}
+
+export function validateShelfPackPurchase(
+  params: ShelfPackPurchaseRequest
+): { valid: false; error: string } | {
+  valid: true;
+  plan: PricingPlan;
+  seats: number;
+  email: string;
+} {
+  const plan = typeof params.plan === "string" ? params.plan : "";
+  if (!isValidPricingPlan(plan)) {
+    return { valid: false, error: "無効なプランです" };
+  }
+
+  const seats = params.seats;
+  if (
+    typeof seats !== "number" ||
+    !Number.isInteger(seats) ||
+    seats < SHELF_PACK_CONFIG.minSeats ||
+    seats > SHELF_PACK_CONFIG.maxSeats
+  ) {
+    return {
+      valid: false,
+      error: `人数は${SHELF_PACK_CONFIG.minSeats}〜${SHELF_PACK_CONFIG.maxSeats}人で指定してください`,
+    };
+  }
+
+  const email = typeof params.email === "string" ? params.email : "";
+  if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+    return { valid: false, error: "有効なメールアドレスを入力してください" };
+  }
+
+  return { valid: true, plan: plan as PricingPlan, seats, email };
+}
+
+export function calculateShelfPackAmountYen(
+  plan: PricingPlan,
+  seats: number
+): number {
+  return PRICING_PLANS[plan].priceYen * seats;
+}
+
+export interface ClaimedShelfPackSeat {
+  packId: string;
+  plan: PricingPlan;
+  pageCount: number;
+  email: string;
+}
+
+// 支払い済みパックから1シートを原子的に消費する。
+// Prisma はカラム同士の比較（seatsUsed < seatsTotal）を where に書けないため、
+// 候補を読み、読んだ時点の seatsUsed を条件に updateMany で楽観的に claim する。
+export async function claimShelfPackSeat(
+  shelfId: string
+): Promise<ClaimedShelfPackSeat | null> {
+  for (let attempt = 0; attempt < SEAT_CLAIM_MAX_ATTEMPTS; attempt += 1) {
+    const packs = await prisma.shelfPack.findMany({
+      where: { shelfId, status: "paid" },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        plan: true,
+        seatsTotal: true,
+        seatsUsed: true,
+        email: true,
+      },
+    });
+
+    const candidate = packs.find((pack) => pack.seatsUsed < pack.seatsTotal);
+    if (!candidate) {
+      return null;
+    }
+
+    const claimed = await prisma.shelfPack.updateMany({
+      where: {
+        id: candidate.id,
+        status: "paid",
+        seatsUsed: candidate.seatsUsed,
+      },
+      data: { seatsUsed: { increment: 1 } },
+    });
+
+    if (claimed.count === 1 && isValidPricingPlan(candidate.plan)) {
+      return {
+        packId: candidate.id,
+        plan: candidate.plan as PricingPlan,
+        pageCount: PRICING_PLANS[candidate.plan as PricingPlan].pages,
+        email: candidate.email,
+      };
+    }
+  }
+
+  return null;
+}
+
+// 生成失敗時などにシートをパックへ戻す。
+// 呼び出し元が Payment のステータス更新と同一トランザクションで原子的に
+// 実行できるよう、トランザクションクライアントを受け取れる(監査P-3)。
+export async function returnShelfPackSeat(
+  packId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma
+): Promise<void> {
+  await db.shelfPack.updateMany({
+    where: { id: packId, seatsUsed: { gt: 0 } },
+    data: { seatsUsed: { decrement: 1 } },
+  });
+}
+
+export interface ShelfPackSeatAvailability {
+  plan: PricingPlan;
+  seatsLeft: number;
+}
+
+// plan-select で参加者に「幹事支払い済み」導線を出すための空き照会。
+export async function getAvailableShelfPackSeat(
+  shelfId: string
+): Promise<ShelfPackSeatAvailability | null> {
+  const packs = await prisma.shelfPack.findMany({
+    where: { shelfId, status: "paid" },
+    orderBy: { createdAt: "asc" },
+    select: { plan: true, seatsTotal: true, seatsUsed: true },
+  });
+
+  const available = packs.find(
+    (pack) => pack.seatsUsed < pack.seatsTotal && isValidPricingPlan(pack.plan)
+  );
+
+  if (!available) {
+    return null;
+  }
+
+  return {
+    plan: available.plan as PricingPlan,
+    seatsLeft: available.seatsTotal - available.seatsUsed,
+  };
+}
+
+// Stripe webhook から呼ばれる。metadata.type === "shelf_pack" のセッションを
+// 冪等に処理する（pending の行だけが paid になる）。整合しない場合は failed。
+export async function processShelfPackCheckoutSession(
+  session: Stripe.Checkout.Session
+): Promise<void> {
+  const metadata = session.metadata ?? {};
+
+  const pack = await prisma.shelfPack.findUnique({
+    where: { stripeSessionId: session.id },
+  });
+
+  if (!pack || pack.status !== "pending") {
+    return;
+  }
+
+  const metaSeats =
+    metadata.seats != null ? parseInt(metadata.seats, 10) : null;
+  const matches =
+    metadata.shelfId === pack.shelfId &&
+    metadata.plan === pack.plan &&
+    metaSeats === pack.seatsTotal &&
+    session.amount_total === pack.amountYen;
+
+  if (!matches) {
+    const claimed = await prisma.shelfPack.updateMany({
+      where: { id: pack.id, status: "pending" },
+      data: { status: "failed" },
+    });
+    if (claimed.count > 0) {
+      console.error(
+        `[ALERT][shelf_pack_integrity_mismatch] ShelfPack ${pack.id} did not match its ` +
+          `Stripe session; marked failed. Manual review + refund required.`
+      );
+    }
+    return;
+  }
+
+  const stripePaymentIntent =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id ?? null;
+
+  await prisma.shelfPack.updateMany({
+    where: { id: pack.id, status: "pending" },
+    data: { status: "paid", stripePaymentIntent },
+  });
+}

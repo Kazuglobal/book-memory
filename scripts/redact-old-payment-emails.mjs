@@ -3,6 +3,8 @@
 // forever even after books were deleted. This script redacts the email column
 // on payments older than the retention window while keeping the payment row
 // itself (amount/status/Stripe IDs) for bookkeeping.
+// Audit D-2 (2026-07-07): ShelfPack.email (幹事まとめ払いの連絡先) is covered by
+// the same retention window for the same reason.
 //
 // Usage:
 //   node scripts/redact-old-payment-emails.mjs            # dry run (default 1095 days)
@@ -48,12 +50,14 @@ async function main() {
       email: { not: REDACTED_EMAIL },
     };
 
-    const candidates = await prisma.payment.count({ where });
+    const paymentCandidates = await prisma.payment.count({ where });
+    const shelfPackCandidates = await prisma.shelfPack.count({ where });
     console.log(
-      `[redact-payment-emails] retention=${days}d cutoff=${cutoff.toISOString()} candidates=${candidates}`
+      `[redact-payment-emails] retention=${days}d cutoff=${cutoff.toISOString()} ` +
+        `payment_candidates=${paymentCandidates} shelf_pack_candidates=${shelfPackCandidates}`
     );
 
-    if (candidates === 0) {
+    if (paymentCandidates === 0 && shelfPackCandidates === 0) {
       return;
     }
 
@@ -62,11 +66,17 @@ async function main() {
       return;
     }
 
-    const result = await prisma.payment.updateMany({
+    const paymentResult = await prisma.payment.updateMany({
       where,
       data: { email: REDACTED_EMAIL },
     });
-    console.log(`[redact-payment-emails] redacted=${result.count}`);
+    const shelfPackResult = await prisma.shelfPack.updateMany({
+      where,
+      data: { email: REDACTED_EMAIL },
+    });
+    console.log(
+      `[redact-payment-emails] redacted payments=${paymentResult.count} shelf_packs=${shelfPackResult.count}`
+    );
   } finally {
     await prisma.$disconnect();
   }

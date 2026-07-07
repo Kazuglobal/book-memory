@@ -3,9 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
+import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
   try {
@@ -16,6 +17,17 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: "本棚が見つかりません" },
         { status: 404 }
+      );
+    }
+
+    const rateLimit = await checkShareViewRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "アクセスが集中しています。少し待ってから再度お試しください" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
 
