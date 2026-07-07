@@ -23,9 +23,12 @@ export default function EnglishPrivacyPage() {
         <h1 className="text-3xl font-black text-[#111111]">Privacy Policy</h1>
         <p className="text-sm leading-7 text-[#52616d]">
           Omoide Ehon processes interview answers, generated book content,
-          generated images, contact information, and payment-related identifiers
-          only to provide the picture book service, support users, prevent abuse,
-          and comply with legal obligations.
+          generated images, contact information (including the email address used
+          for purchased-book recovery and group payments), public comments posted
+          on share pages (display name and body), hashed anonymous identifiers for
+          likes, and payment-related identifiers only to provide the picture book
+          service, support users, prevent abuse, and comply with legal
+          obligations.
         </p>
       </div>
 
@@ -33,8 +36,10 @@ export default function EnglishPrivacyPage() {
         <h2 className="text-xl font-black text-[#111111]">AI processing</h2>
         <p className="leading-8 text-[#3f4a52]">
           Interview answers and generation prompts may be sent to external AI
-          providers to create questions, stories, and illustrations. Do not submit
-          secrets or information you do not want processed for book generation.
+          providers (Google Gemini) to create questions, stories, and
+          illustrations. Comments posted on share pages are also sent for
+          pre-publication content moderation. Do not submit secrets or information
+          you do not want processed for book generation.
         </p>
       </section>
 

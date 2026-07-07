@@ -319,6 +319,9 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           <span className="share-comment-form__counter">
             {commentBody.length} / {MAX_COMMENT_BODY_LENGTH}
           </span>
+          <span className="share-comment-form__note">
+            コメントは公開されます。投稿前に外部AI（Google Gemini）による内容チェックが行われます。
+          </span>
         </form>
       </section>
 

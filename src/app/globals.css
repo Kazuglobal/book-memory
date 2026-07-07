@@ -607,6 +607,12 @@ button.share-engagement-action:focus-visible .share-engagement-action__icon {
   font-weight: 700;
 }
 
+.share-comment-form__note {
+  color: rgba(17, 17, 17, 0.48);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .share-comment-form__composer button {
   min-height: 38px;
   flex: 0 0 auto;
@@ -8065,6 +8071,16 @@ body:has(.booklp) {
   color: #574e42;
   font-size: 1rem;
   line-height: 1.9;
+}
+
+.interview-page__intro p.interview-page__ai-note {
+  font-size: 0.82rem;
+  color: #7a7060;
+}
+
+.interview-page__ai-note a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .interview-chat-card {
