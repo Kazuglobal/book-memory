@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { assertCanManageShelf } from "@/lib/shelfOwnership";
 import { isValidId } from "@/lib/validation";
+import { getStripe } from "@/lib/stripe";
 import {
   MAX_SHELF_DESCRIPTION_LENGTH,
   MAX_SHELF_NAME_LENGTH,
@@ -190,15 +191,42 @@ export async function DELETE(
     const shelf = await loadManagedShelf(request, shelfId);
     if (!shelf) return notFoundResponse();
 
-    // Pending Checkout sessions remain payable until Stripe expires them.
-    // Keep both pending and paid financial rows from being deleted so a
-    // delayed webhook cannot acknowledge a charge with no entitlement row.
-    const activePack = await prisma.shelfPack.findFirst({
-      where: { shelfId, status: { in: ["pending", "paid"] } },
-      select: { id: true },
+    // Never infer Stripe's payment state from elapsed time. A checkout may have
+    // completed just before expiry while its webhook is still being retried.
+    // Only Stripe-confirmed expired sessions and already-failed rows are safe
+    // to remove; everything else keeps the shelf locked against deletion.
+    const packs = await prisma.shelfPack.findMany({
+      where: { shelfId },
+      select: { id: true, status: true, stripeSessionId: true },
     });
 
-    if (activePack) {
+    const deletablePackIds: string[] = [];
+    let hasBlockingPack = false;
+    let stripe: ReturnType<typeof getStripe> | null = null;
+
+    for (const pack of packs) {
+      if (pack.status === "failed") {
+        deletablePackIds.push(pack.id);
+        continue;
+      }
+
+      if (pack.status !== "pending") {
+        hasBlockingPack = true;
+        break;
+      }
+
+      stripe ??= getStripe();
+      const session = await stripe.checkout.sessions.retrieve(pack.stripeSessionId);
+      if (session.status === "expired" && session.payment_status !== "paid") {
+        deletablePackIds.push(pack.id);
+        continue;
+      }
+
+      hasBlockingPack = true;
+      break;
+    }
+
+    if (hasBlockingPack) {
       return NextResponse.json(
         {
           success: false,
@@ -214,7 +242,12 @@ export async function DELETE(
         data: { shelfId: null },
       });
       await tx.shelfBook.deleteMany({ where: { shelfId } });
-      await tx.shelfPack.deleteMany({ where: { shelfId } });
+      // Delete only rows whose exact IDs were confirmed safe above. A pack
+      // inserted after that check is deliberately left behind so its foreign
+      // key makes shelf.delete fail and rolls this transaction back.
+      await tx.shelfPack.deleteMany({
+        where: { shelfId, id: { in: deletablePackIds }, status: { not: "paid" } },
+      });
       await tx.shelf.delete({ where: { id: shelfId } });
     });
 

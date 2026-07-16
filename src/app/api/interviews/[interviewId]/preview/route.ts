@@ -93,21 +93,13 @@ export async function POST(
       });
     }
 
+    // Claim before calling Gemini. This conditional update is the single
+    // concurrency guard for the interview: it succeeds only when no preview has
+    // been claimed yet, or when a prior claim is stale (older than 10 min) and
+    // left no image behind — i.e. a crashed worker to reclaim. A concurrent
+    // request that has already claimed (but not yet stored an image) fails this
+    // update and gets the 409 below, so no separate pre-check is needed.
     const staleClaimBefore = new Date(Date.now() - 10 * 60 * 1000);
-    if (
-      interview.previewGeneratedAt &&
-      interview.previewGeneratedAt >= staleClaimBefore &&
-      !interview.previewImage
-    ) {
-      return NextResponse.json(
-        { success: false, error: "プレビューを生成中です。少し待ってから再度お試しください" },
-        { status: 409 }
-      );
-    }
-
-    // Claim before calling Gemini. The conditional update is the single
-    // winner for this interview; a stale claim can be reclaimed after a
-    // crashed worker leaves no image behind.
     const claimAt = new Date();
     const claim = await prisma.interview.updateMany({
       where: {
