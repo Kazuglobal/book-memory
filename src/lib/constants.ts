@@ -4,73 +4,73 @@ export const ILLUSTRATION_STYLES = {
     label: "水彩画",
     description: "やわらかなタッチの水彩イラスト",
     promptModifier:
-      "soft watercolor illustration, gentle pastel colors, hand-painted texture, warm nostalgic atmosphere",
+      "soft watercolor illustration, gentle pastel colors, translucent wet-on-wet washes, hand-painted texture on cold-press paper, thin delicate outlines, soft diffused daylight, warm nostalgic atmosphere",
   },
   storybook: {
     label: "絵本風",
     description: "あたたかみのある絵本スタイル",
     promptModifier:
-      "warm children's picture book illustration, soft digital painting, friendly atmosphere, gentle rounded shapes",
+      "warm children's picture book illustration, soft digital painting with flat gentle shading, gentle rounded shapes, cozy muted colors, soft warm ambient light, friendly atmosphere",
   },
   showa_retro: {
     label: "昭和レトロ",
     description: "なつかしい昭和の雰囲気",
     promptModifier:
-      "Japanese Showa-era retro illustration, nostalgic warm tones, vintage Japanese aesthetic, 1960s illustration style",
+      "Japanese Showa-era retro illustration, 1960s hand-printed poster look, nostalgic warm faded tones, slightly grainy paper texture, simple bold shapes, soft afternoon light, vintage Japanese aesthetic",
   },
   ukiyoe: {
     label: "浮世絵風",
     description: "和風の浮世絵タッチ",
     promptModifier:
-      "Japanese ukiyo-e woodblock print style, bold outlines, flat colors, Edo-period aesthetic",
+      "Japanese ukiyo-e woodblock print style, bold uniform outlines, flat color planes, limited traditional pigment palette, washi paper texture, Edo-period aesthetic",
   },
   manga: {
     label: "マンガ風",
     description: "日本のマンガスタイル",
     promptModifier:
-      "Japanese manga illustration, clean ink lines, screen tones, expressive composition",
+      "Japanese manga illustration, clean uniform ink lines, consistent line weight, screen tones for shading, expressive composition, white paper background",
   },
   oil_painting: {
     label: "油絵風",
     description: "重厚な油彩タッチ",
     promptModifier:
-      "rich oil painting, textured brushstrokes, deep warm palette, classical realism",
+      "rich oil painting, textured impasto brushstrokes, visible canvas grain, deep warm palette, soft directional window light, classical realism",
   },
   pencil_sketch: {
     label: "鉛筆スケッチ",
     description: "やさしい鉛筆画",
     promptModifier:
-      "gentle pencil sketch, soft graphite shading, hand-drawn feel, delicate line work",
+      "gentle pencil sketch, soft graphite shading on lightly textured paper, delicate consistent line work, monochrome warm gray tones, hand-drawn feel",
   },
   pixel_art: {
     label: "ドット絵",
     description: "レトロゲーム風ドット絵",
     promptModifier:
-      "pixel art, retro 16-bit game aesthetic, limited color palette, crisp pixels",
+      "pixel art, retro 16-bit game aesthetic, limited fixed color palette, crisp clean pixels, subtle dithered shading, flat scenic backgrounds",
   },
   anime_fantasy: {
     label: "ファンタジーアニメ調",
     description: "幻想的なアニメスタイル",
     promptModifier:
-      "fantasy anime style, lush nature backgrounds, soft lighting, dreamy atmosphere",
+      "fantasy anime style, clean cel shading, lush painterly nature backgrounds, soft glowing light with gentle bloom, dreamy pastel atmosphere",
   },
   ink_wash: {
     label: "水墨画",
     description: "墨と和紙の風合い",
     promptModifier:
-      "East Asian ink wash painting, sumi-e style, monochrome gradients, rice paper texture",
+      "East Asian ink wash painting, sumi-e style, monochrome ink gradients, expressive minimal brushstrokes, rice paper texture, generous negative space",
   },
   crayon: {
     label: "クレヨン画",
     description: "こどもが描いたような温かみ",
     promptModifier:
-      "crayon drawing style, childlike warmth, bold colorful strokes, textured paper",
+      "crayon drawing style, bold colorful waxy strokes, visible textured paper grain, simple naive shapes, bright cheerful colors, childlike warmth",
   },
   pop_art: {
     label: "ポップアート",
     description: "カラフルでポップ",
     promptModifier:
-      "bold pop art style, vibrant colors, halftone dots, graphic composition",
+      "bold pop art style, vibrant saturated colors, halftone dot shading, thick black outlines, flat graphic composition, 1960s screen-print look",
   },
 } as const satisfies Record<
   string,

@@ -130,7 +130,7 @@ export default function ShareBookView() {
         <p className="text-ink-3 text-sm max-w-sm">
           リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。
         </p>
-        <a href="/" className="btn-secondary mt-2">
+        <a href="/" className="btn-secondary mt-2" aria-label="トップページへ">
           おもいでえほんのトップへ
         </a>
       </div>
@@ -172,8 +172,8 @@ export default function ShareBookView() {
         </a>
         <h1 className="share-hero__title app-display">
           {book.authorName
-            ? `${book.authorName}さんの思い出が、一冊の絵本になりました`
-            : "思い出が、一冊の絵本になりました"}
+            ? `${book.authorName}さんのおもいでが、一冊の絵本になりました`
+            : "おもいでが、一冊の絵本になりました"}
         </h1>
         <p className="share-hero__lead">
           インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。

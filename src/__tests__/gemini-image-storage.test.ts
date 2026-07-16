@@ -172,6 +172,75 @@ describe("generateBookImages storage write path", () => {
     );
   });
 
+  it("passes the anchor page image as a visual reference to subsequent pages", async () => {
+    mocks.pageFindFirst.mockImplementation(({ where }) =>
+      Promise.resolve({ id: `page_${where.pageIndex}` })
+    );
+
+    const { generateBookImages } = await import("@/lib/geminiImage");
+
+    await expect(
+      generateBookImages(
+        "book_1",
+        Array.from({ length: 3 }, (_, pageIndex) => ({
+          pageIndex,
+          imagePrompt: `prompt ${pageIndex}`,
+        }))
+      )
+    ).resolves.toBe("completed");
+
+    const calls = mocks.generateContent.mock.calls.map(([argument]) => argument);
+    expect(calls).toHaveLength(3);
+
+    // アンカー(1ページ目)はテキストのみ
+    expect(calls[0].contents[0].parts).toHaveLength(1);
+    expect(calls[0].contents[0].parts[0].text).toContain("prompt 0");
+
+    // 後続ページはアンカー画像 + 参照指示つきテキスト
+    for (const call of calls.slice(1)) {
+      const parts = call.contents[0].parts;
+      expect(parts).toHaveLength(2);
+      expect(parts[0].inlineData).toEqual({
+        mimeType: "image/png",
+        data: Buffer.from("png-bytes").toString("base64"),
+      });
+      expect(parts[1].text).toContain(
+        "Do not copy the scene, composition or background"
+      );
+    }
+  });
+
+  it("continues without a reference image when the anchor page fails to persist", async () => {
+    mocks.pageFindFirst.mockImplementation(({ where }) =>
+      Promise.resolve({ id: `page_${where.pageIndex}` })
+    );
+    // アンカーページの保存だけ失敗させる（生成リトライを経由しない失敗経路）
+    mocks.savePageImage
+      .mockRejectedValueOnce(new Error("storage down"))
+      .mockResolvedValue({ storageKey: "books/book_1/pages/page_x.png" });
+
+    const { generateBookImages } = await import("@/lib/geminiImage");
+
+    await expect(
+      generateBookImages(
+        "book_1",
+        Array.from({ length: 3 }, (_, pageIndex) => ({
+          pageIndex,
+          imagePrompt: `prompt ${pageIndex}`,
+        }))
+      )
+    ).resolves.toBe("partial");
+
+    const calls = mocks.generateContent.mock.calls.map(([argument]) => argument);
+    expect(calls).toHaveLength(3);
+    for (const call of calls) {
+      expect(call.contents[0].parts).toHaveLength(1);
+      expect(call.contents[0].parts[0].text).not.toContain(
+        "Do not copy the scene"
+      );
+    }
+  });
+
   it("does not exceed 3 in-flight image requests for remaining pages by default", async () => {
     delete process.env.GEMINI_IMAGE_CONCURRENCY;
     mocks.pageFindFirst.mockImplementation(({ where }) =>

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
 // Audit H-1: books were reachable only through the HMAC owner cookie — clearing
@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 const RECOVERY_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 type RecoveryPayload = {
+  v: 2;
+  jti: string;
   email: string;
   exp: number;
 };
@@ -54,6 +56,8 @@ export function normalizeRecoveryEmail(email: string): string {
 
 export function createRecoveryToken(email: string, now = Date.now()): string {
   const payload: RecoveryPayload = {
+    v: 2,
+    jti: randomBytes(16).toString("base64url"),
     email: normalizeRecoveryEmail(email),
     exp: now + RECOVERY_TOKEN_TTL_MS,
   };
@@ -61,19 +65,20 @@ export function createRecoveryToken(email: string, now = Date.now()): string {
   return `${encodedPayload}.${signPayload(encodedPayload)}`;
 }
 
-export function verifyRecoveryToken(
+function hashJti(jti: string): string {
+  return createHash("sha256").update(`recover-jti:${jti}`).digest("hex");
+}
+
+function parseVerifiedPayload(
   token: string,
   now = Date.now()
-): { email: string } | null {
+): (RecoveryPayload & { jtiHash: string }) | null {
   const separatorIndex = token.lastIndexOf(".");
-  if (separatorIndex <= 0) {
-    return null;
-  }
+  if (separatorIndex <= 0) return null;
 
   const encodedPayload = token.slice(0, separatorIndex);
   const signature = token.slice(separatorIndex + 1);
   const expected = signPayload(encodedPayload);
-
   const expectedBuffer = Buffer.from(expected);
   const actualBuffer = Buffer.from(signature);
   if (
@@ -93,6 +98,9 @@ export function verifyRecoveryToken(
   }
 
   if (
+    payload.v !== 2 ||
+    typeof payload.jti !== "string" ||
+    payload.jti.length < 16 ||
     typeof payload.email !== "string" ||
     typeof payload.exp !== "number" ||
     payload.exp < now
@@ -100,7 +108,49 @@ export function verifyRecoveryToken(
     return null;
   }
 
-  return { email: payload.email };
+  return { ...payload, jtiHash: hashJti(payload.jti) };
+}
+
+export async function issueRecoveryToken(email: string): Promise<string> {
+  const token = createRecoveryToken(email);
+  const payload = parseVerifiedPayload(token);
+  if (!payload) throw new Error("Failed to create recovery token");
+
+  await prisma.recoveryToken.create({
+    data: {
+      jtiHash: payload.jtiHash,
+      email: payload.email,
+      expiresAt: new Date(payload.exp),
+    },
+  });
+
+  return token;
+}
+
+export async function consumeRecoveryToken(
+  token: string
+): Promise<{ email: string } | null> {
+  const payload = parseVerifiedPayload(token);
+  if (!payload) return null;
+
+  const result = await prisma.recoveryToken.updateMany({
+    where: {
+      jtiHash: payload.jtiHash,
+      consumedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    data: { consumedAt: new Date() },
+  });
+
+  return result.count === 1 ? { email: payload.email } : null;
+}
+
+export function verifyRecoveryToken(
+  token: string,
+  now = Date.now()
+): { email: string } | null {
+  const payload = parseVerifiedPayload(token, now);
+  return payload ? { email: payload.email } : null;
 }
 
 export type RecoverableBook = {

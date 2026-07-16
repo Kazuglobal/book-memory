@@ -1,0 +1,115 @@
+{
+  "documentType": "codex-security.findings",
+  "schemaVersion": "1.0",
+  "scanId": "snapshot_20260714T142500+0900",
+  "findings": [
+    {
+      "findingId": "csf_ccfbb368d8335466ad794087",
+      "occurrenceId": "occ_f738b2ccee3c79a2b5502b81",
+      "ruleId": "resource-exhaustion.preview-generation-toctou",
+      "identity": {"anchor": "preview-generation-before-claim"},
+      "fingerprints": {"algorithm":"codex-security/v1","primary":"codex-security/v1:sha256:1cdb1da84c9f95d0d82dcdd10daac2f3c26c7af0e146e5f5d6b62ee37fb5ee14"},
+      "title": "Preview generation performs billable Gemini work before the one-preview claim",
+      "summary": "Concurrent owner requests can all reach Gemini before the database claim, multiplying shared API spend and quota while only one result is retained.",
+      "severity": {"level": "medium", "score": 5.0, "scoringSystem": "internal-policy", "rationale": "A normal remote owner can amplify shared external API cost and availability; the impact is resource exhaustion without data compromise."},
+      "confidence": {"level": "high", "rationale": "The vulnerable interleaving is deterministic from source and existing tests; no live Gemini call was needed."},
+      "taxonomy": {"category": "TOCTOU resource exhaustion", "cwe": ["CWE-367", "CWE-770"]},
+      "locations": [
+        {"path": "src/app/api/interviews/[interviewId]/preview/route.ts", "startLine": 89, "endLine": 122, "role": "root_control"},
+        {"path": "src/lib/coverPreview.ts", "startLine": 18, "endLine": 19, "role": "sink"}
+      ],
+      "codeEvidence": [
+        {"id":"check","label":"pre-generation check","path":"src/app/api/interviews/[interviewId]/preview/route.ts","startLine":89,"endLine":105,"code":"if (interview.previewGeneratedAt) return alreadyGenerated;\npreview = await generateCoverPreview(turns, style);","explanation":"Two requests can both observe the unset timestamp and enter the expensive provider call."},
+        {"id":"claim","label":"late conditional write","path":"src/app/api/interviews/[interviewId]/preview/route.ts","startLine":115,"endLine":122,"code":"updateMany({ where: { id, previewGeneratedAt: null }, data: ... })","explanation":"The conditional database claim occurs only after Gemini work has completed."}
+      ],
+      "rootCause": {"summary":"The one-preview invariant is enforced after, rather than before, the billable provider operation.","evidenceRefs":["check","claim"]},
+      "remediation": "Claim a generation lease with an atomic conditional update before calling Gemini; reclaim only stale leases, clear failed claims, and persist the image only when the claimant still owns the lease.",
+      "remediationTests": ["Synchronize two owner POSTs and assert one provider call; assert stale-lease recovery and failed-claim cleanup."],
+      "preventiveControls": ["Per-interview atomic generation lease", "Provider-attempt quota metering"],
+      "writeup": {"reportPath":"findings/preview-generation-toctou/preview-generation-toctou.md"},
+      "provenance": {"source":"codex-security-validation"},
+      "extensions": {"candidateId":"int-001-preview-generation-toctou"}
+    },
+    {
+      "findingId": "csf_471b26c36aad6a39e40dd0b6",
+      "occurrenceId": "occ_945ef8acd4f3f5c034c79d06",
+      "ruleId": "authentication.recovery-token-replay",
+      "identity": {"anchor": "recovery-token-replay"},
+      "fingerprints": {"algorithm":"codex-security/v1","primary":"codex-security/v1:sha256:a5d7ad7caf93a006a86779fd3f8bf9c74f984a0c776b9407227e2d977fb49d30"},
+      "title": "Recovery links can be replayed to mint owner cookies repeatedly",
+      "summary": "A valid recovery token has an expiry but no one-time consumption state, so every redemption during its lifetime issues fresh long-lived book-owner cookies.",
+      "severity": {"level": "low", "score": 3.5, "scoringSystem": "internal-policy", "rationale": "The public bearer token can cross a customer boundary, but possession within 30 minutes and the existing HMAC/rate limits constrain impact."},
+      "confidence": {"level": "high", "rationale": "Stateless verification and repeated cookie issuance are directly shown by source and an offline replay probe."},
+      "taxonomy": {"category": "Authentication token replay", "cwe": ["CWE-294", "CWE-613"]},
+      "locations": [
+        {"path":"src/lib/bookRecovery.ts","startLine":64,"endLine":103,"role":"root_control"},
+        {"path":"src/app/api/books/recover/route.ts","startLine":112,"endLine":133,"role":"sink"}
+      ],
+      "codeEvidence": [
+        {"id":"verify","label":"stateless token verification","path":"src/lib/bookRecovery.ts","startLine":64,"endLine":103,"code":"verifyRecoveryToken(token) returns the email after HMAC and exp checks","explanation":"No nonce, spent record, or atomic consume is consulted."},
+        {"id":"mint","label":"owner-cookie issuance","path":"src/app/api/books/recover/route.ts","startLine":120,"endLine":133,"code":"for (const book of books) response.cookies.set(createBookOwnerCookie(...))","explanation":"Each valid replay mints fresh 180-day owner credentials for every recoverable book."}
+      ],
+      "rootCause": {"summary":"The recovery credential is expiry-bound but not redemption-bound.","evidenceRefs":["verify","mint"]},
+      "remediation": "Add a random jti with a hashed server-side record and atomically consume it in a same-origin confirmation exchange; keep no-store and no-referrer headers on token responses.",
+      "remediationTests": ["Redeem one token twice and assert the second exchange cannot issue cookies; test expiry and link-scanner-safe confirmation."],
+      "preventiveControls": ["One-time token state", "Short-lived confirmation session", "No-store/no-referrer recovery responses"],
+      "writeup": {"reportPath":"findings/recovery-token-replay/recovery-token-replay.md"},
+      "provenance": {"source":"codex-security-validation"},
+      "extensions": {"candidateId":"rec-001-recovery-token-replay"}
+    },
+    {
+      "findingId": "csf_411f94342193f61b064c0946",
+      "occurrenceId": "occ_15c52d7284390249c8a4f80d",
+      "ruleId": "resource-exhaustion.gemini-retry-quota",
+      "identity": {"anchor": "gemini-retry-quota-undercount"},
+      "fingerprints": {"algorithm":"codex-security/v1","primary":"codex-security/v1:sha256:a6ad6492b16a3a8fd09863736e618ee34fc10c042610e6e70d4a2129a2f2617d"},
+      "title": "Gemini retry attempts bypass the daily call meter",
+      "summary": "Timeout and JSON-parse retries can make up to six provider calls while the logical wrapper consumes one daily quota unit.",
+      "severity": {"level": "low", "score": 3.5, "scoringSystem": "internal-policy", "rationale": "The public moderation path can amplify shared provider usage, but retries are bounded and malformed responses are not fully attacker-deterministic."},
+      "confidence": {"level": "high", "rationale": "Checked-in timeout and JSON retry tests establish the provider-call fan-out; the fixed implementation meters each attempt."},
+      "taxonomy": {"category": "Quota accounting bypass", "cwe": ["CWE-770", "CWE-400"]},
+      "locations": [
+        {"path":"src/lib/geminiClient.ts","startLine":46,"endLine":65,"role":"sink"},
+        {"path":"src/lib/geminiClient.ts","startLine":120,"endLine":123,"role":"root_control"}
+      ],
+      "codeEvidence": [
+        {"id":"meter","label":"logical-operation meter","path":"src/lib/geminiClient.ts","startLine":120,"endLine":123,"code":"generateTextWithJson calls consumeGeminiQuota once before requestJsonFromGemini","explanation":"The vulnerable wrapper charged one unit before entering retrying provider calls."},
+        {"id":"retry","label":"provider retry","path":"src/lib/geminiClient.ts","startLine":46,"endLine":65,"code":"requestTextFromGemini calls generateContent and recursively retries on timeout","explanation":"Each retry is an additional provider call that was not charged by the outer wrapper."}
+      ],
+      "rootCause": {"summary":"Quota accounting was attached to a logical wrapper instead of the provider-attempt sink.","evidenceRefs":["meter","retry"]},
+      "remediation": "Consume the quota immediately before every provider attempt, including timeout and JSON retries, and test that provider-call count equals quota-consume count.",
+      "remediationTests": ["Assert quota consumption on timeout, parse retry, and combined retry sequences."],
+      "preventiveControls": ["Provider-attempt metering", "Shared-store fail-closed quota guard"],
+      "writeup": {"reportPath":"findings/gemini-retry-quota-undercount/gemini-retry-quota-undercount.md"},
+      "provenance": {"source":"codex-security-validation"},
+      "extensions": {"candidateId":"gemini-001"}
+    },
+    {
+      "findingId": "csf_d19691afe6df1f928b18f98b",
+      "occurrenceId": "occ_173ab78934705664dc4d0fc1",
+      "ruleId": "sensitive-data.gemini-raw-response-log",
+      "identity": {"anchor": "gemini-raw-response-sensitive-log"},
+      "fingerprints": {"algorithm":"codex-security/v1","primary":"codex-security/v1:sha256:3678ba72bd1b62c8c362f73d9291e9e70634219c65e08b549ecd269ac92c9a30"},
+      "title": "Malformed Gemini responses can copy sensitive content into logs",
+      "summary": "The JSON parser failure path previously logged the first 500 raw response characters, allowing private prompt or generated content echoed by the model to cross into operational logs.",
+      "severity": {"level": "low", "score": 3.5, "scoringSystem": "internal-policy", "rationale": "The raw logging path is direct and reachable from private and public workflows, but model echo and external log readership remain deployment-dependent."},
+      "confidence": {"level": "high", "rationale": "The vulnerable log interpolation is directly covered by a checked-in test; the working tree now logs only response length metadata."},
+      "taxonomy": {"category": "Sensitive information in logs", "cwe": ["CWE-532"]},
+      "locations": [
+        {"path":"src/lib/geminiClient.ts","startLine":103,"endLine":109,"role":"root_control"},
+        {"path":"src/lib/prompts.ts","startLine":58,"endLine":72,"role":"source"}
+      ],
+      "codeEvidence": [
+        {"id":"log","label":"raw parse-error log","path":"src/lib/geminiClient.ts","startLine":103,"endLine":109,"code":"console.error(... snippet of raw Gemini response ...)","explanation":"The vulnerable branch copied untrusted response text into the server logger."},
+        {"id":"prompt","label":"private prompt data","path":"src/lib/prompts.ts","startLine":58,"endLine":72,"code":"interview answers are embedded in the Gemini prompt","explanation":"A model echo could carry private answers into the raw response log."}
+      ],
+      "rootCause": {"summary":"Parse diagnostics included unredacted provider response content instead of metadata only.","evidenceRefs":["log","prompt"]},
+      "remediation": "Log only attempt number, response length, error class, and a non-reversible correlation value; never include provider response bodies in production logs.",
+      "remediationTests": ["Assert malformed responses produce diagnostics without the raw body or control characters."],
+      "preventiveControls": ["Structured metadata-only logging", "Log retention/redaction policy"],
+      "writeup": {"reportPath":"findings/gemini-raw-response-logging/gemini-raw-response-logging.md"},
+      "provenance": {"source":"codex-security-validation"},
+      "extensions": {"candidateId":"gemini-002"}
+    }
+  ]
+}

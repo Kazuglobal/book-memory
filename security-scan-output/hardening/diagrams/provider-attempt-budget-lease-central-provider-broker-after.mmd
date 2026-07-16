@@ -1,0 +1,10 @@
+flowchart LR
+  U[Owner or public caller] --> R[Next.js route]
+  R --> B[Provider-attempt broker]
+  B --> LEASE[Scope lease + expiry]
+  B --> BUDGET[Atomic attempt budget]
+  B --> P[Provider attempt]
+  P --> X[Gemini]
+  B --> LOG[Metadata-only audit]
+  B --> DB[(Prisma/KV)]
+  R --> DB

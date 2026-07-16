@@ -86,11 +86,45 @@ export async function POST(
       );
     }
 
-    if (interview.previewGeneratedAt) {
+    if (interview.previewGeneratedAt && interview.previewImage) {
       return NextResponse.json({
         success: true,
         data: { alreadyGenerated: true, style: interview.previewStyle },
       });
+    }
+
+    const staleClaimBefore = new Date(Date.now() - 10 * 60 * 1000);
+    if (
+      interview.previewGeneratedAt &&
+      interview.previewGeneratedAt >= staleClaimBefore &&
+      !interview.previewImage
+    ) {
+      return NextResponse.json(
+        { success: false, error: "プレビューを生成中です。少し待ってから再度お試しください" },
+        { status: 409 }
+      );
+    }
+
+    // Claim before calling Gemini. The conditional update is the single
+    // winner for this interview; a stale claim can be reclaimed after a
+    // crashed worker leaves no image behind.
+    const claimAt = new Date();
+    const claim = await prisma.interview.updateMany({
+      where: {
+        id: interviewId,
+        OR: [
+          { previewGeneratedAt: null },
+          { previewGeneratedAt: { lt: staleClaimBefore }, previewImage: null },
+        ],
+      },
+      data: { previewGeneratedAt: claimAt },
+    });
+
+    if (claim.count === 0) {
+      return NextResponse.json(
+        { success: false, error: "プレビューを生成中です。少し待ってから再度お試しください" },
+        { status: 409 }
+      );
     }
 
     const turns: TurnData[] = interview.turns.map((t) => ({
@@ -105,25 +139,27 @@ export async function POST(
       preview = await generateCoverPreview(turns, style);
     } catch (error) {
       console.error("[api.interviewPreview.POST] generation failed:", error);
+      await prisma.interview.updateMany({
+        where: { id: interviewId, previewGeneratedAt: claimAt, previewImage: null },
+        data: { previewGeneratedAt: null, previewStyle: null },
+      });
       return NextResponse.json(
         { success: false, error: "プレビューの生成に失敗しました。少し時間をおいてお試しください" },
         { status: 502 }
       );
     }
 
-    // 同時リクエストによる二重生成を防ぐ: 未生成の行を更新できた1件だけが保存される
-    const claimed = await prisma.interview.updateMany({
-      where: { id: interviewId, previewGeneratedAt: null },
+    const stored = await prisma.interview.updateMany({
+      where: { id: interviewId, previewGeneratedAt: claimAt, previewImage: null },
       data: {
         previewImage: Buffer.from(preview.bytes),
         previewStyle: style,
-        previewGeneratedAt: new Date(),
       },
     });
 
     return NextResponse.json({
       success: true,
-      data: { alreadyGenerated: claimed.count === 0, style },
+      data: { alreadyGenerated: stored.count === 0, style },
     });
   } catch (error) {
     return internalServerError(error, "api.interviewPreview.POST");

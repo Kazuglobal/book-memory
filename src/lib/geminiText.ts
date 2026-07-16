@@ -12,13 +12,13 @@ import {
 import { CommentModerationSchema } from "./schemas";
 
 const FALLBACK_FIRST_QUESTION =
-  "久しぶり！いま、どこでどんな毎日を過ごしてる？仕事のことでも暮らしのことでも、気軽に教えて";
+  "久しぶり！最近は、何をして過ごす時間が多い？";
 
 const FALLBACK_NEXT_QUESTIONS = [
-  "最近あった出来事や、いまハマってることってある？",
-  "いま大切にしている人やつながりのこと、話せる範囲で教えて",
-  "あの頃と比べて、変わったなと思うこと・変わらないことってある？",
-  "これからやってみたいことや、みんなへのひとことを聞かせて！",
+  "最近の毎日で、印象に残っている出来事は？",
+  "いまハマっていることや、楽しみにしていることは？",
+  "あの頃から、いちばん変わったと思うことは？",
+  "これから、やってみたいと思っていることは？",
 ];
 
 function isProductionLike(): boolean {
@@ -96,6 +96,7 @@ export async function generateBookContent(
 
   return {
     title: parsed.data.title,
+    characterSheet: parsed.data.characterSheet,
     pages: validPages.slice(0, pageCount),
   };
 }

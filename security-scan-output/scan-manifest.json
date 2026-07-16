@@ -1,0 +1,21 @@
+{
+  "documentType": "codex-security.scan-manifest",
+  "schemaVersion": "1.0",
+  "scan": {
+    "id": "snapshot_20260714T142500+0900",
+    "producer": {"name":"codex-security-plugin","version":"0.1.11"},
+    "status":"completed",
+    "startedAt":"2026-07-14T14:25:00+09:00",
+    "completedAt":"2026-07-15T00:45:00+09:00",
+    "sealedAt":"2026-07-15T00:45:00+09:00",
+    "target": {"kind":"git_worktree","targetId":"omoide-ehon","displayName":"omoide-ehon","snapshotDigest":"codex-security-snapshot/v1:sha256:0000000000000000000000000000000000000000000000000000000000000000"},
+    "scope": {"includePaths":["."],"excludePaths":["node_modules/",".next/"]},
+    "coverageRef":"coverage.json",
+    "findingsRef":"findings.json",
+    "hardening":{"portfolioPath":"hardening/hardening.md"},
+    "artifacts":[
+      {"path":"findings.json","sha256":"547aacd76bf45c296c600e3480a9f19cb1a57eb25cb8040b3d42c6fbf70086ff","mediaType":"application/json"},
+      {"path":"coverage.json","sha256":"4ec7684c5951c531fe54ca9c4b23f5d4b65f31c80aa8ca570a8ddfcd1e406747","mediaType":"application/json"}
+    ]
+  }
+}

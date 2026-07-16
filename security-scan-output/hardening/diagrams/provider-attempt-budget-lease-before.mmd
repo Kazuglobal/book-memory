@@ -1,0 +1,10 @@
+flowchart LR
+  U[Owner or public caller] --> R[Next.js route]
+  R --> L[Route-local rate limit / preview check]
+  L --> G[Gemini text or image helper]
+  G --> Q[Daily quota counter]
+  Q --> P[Provider attempt]
+  G --> LOG[Application logger]
+  R --> DB[(Prisma)]
+  DB -->|late claim or result| R
+  P --> X[Gemini]

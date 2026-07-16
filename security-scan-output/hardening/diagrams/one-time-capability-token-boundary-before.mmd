@@ -1,0 +1,6 @@
+flowchart LR
+  A[Browser bearer URL/cookie] --> R[Route-specific verifier]
+  R --> H[HMAC equality + browser Max-Age]
+  H --> S[Owner cookie or recovery cookie]
+  S --> Z[Owner-only sink]
+  R --> DB[(Prisma)]

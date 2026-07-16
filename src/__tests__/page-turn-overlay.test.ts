@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { render, cleanup, fireEvent } from "@testing-library/react";
+import { render, cleanup } from "@testing-library/react";
 import PageTurnOverlay from "@/components/PageTurnOverlay";
 import type { PageData } from "@/types";
+import type { ViewerTurnSpec } from "@/lib/bookLayout";
 
 const pages: PageData[] = [
   {
@@ -30,61 +31,105 @@ const pages: PageData[] = [
   },
 ];
 
-function mockMatchMedia(reducedMotion: boolean) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: reducedMotion && query === "(prefers-reduced-motion: reduce)",
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  }));
-}
+const forwardSpec: ViewerTurnSpec = {
+  kind: "forward",
+  overlaySide: "right",
+  commitPage: 2,
+  underlayPage: 2,
+  frontFace: {
+    kind: "sheet",
+    sheet: { mode: "image", pageIndex: 1 },
+    side: "right",
+  },
+  backFace: {
+    kind: "sheet",
+    sheet: { mode: "text", pageIndex: 2 },
+    side: "left",
+  },
+  underlaySheets: {
+    left: { mode: "text", pageIndex: 0 },
+    right: { mode: "blank" },
+  },
+};
 
 describe("PageTurnOverlay", () => {
-  beforeEach(() => {
-    mockMatchMedia(false);
-  });
-
   afterEach(() => {
     cleanup();
-    vi.restoreAllMocks();
   });
 
-  it("renders front and back faces for a page turn", () => {
+  it("renders front and back face slices for every mesh segment", () => {
+    const { container } = render(
+      React.createElement(PageTurnOverlay, {
+        title: "思い出えほん",
+        pages,
+        segments: 6,
+        isMobile: false,
+        spec: forwardSpec,
+      })
+    );
+
+    expect(container.querySelectorAll(".page-leaf__seg")).toHaveLength(6);
+    expect(container.querySelectorAll(".page-leaf__face--front")).toHaveLength(6);
+    expect(container.querySelectorAll(".page-leaf__face--back")).toHaveLength(6);
+  });
+
+  it("renders the moving sheet contents on both faces", () => {
     const markup = renderToStaticMarkup(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
+        segments: 6,
         isMobile: false,
-        onComplete: () => undefined,
+        spec: forwardSpec,
+      })
+    );
+
+    expect(markup).toContain("2ページ目のイラスト");
+    expect(markup).toContain("みっつめのページ");
+  });
+
+  it("sets aria-hidden and the anchor class on the overlay root", () => {
+    const { container } = render(
+      React.createElement(PageTurnOverlay, {
+        title: "思い出えほん",
+        pages,
+        segments: 6,
+        isMobile: false,
+        spec: forwardSpec,
+      })
+    );
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute("aria-hidden")).toBe("true");
+    expect(root.classList.contains("page-turn-overlay--anchor-left")).toBe(true);
+  });
+
+  it("anchors backward turns at the right edge (the spine side)", () => {
+    const { container } = render(
+      React.createElement(PageTurnOverlay, {
+        title: "思い出えほん",
+        pages,
+        segments: 6,
+        isMobile: false,
         spec: {
-          kind: "forward",
-          overlaySide: "right",
-          commitPage: 2,
-          underlayPage: 2,
-          frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-          backFace: { kind: "page", pageIndex: 2, layout: "left" },
+          ...forwardSpec,
+          kind: "backward",
+          overlaySide: "left",
         },
       })
     );
 
-    expect(markup).toContain("page-turn-overlay__front");
-    expect(markup).toContain("page-turn-overlay__back");
-    expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain("2ページ目のイラスト");
-    expect(markup).toContain("PAGE 3");
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.classList.contains("page-turn-overlay--anchor-right")).toBe(true);
   });
 
-  it("renders the cover and inside cover faces for cover opening", () => {
-    const markup = renderToStaticMarkup(
+  it("renders the cover as a single rigid board with the inside cover behind", () => {
+    const { container } = render(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
+        segments: 1,
         isMobile: false,
-        onComplete: () => undefined,
         spec: {
           kind: "cover-open",
           overlaySide: "full",
@@ -96,42 +141,20 @@ describe("PageTurnOverlay", () => {
       })
     );
 
-    expect(markup).toContain("思い出えほん");
-    expect(markup).toContain("page-turn-overlay__inside-cover");
+    expect(container.querySelectorAll(".page-leaf__seg")).toHaveLength(1);
+    expect(container.textContent).toContain("思い出えほん");
+    expect(
+      container.querySelector(".page-turn-overlay__inside-cover")
+    ).not.toBeNull();
   });
 
-  it("sets aria-hidden on overlay root", () => {
-    const { container } = render(
+  it("renders mobile single-page faces", () => {
+    const markup = renderToStaticMarkup(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
-        isMobile: false,
-        onComplete: () => undefined,
-        spec: {
-          kind: "forward",
-          overlaySide: "right",
-          commitPage: 2,
-          underlayPage: 2,
-          frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-          backFace: { kind: "page", pageIndex: 2, layout: "left" },
-        },
-      })
-    );
-
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  it("calls onComplete immediately when prefers-reduced-motion is reduce", () => {
-    mockMatchMedia(true);
-
-    const onComplete = vi.fn();
-    render(
-      React.createElement(PageTurnOverlay, {
-        title: "思い出えほん",
-        pages,
+        segments: 4,
         isMobile: true,
-        onComplete,
         spec: {
           kind: "forward",
           overlaySide: "full",
@@ -143,81 +166,7 @@ describe("PageTurnOverlay", () => {
       })
     );
 
-    expect(onComplete).toHaveBeenCalledTimes(1);
-  });
-
-  it("ignores animationEnd events from child elements", () => {
-    const onComplete = vi.fn();
-    const { container } = render(
-      React.createElement(PageTurnOverlay, {
-        title: "思い出えほん",
-        pages,
-        isMobile: false,
-        onComplete,
-        spec: {
-          kind: "forward",
-          overlaySide: "right",
-          commitPage: 2,
-          underlayPage: 2,
-          frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-          backFace: { kind: "page", pageIndex: 2, layout: "left" },
-        },
-      })
-    );
-
-    const child = container.querySelector(".page-turn-overlay__shadow") as HTMLElement;
-    fireEvent.animationEnd(child, { animationName: "viewer-page-turn-forward" });
-
-    expect(onComplete).not.toHaveBeenCalled();
-  });
-
-  it("ignores animationEnd events with non-viewer animation names", () => {
-    const onComplete = vi.fn();
-    const { container } = render(
-      React.createElement(PageTurnOverlay, {
-        title: "思い出えほん",
-        pages,
-        isMobile: false,
-        onComplete,
-        spec: {
-          kind: "forward",
-          overlaySide: "right",
-          commitPage: 2,
-          underlayPage: 2,
-          frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-          backFace: { kind: "page", pageIndex: 2, layout: "left" },
-        },
-      })
-    );
-
-    const root = container.firstElementChild as HTMLElement;
-    fireEvent.animationEnd(root, { animationName: "page-turn-shimmer" });
-
-    expect(onComplete).not.toHaveBeenCalled();
-  });
-
-  it("calls onComplete for viewer- animationEnd on root element", () => {
-    const onComplete = vi.fn();
-    const { container } = render(
-      React.createElement(PageTurnOverlay, {
-        title: "思い出えほん",
-        pages,
-        isMobile: false,
-        onComplete,
-        spec: {
-          kind: "forward",
-          overlaySide: "right",
-          commitPage: 2,
-          underlayPage: 2,
-          frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-          backFace: { kind: "page", pageIndex: 2, layout: "left" },
-        },
-      })
-    );
-
-    const root = container.firstElementChild as HTMLElement;
-    fireEvent.animationEnd(root, { animationName: "viewer-page-turn-forward" });
-
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(markup).toContain("mobile-book-page");
+    expect(markup).toContain("つぎのページ");
   });
 });

@@ -190,17 +190,19 @@ export async function DELETE(
     const shelf = await loadManagedShelf(request, shelfId);
     if (!shelf) return notFoundResponse();
 
-    // 施策5: 支払い済みパックは金銭記録なので消せない。存在する場合は削除を拒否する。
-    const paidPack = await prisma.shelfPack.findFirst({
-      where: { shelfId, status: "paid" },
+    // Pending Checkout sessions remain payable until Stripe expires them.
+    // Keep both pending and paid financial rows from being deleted so a
+    // delayed webhook cannot acknowledge a charge with no entitlement row.
+    const activePack = await prisma.shelfPack.findFirst({
+      where: { shelfId, status: { in: ["pending", "paid"] } },
       select: { id: true },
     });
 
-    if (paidPack) {
+    if (activePack) {
       return NextResponse.json(
         {
           success: false,
-          error: "まとめ払いを購入済みの本棚は削除できません。サポートにお問い合わせください",
+          error: "決済処理中または購入済みのまとめ払いがある本棚は削除できません。決済完了後にサポートへお問い合わせください",
         },
         { status: 400 }
       );

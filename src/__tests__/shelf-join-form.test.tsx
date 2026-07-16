@@ -79,7 +79,7 @@ describe("ShelfJoinForm", () => {
     );
 
     expect(screen.getByText(/本棚を見られる人/)).toBeTruthy();
-    expect(screen.getByText(/外部AIサービス（Google Gemini）で処理/)).toBeTruthy();
+    expect(screen.getByText(/外部AIサービスで処理/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("表示する名前"), {
       target: { value: "山田太郎" },

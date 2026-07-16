@@ -65,7 +65,10 @@ describe("checkout success page", () => {
     );
     render(React.createElement(CheckoutSuccessClient));
 
-    expect(await screen.findByText("お話を組み立てています")).toBeTruthy();
-    expect(screen.getByText(/絵本を準備しています/)).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "ただいま、絵本を制作中です" })
+    ).toBeTruthy();
+    expect(screen.getByText("お話を組み立てています")).toBeTruthy();
+    expect(screen.getByText("まもなく生成画面へ移動します")).toBeTruthy();
   });
 });

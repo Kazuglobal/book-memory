@@ -51,6 +51,7 @@ next-env.d.ts
 .codex-next-dev.*.log
 /.reports/
 /scratch/
+/.claude/
 
 # Playwright
 /test-results/

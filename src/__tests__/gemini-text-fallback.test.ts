@@ -24,7 +24,7 @@ describe("Gemini text fallbacks", () => {
     const { generateFirstQuestion } = await import("@/lib/geminiText");
     const question = await generateFirstQuestion();
 
-    expect(question).toContain("どんな毎日");
+    expect(question).toContain("何をして過ごす時間");
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
   });
@@ -40,7 +40,7 @@ describe("Gemini text fallbacks", () => {
       { id: "turn_2", turnIndex: 1, role: "user", content: "回答" },
     ]);
 
-    expect(question).toContain("ハマってる");
+    expect(question).toContain("印象に残っている出来事");
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
   });

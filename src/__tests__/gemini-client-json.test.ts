@@ -46,7 +46,7 @@ describe("generateTextWithJson response parsing", () => {
     await expect(generateTextWithJson("prompt")).resolves.toEqual({ title: "ok" });
   });
 
-  it("logs a snippet of the raw response when parsing ultimately fails", async () => {
+  it("logs parse metadata without the raw response when parsing fails", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -60,6 +60,9 @@ describe("generateTextWithJson response parsing", () => {
 
     await expect(pending).rejects.toThrow("Gemini応答のJSONパースに失敗しました");
     expect(consoleErrorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("Response length:")
+    );
+    expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining("not json at all")
     );
   });

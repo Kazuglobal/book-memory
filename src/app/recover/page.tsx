@@ -27,7 +27,11 @@ export default async function RecoverPage({ searchParams }: Props) {
       </div>
 
       {errorMessage && (
-        <p className="text-shu text-sm bg-cream border border-washi-dark rounded-xl px-4 py-3">
+        <p
+          className="text-shu text-sm bg-cream border border-washi-dark rounded-xl px-4 py-3"
+          role="alert"
+          aria-live="assertive"
+        >
           {errorMessage}
         </p>
       )}

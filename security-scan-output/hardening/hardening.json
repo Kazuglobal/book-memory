@@ -1,0 +1,628 @@
+{
+  "documentType": "codex-security.hardening-analysis",
+  "schemaVersion": "1.0",
+  "analysisId": "hardening_final",
+  "sourceScan": {
+    "scanId": "snapshot_20260714T142500+0900",
+    "manifestSha256": "c8bca9e75704a623e9566333b4f9b744390e3b6cf3e54adbbdfb3e594b4ef2ee",
+    "targetRevision": null,
+    "snapshotDigest": "codex-security-snapshot/v1:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "sourceDrift": "unknown",
+    "integrityNotes": [
+      "Manifest-listed findings.json SHA-256 6914e386066ceda88d4d526f06c65194b184f9ea125892e5e053e998175e8069 differs from current file SHA-256 547aacd76bf45c296c600e3480a9f19cb1a57eb25cb8040b3d42c6fbf70086ff; analysis uses current canonical files and does not claim sealed hash parity."
+    ]
+  },
+  "assessment": {
+    "outcome": "opportunities_identified",
+    "summary": "Two cross-cutting opportunities qualify: centralize provider-attempt budgeting/leases and establish a reusable one-time capability boundary. Existing tactical fixes remain required."
+  },
+  "constraints": {
+    "profile": "balanced",
+    "changeHorizons": [
+      "incremental",
+      "medium_term",
+      "foundational"
+    ],
+    "nonNegotiables": [
+      "Preserve owner-only routes and public-share behavior",
+      "Do not expose provider response bodies or bearer material in logs"
+    ],
+    "assumptions": [
+      "No measured latency, memory, or provider-cost budget was supplied.",
+      "Current working-tree fixes for preview claims, per-attempt quota, and metadata-only logging are retained.",
+      "A broker can initially run in-process with Prisma/KV; a separate service is optional."
+    ]
+  },
+  "opportunities": [
+    {
+      "opportunityId": "provider-attempt-budget-lease",
+      "title": "Central provider-attempt budget and lease boundary",
+      "summary": "Make every external Gemini attempt pass one owned budget/lease boundary, while preserving the per-interview preview lease.",
+      "diagnosis": "Observed controls were split between route-local preview claims and helper-level retry/quota/logging. The vulnerable revisions placed enforcement after or outside the true provider-attempt sink.",
+      "evidence": [
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "csf_ccfbb368d8335466ad794087",
+          "path": "src/app/api/interviews/[interviewId]/preview/route.ts",
+          "claim": "E-INT-001 (Preview generation claim-after-provider race) showed concurrent requests reached Gemini before a one-preview claim; current route contains the tactical pre-provider lease fix."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "csf_411f94342193f61b064c0946",
+          "path": "src/lib/geminiClient.ts",
+          "claim": "E-GEM-001 (Gemini retry quota undercount) showed logical-call metering undercounted timeout/JSON retries; current helper charges per attempt."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "csf_d19691afe6df1f928b18f98b",
+          "path": "src/lib/geminiClient.ts",
+          "claim": "E-GEM-002 (Gemini raw response logging) showed response content crossed the logging boundary; metadata-only logging is now tactical baseline."
+        },
+        {
+          "claimType": "inferred",
+          "sourceKind": "source",
+          "path": "src/lib/geminiQuota.ts",
+          "claim": "Future provider callers can bypass helper conventions unless attempt budgeting and diagnostics have one owned boundary."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "coverage",
+          "path": "coverage.json",
+          "claim": "E-INT-002 (Preview image pre-auth BLOB load) is a separate resource sink; provider budgeting does not authorize moving image bytes before owner checks."
+        }
+      ],
+      "desiredInvariants": [
+        "No provider attempt occurs without an atomic budget decision and correlation-safe metadata.",
+        "At most one active preview generation lease exists per interview; stale workers cannot commit.",
+        "Retries consume the same attempt budget as initial calls and cannot log provider bodies.",
+        "Pre-authentication protected BLOB loads remain outside provider budgeting and still require local auth ordering."
+      ],
+      "proposalPath": "proposals/provider-attempt-budget-lease.md",
+      "options": [
+        {
+          "optionId": "local-attempt-guards",
+          "title": "Retain local pre-provider leases and per-attempt guards",
+          "kind": "baseline",
+          "summary": "Keep current route/helper fixes, add shared tests and metrics without introducing a broker.",
+          "diagramPaths": {
+            "before": "diagrams/provider-attempt-budget-lease-before.mmd",
+            "after": "diagrams/provider-attempt-budget-lease-local-attempt-guards-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "E-INT-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "The atomic preview lease is the direct fix and must remain."
+            },
+            {
+              "evidenceId": "E-GEM-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "consumeGeminiQuota stays immediately before each provider attempt."
+            },
+            {
+              "evidenceId": "E-GEM-002",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Metadata-only parse diagnostics remain required."
+            },
+            {
+              "evidenceId": "E-INT-002",
+              "effect": "unaffected",
+              "tacticalFixRequired": true,
+              "rationale": "BLOB query ordering needs its own pre-auth fix."
+            },
+            {
+              "evidenceId": "E-GEM-003",
+              "effect": "unaffected",
+              "tacticalFixRequired": false,
+              "rationale": "Prompt-injection follow-up is not a quota/lease property."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Pre-provider preview claim and per-attempt quota close the two observed accounting races, but every future provider caller must remember the helpers.",
+              "validationPlan": "Run the original concurrent-preview and six-attempt retry probes; enumerate all Gemini call sites."
+            },
+            {
+              "dimension": "performance",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Conditional DB claim and one quota increment per attempt add bounded store latency already present in the current helpers; no new network hop.",
+              "validationPlan": "Measure p50/p95 preview and moderation latency with quota store enabled and disabled."
+            },
+            {
+              "dimension": "memory",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "No persistent broker state is added; stale preview timestamps and existing counters remain bounded.",
+              "validationPlan": "Compare peak RSS under concurrent preview and retry workloads."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Failed claims are cleared and stale claims reclaimed, while quota-store failure still follows the existing fail-open metering policy.",
+              "validationPlan": "Inject provider timeouts and store errors; verify claim cleanup and bounded retries."
+            },
+            {
+              "dimension": "operability",
+              "direction": "neutral",
+              "confidence": "low",
+              "basis": "hypothetical",
+              "assessment": "Operators keep route-local metrics and existing quota alerts; control ownership remains distributed across helpers.",
+              "validationPlan": "Confirm dashboards expose provider attempt count, claim conflicts, and quota-store errors."
+            },
+            {
+              "dimension": "migration",
+              "direction": "neutral",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Current working-tree fixes are already compatible; rollout is a code/test verification exercise with no data migration.",
+              "validationPlan": "Run targeted suites and canary one preview/moderation path before enabling limits."
+            }
+          ],
+          "residualRisks": [
+            "New provider call sites can omit the helpers.",
+            "Per-interview and daily limits remain separate policies.",
+            "The pre-auth BLOB sink remains a local route concern."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "src/app/api/interviews/[interviewId]/preview/route.ts",
+              "src/lib/geminiClient.ts",
+              "src/lib/geminiQuota.ts"
+            ],
+            "workPackages": [
+              "Keep current fixes; add a provider-call inventory and shared contract tests.",
+              "Instrument attempt and lease metrics without logging payloads."
+            ],
+            "acceptanceCriteria": [
+              "Concurrent preview requests produce one provider sequence.",
+              "Each retry increments quota exactly once.",
+              "Malformed responses never appear in logs."
+            ],
+            "migrationNotes": [
+              "No schema change."
+            ],
+            "rollback": "Revert metric/test additions while retaining tactical guards."
+          }
+        },
+        {
+          "optionId": "central-provider-broker",
+          "title": "Central provider-attempt budget and lease broker",
+          "kind": "structural",
+          "summary": "Route preview leases and all Gemini attempts through one budget broker backed by atomic Prisma/KV operations.",
+          "diagramPaths": {
+            "before": "diagrams/provider-attempt-budget-lease-before.mmd",
+            "after": "diagrams/provider-attempt-budget-lease-central-provider-broker-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "E-INT-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Broker lease acquisition preserves the current pre-provider invariant and makes ownership explicit."
+            },
+            {
+              "evidenceId": "E-GEM-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "The broker charges each attempt, including retries."
+            },
+            {
+              "evidenceId": "E-GEM-002",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Broker diagnostics can enforce metadata-only payloads, while the local logger fix remains."
+            },
+            {
+              "evidenceId": "E-INT-002",
+              "effect": "unaffected",
+              "tacticalFixRequired": true,
+              "rationale": "Authorization ordering for preview images remains a separate gate."
+            },
+            {
+              "evidenceId": "E-GEM-003",
+              "effect": "unknown",
+              "tacticalFixRequired": false,
+              "rationale": "The broker does not establish model-output integrity."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "One broker owns lease acquisition, attempt budgeting, retry accounting, and metadata-only diagnostics, removing duplicated enforcement paths. E-INT-001 and E-GEM-001 become properties of one boundary.",
+              "validationPlan": "Replay race and retry fan-out through the broker; prove each provider call has a lease and budget decision."
+            },
+            {
+              "dimension": "performance",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "A shared broker adds a conditional store operation and possibly serialization before each provider attempt; batching is not safe for per-attempt accounting.",
+              "validationPlan": "Benchmark provider-call overhead and set an agreed p95 budget before adoption."
+            },
+            {
+              "dimension": "memory",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Per-attempt state is short-lived; centralized counters avoid unbounded per-route maps. A durable lease index adds bounded rows/keys.",
+              "validationPlan": "Measure broker key cardinality and peak worker memory during retry storms."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Lease expiry and idempotent release isolate crashed workers, but broker/store outages can block paid generation if the security budget fails closed.",
+              "validationPlan": "Fault-inject broker outages and define fail-closed versus degraded-mode policy per operation."
+            },
+            {
+              "dimension": "operability",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "A single budget/lease metric and audit stream improve visibility, but introduce alerting, key-retention, and runbook work.",
+              "validationPlan": "Operate dashboards for attempts, denials, lease age, and reconciliation; rehearse incident response."
+            },
+            {
+              "dimension": "migration",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "All Gemini callers must adopt a wrapper and existing preview lease rows need compatibility handling; rollback can temporarily route to local guards.",
+              "validationPlan": "Ship a shadow counter, dual-write attempt metrics, then enforce after parity is demonstrated."
+            }
+          ],
+          "residualRisks": [
+            "Broker availability becomes part of provider-call availability.",
+            "A compromised broker caller still has the authority granted to its capability.",
+            "Prompt/content policy remains a separate validation boundary."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "src/lib/providerAttemptBroker.ts (new)",
+              "src/lib/geminiClient.ts",
+              "src/lib/geminiQuota.ts",
+              "src/app/api/interviews/[interviewId]/preview/route.ts"
+            ],
+            "workPackages": [
+              "Define attempt and lease records with owner, scope, expiry, and correlation ID.",
+              "Add broker wrapper and migrate Gemini text/image helpers.",
+              "Shadow-count attempts before enforcing budgets; then remove duplicate local counters."
+            ],
+            "acceptanceCriteria": [
+              "Every generateContent call has one broker decision.",
+              "Lease loss cannot persist a result.",
+              "Budget denial is deterministic and observable."
+            ],
+            "migrationNotes": [
+              "Use dual metrics and a feature flag; preserve route lease columns during migration."
+            ],
+            "rollback": "Disable broker enforcement and retain local guard paths; expire broker leases asynchronously."
+          }
+        }
+      ],
+      "recommendedOptionId": "central-provider-broker",
+      "recommendation": "Use local guards for a short delivery horizon; adopt the broker when multiple provider callers or spend controls justify one owner."
+    },
+    {
+      "opportunityId": "one-time-capability-token-boundary",
+      "title": "One-time capability-token boundary",
+      "summary": "Replace stateless bearer redemption and timeless owner cookies with scoped, expiring, one-time capabilities and short-lived confirmation sessions.",
+      "diagnosis": "Recovery, book/interview/shelf ownership, and checkout claims use separate signed or cookie conventions. Browser Max-Age and HMAC integrity do not provide server-side redemption or expiry semantics.",
+      "evidence": [
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "csf_471b26c36aad6a39e40dd0b6",
+          "path": "src/app/api/books/recover/route.ts",
+          "claim": "E-REC-001 (Recovery token replay) shows verifyRecoveryToken returns email after HMAC/exp checks and GET mints owner cookies without consuming a jti."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "coverage",
+          "path": "artifacts/05_findings/own-001-book-owner-cookie-expiry/candidate_ledger.jsonl",
+          "claim": "E-OWN-001/002/003 (suppressed owner-cookie expiry candidates) show server verification has no time claim after browser Max-Age for book, interview, and shelf cookies."
+        },
+        {
+          "claimType": "inferred",
+          "sourceKind": "source",
+          "path": "src/lib/ownershipSigning.ts",
+          "claim": "A shared capability verifier can make scope, audience, issued-at, expiry, and one-time state explicit instead of relying on route-specific HMAC conventions."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "coverage",
+          "path": "coverage.json",
+          "claim": "E-REC-ENUM (Recovery email response discrepancy) was intentionally suppressed; uniform POST responses remain a local privacy control."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "coverage",
+          "claim": "E-NOISSUE (Payment claim/cron/access-control closures) shows existing exact-match and same-origin controls that must not be weakened during migration."
+        }
+      ],
+      "desiredInvariants": [
+        "A recovery capability can be consumed at most once, atomically, before owner cookies are minted.",
+        "Every owner capability has server-enforced issued-at and expiry, not browser Max-Age alone.",
+        "Capabilities are scoped to resource, audience, and operation; cross-domain HMAC reuse is rejected.",
+        "Link scanners and retries cannot silently spend the user's only capability; confirmation is explicit and no-store."
+      ],
+      "proposalPath": "proposals/one-time-capability-token-boundary.md",
+      "options": [
+        {
+          "optionId": "flow-local-jti",
+          "title": "Add per-flow jti and server-side consume",
+          "kind": "incremental",
+          "summary": "Add one-time hashed jti rows and server-side expiry to recovery first, then repeat the pattern for owner cookies.",
+          "diagramPaths": {
+            "before": "diagrams/one-time-capability-token-boundary-before.mmd",
+            "after": "diagrams/one-time-capability-token-boundary-flow-local-jti-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "E-REC-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Atomic jti consume closes repeated recovery redemption."
+            },
+            {
+              "evidenceId": "E-OWN-001",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Server expiry can be added to book owner sessions, but callers remain separate."
+            },
+            {
+              "evidenceId": "E-OWN-002",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Interview owner verifier gains an issued-at/expiry check."
+            },
+            {
+              "evidenceId": "E-OWN-003",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Shelf owner verifier gains the same check."
+            },
+            {
+              "evidenceId": "E-REC-ENUM",
+              "effect": "unaffected",
+              "tacticalFixRequired": true,
+              "rationale": "Uniform email responses remain necessary."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Per-flow jti consume makes recovery redemption one-time and can add server-side expiry to owner capabilities, but future flows may reimplement the pattern.",
+              "validationPlan": "Test duplicate, concurrent, expired, and tampered redemption for recovery and checkout fixtures."
+            },
+            {
+              "dimension": "performance",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Each redemption adds one indexed consume transaction before cookie/session issuance.",
+              "validationPlan": "Measure p95 redemption latency and transaction contention under link scanners."
+            },
+            {
+              "dimension": "memory",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "A bounded token table retains only expiry-window hashes; cleanup can remove spent/expired rows.",
+              "validationPlan": "Measure token-row growth and cleanup lag over a representative day."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Atomic delete/update prevents double redemption, while explicit used responses make retries deterministic; mail scanners may consume links unless confirmation is staged.",
+              "validationPlan": "Exercise scanner-like GET then user confirmation and verify recovery UX."
+            },
+            {
+              "dimension": "operability",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Token-store cleanup, replay alerts, and support tooling add operational responsibilities.",
+              "validationPlan": "Define retention, metrics, and a support lookup that never reveals token material."
+            },
+            {
+              "dimension": "migration",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Schema migration and per-flow rollout are required; old stateless links need a bounded compatibility policy.",
+              "validationPlan": "Dual-issue new tokens, accept legacy only during a short window, and rehearse rollback."
+            }
+          ],
+          "residualRisks": [
+            "Each flow can diverge in claim scope or cleanup.",
+            "Legacy deterministic cookies remain valid until migrated.",
+            "Link-scanner behavior must be designed per flow."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "src/lib/bookRecovery.ts",
+              "src/app/api/books/recover/route.ts",
+              "src/lib/bookOwnership.ts",
+              "src/lib/interviewOwnership.ts",
+              "src/lib/shelfOwnership.ts"
+            ],
+            "workPackages": [
+              "Add hashed jti/expiry schema and atomic consume for recovery.",
+              "Add server-side issued-at/expiry to owner capability payloads.",
+              "Add scanner-safe confirmation and replay telemetry."
+            ],
+            "acceptanceCriteria": [
+              "Second redemption issues no cookies.",
+              "Expired owner capabilities fail server-side.",
+              "Cross-resource and cross-audience tokens fail."
+            ],
+            "migrationNotes": [
+              "Dual-accept old cookies for a bounded migration window with explicit expiry telemetry."
+            ],
+            "rollback": "Disable new issuance while retaining verifier compatibility until old tokens expire."
+          }
+        },
+        {
+          "optionId": "capability-broker",
+          "title": "Central scoped capability broker",
+          "kind": "structural",
+          "summary": "Issue and consume all recovery, owner, and claim capabilities through one broker with audience, resource, expiry, and one-time state.",
+          "diagramPaths": {
+            "before": "diagrams/one-time-capability-token-boundary-before.mmd",
+            "after": "diagrams/one-time-capability-token-boundary-capability-broker-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "E-REC-001",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Recovery GET becomes a one-time consume plus explicit confirmation."
+            },
+            {
+              "evidenceId": "E-OWN-001",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Book owner sessions inherit server expiry and revocation."
+            },
+            {
+              "evidenceId": "E-OWN-002",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Interview sessions use the same audience/resource checks."
+            },
+            {
+              "evidenceId": "E-OWN-003",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Shelf sessions stop relying on browser Max-Age alone."
+            },
+            {
+              "evidenceId": "E-REC-ENUM",
+              "effect": "unaffected",
+              "tacticalFixRequired": true,
+              "rationale": "The POST privacy response stays uniform."
+            },
+            {
+              "evidenceId": "E-NOISSUE",
+              "effect": "unaffected",
+              "tacticalFixRequired": true,
+              "rationale": "Payment exact-match and cron gates remain local controls."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "A shared capability boundary issues scoped, expiring, one-time claims for recovery and owner/session issuance, reducing replay across book, interview, and shelf domains.",
+              "validationPlan": "Run cross-domain confusion tests, replay tests, and expiry tests against the broker contract."
+            },
+            {
+              "dimension": "performance",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Central issuance/consume adds a store round trip, though short-lived confirmation sessions can batch final cookie minting.",
+              "validationPlan": "Benchmark issuance and consume p95 separately for recovery and owner flows."
+            },
+            {
+              "dimension": "memory",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Durable capability hashes and expiry indexes add bounded storage; fewer long-lived bearer rows are retained.",
+              "validationPlan": "Track active capability cardinality and index size under link-scanner traffic."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "unknown",
+              "confidence": "low",
+              "basis": "hypothetical",
+              "assessment": "A single broker can make recovery and ownership issuance fail together if unavailable; replicated storage and idempotent retries are required.",
+              "validationPlan": "Perform regional/store failover tests and verify no capability is consumed twice."
+            },
+            {
+              "dimension": "operability",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "One audit surface simplifies replay detection but requires key rotation, retention, and incident tooling for all capability types.",
+              "validationPlan": "Define SLOs, alerts, redaction, and a break-glass support procedure."
+            },
+            {
+              "dimension": "migration",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Book/interview/shelf cookie readers must accept broker-issued sessions while legacy cookies drain; rollback needs a compatibility verifier.",
+              "validationPlan": "Canary one capability type, monitor replay/expiry metrics, and retain a time-boxed legacy path."
+            }
+          ],
+          "residualRisks": [
+            "Broker outage can affect multiple login/recovery flows.",
+            "Migration bugs could strand legacy users if compatibility expires too early.",
+            "A central service becomes a high-value capability authority."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "src/lib/capabilityBroker.ts (new)",
+              "src/lib/bookRecovery.ts",
+              "src/lib/bookOwnership.ts",
+              "src/lib/interviewOwnership.ts",
+              "src/lib/shelfOwnership.ts",
+              "src/app/api/books/recover/route.ts"
+            ],
+            "workPackages": [
+              "Define capability schema and atomic consume API.",
+              "Add broker-backed short-lived confirmation sessions and cookie minting.",
+              "Migrate one flow at a time with replay/expiry telemetry and key rotation."
+            ],
+            "acceptanceCriteria": [
+              "Exactly one consume succeeds under concurrency.",
+              "Capabilities cannot cross audience/resource.",
+              "Revocation and expiry work independently of browser cookie state."
+            ],
+            "migrationNotes": [
+              "Start with recovery; then interview/book/shelf capabilities; keep legacy verifier read-only during bounded drain."
+            ],
+            "rollback": "Stop new issuance, retain legacy validation for the published drain window, and revoke broker keys if compromise is suspected."
+          }
+        }
+      ],
+      "recommendedOptionId": "capability-broker",
+      "recommendation": "I recommend the broker after starting with recovery as a narrow pilot; choose flow-local jti when schema/service change budget is constrained."
+    }
+  ],
+  "openQuestions": [
+    "What p95 latency and provider-attempt budget should the product accept for the broker path?",
+    "Should link scanners receive a preview landing page before consume, and how long should confirmation sessions live?",
+    "Which legacy owner cookies can be revoked without stranding support cases?",
+    "Can the existing Prisma/KV stores provide the required atomic consume and lease semantics under production failure?"
+  ]
+}

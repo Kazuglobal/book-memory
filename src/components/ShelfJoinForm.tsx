@@ -126,8 +126,7 @@ export default function ShelfJoinForm({
           公開をやめたいときは、完成後に絵本ページの共有設定からいつでも非公開にできます。
         </p>
         <p className="text-xs text-ink-2 leading-relaxed">
-          インタビューで入力した内容は、質問・本文・イラストの生成のために外部AIサービス（Google
-          Gemini）で処理されます。詳しくは
+          インタビューで入力した内容は、質問・本文・イラストの生成のために外部AIサービスで処理されます。詳しくは
           <a href="/legal/privacy" className="underline" target="_blank" rel="noreferrer">
             プライバシーポリシー
           </a>

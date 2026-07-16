@@ -1,6 +1,5 @@
 "use client";
 
-import { FiligreeCorner } from "./decorations";
 import type { PageData } from "@/types";
 
 interface MobileBookPageProps {
@@ -30,20 +29,12 @@ export default function MobileBookPage({ page, textClassName }: MobileBookPagePr
         )}
       </div>
 
-      <div className="mobile-book-page__caption picture-book-sheet__body--serif flex flex-col relative">
-        <FiligreeCorner className="picture-book-sheet__decor-corner picture-book-sheet__decor-corner--tl" />
-
-        <div className="picture-book-sheet__chapter picture-book-sheet__chapter--serif">
-          CHAPTER {page.pageIndex + 1}
-        </div>
-
-        <p className={`text-charcoal font-serif tracking-wide select-none ${textClassName ?? ""}`.trim()}>
+      <div className="mobile-book-page__caption">
+        <p className={`select-none ${textClassName ?? ""}`.trim()}>
           {page.text}
         </p>
 
-        <div className="mt-auto pt-3 text-xs font-bold tracking-[0.25em] text-charcoal-light/50 font-serif">
-          PAGE {page.pageIndex + 1}
-        </div>
+        <div className="picture-book-sheet__pageno">{page.pageIndex + 1}</div>
       </div>
     </article>
   );

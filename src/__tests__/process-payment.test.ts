@@ -151,6 +151,50 @@ describe("processPaymentAndGenerateBook", () => {
     });
   });
 
+  it("passes characterSheet and styleModifier through to generateBookImages", async () => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      authorName: "初回ユーザー",
+      shelfId: null,
+      turns: [
+        { id: "t1", turnIndex: 0, role: "assistant", content: "質問" },
+        { id: "t2", turnIndex: 1, role: "user", content: "回答" },
+      ],
+    });
+    mocks.generateBookContent.mockResolvedValue({
+      title: "思い出の本",
+      characterSheet: "MAIN: short black hair. PALETTE: mustard yellow",
+      pages: [{ text: "本文", imagePrompt: "prompt" }],
+    });
+    mocks.bookCreate.mockResolvedValue({ id: "book_new" });
+    mocks.generateBookImages.mockResolvedValue("completed");
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    mocks.shareLinkFindFirst.mockResolvedValue(null);
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    await processPaymentAndGenerateBook({
+      paymentId: "pay_1",
+      stripePaymentIntentId: "pi_1",
+      interviewId: "clxinterviewabcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.generateBookImages).toHaveBeenCalledWith(
+        "book_new",
+        [{ pageIndex: 0, imagePrompt: "prompt" }],
+        {
+          characterSheet: "MAIN: short black hair. PALETTE: mustard yellow",
+          styleModifier: expect.stringContaining("watercolor"),
+        }
+      );
+    });
+  });
+
   it("inherits authorName from the source book for regenerate", async () => {
     mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
     mocks.bookFindUnique.mockResolvedValue({

@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { getBaseUrl } from "@/lib/appConfig";
-import { createBookOwnerCookie } from "@/lib/bookOwnership";
 import {
   buildRecoveryEmail,
-  createRecoveryToken,
   findRecoverableBooks,
+  issueRecoveryToken,
   normalizeRecoveryEmail,
   verifyRecoveryToken,
 } from "@/lib/bookRecovery";
@@ -26,6 +25,13 @@ import {
 
 const MAX_EMAIL_LENGTH = 254;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function recoveryRedirect(url: string) {
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
 
 export async function POST(request: Request) {
   try {
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
     const books = await findRecoverableBooks(email);
 
     if (books.length > 0) {
-      const token = createRecoveryToken(email);
+      const token = await issueRecoveryToken(email);
       const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
       const mail = buildRecoveryEmail({ recoveryUrl });
 
@@ -76,10 +82,9 @@ export async function POST(request: Request) {
         await sendEmail({ to: email, subject: mail.subject, text: mail.text });
       } catch (error) {
         console.error("[ALERT][book_recovery_email_failed] Failed to send recovery email", error);
-        return NextResponse.json(
-          { success: false, error: "メールの送信に失敗しました。時間をおいて再度お試しください" },
-          { status: 502 }
-        );
+        // Keep delivery failures indistinguishable from a non-matching email.
+        // The operational alert is sufficient; exposing 502 would turn this
+        // endpoint into a purchaser-enumeration oracle during outages.
       }
     }
 
@@ -114,25 +119,18 @@ export async function GET(request: Request) {
     const verified = token ? verifyRecoveryToken(token) : null;
 
     if (!verified) {
-      return NextResponse.redirect(`${baseUrl}/recover?error=invalid`);
+      return recoveryRedirect(`${baseUrl}/recover?error=invalid`);
     }
 
     const books = await findRecoverableBooks(verified.email);
 
     if (books.length === 0) {
-      return NextResponse.redirect(`${baseUrl}/recover?error=notfound`);
+      return recoveryRedirect(`${baseUrl}/recover?error=notfound`);
     }
 
-    const response = NextResponse.redirect(
-      `${baseUrl}/library?recovered=${books.length}`
+    return recoveryRedirect(
+      `${baseUrl}/recover/confirm?token=${encodeURIComponent(token)}`
     );
-
-    for (const book of books) {
-      const cookie = createBookOwnerCookie(book.id, book.ownerTokenSalt);
-      response.cookies.set(cookie.name, cookie.value, cookie.options);
-    }
-
-    return response;
   } catch (error) {
     return internalServerError(error, "api.books.recover.GET");
   }

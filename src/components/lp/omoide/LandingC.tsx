@@ -35,7 +35,7 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
           <h1 className="omoide-h1" style={{ fontSize: 56, margin: "0 0 10px", lineHeight: 1.15, fontStyle: "italic", fontWeight: 500 }}>
             {copy.hero.h1C[0]}
             <br />
-            <span style={{ color: "var(--accent)" }}>{copy.hero.h1C[1]}</span>
+            <span style={{ color: "var(--accent)", whiteSpace: ja ? "nowrap" : "normal" }}>{copy.hero.h1C[1]}</span>
           </h1>
           <p className="omoide-hero-sub" style={{ fontSize: 15, color: "var(--ink-2)", maxWidth: 560, margin: "0 auto 12px", lineHeight: 1.6 }}>{copy.hero.sub}</p>
           <div style={{ display: "inline-flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>

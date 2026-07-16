@@ -1,0 +1,9 @@
+flowchart LR
+  U[Owner or public caller] --> R[Next.js route]
+  R --> L[Atomic preview lease]
+  L --> G[Gemini helper]
+  G --> Q[Per-attempt quota]
+  Q --> P[Provider attempt]
+  P --> X[Gemini]
+  G --> LOG[Metadata-only logger]
+  R --> DB[(Prisma)]

@@ -8,10 +8,22 @@ export type ViewerTurnKind =
   | "cover-open"
   | "cover-close";
 
+/** What a single desktop half-page (sheet) displays. */
+export type ViewerSheetContent =
+  | { mode: "text"; pageIndex: number }
+  | { mode: "image"; pageIndex: number }
+  | { mode: "blank" };
+
+export interface ViewerSheetPair {
+  left: ViewerSheetContent;
+  right: ViewerSheetContent;
+}
+
 export type ViewerTurnFace =
   | { kind: "cover" }
   | { kind: "inside-cover" }
-  | { kind: "page"; pageIndex: number; layout: "left" | "right" | "single" };
+  | { kind: "sheet"; sheet: ViewerSheetContent; side: "left" | "right" }
+  | { kind: "page"; pageIndex: number; layout: "single" };
 
 export interface ViewerTurnSpec {
   kind: ViewerTurnKind;
@@ -20,6 +32,37 @@ export interface ViewerTurnSpec {
   underlayPage: number;
   frontFace: ViewerTurnFace;
   backFace: ViewerTurnFace;
+  /**
+   * Desktop half-page turns only: the static sheets seen beneath the moving
+   * leaf. Like a real book, the half not being turned keeps showing its
+   * current sheet — forward keeps the old left sheet while the new right
+   * sheet waits underneath, and backward keeps the old right sheet.
+   */
+  underlaySheets?: ViewerSheetPair;
+}
+
+/**
+ * Desktop spreads alternate like a printed picture book: even spreads put
+ * the story text on the left and the illustration on the right, odd spreads
+ * mirror it. The content pairing (text of the even page, illustration of the
+ * following odd page) never changes — only the sides swap. When the final
+ * spread has no illustration page, the picture slot becomes the closing
+ * blank (「おしまい」) sheet.
+ */
+export function getSpreadSheets(
+  leftIndex: number,
+  totalPages: number
+): ViewerSheetPair {
+  const textSheet: ViewerSheetContent = { mode: "text", pageIndex: leftIndex };
+  const imageSheet: ViewerSheetContent =
+    leftIndex + 1 < totalPages
+      ? { mode: "image", pageIndex: leftIndex + 1 }
+      : { mode: "blank" };
+  const mirrored = (leftIndex / 2) % 2 === 1;
+
+  return mirrored
+    ? { left: imageSheet, right: textSheet }
+    : { left: textSheet, right: imageSheet };
 }
 
 export function getViewerSpread(
@@ -150,33 +193,32 @@ export function getViewerTurnSpec(
     };
   }
 
+  const currentSheets = getSpreadSheets(
+    getDesktopLeftIndex(currentPage),
+    totalPages
+  );
+  const newSheets = getSpreadSheets(getDesktopLeftIndex(newPage), totalPages);
+
   if (newPage > currentPage) {
-    const currentLeft = getDesktopLeftIndex(currentPage);
-    const newLeft = getDesktopLeftIndex(newPage);
-
-    const frontPageIndex = Math.min(currentLeft + 1, totalPages - 1);
-
     return {
       kind: "forward",
       overlaySide: "right",
       commitPage: newPage,
       underlayPage: newPage,
-      frontFace: { kind: "page", pageIndex: frontPageIndex, layout: "right" },
-      backFace: { kind: "page", pageIndex: newLeft, layout: "left" },
+      frontFace: { kind: "sheet", sheet: currentSheets.right, side: "right" },
+      backFace: { kind: "sheet", sheet: newSheets.left, side: "left" },
+      underlaySheets: { left: currentSheets.left, right: newSheets.right },
     };
   }
-
-  const currentLeft = getDesktopLeftIndex(currentPage);
-  const newLeft = getDesktopLeftIndex(newPage);
-  const newRight = newLeft + 1 < totalPages ? newLeft + 1 : newLeft;
 
   return {
     kind: "backward",
     overlaySide: "left",
     commitPage: newPage,
     underlayPage: newPage,
-    frontFace: { kind: "page", pageIndex: currentLeft, layout: "left" },
-    backFace: { kind: "page", pageIndex: newRight, layout: "right" },
+    frontFace: { kind: "sheet", sheet: currentSheets.left, side: "left" },
+    backFace: { kind: "sheet", sheet: newSheets.right, side: "right" },
+    underlaySheets: { left: newSheets.left, right: currentSheets.right },
   };
 }
 
