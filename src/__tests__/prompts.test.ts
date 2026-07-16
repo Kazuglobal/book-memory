@@ -244,12 +244,33 @@ describe("buildAnchoredImagePrompts with consistency options", () => {
     );
   });
 
-  it("includes the style block without a character block when only styleModifier is given", () => {
-    const [first] = buildAnchoredImagePrompts(pages, { styleModifier });
+  it("injects the page-1 scene as character reference for later pages when characterSheet is missing", () => {
+    const prompts = buildAnchoredImagePrompts(pages, { styleModifier });
 
-    expect(first.finalPrompt).toContain(styleModifier);
-    expect(first.finalPrompt).not.toContain("[Recurring characters");
-    expect(first.finalPrompt).toContain("[Consistency rules]");
+    // 1ページ目: スタイルのみ、キャラブロック・参照ブロックなし
+    expect(prompts[0].finalPrompt).toContain(styleModifier);
+    expect(prompts[0].finalPrompt).not.toContain("[Recurring characters");
+    expect(prompts[0].finalPrompt).not.toContain("[Character reference");
+    expect(prompts[0].finalPrompt).toContain("[Consistency rules]");
+
+    // 後続ページ: 1ページ目のシーンがキャラ参照として注入される
+    for (const prompt of prompts.slice(1)) {
+      expect(prompt.finalPrompt).toContain(
+        "[Character reference — scene from page 1 of the same book"
+      );
+      expect(prompt.finalPrompt).toContain("MAIN stands at the harbor at dawn");
+    }
+  });
+
+  it("does not inject the fallback character reference when characterSheet is present", () => {
+    const prompts = buildAnchoredImagePrompts(pages, {
+      characterSheet,
+      styleModifier,
+    });
+
+    for (const prompt of prompts) {
+      expect(prompt.finalPrompt).not.toContain("[Character reference");
+    }
   });
 
   it("falls back to legacy anchoring when options are empty", () => {

@@ -146,6 +146,7 @@ export function buildAnchoredImagePrompts(
   // スタイル → キャラシート → シーン → 一貫性ルール の順序を固定することで、
   // 画像モデルが最初に読むトークン列がページ間で一致し、画風・キャラのブレを抑える。
   if (characterSheet || styleModifier) {
+    const [structuredAnchor] = sortedPages;
     const styleBlock = styleModifier
       ? `[Art style — apply identically on every page]\n${styleModifier}\n\n`
       : "";
@@ -153,17 +154,28 @@ export function buildAnchoredImagePrompts(
       ? `[Recurring characters — same fixed design on every page]\n${characterSheet}\n\n`
       : "";
 
-    return sortedPages.map((page) => ({
-      ...page,
-      finalPrompt: `${styleBlock}${characterBlock}[Scene — page ${page.pageIndex + 1} of ${totalPages} of the same picture book]
+    return sortedPages.map((page) => {
+      // characterSheet が得られなかった場合の保険: 後続ページに1ページ目の
+      // シーン記述を参照として注入し、キャラ記述の完全欠落を防ぐ
+      // （シーン専用プロンプトはトークン+短いタグしか持たないため）。
+      const fallbackCharacterBlock =
+        !characterSheet && page.pageIndex !== structuredAnchor.pageIndex
+          ? `[Character reference — scene from page 1 of the same book, carry over the recurring figures]\n${structuredAnchor.imagePrompt}\n\n`
+          : "";
+
+      return {
+        ...page,
+        finalPrompt: `${styleBlock}${characterBlock}${fallbackCharacterBlock}[Scene — page ${page.pageIndex + 1} of ${totalPages} of the same picture book]
 ${page.imagePrompt}
 
 [Consistency rules]
 ${CONSISTENCY_RULES}`,
-    }));
+      };
+    });
   }
 
-  // レガシーパス: characterSheet が得られなかった場合は、従来どおり
+  // レガシーパス: options が一切渡されなかった場合のみ（本番の呼び出し元は常に
+  // styleModifier を渡すため、実質テスト・後方互換用）。従来どおり
   // 1ページ目のプロンプトをスタイル参照として後続ページに注入する。
   const [anchorPage, ...remainingPages] = sortedPages;
 
