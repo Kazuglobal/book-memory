@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
-import { SHARE_EXPIRY_DAYS } from "./constants";
+import { ILLUSTRATION_STYLES, SHARE_EXPIRY_DAYS } from "./constants";
 import { generateBookContent, moderateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
@@ -328,7 +328,11 @@ export async function processPaymentAndGenerateBook(params: {
           bookContent.pages.map((p, i) => ({
             pageIndex: i,
             imagePrompt: p.imagePrompt,
-          }))
+          })),
+          {
+            characterSheet: bookContent.characterSheet,
+            styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
+          }
         );
 
         if (status === null) {

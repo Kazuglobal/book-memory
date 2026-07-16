@@ -51,8 +51,9 @@ describe("GenerationProgress", () => {
     }));
 
     expect(await screen.findByText("ページに絵を描いています")).toBeTruthy();
-    expect(screen.getByText("1/4 ページ")).toBeTruthy();
-    expect(screen.getByText("目安: あと1〜3分ほど")).toBeTruthy();
+    expect(screen.getByText("1/4ページ完成・2ページ作成中")).toBeTruthy();
+    expect(screen.getByText("あと1〜3分ほど")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("23");
   });
 
   it("shows failure actions without redirecting", async () => {
@@ -80,7 +81,9 @@ describe("GenerationProgress", () => {
       bookId: "clxbookidvalidabcde12345",
     }));
 
-    expect(await screen.findByText("絵本の生成に失敗しました")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "絵本の生成に失敗しました" })
+    ).toBeTruthy();
     expect(screen.getByText("もう一度確認する")).toBeTruthy();
     expect(screen.getByText("サポートを見る")).toBeTruthy();
     expect(navigationMocks.push).not.toHaveBeenCalled();

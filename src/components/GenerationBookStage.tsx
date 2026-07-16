@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { CSSProperties } from "react";
 import type {
   GenerationPageStatus,
@@ -25,13 +26,23 @@ const PHASE_LABELS: Record<GenerationPhase, string> = {
   failed: "生成に失敗しました",
 };
 
-const PHASE_DESCRIPTIONS: Record<GenerationPhase, string> = {
-  writing: "本文とページ構成を作成しています。",
-  illustrating: "1ページ目の画風を基準に、残りのページを描いています。",
-  finishing: "ページをそろえて絵本として読める状態にしています。",
-  done: "まもなく絵本を表示します。",
-  failed: "生成処理を完了できませんでした。",
-};
+const STEPS = [
+  {
+    phase: "writing" as const,
+    label: "お話を組み立てる",
+    description: "回答を読み、物語にしています",
+  },
+  {
+    phase: "illustrating" as const,
+    label: "ページに絵を描く",
+    description: "ページごとに絵を描いています",
+  },
+  {
+    phase: "finishing" as const,
+    label: "絵本を仕上げる",
+    description: "ページをそろえて仕上げています",
+  },
+] as const;
 
 export default function GenerationBookStage({
   phase,
@@ -40,93 +51,155 @@ export default function GenerationBookStage({
   completedPages = 0,
   failedPages = 0,
   activePages = 0,
-  pages = [],
   title,
   description,
   estimatedRemainingLabel,
 }: Props) {
   const safeProgress = Math.max(0, Math.min(100, progressPercent));
-  const hasPageProgress = totalPages > 0;
+  const activeStepIndex = getActiveStepIndex(phase);
+  const isTerminal = phase === "done" || phase === "failed";
   const style = {
     "--generation-progress": `${safeProgress}%`,
   } as CSSProperties;
 
   return (
     <section
-      className={`generation-book-stage generation-book-stage--${phase}`}
+      className={`generation-workshop generation-workshop--${phase}`}
       aria-live="polite"
       style={style}
     >
-      <div className={`generation-book generation-book--${phase}`} aria-hidden="true">
-        <div className="generation-book__shadow" />
-        <div className="generation-book__cover">
-          <div className="generation-book__cover-spine" />
-          <div className="generation-book__cover-panel">
-            <span className="generation-book__cover-line generation-book__cover-line--wide" />
-            <span className="generation-book__cover-line" />
-            <span className="generation-book__cover-mark" />
-          </div>
-        </div>
-        <div className="generation-book__spread">
-          <div className="generation-book__page generation-book__page--left">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="generation-book__gutter" />
-          <div className="generation-book__page generation-book__page--right">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="generation-book__turning-page generation-book__turning-page--one" />
-          <div className="generation-book__turning-page generation-book__turning-page--two" />
-        </div>
-      </div>
-
-      <div className="generation-book-stage__copy">
-        <p className="generation-book-stage__kicker">
-          {estimatedRemainingLabel ?? "進捗を確認しています"}
+      <header className="generation-workshop__header">
+        <h1>
+          {phase === "done"
+            ? "絵本ができあがりました"
+            : phase === "failed"
+              ? "絵本の生成に失敗しました"
+              : "ただいま、絵本を制作中です"}
+        </h1>
+        <p className="generation-workshop__estimate">
+          {formatEstimatedRemainingLabel(estimatedRemainingLabel)}
         </p>
-        <h1>{title ?? PHASE_LABELS[phase]}</h1>
-        <p>{description ?? PHASE_DESCRIPTIONS[phase]}</p>
+      </header>
+
+      <div className="generation-workshop__visual">
+        <Image
+          src="/generated/generation-open-book-transparent.png"
+          width={1536}
+          height={1024}
+          sizes="(max-width: 640px) 92vw, 560px"
+          alt="ページをめくりながら制作中の絵本"
+          priority
+        />
       </div>
 
-      <div className="generation-book-stage__meter" aria-label="生成進捗">
-        <div className="generation-book-stage__meter-track">
-          <div className="generation-book-stage__meter-fill" />
-        </div>
-        <div className="generation-book-stage__meter-row">
-          <span>{safeProgress}%</span>
-          <span>
-            {hasPageProgress
-              ? `${completedPages}/${totalPages} ページ`
-              : PHASE_LABELS[phase]}
-          </span>
-        </div>
-      </div>
+      <ol className="generation-workshop__steps" aria-label="絵本ができるまで">
+        {STEPS.map((step, index) => {
+          const status = getStepStatus(index, activeStepIndex, phase);
+          const activeDescription = getActiveDescription({
+            phase,
+            totalPages,
+            completedPages,
+            activePages,
+            fallback: description,
+          });
 
-      {pages.length > 0 && (
-        <div className="generation-book-stage__pages" aria-label="ページ別の生成状況">
-          {pages.map((page) => (
-            <span
-              key={page.pageIndex}
-              className={`generation-book-stage__page-dot generation-book-stage__page-dot--${page.imageStatus}`}
-              title={`${page.pageIndex + 1}ページ目: ${page.imageStatus}`}
+          return (
+            <li
+              key={step.phase}
+              className={`generation-workshop__step generation-workshop__step--${status}`}
+              aria-current={status === "active" ? "step" : undefined}
             >
-              {page.pageIndex + 1}
-            </span>
-          ))}
-        </div>
-      )}
+              <span className="generation-workshop__step-marker" aria-hidden="true" />
+              <div>
+                <h2>{step.label}</h2>
+                {status === "active" && !isTerminal && (
+                  <p>{activeDescription ?? step.description}</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
 
-      {hasPageProgress && phase !== "done" && phase !== "failed" && (
-        <div className="generation-book-stage__stats">
-          <span>完了 {completedPages}</span>
-          <span>作成中 {activePages}</span>
-          {failedPages > 0 && <span>未生成 {failedPages}</span>}
+      <div className="generation-workshop__meter" aria-label="生成進捗">
+        <div
+          className="generation-workshop__meter-track"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={safeProgress}
+          aria-label={`生成進捗 ${safeProgress}%`}
+        >
+          <div className="generation-workshop__meter-fill" />
         </div>
-      )}
+        <div className="generation-workshop__meter-row">
+          <span>{safeProgress}%</span>
+          <span>{title ?? PHASE_LABELS[phase]}</span>
+        </div>
+        {failedPages > 0 && phase !== "failed" && (
+          <p className="generation-workshop__page-note">
+            {failedPages}ページの画像を再確認しています
+          </p>
+        )}
+      </div>
+
+      <div className="generation-workshop__reassurance">
+        <span className="generation-workshop__sprig" aria-hidden="true">
+          <Image
+            src="/generated/generation-sprig.png"
+            width={1536}
+            height={1024}
+            sizes="140px"
+            alt=""
+          />
+        </span>
+        <p>この画面で進み具合を確認できます</p>
+        <p>完成すると、自動で絵本を表示します</p>
+      </div>
     </section>
   );
+}
+
+function formatEstimatedRemainingLabel(label?: string): string {
+  if (!label) return "進み具合を確認しています";
+  return label.replace(/^目安:\s*/, "");
+}
+
+function getActiveStepIndex(phase: GenerationPhase): number {
+  if (phase === "illustrating") return 1;
+  if (phase === "finishing" || phase === "done") return 2;
+  return 0;
+}
+
+function getStepStatus(
+  index: number,
+  activeStepIndex: number,
+  phase: GenerationPhase
+): "completed" | "active" | "upcoming" | "failed" {
+  if (phase === "done") return "completed";
+  if (phase === "failed" && index === activeStepIndex) return "failed";
+  if (index < activeStepIndex) return "completed";
+  if (index === activeStepIndex) return "active";
+  return "upcoming";
+}
+
+function getActiveDescription({
+  phase,
+  totalPages,
+  completedPages,
+  activePages,
+  fallback,
+}: {
+  phase: GenerationPhase;
+  totalPages: number;
+  completedPages: number;
+  activePages: number;
+  fallback?: string;
+}): string | undefined {
+  if (phase === "writing") return "回答を読み、物語にしています";
+  if (phase === "illustrating" && totalPages > 0) {
+    return `${completedPages}/${totalPages}ページ完成${activePages > 0 ? `・${activePages}ページ作成中` : ""}`;
+  }
+  if (phase === "finishing") return "ページをそろえて仕上げています";
+  return fallback;
 }

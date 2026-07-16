@@ -61,7 +61,7 @@ test.describe("share page (mocked API — no database required)", () => {
     // Share-page header (rendered outside the viewer) proves the book loaded.
     await expect(page.getByText(FIXTURE_AUTHOR_HEADER)).toBeVisible();
     // The cover shows the title, and the viewer's page control is present.
-    await expect(page.getByText(FIXTURE_TITLE)).toBeVisible();
+    await expect(page.getByRole("heading", { name: FIXTURE_TITLE })).toBeVisible();
     await expect(page.getByRole("button", { name: "つぎ" })).toBeVisible();
   });
 
@@ -99,7 +99,7 @@ test.describe("share critical path (seeded database)", () => {
     await page.goto(`/share/${SHARE_UUID}`);
 
     await expect(page.getByText(FIXTURE_AUTHOR_HEADER)).toBeVisible();
-    await expect(page.getByText(FIXTURE_TITLE)).toBeVisible();
+    await expect(page.getByRole("heading", { name: FIXTURE_TITLE })).toBeVisible();
     await expect(page.getByRole("button", { name: "つぎ" })).toBeVisible();
   });
 

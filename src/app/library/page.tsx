@@ -30,7 +30,7 @@ function EmptyLibraryState() {
         <p>最初の一冊を作って、思い出を本棚に並べましょう。</p>
       </div>
       <a href="/" className="library-empty-card__button">
-        思い出を絵本にする
+        つくり方を見て始める
       </a>
     </section>
   );
@@ -52,7 +52,7 @@ export default async function LibraryPage() {
               共有本棚をつくる
             </a>
             <a href="/" className="library-page__action">
-              ＋ 新しく作る
+              つくり方を見る
             </a>
           </div>
         </div>
@@ -115,7 +115,7 @@ export default async function LibraryPage() {
             共有本棚をつくる
           </a>
           <a href="/" className="library-page__action">
-            ＋ 新しく作る
+            つくり方を見る
           </a>
         </div>
       </div>

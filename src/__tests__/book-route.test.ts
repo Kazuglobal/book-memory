@@ -464,7 +464,8 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(500);
     expect(json).toEqual({
       success: false,
-      error: "サーバーエラーが発生しました",
+      error:
+        "処理を完了できませんでした。時間をおいて再度お試しください。解決しない場合はサポートへお問い合わせください。",
     });
     expect(mocks.deleteBookAssets).toHaveBeenCalledWith("clxcompletedbookabcdef");
     expect(mocks.bookDelete).not.toHaveBeenCalled();

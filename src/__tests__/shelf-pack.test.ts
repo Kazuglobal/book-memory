@@ -157,6 +157,23 @@ describe("processShelfPackCheckoutSession", () => {
     expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
   });
 
+  it("alerts on an orphaned paid session whose pack row is gone", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // The pack row was swept (its shelf was deleted) but the paid webhook lands late.
+    mocks.shelfPackFindUnique.mockResolvedValue(null);
+
+    const { processShelfPackCheckoutSession } = await import("@/lib/shelfPack");
+    await processShelfPackCheckoutSession(
+      stripeSession({ payment_status: "paid" })
+    );
+
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][shelf_pack_orphaned_charge]")
+    );
+    errorSpy.mockRestore();
+  });
+
   it("marks the pack failed on an amount mismatch", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.shelfPackFindUnique.mockResolvedValue({
@@ -177,6 +194,27 @@ describe("processShelfPackCheckoutSession", () => {
       data: { status: "failed" },
     });
     errorSpy.mockRestore();
+  });
+});
+
+describe("processShelfPackExpiredSession", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("marks only the matching pending pack failed", async () => {
+    const { processShelfPackExpiredSession } = await import("@/lib/shelfPack");
+
+    await processShelfPackExpiredSession({
+      id: "cs_expired",
+      payment_status: "unpaid",
+    } as never);
+
+    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+      where: { stripeSessionId: "cs_expired", status: "pending" },
+      data: { status: "failed" },
+    });
   });
 });
 

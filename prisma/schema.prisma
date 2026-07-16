@@ -109,6 +109,18 @@ model Payment {
   // `prisma migrate deploy` for production.
 }
 
+model RecoveryToken {
+  id         String    @id @default(cuid())
+  jtiHash    String    @unique
+  email      String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
 model Shelf {
   id             String      @id @default(cuid())
   name           String

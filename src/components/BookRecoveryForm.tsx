@@ -37,7 +37,11 @@ export default function BookRecoveryForm() {
 
   if (sent) {
     return (
-      <div className="bg-cream rounded-2xl border border-washi-dark p-5">
+      <div
+        className="bg-cream rounded-2xl border border-washi-dark p-5"
+        role="status"
+        aria-live="polite"
+      >
         <p className="text-sumi font-bold mb-2">メールを確認してください</p>
         <p className="text-sm text-sumi-light">
           ご入力のメールアドレスで購入記録が見つかった場合、絵本へのアクセスを復元するリンクをお送りしました。リンクの有効期限は30分です。
@@ -49,6 +53,7 @@ export default function BookRecoveryForm() {
   return (
     <form
       onSubmit={handleSubmit}
+      aria-busy={loading}
       className="bg-cream rounded-2xl border border-washi-dark p-5 flex flex-col gap-4"
     >
       <div className="flex flex-col gap-2">
@@ -61,14 +66,22 @@ export default function BookRecoveryForm() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="例: you@example.com"
-          className="px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark focus:outline-none"
+          autoComplete="email"
+          inputMode="email"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "recovery-email-help recovery-email-error" : "recovery-email-help"}
+          className="px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
         />
-        <p className="text-xs text-sumi-light">
+        <p id="recovery-email-help" className="text-xs text-sumi-light">
           決済時に入力したメールアドレス宛に、絵本へのアクセスを復元するリンクをお送りします。
         </p>
       </div>
 
-      {error && <p className="text-shu text-sm">{error}</p>}
+      {error && (
+        <p id="recovery-email-error" className="text-shu text-sm" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
 
       <button
         type="submit"

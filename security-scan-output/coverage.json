@@ -1,0 +1,29 @@
+{
+  "documentType": "codex-security.coverage",
+  "schemaVersion": "1.0",
+  "scanId": "snapshot_20260714T142500+0900",
+  "mode": "scoped_path",
+  "completeness": "complete",
+  "inventoryStrategy": "scoped_path_standard_work_ledger",
+  "includePaths": ["."],
+  "excludePaths": ["node_modules/", ".next/"],
+  "surfaces": [
+    {"id":"batch1-books","label":"Book and ownership routes","disposition":"reported","receiptRefs":[]},
+    {"id":"batch1-payment","label":"Payment and webhook routes","disposition":"reported","receiptRefs":[]},
+    {"id":"batch1-ownership","label":"Ownership and session helpers","disposition":"reported","receiptRefs":[]},
+    {"id":"batch2-config-cron","label":"Configuration and cron routes","disposition":"no_issue_found","receiptRefs":[]},
+    {"id":"batch2-interviews","label":"Interview and preview routes","disposition":"reported","receiptRefs":[]},
+    {"id":"batch2-shelves","label":"Shelf and pack routes","disposition":"reported","receiptRefs":[]},
+    {"id":"int-002","label":"Preview image pre-authentication BLOB load","disposition":"rejected","receiptRefs":[]},
+    {"id":"ownership-expiry","label":"Server-side ownership-cookie expiry","disposition":"rejected","receiptRefs":[]},
+    {"id":"shelf-payment-race","label":"Pending pack deletion/payment race","disposition":"rejected","receiptRefs":[]},
+    {"id":"recovery-enumeration","label":"Recovery email response discrepancy","disposition":"rejected","receiptRefs":[]},
+    {"id":"gemini-moderation","label":"LLM moderation prompt injection","disposition":"needs_follow_up","receiptRefs":[]},
+    {"id":"int-001","label":"Preview generation TOCTOU","disposition":"reported","receiptRefs":[]},
+    {"id":"rec-001","label":"Recovery token replay","disposition":"reported","receiptRefs":[]},
+    {"id":"gemini-001","label":"Gemini retry quota accounting","disposition":"reported","receiptRefs":[]},
+    {"id":"gemini-002","label":"Gemini raw response logging","disposition":"reported","receiptRefs":[]}
+  ],
+  "explicitExclusions": [],
+  "deferred": ["gemini-003-llm-moderation-prompt-injection: no adversarial live-model reproduction; retain for follow-up"]
+}

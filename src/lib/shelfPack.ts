@@ -164,7 +164,23 @@ export async function processShelfPackCheckoutSession(
     where: { stripeSessionId: session.id },
   });
 
-  if (!pack || pack.status !== "pending") {
+  if (!pack) {
+    // The pack row is gone — most likely its shelf was deleted while this
+    // completion webhook was still in flight. The caller only invokes us for
+    // paid sessions, so a paid session with no pack means the customer was
+    // charged with no entitlement row. Surface it for a manual refund instead
+    // of dropping it silently.
+    if (session.payment_status === "paid") {
+      console.error(
+        `[ALERT][shelf_pack_orphaned_charge] No ShelfPack row for paid Stripe ` +
+          `session ${session.id}; its shelf was likely deleted mid-checkout. ` +
+          `Manual refund required.`
+      );
+    }
+    return;
+  }
+
+  if (pack.status !== "pending") {
     return;
   }
 
@@ -198,5 +214,16 @@ export async function processShelfPackCheckoutSession(
   await prisma.shelfPack.updateMany({
     where: { id: pack.id, status: "pending" },
     data: { status: "paid", stripePaymentIntent },
+  });
+}
+
+// Expiration is Stripe's authoritative terminal signal for an abandoned
+// Checkout Session. Marking it failed makes the row safe to clean up later.
+export async function processShelfPackExpiredSession(
+  session: Stripe.Checkout.Session
+): Promise<void> {
+  await prisma.shelfPack.updateMany({
+    where: { stripeSessionId: session.id, status: "pending" },
+    data: { status: "failed" },
   });
 }

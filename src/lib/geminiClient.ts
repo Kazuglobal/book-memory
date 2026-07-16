@@ -43,6 +43,9 @@ async function requestTextFromGemini(
   attempt: number = 1
 ): Promise<string> {
   try {
+    // Count every provider attempt, including timeout and JSON-parse retries.
+    // The quota is a provider-call budget, not a logical-operation budget.
+    await consumeGeminiQuota();
     const response = await ai.models.generateContent({
       model: TEXT_MODEL,
       contents: [{ parts: [{ text: prompt }] }],
@@ -68,7 +71,6 @@ async function requestTextFromGemini(
 }
 
 export async function generateText(prompt: string): Promise<string> {
-  await consumeGeminiQuota();
   const ai = getClient();
   const text = await requestTextFromGemini(ai, prompt, {});
   return text.trim();
@@ -85,7 +87,6 @@ function stripJsonCodeFence(text: string): string {
 
 const MAX_JSON_PARSE_RETRIES = 2;
 const JSON_PARSE_RETRY_DELAY_MS = 1000;
-const RAW_RESPONSE_LOG_LENGTH = 500;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -103,9 +104,8 @@ async function requestJsonFromGemini<T>(
   try {
     return JSON.parse(stripJsonCodeFence(text)) as T;
   } catch {
-    const snippet = text.slice(0, RAW_RESPONSE_LOG_LENGTH);
     console.error(
-      `[geminiClient] Failed to parse Gemini JSON response on attempt ${attempt}/${MAX_JSON_PARSE_RETRIES + 1}. Raw response (first ${RAW_RESPONSE_LOG_LENGTH} chars): ${snippet}`
+      `[geminiClient] Failed to parse Gemini JSON response on attempt ${attempt}/${MAX_JSON_PARSE_RETRIES + 1}. Response length: ${text.length}.`
     );
 
     if (attempt > MAX_JSON_PARSE_RETRIES) {
@@ -118,7 +118,6 @@ async function requestJsonFromGemini<T>(
 }
 
 export async function generateTextWithJson<T>(prompt: string): Promise<T> {
-  await consumeGeminiQuota();
   const ai = getClient();
   return requestJsonFromGemini<T>(ai, prompt);
 }

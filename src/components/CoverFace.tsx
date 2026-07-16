@@ -62,8 +62,8 @@ export default function CoverFace({
           </div>
         )}
 
-        {/* Integrated classic label strip for title, absolutely positioned at bottom center */}
-        <div className="absolute left-6 right-6 bottom-8 p-4 bg-gradient-to-br from-[#fffdfa] to-[#f4edd9] border-2 border-[#1a3d3c] rounded-lg shadow-xl text-center z-10">
+        {/* Classic pasted title label (題箋): cream paper, thin double rule */}
+        <div className="absolute left-6 right-6 bottom-8 p-4 bg-gradient-to-b from-[#fffdfa] to-[#f6efdf] border border-[#b8a06c]/70 rounded-[3px] shadow-[0_6px_18px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-[#b8a06c]/40 ring-offset-2 ring-offset-[#fffdfa] text-center z-10">
           {editable && isEditingTitle ? (
             <div className="flex flex-col gap-2">
               <input
@@ -113,8 +113,8 @@ export default function CoverFace({
                   </button>
                 </div>
               )}
-              <p className="text-[10px] font-bold text-[#8a6a36] tracking-[0.18em] uppercase mb-1 font-serif">Memory Picture Book</p>
-              <h2 className="text-xl sm:text-2xl font-black text-charcoal leading-tight font-serif select-none line-clamp-2">
+              <p className="text-[10px] font-bold text-[#8a6a36] tracking-[0.3em] mb-1 font-serif">おもいでえほん</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-charcoal leading-tight font-serif select-none line-clamp-2 tracking-wide">
                 {title}
               </h2>
             </div>

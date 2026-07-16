@@ -23,11 +23,20 @@ describe("buildInterviewSystemPrompt", () => {
 
   it("should include all 5 kinkyo themes", () => {
     const prompt = buildInterviewSystemPrompt();
-    expect(prompt).toContain("暮らし");
+    expect(prompt).toContain("今の中心");
+    expect(prompt).toContain("日常の一場面");
     expect(prompt).toContain("ハマって");
-    expect(prompt).toContain("大切");
+    expect(prompt).toContain("関心と支え");
     expect(prompt).toContain("変わった");
-    expect(prompt).toContain("未来");
+    expect(prompt).toContain("これから");
+  });
+
+  it("should avoid assumptions and make the person's current life understandable", () => {
+    const prompt = buildInterviewSystemPrompt();
+    expect(prompt).toContain("同級生");
+    expect(prompt).toContain("仕事、結婚、子ども、健康状態があることを前提にしない");
+    expect(prompt).toContain("1回に聞くことは1つだけ");
+    expect(prompt).toContain("具体的な様子");
   });
 
   it("should focus on kinkyo (now), not past memories", () => {
@@ -67,6 +76,16 @@ describe("buildNextQuestionPrompt", () => {
     const prompt = buildNextQuestionPrompt(turns);
     expect(prompt).toContain("最近どう？");
     expect(prompt).toContain("元気だよ");
+  });
+
+  it("should prioritize an uncovered theme instead of repeating an answer", () => {
+    const turns: TurnData[] = [
+      { id: "1", turnIndex: 0, role: "assistant", content: "最近は何してる？" },
+      { id: "2", turnIndex: 1, role: "user", content: "京都でパン屋をしているよ" },
+    ];
+    const prompt = buildNextQuestionPrompt(turns);
+    expect(prompt).toContain("まだ伝わっていないテーマ");
+    expect(prompt).toContain("回答済みの事実確認は避けて");
   });
 });
 
@@ -118,13 +137,23 @@ describe("buildBookGenerationPrompt", () => {
     expect(prompt).toContain("JSON");
   });
 
-  it("should require recurring character details in every image prompt", () => {
+  it("should require a fixed character sheet with tokens and a palette", () => {
     const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
-    expect(prompt).toContain("キャラクター一貫性");
-    expect(prompt).toContain("年齢層、髪型、髪色、体型、服装、服の色");
-    expect(prompt).toContain("same recurring main character");
-    expect(prompt).toContain("同一の英語キャラクター記述を必ず繰り返す");
-    expect(prompt).toContain("2ページ目以降も、その固定デザインを省略しない");
+    expect(prompt).toContain("キャラクターシート");
+    expect(prompt).toContain("characterSheet");
+    expect(prompt).toContain("PALETTE:");
+    expect(prompt).toContain("MAIN, FRIEND, DOG");
+    expect(prompt).toContain("no visible facial features");
+    expect(prompt).toContain("物語の途中で一切変更しない");
+  });
+
+  it("should require scene-only image prompts that reference character tokens", () => {
+    const prompt = buildBookGenerationPrompt(turns, "watercolor", 4);
+    expect(prompt).toContain("「場面」だけを描写");
+    expect(prompt).toContain("トークン + 短い1行タグ");
+    expect(prompt).toContain("スタイルはシステム側で全ページ共通に付与される");
+    expect(prompt).toContain("60語以内");
+    expect(prompt).toContain("後ろ姿・シルエット・遠景");
   });
 });
 
@@ -150,6 +179,107 @@ describe("buildCoverPreviewPrompt", () => {
     const prompt = buildCoverPreviewPrompt(turns, "storybook");
     expect(prompt).toContain("表紙");
     expect(prompt).toContain("英語の画像プロンプトのみ");
+  });
+});
+
+describe("buildAnchoredImagePrompts with consistency options", () => {
+  const pages = [
+    { pageIndex: 0, imagePrompt: "MAIN stands at the harbor at dawn" },
+    { pageIndex: 1, imagePrompt: "MAIN walks through a market street" },
+    { pageIndex: 2, imagePrompt: "MAIN sits under a large tree at dusk" },
+  ];
+  const characterSheet =
+    "MAIN: a man in his 40s, short black hair, mustard-yellow cardigan. PALETTE: mustard yellow, cream white";
+  const styleModifier = "soft watercolor illustration, gentle pastel colors";
+
+  it("composes every page (including page 0) with the same skeleton", () => {
+    const prompts = buildAnchoredImagePrompts(pages, {
+      characterSheet,
+      styleModifier,
+    });
+
+    for (const prompt of prompts) {
+      expect(prompt.finalPrompt).toContain(
+        "[Art style — apply identically on every page]"
+      );
+      expect(prompt.finalPrompt).toContain(styleModifier);
+      expect(prompt.finalPrompt).toContain(
+        "[Recurring characters — same fixed design on every page]"
+      );
+      expect(prompt.finalPrompt).toContain(characterSheet);
+      expect(prompt.finalPrompt).toContain("[Consistency rules]");
+      expect(prompt.finalPrompt).toContain("exact same hairstyle");
+      expect(prompt.finalPrompt).toContain("Do not render text");
+    }
+  });
+
+  it("orders blocks as style → characters → scene → rules", () => {
+    const [first] = buildAnchoredImagePrompts(pages, {
+      characterSheet,
+      styleModifier,
+    });
+
+    const styleIndex = first.finalPrompt.indexOf("[Art style");
+    const characterIndex = first.finalPrompt.indexOf("[Recurring characters");
+    const sceneIndex = first.finalPrompt.indexOf("[Scene — page 1 of 3");
+    const rulesIndex = first.finalPrompt.indexOf("[Consistency rules]");
+
+    expect(styleIndex).toBeGreaterThanOrEqual(0);
+    expect(characterIndex).toBeGreaterThan(styleIndex);
+    expect(sceneIndex).toBeGreaterThan(characterIndex);
+    expect(rulesIndex).toBeGreaterThan(sceneIndex);
+  });
+
+  it("numbers each page within the same picture book", () => {
+    const prompts = buildAnchoredImagePrompts(pages, { characterSheet });
+
+    expect(prompts[0].finalPrompt).toContain(
+      "[Scene — page 1 of 3 of the same picture book]"
+    );
+    expect(prompts[1].finalPrompt).toContain(
+      "[Scene — page 2 of 3 of the same picture book]"
+    );
+    expect(prompts[2].finalPrompt).toContain(
+      "[Scene — page 3 of 3 of the same picture book]"
+    );
+  });
+
+  it("injects the page-1 scene as character reference for later pages when characterSheet is missing", () => {
+    const prompts = buildAnchoredImagePrompts(pages, { styleModifier });
+
+    // 1ページ目: スタイルのみ、キャラブロック・参照ブロックなし
+    expect(prompts[0].finalPrompt).toContain(styleModifier);
+    expect(prompts[0].finalPrompt).not.toContain("[Recurring characters");
+    expect(prompts[0].finalPrompt).not.toContain("[Character reference");
+    expect(prompts[0].finalPrompt).toContain("[Consistency rules]");
+
+    // 後続ページ: 1ページ目のシーンがキャラ参照として注入される
+    for (const prompt of prompts.slice(1)) {
+      expect(prompt.finalPrompt).toContain(
+        "[Character reference — scene from page 1 of the same book"
+      );
+      expect(prompt.finalPrompt).toContain("MAIN stands at the harbor at dawn");
+    }
+  });
+
+  it("does not inject the fallback character reference when characterSheet is present", () => {
+    const prompts = buildAnchoredImagePrompts(pages, {
+      characterSheet,
+      styleModifier,
+    });
+
+    for (const prompt of prompts) {
+      expect(prompt.finalPrompt).not.toContain("[Character reference");
+    }
+  });
+
+  it("falls back to legacy anchoring when options are empty", () => {
+    const prompts = buildAnchoredImagePrompts(pages, {});
+
+    expect(prompts[0].finalPrompt).toBe("MAIN stands at the harbor at dawn");
+    expect(prompts[1].finalPrompt).toContain(
+      "[Style reference – established in page 0]"
+    );
   });
 });
 

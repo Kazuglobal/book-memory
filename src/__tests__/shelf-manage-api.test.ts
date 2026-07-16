@@ -5,10 +5,19 @@ const mocks = vi.hoisted(() => ({
   shelfUpdate: vi.fn(),
   shelfDelete: vi.fn(),
   shelfBookDeleteMany: vi.fn(),
-  shelfPackFindFirst: vi.fn(),
+  shelfPackFindMany: vi.fn(),
   shelfPackDeleteMany: vi.fn(),
+  stripeSessionRetrieve: vi.fn(),
   interviewUpdateMany: vi.fn(),
   transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/stripe", () => ({
+  getStripe: () => ({
+    checkout: {
+      sessions: { retrieve: mocks.stripeSessionRetrieve },
+    },
+  }),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -21,7 +30,7 @@ vi.mock("@/lib/prisma", () => ({
       deleteMany: mocks.shelfBookDeleteMany,
     },
     shelfPack: {
-      findFirst: mocks.shelfPackFindFirst,
+      findMany: mocks.shelfPackFindMany,
     },
     $transaction: mocks.transaction,
   },
@@ -315,7 +324,7 @@ describe("shelf management APIs (audit M-6)", () => {
 
   it("deletes a shelf for the owner, detaching interviews and shelf entries", async () => {
     mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
-    mocks.shelfPackFindFirst.mockResolvedValue(null);
+    mocks.shelfPackFindMany.mockResolvedValue([]);
     mocks.transaction.mockImplementation(async (callback) =>
       callback({
         interview: { updateMany: mocks.interviewUpdateMany },
@@ -341,14 +350,123 @@ describe("shelf management APIs (audit M-6)", () => {
       data: { shelfId: null },
     });
     expect(mocks.shelfBookDeleteMany).toHaveBeenCalledWith({ where: { shelfId: SHELF_ID } });
-    expect(mocks.shelfPackDeleteMany).toHaveBeenCalledWith({ where: { shelfId: SHELF_ID } });
+    expect(mocks.shelfPackDeleteMany).toHaveBeenCalledWith({
+      where: { shelfId: SHELF_ID, id: { in: [] }, status: { not: "paid" } },
+    });
     expect(mocks.shelfDelete).toHaveBeenCalledWith({ where: { id: SHELF_ID } });
     expect(json).toEqual({ success: true, data: { deleted: true } });
   });
 
   it("refuses to delete a shelf that has a paid pack", async () => {
     mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
-    mocks.shelfPackFindFirst.mockResolvedValue({ id: "pack_1" });
+    mocks.shelfPackFindMany.mockResolvedValue([
+      { id: "pack_1", status: "paid", createdAt: new Date() },
+    ]);
+
+    const { DELETE } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await DELETE(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "DELETE",
+        headers: { cookie: await ownerCookieHeader() },
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses to delete a shelf that has a recent (still payable) pending pack", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfPackFindMany.mockResolvedValue([
+      {
+        id: "pack_recent",
+        status: "pending",
+        stripeSessionId: "cs_open",
+        createdAt: new Date(),
+      },
+    ]);
+    mocks.stripeSessionRetrieve.mockResolvedValue({
+      id: "cs_open",
+      status: "open",
+      payment_status: "unpaid",
+    });
+
+    const { DELETE } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await DELETE(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "DELETE",
+        headers: { cookie: await ownerCookieHeader() },
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("deletes a shelf whose only pending checkout is confirmed expired by Stripe", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfPackFindMany.mockResolvedValue([
+      {
+        id: "pack_stale",
+        status: "pending",
+        stripeSessionId: "cs_expired",
+        createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000),
+      },
+    ]);
+    mocks.stripeSessionRetrieve.mockResolvedValue({
+      id: "cs_expired",
+      status: "expired",
+      payment_status: "unpaid",
+    });
+    mocks.transaction.mockImplementation(async (callback) =>
+      callback({
+        interview: { updateMany: mocks.interviewUpdateMany },
+        shelfBook: { deleteMany: mocks.shelfBookDeleteMany },
+        shelfPack: { deleteMany: mocks.shelfPackDeleteMany },
+        shelf: { delete: mocks.shelfDelete },
+      })
+    );
+
+    const { DELETE } = await import("@/app/api/shelves/[shelfId]/route");
+    const response = await DELETE(
+      new Request(`http://localhost/api/shelves/${SHELF_ID}`, {
+        method: "DELETE",
+        headers: { cookie: await ownerCookieHeader() },
+      }),
+      { params: Promise.resolve({ shelfId: SHELF_ID }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.transaction).toHaveBeenCalledOnce();
+    // the stale pending row is swept together with the shelf
+    expect(mocks.shelfPackDeleteMany).toHaveBeenCalledWith({
+      where: {
+        shelfId: SHELF_ID,
+        id: { in: ["pack_stale"] },
+        status: { not: "paid" },
+      },
+    });
+    expect(json).toEqual({ success: true, data: { deleted: true } });
+  });
+
+  it("refuses deletion when an old pending checkout completed before its webhook arrived", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({ id: SHELF_ID, ownerTokenSalt: SALT });
+    mocks.shelfPackFindMany.mockResolvedValue([
+      {
+        id: "pack_paid_at_stripe",
+        status: "pending",
+        stripeSessionId: "cs_paid",
+        createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000),
+      },
+    ]);
+    mocks.stripeSessionRetrieve.mockResolvedValue({
+      id: "cs_paid",
+      status: "complete",
+      payment_status: "paid",
+    });
 
     const { DELETE } = await import("@/app/api/shelves/[shelfId]/route");
     const response = await DELETE(

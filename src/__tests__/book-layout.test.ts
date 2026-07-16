@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getShelfRows,
+  getSpreadSheets,
   getViewerPageLabel,
   getViewerSpread,
   getNextViewerPage,
@@ -75,26 +76,101 @@ describe("Shelf row grouping", () => {
   });
 });
 
+describe("Spread sheet alternation", () => {
+  it("puts text left and illustration right on even spreads", () => {
+    expect(getSpreadSheets(0, 6)).toEqual({
+      left: { mode: "text", pageIndex: 0 },
+      right: { mode: "image", pageIndex: 1 },
+    });
+    expect(getSpreadSheets(4, 6)).toEqual({
+      left: { mode: "text", pageIndex: 4 },
+      right: { mode: "image", pageIndex: 5 },
+    });
+  });
+
+  it("mirrors odd spreads with the illustration on the left", () => {
+    expect(getSpreadSheets(2, 6)).toEqual({
+      left: { mode: "image", pageIndex: 3 },
+      right: { mode: "text", pageIndex: 2 },
+    });
+  });
+
+  it("closes with a blank sheet when the final spread has no illustration page", () => {
+    expect(getSpreadSheets(4, 5)).toEqual({
+      left: { mode: "text", pageIndex: 4 },
+      right: { mode: "blank" },
+    });
+    expect(getSpreadSheets(2, 3)).toEqual({
+      left: { mode: "blank" },
+      right: { mode: "text", pageIndex: 2 },
+    });
+  });
+});
+
 describe("Viewer turn specs", () => {
-  it("defines the forward desktop overlay as the current right page turning into the next left page", () => {
+  it("turns the current right sheet into the next spread's left sheet going forward", () => {
     expect(getViewerTurnSpec(0, 2, 6, false)).toEqual({
       kind: "forward",
       overlaySide: "right",
       commitPage: 2,
       underlayPage: 2,
-      frontFace: { kind: "page", pageIndex: 1, layout: "right" },
-      backFace: { kind: "page", pageIndex: 2, layout: "left" },
+      frontFace: {
+        kind: "sheet",
+        sheet: { mode: "image", pageIndex: 1 },
+        side: "right",
+      },
+      backFace: {
+        kind: "sheet",
+        sheet: { mode: "image", pageIndex: 3 },
+        side: "left",
+      },
+      underlaySheets: {
+        left: { mode: "text", pageIndex: 0 },
+        right: { mode: "text", pageIndex: 2 },
+      },
     });
   });
 
-  it("defines the backward desktop overlay as the current left page turning into the previous right page", () => {
+  it("keeps the blank closing sheet beneath a forward turn onto an odd final page", () => {
+    expect(getViewerTurnSpec(2, 4, 5, false)).toMatchObject({
+      kind: "forward",
+      frontFace: {
+        kind: "sheet",
+        sheet: { mode: "text", pageIndex: 2 },
+        side: "right",
+      },
+      backFace: {
+        kind: "sheet",
+        sheet: { mode: "text", pageIndex: 4 },
+        side: "left",
+      },
+      underlaySheets: {
+        left: { mode: "image", pageIndex: 3 },
+        right: { mode: "blank" },
+      },
+    });
+  });
+
+  it("turns the current left sheet into the previous spread's right sheet going backward", () => {
     expect(getViewerTurnSpec(2, 0, 6, false)).toEqual({
       kind: "backward",
       overlaySide: "left",
       commitPage: 0,
       underlayPage: 0,
-      frontFace: { kind: "page", pageIndex: 2, layout: "left" },
-      backFace: { kind: "page", pageIndex: 1, layout: "right" },
+      frontFace: {
+        kind: "sheet",
+        sheet: { mode: "image", pageIndex: 3 },
+        side: "left",
+      },
+      backFace: {
+        kind: "sheet",
+        sheet: { mode: "image", pageIndex: 1 },
+        side: "right",
+      },
+      underlaySheets: {
+        left: { mode: "text", pageIndex: 0 },
+        right: { mode: "text", pageIndex: 2 },
+      },
     });
   });
 

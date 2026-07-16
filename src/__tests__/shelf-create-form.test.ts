@@ -25,11 +25,26 @@ describe("ShelfCreateForm", () => {
             shelf: {
               id: "shelf_1",
               name: "同期会 2026",
+              eventDate: "2026-08-08T00:00:00.000Z",
+              answerDeadline: "2026-08-01T00:00:00.000Z",
+              description: null,
               joinToken: "550e8400-e29b-41d4-a716-446655440000",
               shareUuid: "660e8400-e29b-41d4-a716-446655440000",
               createdAt: "2026-04-10T00:00:00.000Z",
             },
           },
+        }),
+      })
+    );
+  }
+
+  function mockShelfCreationFailure() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
+          success: false,
+          error: "本棚を作成できませんでした。時間をおいて再度お試しください。",
         }),
       })
     );
@@ -41,7 +56,7 @@ describe("ShelfCreateForm", () => {
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "本棚をつくる（無料）" }));
+    fireEvent.click(screen.getByRole("button", { name: "無料で本棚をつくる" }));
 
     await screen.findByText("本棚ができました");
   }
@@ -62,6 +77,22 @@ describe("ShelfCreateForm", () => {
     expect(screen.getByText(/機微情報は入力しないでください/)).toBeTruthy();
   });
 
+  it("keeps optional fields behind a clear disclosure", () => {
+    render(React.createElement(ShelfCreateForm));
+
+    const disclosure = screen.getByText("日程やメッセージを追加");
+    const details = disclosure.closest("details");
+    const summary = disclosure.closest("summary");
+    expect(details?.hasAttribute("open")).toBe(false);
+
+    fireEvent.click(summary!);
+
+    expect(details?.hasAttribute("open")).toBe(true);
+    expect(screen.getByLabelText("開催日（任意）")).toBeTruthy();
+    expect(screen.getByLabelText("回答締切（任意）")).toBeTruthy();
+    expect(screen.getByLabelText("幹事からのメッセージ（任意）")).toBeTruthy();
+  });
+
   it("falls back when clipboard writeText is denied", async () => {
     mockShelfCreation();
     Object.defineProperty(navigator, "clipboard", {
@@ -74,7 +105,8 @@ describe("ShelfCreateForm", () => {
 
     await createShelf();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "コピー" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
+    fireEvent.click(screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }));
 
     await waitFor(() => {
       expect(screen.getByText("コピー済み")).toBeTruthy();
@@ -94,7 +126,8 @@ describe("ShelfCreateForm", () => {
 
     await createShelf();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "コピー" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
+    fireEvent.click(screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }));
 
     await screen.findByText("コピーできませんでした。URL欄から手動でコピーしてください。");
   });
@@ -104,9 +137,26 @@ describe("ShelfCreateForm", () => {
 
     await createShelf();
 
+    fireEvent.click(screen.getByRole("button", { name: /QRコードを表示/ }));
     expect(await screen.findByAltText("参加URL（仲間に配る）のQRコード")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "参加URL（仲間に配る）のQRコードをPNGでダウンロード",
+      })
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "本棚を見る" }));
     expect(await screen.findByAltText("閲覧URL（読む専用）のQRコード")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "PNGをダウンロード" })).toHaveLength(2);
+    expect(
+      screen.getByRole("button", {
+        name: "閲覧URL（読む専用）のQRコードをPNGでダウンロード",
+      })
+    ).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "閲覧URL（読む専用）のURL" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "仲間を招待" }));
+    fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
+    expect(screen.getByRole("textbox", { name: "参加URL（仲間に配る）のURL" })).toBeTruthy();
   });
 
   it("downloads the generated QR code image", async () => {
@@ -114,10 +164,29 @@ describe("ShelfCreateForm", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     await createShelf();
+    fireEvent.click(screen.getByRole("button", { name: /QRコードを表示/ }));
     await screen.findByAltText("参加URL（仲間に配る）のQRコード");
 
-    fireEvent.click(screen.getAllByRole("button", { name: "PNGをダウンロード" })[0]);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "参加URL（仲間に配る）のQRコードをPNGでダウンロード",
+      })
+    );
 
     expect(click).toHaveBeenCalled();
+  });
+
+  it("announces shelf creation errors", async () => {
+    mockShelfCreationFailure();
+    render(React.createElement(ShelfCreateForm));
+
+    fireEvent.change(screen.getByLabelText("本棚名"), {
+      target: { value: "同期会 2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "無料で本棚をつくる" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.getAttribute("aria-live")).toBe("assertive");
+    expect(alert.textContent).toContain("時間をおいて再度お試しください");
   });
 });

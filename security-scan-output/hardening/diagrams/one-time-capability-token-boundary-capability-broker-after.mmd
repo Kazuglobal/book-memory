@@ -1,0 +1,7 @@
+flowchart LR
+  A[Email/link or owner action] --> B[Capability broker]
+  B --> C[Audience + resource + expiry + one-time consume]
+  C --> S[Short-lived confirmation session]
+  S --> R[Route-local authorization]
+  R --> Z[Owner-only sink]
+  B --> DB[(Prisma/KV)]

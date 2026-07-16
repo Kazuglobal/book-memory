@@ -10,17 +10,19 @@ describe("BookViewer layout", () => {
     );
 
     expect(source).toContain(
-      "picture-book-spread rounded-[18px] overflow-hidden"
+      "picture-book-spread rounded-[6px] overflow-hidden"
     );
   });
 
-  it("anchors the page number at the bottom of each page body", () => {
+  it("anchors the page number at the bottom of each text sheet", () => {
     const source = fs.readFileSync(
-      path.join(process.cwd(), "src/components/BookViewer.tsx"),
+      path.join(process.cwd(), "src/components/SpreadSheet.tsx"),
       "utf8"
     );
 
-    expect(source).toContain('picture-book-sheet__body picture-book-sheet__body--serif flex h-full flex-col relative');
-    expect(source).toContain('className="mt-auto pt-5 text-xs font-bold tracking-[0.25em] text-charcoal-light/50 font-serif"');
+    expect(source).toContain(
+      'picture-book-sheet__body flex h-full flex-col relative'
+    );
+    expect(source).toContain('className="picture-book-sheet__pageno"');
   });
 });

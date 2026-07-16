@@ -159,7 +159,11 @@ export function sameOriginError() {
 export function internalServerError(error: unknown, context: string) {
   console.error(`[${context}]`, error);
   return NextResponse.json(
-    { success: false, error: "サーバーエラーが発生しました" },
+    {
+      success: false,
+      error:
+        "処理を完了できませんでした。時間をおいて再度お試しください。解決しない場合はサポートへお問い合わせください。",
+    },
     { status: 500 }
   );
 }

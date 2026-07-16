@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   paymentFindMany: vi.fn(),
+  recoveryTokenCreate: vi.fn(),
+  recoveryTokenUpdateMany: vi.fn(),
   sendEmail: vi.fn(),
   isEmailConfigured: vi.fn(),
 }));
@@ -10,6 +12,10 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     payment: {
       findMany: mocks.paymentFindMany,
+    },
+    recoveryToken: {
+      create: mocks.recoveryTokenCreate,
+      updateMany: mocks.recoveryTokenUpdateMany,
     },
   },
 }));
@@ -99,6 +105,7 @@ describe("book recovery API (audit H-1)", () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_URL", "http://localhost:3000");
     mocks.isEmailConfigured.mockReturnValue(true);
     mocks.sendEmail.mockResolvedValue(undefined);
+    mocks.recoveryTokenCreate.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -148,6 +155,24 @@ describe("book recovery API (audit H-1)", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("keeps delivery failures indistinguishable from a non-match", async () => {
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+    mocks.sendEmail.mockRejectedValue(new Error("provider unavailable"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/books/recover/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/books/recover", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000" },
+        body: JSON.stringify({ email: "user@example.com" }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).success).toBe(true);
+  });
+
   it("rejects malformed email addresses", async () => {
     const { POST } = await import("@/app/api/books/recover/route");
     const response = await POST(
@@ -178,7 +203,7 @@ describe("book recovery API (audit H-1)", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
-  it("re-issues owner cookies and redirects to the library for a valid link", async () => {
+  it("shows a confirmation page for a valid link without consuming it", async () => {
     mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
 
     const { createRecoveryToken } = await import("@/lib/bookRecovery");
@@ -193,11 +218,56 @@ describe("book recovery API (audit H-1)", () => {
 
     expect(response.status).toBeGreaterThanOrEqual(300);
     expect(response.status).toBeLessThan(400);
+    expect(response.headers.get("location")).toContain(
+      "http://localhost:3000/recover/confirm?token="
+    );
+    expect(mocks.recoveryTokenUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("atomically consumes a valid token and re-issues owner cookies", async () => {
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+    mocks.recoveryTokenUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { createRecoveryToken } = await import("@/lib/bookRecovery");
+    const token = createRecoveryToken("user@example.com");
+    const { POST } = await import("@/app/api/books/recover/redeem/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/books/recover/redeem", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000", "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+      })
+    );
+
     expect(response.headers.get("location")).toBe(
       "http://localhost:3000/library?recovered=1"
     );
     expect(response.headers.get("set-cookie")).toContain(
       "ehon_owner_clxbookidvalidabcde12345="
+    );
+    expect(mocks.recoveryTokenUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ consumedAt: null }),
+      })
+    );
+  });
+
+  it("rejects a reused token", async () => {
+    mocks.recoveryTokenUpdateMany.mockResolvedValue({ count: 0 });
+
+    const { createRecoveryToken } = await import("@/lib/bookRecovery");
+    const token = createRecoveryToken("user@example.com");
+    const { POST } = await import("@/app/api/books/recover/redeem/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/books/recover/redeem", {
+        method: "POST",
+        headers: { origin: "http://localhost:3000", "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+      })
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/recover?error=invalid"
     );
   });
 

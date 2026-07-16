@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   assertPaymentMatchesStripeSession: vi.fn(),
   isValidPaymentType: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
+  processShelfPackCheckoutSession: vi.fn(),
+  processShelfPackExpiredSession: vi.fn(),
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -39,6 +41,11 @@ vi.mock("@/lib/validation", () => ({
 
 vi.mock("@/lib/processPayment", () => ({
   processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
+}));
+
+vi.mock("@/lib/shelfPack", () => ({
+  processShelfPackCheckoutSession: mocks.processShelfPackCheckoutSession,
+  processShelfPackExpiredSession: mocks.processShelfPackExpiredSession,
 }));
 
 function makePayment(overrides: Record<string, unknown> = {}) {
@@ -76,6 +83,31 @@ describe("stripe webhook route", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+  });
+
+  it("marks a shelf-pack checkout terminal when Stripe reports it expired", async () => {
+    const session = makeSession({
+      id: "cs_shelf_pack_expired",
+      payment_status: "unpaid",
+      status: "expired",
+      metadata: { type: "shelf_pack", shelfId: "shelf_1" },
+    });
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.expired",
+      data: { object: session },
+    });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.processShelfPackExpiredSession).toHaveBeenCalledWith(session);
   });
 
   it("processes initial payment when all checks pass", async () => {

@@ -1,0 +1,6 @@
+flowchart LR
+  A[Browser capability] --> R[Flow-local verifier]
+  R --> C[Atomic jti consume + expiry]
+  C --> S[Scoped owner session]
+  S --> Z[Owner-only sink]
+  C --> DB[(Prisma)]

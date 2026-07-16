@@ -29,9 +29,11 @@ describe("GenerationBookStage", () => {
       })
     );
 
-    expect(screen.getByText("ページに絵を描いています")).toBeTruthy();
+    expect(screen.getByText("ただいま、絵本を制作中です")).toBeTruthy();
+    expect(screen.getByText("ページに絵を描く")).toBeTruthy();
+    expect(screen.getByText("2/4ページ完成・1ページ作成中")).toBeTruthy();
     expect(screen.getByText("45%")).toBeTruthy();
-    expect(screen.getByText("2/4 ページ")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("45");
   });
 
   it("defines reduced-motion rules that stop generation page animation", () => {
@@ -41,8 +43,7 @@ describe("GenerationBookStage", () => {
     );
 
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toContain(".generation-book__turning-page");
-    expect(css).toContain("display: none");
+    expect(css).toContain(".generation-workshop__visual img");
     expect(css).toContain("animation: none !important");
   });
 });

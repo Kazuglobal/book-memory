@@ -47,7 +47,7 @@ export default async function InterviewPage({ params }: Props) {
           久しぶりに会った友達に話すように、いまの近況を気軽に教えてください。基本は5問・約3分です。
         </p>
         <p className="interview-page__ai-note">
-          入力した内容は、質問・本文・イラストの生成のために外部AIサービス（Google Gemini）で処理されます。
+          入力した内容は、質問・本文・イラストの生成のために外部AIサービスで処理されます。
           詳しくは<a href="/legal/privacy">プライバシーポリシー</a>をご覧ください。
         </p>
       </div>

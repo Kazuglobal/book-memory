@@ -22,10 +22,10 @@ export async function GET(
 
     const interview = await prisma.interview.findUnique({
       where: { id: interviewId },
-      select: { ownerTokenSalt: true, previewImage: true },
+      select: { ownerTokenSalt: true },
     });
 
-    if (!interview?.previewImage) {
+    if (!interview?.ownerTokenSalt) {
       return NextResponse.json(
         { success: false, error: "プレビューが見つかりません" },
         { status: 404 }
@@ -45,7 +45,19 @@ export async function GET(
       );
     }
 
-    return new NextResponse(Buffer.from(interview.previewImage), {
+    const preview = await prisma.interview.findUnique({
+      where: { id: interviewId },
+      select: { previewImage: true },
+    });
+
+    if (!preview?.previewImage) {
+      return NextResponse.json(
+        { success: false, error: "プレビューが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    return new NextResponse(Buffer.from(preview.previewImage), {
       headers: {
         "Content-Type": "image/png",
         "Cache-Control": "private, no-store",

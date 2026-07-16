@@ -15,6 +15,17 @@ export const GeneratedPageSchema = z.object({
 
 export const BookContentSchema = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE_LENGTH),
+  // 画像一貫性の要: 全ページの画像プロンプトへ機械的に注入される固定キャラ記述。
+  // .catch(undefined) により、モデルが null・空文字・非文字列・超過長を返しても
+  // このフィールドだけが undefined に落ち、本文生成全体は失敗しない
+  // （画像側がアンカー参照へフォールバックする）。
+  characterSheet: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_IMAGE_PROMPT_LENGTH)
+    .optional()
+    .catch(undefined),
   pages: z.array(GeneratedPageSchema).min(3).max(CUSTOM_PLAN_CONFIG.maxPages),
 });
 

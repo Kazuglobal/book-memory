@@ -84,11 +84,18 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
       data: { alreadyGenerated: false, style: "watercolor" },
     });
     expect(mocks.generateCoverPreview).toHaveBeenCalledOnce();
-    expect(mocks.interviewUpdateMany).toHaveBeenCalledWith({
-      where: { id: INTERVIEW_ID, previewGeneratedAt: null },
+    expect(mocks.interviewUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.interviewUpdateMany.mock.calls[0][0]).toEqual({
+      where: expect.objectContaining({
+        id: INTERVIEW_ID,
+        OR: expect.any(Array),
+      }),
+      data: { previewGeneratedAt: expect.any(Date) },
+    });
+    expect(mocks.interviewUpdateMany.mock.calls[1][0]).toEqual({
+      where: { id: INTERVIEW_ID, previewGeneratedAt: expect.any(Date), previewImage: null },
       data: expect.objectContaining({
         previewStyle: "watercolor",
-        previewGeneratedAt: expect.any(Date),
       }),
     });
   });
@@ -99,6 +106,7 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
       completedInterview({
         previewGeneratedAt: new Date("2026-07-01T00:00:00.000Z"),
         previewStyle: "storybook",
+        previewImage: Buffer.from("png-bytes"),
       })
     );
 
@@ -203,7 +211,7 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
     );
 
     expect(response.status).toBe(502);
-    expect(mocks.interviewUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.interviewUpdateMany).toHaveBeenCalledTimes(2);
     warnSpy.mockRestore();
   });
 });

@@ -124,6 +124,8 @@ export interface BookEngagementData {
 // --- Generation ---
 export interface BookContent {
   title: string;
+  /** 全ページの画像プロンプトへ注入される固定キャラクター記述（英語・PALETTE行つき） */
+  characterSheet?: string;
   pages: GeneratedPage[];
 }
 

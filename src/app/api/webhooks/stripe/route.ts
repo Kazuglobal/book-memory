@@ -4,7 +4,10 @@ import { getStripe, getStripeWebhookSecret } from "@/lib/stripe";
 import { shouldProcessWebhook, assertPaymentMatchesStripeSession } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
-import { processShelfPackCheckoutSession } from "@/lib/shelfPack";
+import {
+  processShelfPackCheckoutSession,
+  processShelfPackExpiredSession,
+} from "@/lib/shelfPack";
 import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
 
 // 600s requires the Vercel Pro plan (Hobby caps at 300s). The 30-page custom
@@ -38,6 +41,14 @@ export async function POST(request: Request) {
       { error: "Webhook signature verification failed" },
       { status: 400 }
     );
+  }
+
+  if (event.type === "checkout.session.expired") {
+    const session = event.data.object;
+    if (session.metadata?.type === "shelf_pack") {
+      await processShelfPackExpiredSession(session);
+    }
+    return NextResponse.json({ received: true });
   }
 
   if (event.type === "checkout.session.completed") {

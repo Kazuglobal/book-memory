@@ -203,4 +203,61 @@ describe("BookContentSchema (Zod validation)", () => {
     const result = BookContentSchema.safeParse(valid);
     expect(result.success).toBe(true);
   });
+
+  describe("characterSheet (画像一貫性用の任意フィールド)", () => {
+    const basePages = [
+      { text: "a", imagePrompt: "a" },
+      { text: "b", imagePrompt: "b" },
+      { text: "c", imagePrompt: "c" },
+    ];
+
+    it("should accept a valid character sheet", () => {
+      const result = BookContentSchema.safeParse({
+        title: "テスト",
+        characterSheet: "MAIN: short black hair. PALETTE: mustard yellow",
+        pages: basePages,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.characterSheet).toBe(
+          "MAIN: short black hair. PALETTE: mustard yellow"
+        );
+      }
+    });
+
+    it("should accept content without characterSheet", () => {
+      const result = BookContentSchema.safeParse({
+        title: "テスト",
+        pages: basePages,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.characterSheet).toBeUndefined();
+      }
+    });
+
+    // 回帰テスト(レビューC-1): モデルが不正な characterSheet を返しても、
+    // このフィールドだけ undefined に落ち、本文生成全体は失敗しない
+    it.each([
+      ["null", null],
+      ["empty string", ""],
+      ["whitespace only", "   "],
+      ["non-string (number)", 42],
+      ["non-string (object)", { name: "MAIN" }],
+      ["exceeding max length", "x".repeat(MAX_IMAGE_PROMPT_LENGTH + 1)],
+    ])(
+      "should degrade %s characterSheet to undefined without failing the whole parse",
+      (_label, characterSheet) => {
+        const result = BookContentSchema.safeParse({
+          title: "テスト",
+          characterSheet,
+          pages: basePages,
+        });
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(result.data.characterSheet).toBeUndefined();
+        }
+      }
+    );
+  });
 });

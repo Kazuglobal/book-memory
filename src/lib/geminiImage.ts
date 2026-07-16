@@ -19,6 +19,28 @@ type ImagePromptInput = { pageIndex: number; imagePrompt: string };
 type AnchoredImagePrompt = ImagePromptInput & { finalPrompt: string };
 export type GenerationStatus = "completed" | "partial" | "failed";
 
+// 画像一貫性オプション: characterSheet はテキスト生成時に固定したキャラ記述、
+// styleModifier は選択スタイルの修飾子。両方をコード側で全ページへ機械的に
+// 注入することで、LLMの「繰り返し忘れ」によるページ間のブレを排除する。
+export type ImageConsistencyOptions = {
+  characterSheet?: string;
+  styleModifier?: string;
+};
+
+const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
+Recurring characters must keep the exact same hairstyle, hair color, body proportions, clothing items, clothing colors and accessories on every page.
+Do not introduce visible facial features — show people from behind, as silhouettes, or at a distance.
+Do not add any new recurring characters that are not in the character sheet.
+Do not render text, captions, watermarks or speech bubbles.`;
+
+// 参照画像アンカリング: 1ページ目の生成画像を後続ページのリクエストに同梱し、
+// テキスト記述だけでは伝わらない画風・キャラの視覚的特徴を直接引き継がせる。
+type ReferenceImage = { bytes: Uint8Array; contentType: string };
+
+const REFERENCE_IMAGE_INSTRUCTION = `The attached image is an earlier page of the same picture book.
+Reproduce its art style, rendering technique, color palette, lighting and the exact recurring character design (hairstyle, hair color, clothing items and colors, body proportions, accessories) in the new scene described below.
+Do not copy the scene, composition or background of the reference image — only carry over its style and characters.`;
+
 export function getGeminiImageConcurrency(): number {
   const rawValue = process.env.GEMINI_IMAGE_CONCURRENCY?.trim();
   if (!rawValue) {
@@ -43,14 +65,26 @@ async function sleep(ms: number): Promise<void> {
 
 async function generateSingleImage(
   prompt: string,
+  referenceImage?: ReferenceImage,
   attempt: number = 1
 ): Promise<GeminiImageResult> {
   try {
     await consumeGeminiQuota();
     const ai = getClient();
+    const requestParts = referenceImage
+      ? [
+          {
+            inlineData: {
+              mimeType: referenceImage.contentType,
+              data: Buffer.from(referenceImage.bytes).toString("base64"),
+            },
+          },
+          { text: `${REFERENCE_IMAGE_INSTRUCTION}\n\n${prompt}` },
+        ]
+      : [{ text: prompt }];
     const response = await ai.models.generateContent({
       model: IMAGE_MODEL,
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts: requestParts }],
       config: {
         responseModalities: [Modality.IMAGE, Modality.TEXT],
         abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
@@ -79,7 +113,7 @@ async function generateSingleImage(
         `[geminiImage] Attempt ${attempt} failed: ${errorMessage}. Retrying in ${delayMs}ms...`
       );
       await sleep(delayMs);
-      return generateSingleImage(prompt, attempt + 1);
+      return generateSingleImage(prompt, referenceImage, attempt + 1);
     }
 
     console.error("[geminiImage] All attempts failed to produce image bytes");
@@ -96,15 +130,54 @@ export async function generatePreviewImage(
 }
 
 export function buildAnchoredImagePrompts(
-  pages: ImagePromptInput[]
+  pages: ImagePromptInput[],
+  options: ImageConsistencyOptions = {}
 ): AnchoredImagePrompt[] {
   if (pages.length === 0) {
     return [];
   }
 
   const sortedPages = [...pages].sort((left, right) => left.pageIndex - right.pageIndex);
-  const [anchorPage, ...remainingPages] = sortedPages;
   const totalPages = sortedPages.length;
+  const characterSheet = options.characterSheet?.trim();
+  const styleModifier = options.styleModifier?.trim();
+
+  // 構造化パス: 全ページ（1ページ目を含む）を同一の骨格で合成する。
+  // スタイル → キャラシート → シーン → 一貫性ルール の順序を固定することで、
+  // 画像モデルが最初に読むトークン列がページ間で一致し、画風・キャラのブレを抑える。
+  if (characterSheet || styleModifier) {
+    const [structuredAnchor] = sortedPages;
+    const styleBlock = styleModifier
+      ? `[Art style — apply identically on every page]\n${styleModifier}\n\n`
+      : "";
+    const characterBlock = characterSheet
+      ? `[Recurring characters — same fixed design on every page]\n${characterSheet}\n\n`
+      : "";
+
+    return sortedPages.map((page) => {
+      // characterSheet が得られなかった場合の保険: 後続ページに1ページ目の
+      // シーン記述を参照として注入し、キャラ記述の完全欠落を防ぐ
+      // （シーン専用プロンプトはトークン+短いタグしか持たないため）。
+      const fallbackCharacterBlock =
+        !characterSheet && page.pageIndex !== structuredAnchor.pageIndex
+          ? `[Character reference — scene from page 1 of the same book, carry over the recurring figures]\n${structuredAnchor.imagePrompt}\n\n`
+          : "";
+
+      return {
+        ...page,
+        finalPrompt: `${styleBlock}${characterBlock}${fallbackCharacterBlock}[Scene — page ${page.pageIndex + 1} of ${totalPages} of the same picture book]
+${page.imagePrompt}
+
+[Consistency rules]
+${CONSISTENCY_RULES}`,
+      };
+    });
+  }
+
+  // レガシーパス: options が一切渡されなかった場合のみ（本番の呼び出し元は常に
+  // styleModifier を渡すため、実質テスト・後方互換用）。従来どおり
+  // 1ページ目のプロンプトをスタイル参照として後続ページに注入する。
+  const [anchorPage, ...remainingPages] = sortedPages;
 
   return [
     { ...anchorPage, finalPrompt: anchorPage.imagePrompt },
@@ -155,13 +228,17 @@ export async function persistBookGenerationStatus(
 
 export async function generateBookImages(
   bookId: string,
-  pages: ImagePromptInput[]
+  pages: ImagePromptInput[],
+  options: ImageConsistencyOptions = {}
 ): Promise<GenerationStatus | null> {
-  const anchoredPages = buildAnchoredImagePrompts(pages);
+  const anchoredPages = buildAnchoredImagePrompts(pages, options);
 
   let allSuccess = true;
 
-  const processPage = async (page: AnchoredImagePrompt) => {
+  const processPage = async (
+    page: AnchoredImagePrompt,
+    referenceImage?: ReferenceImage
+  ): Promise<ReferenceImage | null> => {
     const pageRecord = await prisma.page.findFirst({
       where: { bookId, pageIndex: page.pageIndex },
       select: { id: true },
@@ -177,14 +254,15 @@ export async function generateBookImages(
     });
 
     try {
-      const result = await generateSingleImage(page.finalPrompt);
+      const result = await generateSingleImage(page.finalPrompt, referenceImage);
 
       if (result.success && result.imageBytes) {
+        const contentType = result.contentType ?? "image/png";
         const savedImage = await bookAssetStorage.savePageImage({
           bookId,
           pageId: pageRecord.id,
           bytes: result.imageBytes,
-          contentType: result.contentType ?? "image/png",
+          contentType,
         });
 
         await prisma.page.update({
@@ -195,7 +273,7 @@ export async function generateBookImages(
             imageStatus: "completed",
           },
         });
-        return;
+        return { bytes: result.imageBytes, contentType };
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -213,13 +291,17 @@ export async function generateBookImages(
         imageStatus: "failed",
       },
     });
+    return null;
   };
 
   const [anchorPage, ...remainingPages] = anchoredPages;
   const concurrency = getGeminiImageConcurrency();
 
+  // 1ページ目を先に単独生成し、その画像を後続ページの視覚的参照として渡す。
+  // 失敗した場合は参照なし（テキストのみ）で続行する。
+  let anchorReference: ReferenceImage | undefined;
   if (anchorPage) {
-    await processPage(anchorPage);
+    anchorReference = (await processPage(anchorPage)) ?? undefined;
   }
 
   const chunks: AnchoredImagePrompt[][] = [];
@@ -228,7 +310,7 @@ export async function generateBookImages(
   }
 
   for (const chunk of chunks) {
-    await Promise.all(chunk.map((page) => processPage(page)));
+    await Promise.all(chunk.map((page) => processPage(page, anchorReference)));
   }
 
   return persistBookGenerationStatus(bookId, allSuccess ? "completed" : "partial");
