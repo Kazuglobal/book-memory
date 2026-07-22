@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { assertCanEditInterview } from "@/lib/interviewOwnership";
+import {
+  assertCanEditInterview,
+  readOwnedInterviewCookies,
+  verifyInterviewOwnerToken,
+} from "@/lib/interviewOwnership";
 import { createBookOwnerCookie } from "@/lib/bookOwnership";
-import { claimShelfPackSeat, returnShelfPackSeat } from "@/lib/shelfPack";
+import { claimShelfPackSeat, type ClaimedShelfPackSeat } from "@/lib/shelfPack";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
 import {
@@ -20,6 +24,53 @@ function isUniqueConstraintError(error: unknown): boolean {
     error !== null &&
     "code" in error &&
     (error as { code?: unknown }).code === "P2002"
+  );
+}
+
+// S-M1: enforce "at most one prepaid shelf-pack seat per participant (browser)
+// per shelf". Interview owner cookies are path="/", so the browser presents
+// every interview it owns; we check whether any OTHER owned interview in the
+// same shelf already consumed a seat (pending/paid shelf-pack Payment), verifying
+// each owner cookie's signature to avoid false positives from forged cookies.
+// Residual: clearing cookies / incognito yields a fresh identity — unavoidable
+// without accounts (a deliberate product constraint); bounded by the pack's
+// total seat count and per-IP rate limiting.
+async function participantAlreadyHasSeat(
+  request: Request,
+  shelfId: string,
+  currentInterviewId: string
+): Promise<boolean> {
+  const ownedCookies = readOwnedInterviewCookies(request).filter(
+    (cookie) => cookie.interviewId !== currentInterviewId
+  );
+  if (ownedCookies.length === 0) {
+    return false;
+  }
+
+  // Bound the work: a real participant owns a handful of interviews.
+  const candidateIds = ownedCookies.slice(0, 30).map((cookie) => cookie.interviewId);
+  const consumingInterviews = await prisma.interview.findMany({
+    where: {
+      id: { in: candidateIds },
+      shelfId,
+      payments: {
+        some: { shelfPackId: { not: null }, status: { in: ["pending", "paid"] } },
+      },
+    },
+    select: { id: true, ownerTokenSalt: true },
+  });
+
+  const valueByInterviewId = new Map(
+    ownedCookies.map((cookie) => [cookie.interviewId, cookie.value])
+  );
+  return consumingInterviews.some(
+    (interview) =>
+      interview.ownerTokenSalt != null &&
+      verifyInterviewOwnerToken(
+        interview.id,
+        interview.ownerTokenSalt,
+        valueByInterviewId.get(interview.id) ?? ""
+      )
   );
 }
 
@@ -100,6 +151,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const shelfId = interview.shelfId;
 
     const existingPayment = await prisma.payment.findFirst({
       where: { interviewId, status: { in: ["pending", "paid"] } },
@@ -118,34 +170,45 @@ export async function POST(request: Request) {
       );
     }
 
-    const seat = await claimShelfPackSeat(interview.shelfId);
-    if (!seat) {
+    if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
       return NextResponse.json(
-        { success: false, error: "利用できるまとめ払いの残り枠がありません" },
+        {
+          success: false,
+          error:
+            "この本棚では、すでに1冊分のまとめ払い枠をご利用済みです。追加で作る場合はプランをご購入ください。",
+        },
         { status: 409 }
       );
     }
 
-    let paymentId: string;
+    // S-L7: claim a seat and create the ¥0 Payment atomically. A crash between
+    // the two would otherwise consume a seat with no Payment (and no return). A
+    // P2002 from the partial-unique index (concurrent duplicate) rolls the whole
+    // transaction back, returning the seat automatically — no explicit revert.
+    let claimed: { seat: ClaimedShelfPackSeat; paymentId: string } | null;
     try {
-      const payment = await prisma.payment.create({
-        data: {
-          interviewId,
-          email: seat.email,
-          type: "initial",
-          illustrationStyle,
-          plan: seat.plan,
-          pageCount: seat.pageCount,
-          amountYen: 0,
-          stripeSessionId: `shelfpack_${randomUUID()}`,
-          status: "pending",
-          shelfPackId: seat.packId,
-        },
+      claimed = await prisma.$transaction(async (tx) => {
+        const seat = await claimShelfPackSeat(shelfId, tx);
+        if (!seat) {
+          return null;
+        }
+        const payment = await tx.payment.create({
+          data: {
+            interviewId,
+            email: seat.email,
+            type: "initial",
+            illustrationStyle,
+            plan: seat.plan,
+            pageCount: seat.pageCount,
+            amountYen: 0,
+            stripeSessionId: `shelfpack_${randomUUID()}`,
+            status: "pending",
+            shelfPackId: seat.packId,
+          },
+        });
+        return { seat, paymentId: payment.id };
       });
-      paymentId = payment.id;
     } catch (error) {
-      // 同時リクエストが部分ユニークインデックスに弾かれた場合はシートを戻す
-      await returnShelfPackSeat(seat.packId);
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
           { success: false, error: "すでに決済処理中です" },
@@ -154,6 +217,15 @@ export async function POST(request: Request) {
       }
       throw error;
     }
+
+    if (!claimed) {
+      return NextResponse.json(
+        { success: false, error: "利用できるまとめ払いの残り枠がありません" },
+        { status: 409 }
+      );
+    }
+
+    const { seat, paymentId } = claimed;
 
     const bookId = await processPaymentAndGenerateBook({
       paymentId,

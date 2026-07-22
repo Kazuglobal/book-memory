@@ -101,14 +101,39 @@ export async function GET(request: Request) {
       bookId: string,
       paymentForClaim: PaymentForClaim | null
     ) => {
-      const response = NextResponse.json({
-        success: true,
-        data: { status: "paid", bookId },
+      // Only disclose the generated bookId to a caller that can prove ownership:
+      // already holds this book's owner cookie, a matching checkout claim cookie,
+      // an existing owner cookie for the source resource, or a local dev loopback.
+      // A bare session_id holder — session_id can leak via Referer/logs — gets
+      // status:"paid" without the identifier, so it cannot probe/link books it
+      // does not own.
+      const unauthorizedResponse = () =>
+        NextResponse.json({ success: true, data: { status: "paid" } });
+      const authorizedResponse = () =>
+        NextResponse.json({ success: true, data: { status: "paid", bookId } });
+
+      const book = await prisma.book.findUnique({
+        where: { id: bookId },
+        select: { ownerTokenSalt: true },
       });
+
+      if (!book?.ownerTokenSalt) {
+        return unauthorizedResponse();
+      }
+
+      // Re-visiting the success page after the first verify already issued the
+      // owner cookie (and cleared the one-time claim token): the requester
+      // already owns the book, so re-disclose bookId to let the page navigate to
+      // /generate. No cookie re-issue or token mutation needed.
+      if (await assertCanEditBook(request, bookId, book.ownerTokenSalt)) {
+        return authorizedResponse();
+      }
 
       const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
       const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
-      if (!ownerClaimToken && !hasLocalDevelopmentClaim) return response;
+      if (!ownerClaimToken && !hasLocalDevelopmentClaim) {
+        return unauthorizedResponse();
+      }
 
       const hasCheckoutClaim =
         ownerClaimToken !== null &&
@@ -122,17 +147,10 @@ export async function GET(request: Request) {
         : false;
 
       if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
-        return response;
+        return unauthorizedResponse();
       }
 
-      const book = await prisma.book.findUnique({
-        where: { id: bookId },
-        select: { ownerTokenSalt: true },
-      });
-
-      if (!book?.ownerTokenSalt) {
-        return response;
-      }
+      const response = authorizedResponse();
 
       const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
       response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);

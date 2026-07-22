@@ -194,6 +194,18 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           </svg>
           Stripeの安全な決済ページに移動します
         </p>
+        <p className="mt-2 text-center text-xs text-ink-3">
+          生成に失敗した場合は自動的に返金されます。
+        </p>
+        <p className="mt-1 text-center text-xs text-ink-3">
+          <a href="/legal/tokusho" className="underline" target="_blank" rel="noreferrer">
+            特定商取引法に基づく表記
+          </a>
+          {" ・ "}
+          <a href="/legal/privacy" className="underline" target="_blank" rel="noreferrer">
+            プライバシーポリシー
+          </a>
+        </p>
       </div>
     </div>
   );

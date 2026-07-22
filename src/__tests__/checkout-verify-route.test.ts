@@ -347,6 +347,37 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
+  it("re-discloses bookId when the owner cookie is already present (success-page re-visit)", async () => {
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: null, // already cleared by the first verify
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_paid")
+    );
+    const json = await response.json();
+
+    expect(json).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_paid" },
+    });
+    expect(mocks.assertCanEditBook).toHaveBeenCalledWith(
+      expect.any(Request),
+      "book_paid",
+      "book_salt"
+    );
+    // Already owns it: no cookie re-issue, no one-time-token mutation.
+    expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+  });
+
   it("payment.status stays pending on mismatch within the grace window (Webhook can still process)", async () => {
     mocks.paymentFindUnique.mockResolvedValue({ ...BASE_PAYMENT });
     mocks.shouldProcessWebhook.mockReturnValue(true);

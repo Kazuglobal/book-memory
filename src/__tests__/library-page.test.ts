@@ -41,7 +41,7 @@ describe("library page", () => {
     mocks.bookFindMany.mockResolvedValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.bookFindMany).toHaveBeenCalledWith({
       where: {
@@ -64,7 +64,7 @@ describe("library page", () => {
     mocks.getShelfRows.mockReturnValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.bookFindMany).not.toHaveBeenCalled();
   });
@@ -91,7 +91,7 @@ describe("library page", () => {
     mocks.getShelfRows.mockReturnValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.getShelfRows).toHaveBeenCalledWith(
       [

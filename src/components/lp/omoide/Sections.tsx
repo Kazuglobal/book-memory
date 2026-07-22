@@ -243,6 +243,9 @@ export function Footer({ copy }: { copy: Copy }) {
           </div>
         </div>
         <nav style={{ display: "flex", gap: 18, fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-mono)", flexWrap: "wrap" }}>
+          <a href={`${base}/library`} style={{ color: "inherit", textDecoration: "none" }}>
+            {ja ? "マイライブラリ" : "My Library"}
+          </a>
           <a href={`${base}/legal/privacy`} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "プライバシー" : "Privacy"}
           </a>

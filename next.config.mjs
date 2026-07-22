@@ -9,6 +9,12 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
  * @param {boolean} isDev
  */
 function buildSecurityHeaders(isDev) {
+  // In CSP_MODE=report-only this static policy remains the *enforcing* header
+  // (the strict nonce policy is emitted separately as report-only by
+  // middleware.ts). 'unsafe-inline' must stay here because report-only mode does
+  // NOT inject per-request nonces — dropping it would block Next.js's inline
+  // bootstrap scripts and break the page. report-only is therefore a transitional
+  // staging mode only; production defaults to "enforce" (nonce, no unsafe-inline).
   const scriptSrc = isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : "script-src 'self' 'unsafe-inline'";
@@ -34,8 +40,11 @@ function buildSecurityHeaders(isDev) {
         "frame-ancestors 'none'",
         "object-src 'none'",
         "form-action 'self' https://checkout.stripe.com",
+        // See src/lib/csp.ts for why img-src keeps https: (supabase signed URLs)
+        // while connect-src is locked to 'self' — all browser fetches are
+        // same-origin, so this closes the XSS-exfiltration channel (S-L4).
         "img-src 'self' data: blob: https:",
-        "connect-src 'self' https:",
+        "connect-src 'self'",
         scriptSrc,
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data:",

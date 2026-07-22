@@ -112,6 +112,16 @@ export default function GenerationProgress({ bookId }: Props) {
         estimatedRemainingLabel={estimatedRemainingLabel}
       />
 
+      {generation.status === "generating" && generation.phase !== "failed" && (
+        <p className="w-full max-w-md text-center text-sm text-ink-3 leading-relaxed">
+          この画面を閉じても大丈夫です。生成はそのまま続き、あとで{" "}
+          <Link href="/library" className="underline">
+            マイライブラリ
+          </Link>
+          から開けます。万一生成に失敗した場合は自動的に返金されます。
+        </p>
+      )}
+
       {generation.phase === "failed" && (
         <div className="w-full max-w-md rounded-lg border border-candy/20 bg-candy/10 px-5 py-4 text-center">
           <p className="text-base font-bold text-candy-dark">

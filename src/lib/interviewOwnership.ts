@@ -68,6 +68,53 @@ export function createInterviewOwnerCookie(interviewId: string, ownerTokenSalt: 
   };
 }
 
+// S-M1: interview owner cookies are path="/", so the browser sends every one it
+// holds on each request. Enumerate them (id + raw signed value) so a caller can
+// verify which interviews this same browser owns — the basis for the
+// "one prepaid shelf-pack seat per participant (browser)" cap in redeem.
+export function readOwnedInterviewCookies(
+  request: Request
+): { interviewId: string; value: string }[] {
+  const header = request.headers.get("cookie");
+  if (!header) {
+    return [];
+  }
+
+  const results: { interviewId: string; value: string }[] = [];
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(COOKIE_PREFIX)) {
+      continue;
+    }
+    const equalsIndex = trimmed.indexOf("=");
+    if (equalsIndex < 0) {
+      continue;
+    }
+    const interviewId = trimmed.slice(COOKIE_PREFIX.length, equalsIndex);
+    if (!interviewId) {
+      continue;
+    }
+    results.push({
+      interviewId,
+      value: decodeURIComponent(trimmed.slice(equalsIndex + 1)),
+    });
+  }
+  return results;
+}
+
+// Verify a raw owner-cookie value against a known interview id + salt, without
+// re-reading the request. Used to confirm ownership of enumerated cookies.
+export function verifyInterviewOwnerToken(
+  interviewId: string,
+  ownerTokenSalt: string,
+  cookieValue: string
+): boolean {
+  return matchesOwnershipToken(
+    signInterviewOwnerToken(interviewId, ownerTokenSalt),
+    cookieValue
+  );
+}
+
 type InterviewAccessResult =
   | {
       ok: true;

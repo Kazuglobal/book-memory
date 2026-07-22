@@ -164,10 +164,14 @@ function CheckoutSuccessContent() {
         </>
       ) : (
         <>
-          <div className="text-5xl">😢</div>
-          <p className="text-lg font-bold text-candy text-center">
-            エラーが発生しました。<br />
-            しばらく待ってからページを再読み込みしてください。
+          <div className="text-5xl">⏳</div>
+          <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
+            決済は完了しています。<br />
+            絵本の準備に少し時間がかかっています。
+          </p>
+          <p className="text-sm text-center opacity-70">
+            このまま少しお待ちいただくか、時間をおいて再読み込みしてください。<br />
+            万一生成できなかった場合は自動的に返金されますので、ご安心ください。
           </p>
           <button
             onClick={() => window.location.reload()}

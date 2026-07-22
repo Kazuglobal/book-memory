@@ -7,9 +7,9 @@ import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 
 const JOIN_STEPS = [
   "名前を入力",
-  "思い出インタビュー(3〜10問)",
+  "思い出インタビュー（約5問・3分）",
   "絵のスタイルを選ぶ",
-  "完成・本棚に追加",
+  "プランを選んで完成・本棚に追加",
 ];
 
 export default function ShelfJoinForm({
@@ -106,6 +106,10 @@ export default function ShelfJoinForm({
           </li>
         ))}
       </ol>
+
+      <p className="-mt-2 text-xs text-ink-2 leading-relaxed">
+        絵本の完成にはプランのお支払い（¥1,280〜）が必要です。幹事さんがまとめて支払い済みの本棚では、追加のお支払いなく作成できます。
+      </p>
 
       <div className="space-y-2">
         <label htmlFor="author-name" className="text-sm font-bold text-ink">

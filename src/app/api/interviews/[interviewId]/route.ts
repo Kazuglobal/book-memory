@@ -52,7 +52,15 @@ export async function GET(
       );
     }
 
-    const response = NextResponse.json({ success: true, data: interview });
+    // Strip server-only / heavy columns from the owner-facing payload. The
+    // access check above needs ownerTokenSalt, but the salt must never ship to
+    // the client, and previewImage (raw bytes) is served via its own gated
+    // route — including either here is pure over-exposure.
+    const safeInterview: Record<string, unknown> = { ...interview };
+    delete safeInterview.ownerTokenSalt;
+    delete safeInterview.previewImage;
+
+    const response = NextResponse.json({ success: true, data: safeInterview });
     if (access.claimCookie) {
       response.cookies.set(access.claimCookie);
     }

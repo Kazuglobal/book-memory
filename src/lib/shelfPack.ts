@@ -69,10 +69,11 @@ export interface ClaimedShelfPackSeat {
 // Prisma はカラム同士の比較（seatsUsed < seatsTotal）を where に書けないため、
 // 候補を読み、読んだ時点の seatsUsed を条件に updateMany で楽観的に claim する。
 export async function claimShelfPackSeat(
-  shelfId: string
+  shelfId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma
 ): Promise<ClaimedShelfPackSeat | null> {
   for (let attempt = 0; attempt < SEAT_CLAIM_MAX_ATTEMPTS; attempt += 1) {
-    const packs = await prisma.shelfPack.findMany({
+    const packs = await db.shelfPack.findMany({
       where: { shelfId, status: "paid" },
       orderBy: { createdAt: "asc" },
       select: {
@@ -89,7 +90,7 @@ export async function claimShelfPackSeat(
       return null;
     }
 
-    const claimed = await prisma.shelfPack.updateMany({
+    const claimed = await db.shelfPack.updateMany({
       where: {
         id: candidate.id,
         status: "paid",

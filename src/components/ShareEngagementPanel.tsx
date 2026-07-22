@@ -205,6 +205,31 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
     }
   };
 
+  const [reporting, setReporting] = useState(false);
+  const reportContent = async () => {
+    if (reporting) return;
+    if (!window.confirm("この絵本の内容を運営に通報しますか？")) return;
+    setReporting(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/share/${shareUuid}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      setMessage(
+        json.success
+          ? json.data?.message ?? "ご報告ありがとうございます。"
+          : json.error ?? "通報を送信できませんでした"
+      );
+    } catch {
+      setMessage("通信エラーが発生しました");
+    } finally {
+      setReporting(false);
+    }
+  };
+
   return (
     <aside className="share-engagement-panel" aria-label="絵本への反応">
       <div className="share-engagement-actions">
@@ -246,6 +271,31 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           </span>
           <span className="share-engagement-action__label">共有</span>
           <span>Share</span>
+        </button>
+        <button
+          type="button"
+          className="share-engagement-action"
+          onClick={reportContent}
+          disabled={reporting}
+          title="通報"
+        >
+          <span className="share-engagement-action__icon">
+            <svg
+              className="h-7 w-7"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+              <line x1="4" y1="22" x2="4" y2="15" />
+            </svg>
+          </span>
+          <span className="share-engagement-action__label">通報</span>
+          <span>Report</span>
         </button>
       </div>
 

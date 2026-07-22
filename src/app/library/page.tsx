@@ -36,12 +36,39 @@ function EmptyLibraryState() {
   );
 }
 
-export default async function LibraryPage() {
+function RecoveredBanner({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <div
+      role="status"
+      className="mb-6 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-center text-sm text-green-800"
+    >
+      ✅ {count}冊の絵本を復元しました。マイライブラリに追加されています。
+    </div>
+  );
+}
+
+export default async function LibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ recovered?: string }>;
+}) {
+  const { recovered } = await searchParams;
+  const parsedRecovered = Number.parseInt(recovered ?? "", 10);
+  // Clamp: the real redeem flow passes a small positive count (books.length).
+  // A hand-crafted ?recovered=9999 is harmless (React-escaped, no XSS) but the
+  // clamp keeps the cosmetic banner from showing an implausible number.
+  const recoveredCount =
+    Number.isFinite(parsedRecovered) && parsedRecovered > 0
+      ? Math.min(parsedRecovered, 999)
+      : 0;
+
   const ownedBookIds = await getOwnedBookIdsFromCookies();
 
   if (ownedBookIds.length === 0) {
     return (
       <div className="library-page">
+        <RecoveredBanner count={recoveredCount} />
         <div className="library-page__header">
           <div>
             <p className="library-page__eyebrow">私の本棚</p>
@@ -100,6 +127,7 @@ export default async function LibraryPage() {
 
   return (
     <div className="library-page">
+      <RecoveredBanner count={recoveredCount} />
       <div className="library-page__header">
         <div>
           <p className="library-page__eyebrow">私の本棚</p>
@@ -137,6 +165,13 @@ export default async function LibraryPage() {
           ))}
         </div>
       )}
+
+      <p className="text-sm text-sumi-light mt-8">
+        別の端末やブラウザで購入した絵本が見当たらない場合は{" "}
+        <a href="/recover" className="underline">
+          購入した絵本を復元する
+        </a>
+      </p>
     </div>
   );
 }

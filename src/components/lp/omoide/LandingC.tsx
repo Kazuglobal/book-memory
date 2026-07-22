@@ -46,6 +46,14 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
               {copy.hero.ctaSecondary}
             </a>
           </div>
+          <p className="omoide-hero-microcopy" style={{ fontSize: 13, color: "var(--ink-3)", margin: "12px auto 0", maxWidth: 540, lineHeight: 1.6 }}>
+            {copy.hero.microcopy}
+          </p>
+          <p className="omoide-hero-pricenote" style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "4px auto 0", maxWidth: 540, lineHeight: 1.6 }}>
+            {ja
+              ? "本棚づくりとインタビューは無料。絵本の完成には有料プラン（¥1,280〜）が必要です。"
+              : "Creating a shelf and the interview are free. Completing a book needs a paid plan (from ¥1,280)."}
+          </p>
         </div>
 
         <Bookshelf lang={lang} autoFlip={autoFlip} />
