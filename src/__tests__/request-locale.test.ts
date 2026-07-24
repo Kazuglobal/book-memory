@@ -30,12 +30,23 @@ describe("getLocaleFromRequest", () => {
     ).toBe("en");
   });
 
-  it("falls back to Accept-Language, then to Japanese", () => {
+  it("defaults to Japanese rather than reading Accept-Language", () => {
+    // API responses must match the language of the page that called them, and
+    // the page never infers its locale from Accept-Language either.
     expect(
       getLocaleFromRequest(requestWith({ "accept-language": "en-US,en;q=0.9" }))
-    ).toBe("en");
-    expect(getLocaleFromRequest(requestWith({ "accept-language": "fr" }))).toBe("ja");
+    ).toBe("ja");
     expect(getLocaleFromRequest(requestWith({}))).toBe("ja");
+  });
+
+  it("does not throw on a malformed NEXT_LOCALE cookie", () => {
+    // Same site-wide-500 hazard as the middleware path.
+    expect(() =>
+      getLocaleFromRequest(requestWith({ cookie: `${LOCALE_COOKIE_NAME}=%` }))
+    ).not.toThrow();
+    expect(getLocaleFromRequest(requestWith({ cookie: `${LOCALE_COOKIE_NAME}=%` }))).toBe(
+      "ja"
+    );
   });
 
   it("prefers the middleware header over a stale cookie", () => {

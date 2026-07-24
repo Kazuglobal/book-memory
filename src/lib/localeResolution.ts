@@ -4,10 +4,16 @@
 // and so the precedence can be unit-tested directly.
 //
 // Precedence (decided 2026-07-25): URL prefix > NEXT_LOCALE cookie >
-// Accept-Language > DEFAULT_LOCALE. The URL wins because `/en`, `/en/legal` and
-// `/en/support` already exist as real routes — a visitor landing there from
-// search or a shared link has no cookie yet, and falling back to Japanese chrome
-// is exactly the drop-off this work removes.
+// DEFAULT_LOCALE. The URL wins because `/en`, `/en/legal` and `/en/support`
+// already exist as real routes — a visitor landing there from search or a shared
+// link has no cookie yet, and falling back to Japanese chrome is exactly the
+// drop-off this work removes.
+//
+// `Accept-Language` is deliberately NOT part of the chain. Every screen below
+// the landing page still renders hardcoded Japanese until Phase B translates
+// them, so honouring an `en` browser preference would wrap Japanese content in
+// English chrome and emit `<html lang="en">` over it — worse than being
+// consistently Japanese. It gets added back once the bodies are translated.
 
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "./i18n";
 
@@ -25,13 +31,24 @@ export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 /**
  * Locale carried by the URL itself. Japanese deliberately has no prefix (it
  * lives at the unprefixed root), so only `/en...` returns a value.
+ *
+ * The comparison is case-sensitive on purpose: Next.js routing is, so `/EN`
+ * is a 404 and must not be treated as an English page — otherwise a typo'd or
+ * crawled URL would burn a year-long `en` cookie on a route that never renders.
  */
 export function localeFromPathname(pathname: string): SupportedLocale | null {
-  const segment = pathname.split("/")[1]?.toLowerCase();
-  return segment === "en" ? "en" : null;
+  return pathname.split("/")[1] === "en" ? "en" : null;
 }
 
-/** Reads NEXT_LOCALE out of a raw `Cookie:` header value. */
+/**
+ * Reads NEXT_LOCALE out of a raw `Cookie:` header value.
+ *
+ * The value is matched raw, never percent-decoded: locale codes contain no
+ * characters that need escaping, and `decodeURIComponent` throws `URIError` on
+ * malformed input like `NEXT_LOCALE=%`. Since this runs in the middleware on
+ * every request, one such cookie — settable by any same-origin script — would
+ * turn every page and API route into a 500 until the user cleared it by hand.
+ */
 export function localeFromCookieHeader(
   cookieHeader: string | null | undefined
 ): SupportedLocale | null {
@@ -42,41 +59,10 @@ export function localeFromCookieHeader(
     if (separator === -1) continue;
     if (part.slice(0, separator).trim() !== LOCALE_COOKIE_NAME) continue;
 
-    const value = decodeURIComponent(part.slice(separator + 1).trim());
+    const value = part.slice(separator + 1).trim();
     return isSupportedLocale(value) ? value : null;
   }
   return null;
-}
-
-/**
- * Highest-quality supported language from an `Accept-Language` header.
- * `ja,en-US;q=0.9` → "ja"; `fr,en;q=0.8` → "en"; `fr` → null.
- */
-export function localeFromAcceptLanguage(
-  acceptLanguage: string | null | undefined
-): SupportedLocale | null {
-  if (!acceptLanguage) return null;
-
-  const candidates = acceptLanguage
-    .split(",")
-    .map((entry, index) => {
-      const [tag, ...params] = entry.split(";");
-      const qParam = params.find((param) => param.trim().startsWith("q="));
-      const quality = qParam ? Number.parseFloat(qParam.trim().slice(2)) : 1;
-      return {
-        // "en-US" and "en_us" both narrow to the "en" base tag.
-        base: tag.trim().toLowerCase().replace(/_/g, "-").split("-")[0],
-        quality: Number.isFinite(quality) ? quality : 0,
-        // Preserves header order between equal q-values, which `sort` alone
-        // would not guarantee for every engine.
-        index,
-      };
-    })
-    .filter((candidate) => candidate.quality > 0 && isSupportedLocale(candidate.base))
-    .sort((a, b) => b.quality - a.quality || a.index - b.index);
-
-  const best = candidates[0]?.base;
-  return best && isSupportedLocale(best) ? best : null;
 }
 
 /**
@@ -111,19 +97,15 @@ export interface LocaleResolutionInput {
   pathname?: string | null;
   /** Raw `Cookie:` header value. */
   cookieHeader?: string | null;
-  /** Raw `Accept-Language:` header value. */
-  acceptLanguage?: string | null;
 }
 
 export function resolveLocale({
   pathname,
   cookieHeader,
-  acceptLanguage,
 }: LocaleResolutionInput): SupportedLocale {
   return (
     (pathname ? localeFromPathname(pathname) : null) ??
     localeFromCookieHeader(cookieHeader) ??
-    localeFromAcceptLanguage(acceptLanguage) ??
     DEFAULT_LOCALE
   );
 }

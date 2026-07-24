@@ -39,11 +39,8 @@ export function middleware(request: NextRequest) {
   // pathname: server components can't read it, so the `/en...` URL rule would be
   // unenforceable further down. The result is forwarded on `x-locale`, which
   // src/i18n/request.ts and src/lib/requestLocale.ts both read.
-  const locale = resolveLocale({
-    pathname,
-    cookieHeader,
-    acceptLanguage: request.headers.get("accept-language"),
-  });
+  const cookieLocale = localeFromCookieHeader(cookieHeader);
+  const locale = resolveLocale({ pathname, cookieHeader });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER_NAME, locale);
 
@@ -74,10 +71,15 @@ export function middleware(request: NextRequest) {
 
   // Someone arriving on /en from search or a shared link carries the locale in
   // the URL only. The funnel (/shelf/new, /interview/…) has no /en routes, so
-  // persist the choice here — otherwise the English landing page's CTA would
-  // drop them straight into Japanese screens.
+  // seed the cookie here — otherwise the English landing page's CTA would drop
+  // them straight into Japanese screens.
+  //
+  // Only when no cookie exists yet: re-stamping on every /en request would
+  // silently undo a language the visitor picked in the switcher, so someone who
+  // chose Japanese while reading /en would be flipped back to English on reload.
+  // Changing an existing preference is the switcher's job, not the URL's.
   const urlLocale = localeFromPathname(pathname);
-  if (urlLocale && localeFromCookieHeader(cookieHeader) !== urlLocale) {
+  if (urlLocale && cookieLocale === null) {
     response.cookies.set(LOCALE_COOKIE_NAME, urlLocale, {
       path: "/",
       maxAge: LOCALE_COOKIE_MAX_AGE,

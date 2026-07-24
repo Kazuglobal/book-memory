@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   LOCALE_COOKIE_NAME,
-  localeFromAcceptLanguage,
   localeFromCookieHeader,
   localeFromPathname,
   localizedPathname,
@@ -12,12 +11,18 @@ describe("localeFromPathname", () => {
   it("reads the /en prefix, and only as a whole segment", () => {
     expect(localeFromPathname("/en")).toBe("en");
     expect(localeFromPathname("/en/legal/privacy")).toBe("en");
-    expect(localeFromPathname("/EN/support")).toBe("en");
 
     expect(localeFromPathname("/")).toBeNull();
     // Would be a false positive for a naive startsWith("/en") check.
     expect(localeFromPathname("/english-lessons")).toBeNull();
     expect(localeFromPathname("/shelf/new")).toBeNull();
+  });
+
+  it("is case-sensitive, matching Next.js routing", () => {
+    // /EN is a 404, so treating it as English would persist a year-long cookie
+    // for a page that never renders.
+    expect(localeFromPathname("/EN/support")).toBeNull();
+    expect(localeFromPathname("/En")).toBeNull();
   });
 
   it("does not treat /ja as a locale prefix (Japanese lives at the root)", () => {
@@ -38,32 +43,20 @@ describe("localeFromCookieHeader", () => {
     expect(localeFromCookieHeader("")).toBeNull();
     expect(localeFromCookieHeader(null)).toBeNull();
   });
-});
 
-describe("localeFromAcceptLanguage", () => {
-  it("picks the highest-quality supported language", () => {
-    expect(localeFromAcceptLanguage("ja,en-US;q=0.9,en;q=0.8")).toBe("ja");
-    expect(localeFromAcceptLanguage("en-US;q=0.9,ja;q=0.4")).toBe("en");
-  });
-
-  it("skips unsupported languages instead of returning them", () => {
-    expect(localeFromAcceptLanguage("fr-FR,fr;q=0.9,en;q=0.5")).toBe("en");
-    expect(localeFromAcceptLanguage("fr-FR,de;q=0.9")).toBeNull();
-  });
-
-  it("treats q=0 as an explicit refusal", () => {
-    expect(localeFromAcceptLanguage("en;q=0,ja;q=0.1")).toBe("ja");
-    expect(localeFromAcceptLanguage("en;q=0")).toBeNull();
-  });
-
-  it("keeps header order when qualities tie", () => {
-    expect(localeFromAcceptLanguage("en,ja")).toBe("en");
-    expect(localeFromAcceptLanguage("ja,en")).toBe("ja");
-  });
-
-  it("returns null for missing or malformed headers", () => {
-    expect(localeFromAcceptLanguage(null)).toBeNull();
-    expect(localeFromAcceptLanguage("")).toBeNull();
+  it("survives malformed percent-escapes instead of throwing", () => {
+    // This runs in the middleware on every request. decodeURIComponent("%")
+    // throws URIError, which would turn every page and API route into a 500
+    // until the visitor manually cleared a cookie any same-origin script can
+    // set. The value is matched raw for exactly this reason.
+    for (const broken of ["%", "%E3%81", "ja%", "%%", "e%6e"]) {
+      expect(() =>
+        localeFromCookieHeader(`sid=1; ${LOCALE_COOKIE_NAME}=${broken}; theme=dark`)
+      ).not.toThrow();
+      expect(
+        localeFromCookieHeader(`sid=1; ${LOCALE_COOKIE_NAME}=${broken}; theme=dark`)
+      ).toBeNull();
+    }
   });
 });
 
@@ -72,12 +65,23 @@ describe("resolveLocale", () => {
     // A visitor arriving on the English LP from search has no cookie yet, or has
     // a stale Japanese one; the URL is the explicit signal.
     expect(
-      resolveLocale({
-        pathname: "/en",
-        cookieHeader: `${LOCALE_COOKIE_NAME}=ja`,
-        acceptLanguage: "ja",
-      })
+      resolveLocale({ pathname: "/en", cookieHeader: `${LOCALE_COOKIE_NAME}=ja` })
     ).toBe("en");
+  });
+
+  it("never infers a locale from Accept-Language", () => {
+    // Screens below the landing page still render hardcoded Japanese until
+    // Phase B, so honouring an `en` browser preference would produce English
+    // chrome and <html lang="en"> wrapped around Japanese content.
+    expect(
+      resolveLocale({
+        pathname: "/legal",
+        cookieHeader: null,
+        // @ts-expect-error -- the field is gone on purpose; a stray caller
+        // passing it must not silently switch the language back on.
+        acceptLanguage: "en-US,en;q=0.9",
+      })
+    ).toBe("ja");
   });
 
   it("falls back to the cookie once the URL carries no locale", () => {
@@ -85,19 +89,12 @@ describe("resolveLocale", () => {
       resolveLocale({
         pathname: "/shelf/new",
         cookieHeader: `${LOCALE_COOKIE_NAME}=en`,
-        acceptLanguage: "ja",
       })
     ).toBe("en");
   });
 
-  it("falls back to Accept-Language when there is no cookie", () => {
-    expect(
-      resolveLocale({ pathname: "/library", acceptLanguage: "en-GB,en;q=0.9" })
-    ).toBe("en");
-  });
-
   it("defaults to Japanese when nothing matches", () => {
-    expect(resolveLocale({ pathname: "/library", acceptLanguage: "fr" })).toBe("ja");
+    expect(resolveLocale({ pathname: "/library" })).toBe("ja");
     expect(resolveLocale({})).toBe("ja");
   });
 });

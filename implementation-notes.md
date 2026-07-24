@@ -54,6 +54,32 @@
   [A2] で許容済みの想定どおりの副作用であることを実測で確認した。
 - 既知の warning（本変更とは無関係・既存）: `The "middleware" file convention is deprecated. Please use "proxy" instead.`（Next 16 の規約変更）
 
+### Adversarial Review — 指摘と対応（2026-07-25 / 4視点並列レビュー、CONFIRMED 10・PLAUSIBLE 3）
+重複を除くと独立した欠陥は 6 件。全て修正済み（コミット 2 本目）。
+
+- **[R1] 不正な NEXT_LOCALE cookie でサイト全体が 500（最重要）** — `localeFromCookieHeader` が cookie 値を
+  無防備に `decodeURIComponent` に通しており、`NEXT_LOCALE=%` で `URIError` を送出。middleware は全ページ・
+  全 API で走り try/catch も無いため、同一オリジンの任意のスクリプトが 1 行で恒久的な全面 500 を作れた。
+  cookie を消せるはずのページ自体も 500 になり自力復旧不能。**修正**: locale コードにエスケープは不要なので
+  デコードせず生値を検証する。回帰テストを middleware 側にも追加。
+- **[R2] Accept-Language だけで chrome が英語化し、日本語本文と混在** — Phase B 前の現時点では本文は全画面
+  日本語固定なので、英語ブラウザには「英語ヘッダ/フッタ＋日本語本文＋`<html lang="en">`＋英語 title/OG」という
+  混在ページが出ていた。**修正**: 解決順から Accept-Language を撤去（URL → cookie → ja）。パーサ自体も削除。
+  本文が英語化される Phase B 完了時に、テストごと復活させる。
+- **[R3] `/en` 訪問のたびに cookie を en へ上書き** — 利用者が切替器で選んだ日本語がリロード 1 回で無言で
+  巻き戻っていた。**修正**: cookie が未設定のときだけ焼く（既存設定の変更は切替器の責務）。
+- **[R4] LP フッタが実在しない `/en/library` へリンク（404）** — `Sections.tsx` が `EN_MIRRORED_PATHS` と
+  独立に `/en` を機械的に前置していた。**本コミット由来ではなく既存バグ**（最終変更は `0b3cf29`）だが、
+  新設した `localizedPathname()` で 1 箇所に集約できるため同時に修正。
+- **[R5] `/EN` を大小文字無視で en 判定** — Next のルーティングは大小文字を区別するため `/EN` は 404。
+  そこに 1 年間の `NEXT_LOCALE=en` を焼いていた。**修正**: 完全一致に変更。
+- **[R6] 動的化の影響範囲がコミットメッセージの記述より広い** — [A2] では `/`・`/en`・`/legal`・`/support` の
+  4 ページと書いたが、実際には root layout を共有する**全ページ**（`/shelf/new` などファネル入口を含む）が
+  静的レンダリングを失う。判断自体は変えない（許容）が、記述として不正確だったのでここで訂正する。
+
+PLAUSIBLE 3 件のうち P1（Accept-Language の q パラメータ解析の不備）と P3（同関数の到達不能コード）は
+[R2] のパーサ撤去で消滅。P2 は [R3] と同一事象で解消済み。
+
 ### Open Questions（未解決）
 - ~~[Q1] `omoide-ehon/` 配下が git 未追跡~~ → **誤り。解決済み（2026-07-25）**。
       `omoide-ehon/` は独立したリポジトリとして最初から適切に追跡されていた（546 ファイル・実履歴あり）。

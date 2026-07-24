@@ -4,6 +4,7 @@
 // Footer. Ported from the handoff (sections.jsx / lp-variants.jsx).
 
 import { useState } from "react";
+import { localizedPathname } from "@/lib/localeResolution";
 import type { Copy } from "./copy";
 import { Logo } from "./Nav";
 
@@ -228,8 +229,12 @@ export function CtaBand({ copy, variant = "default", primaryHref }: { copy: Copy
 export function Footer({ copy }: { copy: Copy }) {
   // Localized legal/support routes: the app ships dedicated /en/* pages, so EN
   // visitors must land on the English versions rather than the Japanese ones.
+  // localizedPathname is the single source of truth for which routes actually
+  // have an /en twin — blindly prefixing produced a 404 for /en/library, which
+  // does not exist (the funnel is unprefixed and takes its language from the
+  // NEXT_LOCALE cookie).
   const ja = copy.locale === "ja";
-  const base = ja ? "" : "/en";
+  const localized = (path: string) => localizedPathname(path, copy.locale);
   return (
     <footer className="omoide-pad" style={{ padding: "60px 56px 40px", borderTop: "1px solid var(--line-2)" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 20 }}>
@@ -243,16 +248,16 @@ export function Footer({ copy }: { copy: Copy }) {
           </div>
         </div>
         <nav style={{ display: "flex", gap: 18, fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-mono)", flexWrap: "wrap" }}>
-          <a href={`${base}/library`} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/library")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "マイライブラリ" : "My Library"}
           </a>
-          <a href={`${base}/legal/privacy`} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/legal/privacy")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "プライバシー" : "Privacy"}
           </a>
-          <a href={`${base}/legal`} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/legal")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "特定商取引法" : "Commerce law"}
           </a>
-          <a href={`${base}/support`} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/support")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "サポート" : "Support"}
           </a>
         </nav>
