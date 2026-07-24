@@ -1,7 +1,11 @@
 // JP / EN copy for the omoide-ehon landing page (variant C · Storybook Shelf).
 // Ported from the Claude Design handoff (storybook/project/components/i18n.js).
 
-export type Locale = "ja" | "en";
+import type { SupportedLocale } from "@/lib/i18n";
+
+// Single source of truth for the locale union — the landing page and the
+// next-intl chrome must not be able to drift apart.
+export type Locale = SupportedLocale;
 
 export interface PlanFixed {
   id: string;

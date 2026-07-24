@@ -5,6 +5,7 @@
 // real app routes (/shelf/new) instead of inert buttons.
 
 import type { CSSProperties } from "react";
+import { writeLocaleCookie } from "@/lib/clientLocale";
 import type { Copy, Locale } from "./copy";
 
 export const SHELF_NEW_HREF = "/shelf/new";
@@ -27,7 +28,13 @@ export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Local
       {(["ja", "en"] as const).map((l) => (
         <button
           key={l}
-          onClick={() => setLang(l)}
+          onClick={() => {
+            setLang(l);
+            // The LP renders its own copy from React state, but the funnel it
+            // links to reads NEXT_LOCALE — without this the English CTA would
+            // still land visitors on Japanese screens.
+            writeLocaleCookie(l);
+          }}
           style={{
             padding: "5px 12px",
             borderRadius: 999,

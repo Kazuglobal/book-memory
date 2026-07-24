@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "title": "おもいでえほん — 同窓会が、近況報告だけで終わらなくなる",
+    "titleTemplate": "%s — おもいでえほん",
+    "description": "幹事が無料で本棚をつくって招待URLを送るだけ。参加者の人生が一冊ずつ絵本になって集まる、同窓会向けのおもいで絵本アプリ。",
+    "applicationName": "おもいでえほん",
+    "ogLocale": "ja_JP",
+    "ogImageAlt": "おもいでえほん — 同窓会のおもいで絵本アプリ",
+    "keywords": [
+      "同窓会",
+      "同期会",
+      "絵本",
+      "AI絵本",
+      "思い出",
+      "おもいでえほん",
+      "招待URL",
+      "本棚"
+    ]
+  },
+  "nav": {
+    "brand": "おもいでえほん",
+    "library": "マイライブラリ",
+    "createShelf": "本棚をつくる",
+    "footer": {
+      "tagline": "再会を、あとからも読み返せる思い出に。",
+      "menuLabel": "フッターメニュー",
+      "legal": "特定商取引法に基づく表記",
+      "privacy": "プライバシーポリシー",
+      "contact": "お問合せ",
+      "support": "サポート / Support",
+      "library": "マイライブラリ",
+      "copyright": "© {year} おもいでえほん. All rights reserved."
+    }
+  },
+  "common": {
+    "localeSwitcherLabel": "表示言語",
+    "switchToJapanese": "日本語に切り替える",
+    "switchToEnglish": "Switch to English"
+  }
+}

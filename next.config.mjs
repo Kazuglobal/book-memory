@@ -1,4 +1,12 @@
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
+import createNextIntlPlugin from "next-intl/plugin";
+
+// `createNextIntlPlugin` only accepts a plain NextConfig object — it cannot wrap
+// the phase-function form this file exports. Applying it to the *result* instead
+// works out the same: getNextConfig() returns Object.assign({}, nextConfig, …),
+// so distDir and turbopack.root survive untouched. The request config is picked
+// up from next-intl's default location, ./src/i18n/request.ts.
+const withNextIntl = createNextIntlPlugin();
 
 /**
  * Build the CSP/security header set. `'unsafe-eval'` is only required by the
@@ -100,7 +108,7 @@ export default function nextConfig(phase, _context) {
       cspMode !== "enforce" || header.key !== "Content-Security-Policy"
   );
 
-  return {
+  return withNextIntl({
     ...(isDev ? { distDir: ".next-dev" } : {}),
     turbopack: {
       root: process.cwd(),
@@ -113,5 +121,5 @@ export default function nextConfig(phase, _context) {
         },
       ];
     },
-  };
+  });
 }
