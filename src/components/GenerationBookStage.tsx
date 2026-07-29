@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
+import { useTranslations } from "next-intl";
 import type {
   GenerationPageStatus,
   GenerationPhase,
@@ -18,31 +19,9 @@ type Props = {
   estimatedRemainingLabel?: string;
 };
 
-const PHASE_LABELS: Record<GenerationPhase, string> = {
-  writing: "お話を組み立てています",
-  illustrating: "ページに絵を描いています",
-  finishing: "絵本を仕上げています",
-  done: "絵本ができあがりました",
-  failed: "生成に失敗しました",
-};
+type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
 
-const STEPS = [
-  {
-    phase: "writing" as const,
-    label: "お話を組み立てる",
-    description: "回答を読み、物語にしています",
-  },
-  {
-    phase: "illustrating" as const,
-    label: "ページに絵を描く",
-    description: "ページごとに絵を描いています",
-  },
-  {
-    phase: "finishing" as const,
-    label: "絵本を仕上げる",
-    description: "ページをそろえて仕上げています",
-  },
-] as const;
+const STEP_PHASES = ["writing", "illustrating", "finishing"] as const;
 
 export default function GenerationBookStage({
   phase,
@@ -55,6 +34,7 @@ export default function GenerationBookStage({
   description,
   estimatedRemainingLabel,
 }: Props) {
+  const t = useTranslations("generation");
   const safeProgress = Math.max(0, Math.min(100, progressPercent));
   const activeStepIndex = getActiveStepIndex(phase);
   const isTerminal = phase === "done" || phase === "failed";
@@ -71,13 +51,13 @@ export default function GenerationBookStage({
       <header className="generation-workshop__header">
         <h1>
           {phase === "done"
-            ? "絵本ができあがりました"
+            ? t("header.done")
             : phase === "failed"
-              ? "絵本の生成に失敗しました"
-              : "ただいま、絵本を制作中です"}
+              ? t("header.failed")
+              : t("header.inProgress")}
         </h1>
         <p className="generation-workshop__estimate">
-          {formatEstimatedRemainingLabel(estimatedRemainingLabel)}
+          {formatEstimatedRemainingLabel(t, estimatedRemainingLabel)}
         </p>
       </header>
 
@@ -87,15 +67,16 @@ export default function GenerationBookStage({
           width={1536}
           height={1024}
           sizes="(max-width: 640px) 92vw, 560px"
-          alt="ページをめくりながら制作中の絵本"
+          alt={t("bookImageAlt")}
           priority
         />
       </div>
 
-      <ol className="generation-workshop__steps" aria-label="絵本ができるまで">
-        {STEPS.map((step, index) => {
+      <ol className="generation-workshop__steps" aria-label={t("steps.ariaLabel")}>
+        {STEP_PHASES.map((stepPhase, index) => {
           const status = getStepStatus(index, activeStepIndex, phase);
           const activeDescription = getActiveDescription({
+            t,
             phase,
             totalPages,
             completedPages,
@@ -105,15 +86,15 @@ export default function GenerationBookStage({
 
           return (
             <li
-              key={step.phase}
+              key={stepPhase}
               className={`generation-workshop__step generation-workshop__step--${status}`}
               aria-current={status === "active" ? "step" : undefined}
             >
               <span className="generation-workshop__step-marker" aria-hidden="true" />
               <div>
-                <h2>{step.label}</h2>
+                <h2>{t(`steps.${stepPhase}.label`)}</h2>
                 {status === "active" && !isTerminal && (
-                  <p>{activeDescription ?? step.description}</p>
+                  <p>{activeDescription ?? t(`steps.${stepPhase}.description`)}</p>
                 )}
               </div>
             </li>
@@ -121,24 +102,24 @@ export default function GenerationBookStage({
         })}
       </ol>
 
-      <div className="generation-workshop__meter" aria-label="生成進捗">
+      <div className="generation-workshop__meter" aria-label={t("meter.ariaLabel")}>
         <div
           className="generation-workshop__meter-track"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={safeProgress}
-          aria-label={`生成進捗 ${safeProgress}%`}
+          aria-label={t("meter.valueAriaLabel", { percent: safeProgress })}
         >
           <div className="generation-workshop__meter-fill" />
         </div>
         <div className="generation-workshop__meter-row">
           <span>{safeProgress}%</span>
-          <span>{title ?? PHASE_LABELS[phase]}</span>
+          <span>{title ?? t(`phaseLabels.${phase}`)}</span>
         </div>
         {failedPages > 0 && phase !== "failed" && (
           <p className="generation-workshop__page-note">
-            {failedPages}ページの画像を再確認しています
+            {t("meter.failedPagesNote", { count: failedPages })}
           </p>
         )}
       </div>
@@ -153,15 +134,20 @@ export default function GenerationBookStage({
             alt=""
           />
         </span>
-        <p>この画面で進み具合を確認できます</p>
-        <p>完成すると、自動で絵本を表示します</p>
+        <p>{t("reassurance.progressVisible")}</p>
+        <p>{t("reassurance.autoOpen")}</p>
       </div>
     </section>
   );
 }
 
-function formatEstimatedRemainingLabel(label?: string): string {
-  if (!label) return "進み具合を確認しています";
+function formatEstimatedRemainingLabel(
+  t: GenerationTranslator,
+  label?: string
+): string {
+  if (!label) return t("estimate.checking");
+  // The ja estimate strings carry a "目安: " prefix that this compact header
+  // line drops; en strings have no prefix and pass through unchanged.
   return label.replace(/^目安:\s*/, "");
 }
 
@@ -184,22 +170,33 @@ function getStepStatus(
 }
 
 function getActiveDescription({
+  t,
   phase,
   totalPages,
   completedPages,
   activePages,
   fallback,
 }: {
+  t: GenerationTranslator;
   phase: GenerationPhase;
   totalPages: number;
   completedPages: number;
   activePages: number;
   fallback?: string;
 }): string | undefined {
-  if (phase === "writing") return "回答を読み、物語にしています";
+  if (phase === "writing") return t("steps.writing.description");
   if (phase === "illustrating" && totalPages > 0) {
-    return `${completedPages}/${totalPages}ページ完成${activePages > 0 ? `・${activePages}ページ作成中` : ""}`;
+    return activePages > 0
+      ? t("pageProgress.withActive", {
+          completed: completedPages,
+          total: totalPages,
+          active: activePages,
+        })
+      : t("pageProgress.completedOnly", {
+          completed: completedPages,
+          total: totalPages,
+        });
   }
-  if (phase === "finishing") return "ページをそろえて仕上げています";
+  if (phase === "finishing") return t("steps.finishing.description");
   return fallback;
 }

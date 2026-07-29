@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ShareDialog from "@/components/ShareDialog";
+import { renderWithIntl } from "@/test-utils/intl";
 
 function stubFetch(response: unknown) {
   const fetchMock = vi.fn(async () => ({
@@ -21,7 +22,7 @@ describe("ShareDialog public/private toggle", () => {
   });
 
   it("shows the share URL and a 非公開にする button when the link is public", () => {
-    render(
+    renderWithIntl(
       <ShareDialog
         bookId="book_1"
         existingUuid="550e8400-e29b-41d4-a716-446655440000"
@@ -36,7 +37,7 @@ describe("ShareDialog public/private toggle", () => {
   it("sends PATCH isPublic=false and switches to the private state", async () => {
     const fetchMock = stubFetch({ success: true, data: { updated: true } });
 
-    render(
+    renderWithIntl(
       <ShareDialog
         bookId="book_1"
         existingUuid="550e8400-e29b-41d4-a716-446655440000"
@@ -60,7 +61,7 @@ describe("ShareDialog public/private toggle", () => {
   });
 
   it("shows the private state with a ふたたび公開する button when the link is private", () => {
-    render(
+    renderWithIntl(
       <ShareDialog
         bookId="book_1"
         existingUuid="550e8400-e29b-41d4-a716-446655440000"
@@ -76,7 +77,7 @@ describe("ShareDialog public/private toggle", () => {
   it("sends PATCH isPublic=true and restores the share URL", async () => {
     const fetchMock = stubFetch({ success: true, data: { updated: true } });
 
-    render(
+    renderWithIntl(
       <ShareDialog
         bookId="book_1"
         existingUuid="550e8400-e29b-41d4-a716-446655440000"
@@ -101,7 +102,7 @@ describe("ShareDialog public/private toggle", () => {
   it("keeps the current state and shows an error when PATCH fails", async () => {
     stubFetch({ success: false, error: "公開設定の変更に失敗しました" });
 
-    render(
+    renderWithIntl(
       <ShareDialog
         bookId="book_1"
         existingUuid="550e8400-e29b-41d4-a716-446655440000"
@@ -118,8 +119,23 @@ describe("ShareDialog public/private toggle", () => {
   });
 
   it("still shows the create button when no share link exists", () => {
-    render(<ShareDialog bookId="book_1" existingUuid={null} existingIsPublic={false} />);
+    renderWithIntl(<ShareDialog bookId="book_1" existingUuid={null} existingIsPublic={false} />);
 
     expect(screen.getByRole("button", { name: "共有リンクをつくる" })).toBeTruthy();
+  });
+
+  it("renders English copy in the en locale", () => {
+    renderWithIntl(
+      <ShareDialog
+        bookId="book_1"
+        existingUuid="550e8400-e29b-41d4-a716-446655440000"
+        existingIsPublic={true}
+      />,
+      { locale: "en" }
+    );
+
+    expect(screen.getByText("Share with family")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Make private" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 });

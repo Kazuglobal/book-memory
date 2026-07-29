@@ -1,1 +1,52 @@
-{}
+{
+  "header": {
+    "eyebrow": "みんなの絵本棚",
+    "eventDate": "開催日: {date}",
+    "answerDeadline": "回答締切: {date}",
+    "description": "完成した最新版の絵本だけを一覧表示しています。カードを開くとそのまま読めます。"
+  },
+  "countdown": {
+    "today": "いよいよ今日が同窓会です",
+    "daysLeft": "同窓会まであと{daysLeft}日"
+  },
+  "participation": {
+    "summary": "{participantCount}人が参加 ・ {completedCount}冊完成",
+    "progressLabel": "絵本の完成状況"
+  },
+  "cta": {
+    "addYourBook": "この本棚に自分の絵本を追加する",
+    "joinAndCreate": "絵本を作って参加する"
+  },
+  "invite": {
+    "title": "あなたの思い出も、本棚に並べませんか",
+    "description": "名前を入力してインタビューを始めると、完成した絵本がこの本棚に追加されます。"
+  },
+  "sort": {
+    "label": "絵本の並び替え",
+    "newest": "新着順",
+    "name": "名前順"
+  },
+  "unreadNotice": "まだ読んでいない絵本が{count}冊あります",
+  "inProgress": {
+    "making": "{authorName}さんが作成中です",
+    "willAppear": "完成するとここに並びます"
+  },
+  "empty": {
+    "title": "まだ絵本がありません",
+    "description": "参加 URL から絵本が作られると、この本棚に並びます。"
+  },
+  "card": {
+    "coverAlt": "{title} の表紙",
+    "brand": "おもいでえほん",
+    "unread": "未読",
+    "partial": "一部生成",
+    "anonymous": "匿名",
+    "sharePreparing": "公開リンクを準備中"
+  },
+  "remove": {
+    "button": "除名",
+    "failed": "除名に失敗しました",
+    "networkError": "通信エラーが発生しました"
+  },
+  "shelfLabel": "本棚: {shelfName}"
+}

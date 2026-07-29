@@ -1,1 +1,27 @@
-{}
+{
+  "panel": {
+    "title": "Shelf pack (organizer pays for everyone)",
+    "description": "Pay once for the whole group, and participants can create their books without paying. Folding it into the reunion fee works well.",
+    "paidPackSummary": "<plan>{planName} plan</plan> — {seatsLeft, plural, one {# seat} other {# seats}} left ({seatsUsed} of {seatsTotal} used)",
+    "planLabel": "Plan",
+    "planOption": "{planName} ({pages} pages, ¥{price, number})",
+    "seatsLabel": "Seats",
+    "emailLabel": "Email for your receipt",
+    "emailPlaceholder": "organizer@example.com",
+    "submitLoading": "Taking you to checkout...",
+    "submit": "Pay for {seats, plural, one {# person} other {# people}} at once (¥{total, number})"
+  },
+  "redeem": {
+    "badge": "Paid by your organizer",
+    "title": "This shelf is covered by a shelf pack",
+    "description": "Your organizer has already paid for the {planName} plan ({pages} pages) for the group. You don't need to pay — {seatsLeft, plural, one {# seat} other {# seats}} left.",
+    "submitLoading": "Starting your book...",
+    "submit": "Create your book for free (use the shelf pack)"
+  },
+  "errors": {
+    "checkoutStartFailed": "We couldn't start checkout. Please try again.",
+    "network": "A connection error occurred. Please try again.",
+    "redeemStartFailed": "We couldn't start creating your book. Please try again.",
+    "networkRetry": "A connection error occurred. Please try again."
+  }
+}

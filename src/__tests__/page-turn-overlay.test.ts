@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, afterEach } from "vitest";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { render, cleanup } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
+import { renderMarkupWithIntl, renderWithIntl } from "@/test-utils/intl";
 import PageTurnOverlay from "@/components/PageTurnOverlay";
 import type { PageData } from "@/types";
 import type { ViewerTurnSpec } from "@/lib/bookLayout";
@@ -58,7 +58,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("renders front and back face slices for every mesh segment", () => {
-    const { container } = render(
+    const { container } = renderWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
@@ -74,7 +74,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("renders the moving sheet contents on both faces", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkupWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
@@ -89,7 +89,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("sets aria-hidden and the anchor class on the overlay root", () => {
-    const { container } = render(
+    const { container } = renderWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
@@ -105,7 +105,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("anchors backward turns at the right edge (the spine side)", () => {
-    const { container } = render(
+    const { container } = renderWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
@@ -124,7 +124,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("renders the cover as a single rigid board with the inside cover behind", () => {
-    const { container } = render(
+    const { container } = renderWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,
@@ -149,7 +149,7 @@ describe("PageTurnOverlay", () => {
   });
 
   it("renders mobile single-page faces", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkupWithIntl(
       React.createElement(PageTurnOverlay, {
         title: "思い出えほん",
         pages,

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import ShelfBookGrid from "@/components/ShelfBookGrid";
+import { renderWithIntl } from "@/test-utils/intl";
 
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.stubGlobal("fetch", fetchMock);
@@ -36,7 +37,7 @@ describe("ShelfBookGrid — remove book interaction", () => {
       json: vi.fn().mockResolvedValue({ success: true, data: { removed: true } }),
     });
 
-    render(
+    renderWithIntl(
       React.createElement(ShelfBookGrid, {
         shelfName: "同期会 2026",
         books: [makeBook("book_1")],
@@ -61,7 +62,7 @@ describe("ShelfBookGrid — remove book interaction", () => {
       json: vi.fn().mockResolvedValue({ success: true, data: { removed: true } }),
     });
 
-    render(
+    renderWithIntl(
       React.createElement(ShelfBookGrid, {
         shelfName: "同期会 2026",
         books: [makeBook("book_2")],

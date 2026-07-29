@@ -1,21 +1,20 @@
+import { useTranslations } from "next-intl";
+
 const STEPS = [
   {
     image: "/onboarding/onboarding-talk.png",
     step: "01",
-    title: "思い出を、話す",
-    body: "AIのやさしいインタビューに3〜10問答えるだけ。書く力はいりません。",
+    key: "talk",
   },
   {
     image: "/onboarding/onboarding-book.png",
     step: "02",
-    title: "絵本に、なる",
-    body: "話した思い出から、本文とイラストの入った一冊をAIが仕立てます。",
+    key: "become",
   },
   {
     image: "/onboarding/onboarding-shelf.png",
     step: "03",
-    title: "本棚に、あつまる",
-    body: "共有リンクでいつでも読み返せて、仲間の本棚にも並べられます。",
+    key: "shelf",
   },
 ] as const;
 
@@ -25,16 +24,16 @@ const STEPS = [
  * app, and what can I do here" right below the book.
  */
 export default function ShareOnboarding() {
+  const t = useTranslations("share.onboarding");
+
   return (
     <section className="share-onboarding" aria-labelledby="share-onboarding-title">
       <div className="share-onboarding__head">
-        <p className="share-onboarding__eyebrow">おもいでえほんとは</p>
+        <p className="share-onboarding__eyebrow">{t("eyebrow")}</p>
         <h2 id="share-onboarding-title" className="app-display">
-          思い出を話すだけで、絵本になる。
+          {t("heading")}
         </h2>
-        <p className="share-onboarding__lead">
-          いま読んだ絵本も、本人がインタビューに答えて作った一冊です。あなたの思い出も、同じように残せます。
-        </p>
+        <p className="share-onboarding__lead">{t("lead")}</p>
       </div>
 
       <ol className="share-onboarding__steps">
@@ -47,20 +46,20 @@ export default function ShareOnboarding() {
                 {step.step}
               </span>
             </div>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
+            <h3>{t(`steps.${step.key}.title`)}</h3>
+            <p>{t(`steps.${step.key}.body`)}</p>
           </li>
         ))}
       </ol>
 
       <div className="share-onboarding__cta">
         <a href="/" className="btn-accent">
-          自分の思い出も絵本にしてみる
+          {t("cta")}
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
           </svg>
         </a>
-        <p>3〜5分のインタビューから始まります</p>
+        <p>{t("ctaNote")}</p>
       </div>
     </section>
   );

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
 import ShelfCreateForm from "@/components/ShelfCreateForm";
 
 vi.mock("qrcode", () => ({
@@ -51,7 +52,7 @@ describe("ShelfCreateForm", () => {
   }
 
   async function createShelf() {
-    render(React.createElement(ShelfCreateForm));
+    renderWithIntl(React.createElement(ShelfCreateForm));
 
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
@@ -71,14 +72,14 @@ describe("ShelfCreateForm", () => {
   }
 
   it("shows AI data-use disclosure before creating a shelf", () => {
-    render(React.createElement(ShelfCreateForm));
+    renderWithIntl(React.createElement(ShelfCreateForm));
 
     expect(screen.getByText(/外部AIサービス/)).toBeTruthy();
     expect(screen.getByText(/機微情報は入力しないでください/)).toBeTruthy();
   });
 
   it("keeps optional fields behind a clear disclosure", () => {
-    render(React.createElement(ShelfCreateForm));
+    renderWithIntl(React.createElement(ShelfCreateForm));
 
     const disclosure = screen.getByText("日程やメッセージを追加");
     const details = disclosure.closest("details");
@@ -178,7 +179,7 @@ describe("ShelfCreateForm", () => {
 
   it("announces shelf creation errors", async () => {
     mockShelfCreationFailure();
-    render(React.createElement(ShelfCreateForm));
+    renderWithIntl(React.createElement(ShelfCreateForm));
 
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
@@ -188,5 +189,21 @@ describe("ShelfCreateForm", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.getAttribute("aria-live")).toBe("assertive");
     expect(alert.textContent).toContain("時間をおいて再度お試しください");
+  });
+
+  it("renders English copy for the en locale", async () => {
+    mockShelfCreation();
+    renderWithIntl(React.createElement(ShelfCreateForm), { locale: "en" });
+
+    expect(screen.getByLabelText("Shelf name")).toBeTruthy();
+    expect(screen.getByText("Add dates or a message")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Shelf name"), {
+      target: { value: "Class of 2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create a shelf for free" }));
+
+    await screen.findByText("Your shelf is ready");
+    expect(screen.getByRole("tab", { name: "Invite friends" })).toBeTruthy();
   });
 });

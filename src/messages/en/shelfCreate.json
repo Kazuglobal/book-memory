@@ -1,1 +1,107 @@
-{}
+{
+  "page": {
+    "title": "Create a shelf for everyone",
+    "lead": "Just share a link — everyone's books gather in one place."
+  },
+  "copy": {
+    "action": "Copy",
+    "done": "Copied",
+    "ariaLabel": "Copy {label}",
+    "manualFallback": "Couldn't copy. Please copy it from the URL field."
+  },
+  "qr": {
+    "creating": "Creating QR code...",
+    "createFailed": "Couldn't create the QR code.",
+    "imageAlt": "QR code for {label}",
+    "heading": "QR code for {label}",
+    "hint": "Handy for printed invitations and handouts.",
+    "downloadAriaLabel": "Download the QR code for {label} as a PNG",
+    "download": "Download PNG"
+  },
+  "urlShare": {
+    "inputAriaLabel": "URL for {label}"
+  },
+  "errors": {
+    "createFailed": "We couldn't create your shelf",
+    "network": "A network error occurred"
+  },
+  "success": {
+    "title": "Your shelf is ready",
+    "lead": "You've made a shelf where everyone's books will gather.",
+    "meta": {
+      "event": "Event",
+      "answerDeadline": "Answer deadline"
+    },
+    "tablistLabel": "Next steps for your shelf",
+    "inviteTab": "Invite friends",
+    "shelfTab": "View shelf",
+    "invite": {
+      "kicker": "Invite via LINE",
+      "lead": "Let your friends know it's time to answer their interview.",
+      "copyButton": "Copy invite message",
+      "copied": "Copied!",
+      "hintFailed": "Couldn't copy. Please open the invite link and copy it manually.",
+      "hintCopied": "Open LINE and paste it right in.",
+      "hintDefault": "After copying, paste it into a LINE chat to send.",
+      "urlToolTitle": "Copy the invite link",
+      "urlToolHint": "For when you only want to send the link.",
+      "joinUrlLabel": "Invite link (share with friends)",
+      "joinUrlHint": "Anyone with the link can enter their name and start their interview right away.",
+      "qrToolTitle": "Show QR code",
+      "qrToolHint": "Great for printouts and signs at the venue.",
+      "joinQrFileName": "{name}-invite-link-qr-code"
+    },
+    "view": {
+      "kicker": "See the finished shelf",
+      "lead": "Check the books as they arrive, or share the viewing link with everyone.",
+      "openShelf": "Open the shelf",
+      "shareUrlLabel": "Viewing link (read only)",
+      "shareUrlDescription": "A public page where everyone can read the finished books.",
+      "shareQrFileName": "{name}-viewing-link-qr-code"
+    },
+    "management": {
+      "title": "Your shelf is managed from this browser.",
+      "hint": "Bookmark this page so it's easy to come back to.",
+      "openShelf": "Open the shelf"
+    }
+  },
+  "flow": {
+    "label": "What happens after you create a shelf",
+    "create": {
+      "title": "Create",
+      "caption": "Pick a name"
+    },
+    "share": {
+      "title": "Share the link",
+      "caption": "Invite your friends"
+    },
+    "collect": {
+      "title": "Books gather",
+      "caption": "Watch them arrive"
+    }
+  },
+  "form": {
+    "nameLabel": "Shelf name",
+    "requiredBadge": "Required",
+    "namePlaceholder": "e.g. Class of 2026 reunion, Family trip memories",
+    "optionalSummary": "Add dates or a message",
+    "optionalBadge": "Optional",
+    "eventDateLabel": "Event date (optional)",
+    "eventDateHint": "Shows a countdown to the event on your shelf.",
+    "answerDeadlineLabel": "Answer deadline (optional)",
+    "answerDeadlineHint": "Shows the deadline in the invite message and on the join page.",
+    "descriptionLabel": "Message from the organizer (optional)",
+    "descriptionPlaceholder": "e.g. Please read everyone's books before the big day!",
+    "preview": {
+      "title": "What it will look like",
+      "lead": "Your shelf's invite page will look something like this.",
+      "cardTitle": "A picture book everyone makes together",
+      "cardLead": "With treasured photos and words,<br></br>let's make one picture book.",
+      "cardBadge": "Share the link to invite friends",
+      "imageAlt": "A shelf decorated with picture books and family photos, ready to welcome friends"
+    },
+    "aiDisclosure": "What you enter here and participants' answers are used to build the invite page and generate the books, and are processed by external AI services. Please don't include sensitive personal information.",
+    "submitLoading": "Setting up your shelf...",
+    "submit": "Create a shelf for free"
+  }
+}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 // Global 404 boundary. Also catches every notFound() thrown by the owner-gated
 // pages (/interview, /style-select, /plan-select, /book, /generate) when the
@@ -6,7 +7,9 @@ import Link from "next/link";
 // device or after clearing cookies. Without this, those hit Next's bare default
 // 404 with no explanation and no path back to their books, so the copy leads
 // with the recovery route.
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getTranslations("notFound");
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-4">
       <span
@@ -28,28 +31,23 @@ export default function NotFound() {
         </svg>
       </span>
 
-      <h1 className="app-display text-2xl text-ink">
-        ページが見つかりませんでした
-      </h1>
+      <h1 className="app-display text-2xl text-ink">{t("title")}</h1>
 
       <p className="text-sm text-ink-2 leading-relaxed max-w-md">
-        お探しのページは移動または削除された可能性があります。
-        <br />
-        ご購入・作成された絵本が表示されない場合は、別の端末・ブラウザからのアクセスや、
-        Cookie の消去でアクセスできなくなっているだけかもしれません。購入時のメールアドレスから復元できます。
+        {t.rich("description", { br: () => <br /> })}
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
         <Link href="/library" className="btn-primary">
-          マイライブラリを開く
+          {t("openLibrary")}
         </Link>
         <Link href="/recover" className="underline text-sm text-ink-2">
-          購入した絵本を復元する
+          {t("recoverBooks")}
         </Link>
       </div>
 
       <Link href="/" className="underline text-sm text-ink-3 mt-1">
-        トップに戻る
+        {t("backToTop")}
       </Link>
     </div>
   );

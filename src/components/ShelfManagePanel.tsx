@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 const MAX_NAME_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 500;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+type Translator = ReturnType<typeof useTranslations<"shelfManage">>;
 
 type Props = {
   shelfId: string;
@@ -16,19 +19,21 @@ type Props = {
 };
 
 function validateFields(
+  t: Translator,
   name: string,
   eventDate: string,
   answerDeadline: string,
   description: string
 ): string | null {
-  if (!name.trim()) return "本棚名は必須です";
-  if (name.length > MAX_NAME_LENGTH) return `本棚名は${MAX_NAME_LENGTH}文字以内で入力してください`;
+  if (!name.trim()) return t("panel.validation.nameRequired");
+  if (name.length > MAX_NAME_LENGTH)
+    return t("panel.validation.nameTooLong", { max: MAX_NAME_LENGTH });
   if (description.length > MAX_DESCRIPTION_LENGTH)
-    return `メッセージは${MAX_DESCRIPTION_LENGTH}文字以内で入力してください`;
+    return t("panel.validation.descriptionTooLong", { max: MAX_DESCRIPTION_LENGTH });
   if (eventDate && !DATE_PATTERN.test(eventDate))
-    return "開催日はYYYY-MM-DD形式で入力してください";
+    return t("panel.validation.eventDateFormat");
   if (answerDeadline && !DATE_PATTERN.test(answerDeadline))
-    return "回答締切はYYYY-MM-DD形式で入力してください";
+    return t("panel.validation.answerDeadlineFormat");
   return null;
 }
 
@@ -40,6 +45,7 @@ export default function ShelfManagePanel({
   initialDescription,
   initialJoinToken,
 }: Props) {
+  const t = useTranslations("shelfManage");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [eventDate, setEventDate] = useState(initialEventDate ?? "");
@@ -60,7 +66,7 @@ export default function ShelfManagePanel({
     setSuccessMessage(null);
     setError(null);
 
-    const validationError = validateFields(name, eventDate, answerDeadline, description);
+    const validationError = validateFields(t, name, eventDate, answerDeadline, description);
     if (validationError) {
       setError(validationError);
       return;
@@ -82,13 +88,13 @@ export default function ShelfManagePanel({
       const json = await res.json();
 
       if (!json.success) {
-        setError(json.error || "保存に失敗しました");
+        setError(json.error || t("panel.errors.saveFailed"));
         return;
       }
 
-      setSuccessMessage("保存しました");
+      setSuccessMessage(t("panel.saved"));
     } catch {
-      setError("通信エラーが発生しました");
+      setError(t("panel.errors.network"));
     } finally {
       setSaving(false);
     }
@@ -108,15 +114,15 @@ export default function ShelfManagePanel({
       const json = await res.json();
 
       if (!json.success) {
-        setError(json.error || "参加URLの更新に失敗しました");
+        setError(json.error || t("panel.errors.rotateFailed"));
         return;
       }
 
       setJoinToken(json.data.shelf.joinToken);
       setConfirmRotate(false);
-      setSuccessMessage("参加URLを更新しました");
+      setSuccessMessage(t("panel.rotateSuccess"));
     } catch {
-      setError("通信エラーが発生しました");
+      setError(t("panel.errors.network"));
     } finally {
       setRotating(false);
     }
@@ -129,7 +135,7 @@ export default function ShelfManagePanel({
         onClick={() => setOpen(true)}
         className="btn-secondary text-sm px-4 py-2"
       >
-        本棚を管理する
+        {t("panel.title")}
       </button>
     );
   }
@@ -137,20 +143,20 @@ export default function ShelfManagePanel({
   return (
     <div className="bg-white rounded-3xl border border-lavender/20 shadow-book p-6 flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-charcoal">本棚を管理する</h2>
+        <h2 className="text-lg font-bold text-charcoal">{t("panel.title")}</h2>
         <button
           type="button"
           onClick={() => setOpen(false)}
           className="text-sm text-charcoal-light underline"
         >
-          閉じる
+          {t("panel.close")}
         </button>
       </div>
 
       <form onSubmit={handleSave} className="flex flex-col gap-4">
         <div className="space-y-1">
           <label htmlFor="manage-shelf-name" className="text-sm font-bold text-charcoal">
-            本棚名
+            {t("panel.nameLabel")}
           </label>
           <input
             id="manage-shelf-name"
@@ -163,7 +169,7 @@ export default function ShelfManagePanel({
 
         <div className="space-y-1">
           <label htmlFor="manage-shelf-event-date" className="text-sm font-bold text-charcoal">
-            開催日(任意)
+            {t("panel.eventDateLabel")}
           </label>
           <input
             id="manage-shelf-event-date"
@@ -176,10 +182,10 @@ export default function ShelfManagePanel({
 
         <div className="space-y-1">
           <label htmlFor="manage-shelf-answer-deadline" className="text-sm font-bold text-charcoal">
-            回答締切(任意)
+            {t("panel.answerDeadlineLabel")}
           </label>
           <p className="text-xs text-charcoal-light">
-            リマインド文面と参加ページに表示されます。
+            {t("panel.answerDeadlineHint")}
           </p>
           <input
             id="manage-shelf-answer-deadline"
@@ -192,7 +198,7 @@ export default function ShelfManagePanel({
 
         <div className="space-y-1">
           <label htmlFor="manage-shelf-description" className="text-sm font-bold text-charcoal">
-            幹事からのメッセージ(任意)
+            {t("panel.descriptionLabel")}
           </label>
           <textarea
             id="manage-shelf-description"
@@ -220,22 +226,22 @@ export default function ShelfManagePanel({
           disabled={saving}
           className="btn-primary disabled:opacity-50 self-start"
         >
-          {saving ? "保存中..." : "変更を保存する"}
+          {saving ? t("panel.saving") : t("panel.saveButton")}
         </button>
       </form>
 
       <div className="border-t border-charcoal/10 pt-5 flex flex-col gap-3">
-        <p className="text-sm font-bold text-charcoal">参加URL</p>
+        <p className="text-sm font-bold text-charcoal">{t("panel.joinUrlTitle")}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             readOnly
             value={joinUrl}
-            aria-label="現在の参加URL"
+            aria-label={t("panel.currentJoinUrlLabel")}
             className="flex-1 rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
           />
         </div>
         <p className="text-xs text-charcoal-light">
-          参加URLを更新すると、古いURLは無効になります。
+          {t("panel.rotateHint")}
         </p>
 
         {!confirmRotate ? (
@@ -244,12 +250,12 @@ export default function ShelfManagePanel({
             onClick={() => setConfirmRotate(true)}
             className="btn-secondary text-sm px-4 py-2 self-start"
           >
-            参加URLを更新する
+            {t("panel.rotateButton")}
           </button>
         ) : (
           <div className="flex flex-col gap-2 rounded-2xl border border-candy/20 bg-candy/5 p-4">
             <p className="text-sm text-candy-dark">
-              本当に参加URLを更新しますか？古いURLからは参加できなくなります。
+              {t("panel.rotateConfirm")}
             </p>
             <div className="flex gap-2">
               <button
@@ -258,14 +264,14 @@ export default function ShelfManagePanel({
                 disabled={rotating}
                 className="btn-primary text-sm px-4 py-2 disabled:opacity-50"
               >
-                {rotating ? "更新中..." : "更新する"}
+                {rotating ? t("panel.rotating") : t("panel.rotateConfirmButton")}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmRotate(false)}
                 className="btn-secondary text-sm px-4 py-2"
               >
-                キャンセル
+                {t("panel.cancel")}
               </button>
             </div>
           </div>

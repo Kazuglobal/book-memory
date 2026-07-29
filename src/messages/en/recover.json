@@ -1,1 +1,26 @@
-{}
+{
+  "form": {
+    "sendFailed": "We couldn't send the email. Please try again.",
+    "networkError": "A connection error occurred. Please try again.",
+    "sentTitle": "Check your email",
+    "sentBody": "If we found a purchase under that email address, we've sent you a link to restore access to your books. The link expires in 30 minutes.",
+    "emailLabel": "Email address used at purchase",
+    "emailPlaceholder": "e.g. you@example.com",
+    "emailHelp": "We'll send a link to restore access to your books to the email address you entered at checkout.",
+    "sending": "Sending...",
+    "submit": "Send recovery link"
+  },
+  "page": {
+    "title": "Restore your purchased books",
+    "description": "If you can no longer see your books after clearing cookies or switching devices or browsers, you can restore access with the email address from your purchase.",
+    "errors": {
+      "invalid": "The recovery link is invalid or has expired (links last 30 minutes). Please enter your email address again.",
+      "notfound": "We couldn't find a purchase under that email address. Please check the email address you used at checkout."
+    }
+  },
+  "confirm": {
+    "title": "Restore access to your books?",
+    "description": "Press the button below to open the books linked to your purchase email in this browser.",
+    "submit": "Restore access to my books"
+  }
+}

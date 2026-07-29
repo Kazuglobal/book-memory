@@ -1,1 +1,9 @@
-{}
+{
+  "progressLabel": "Step {current} of {total}",
+  "steps": {
+    "interview": "Share your memories",
+    "style": "Pick an art style",
+    "plan": "Choose a plan",
+    "done": "All done"
+  }
+}

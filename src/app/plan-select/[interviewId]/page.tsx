@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import PlanSelector from "@/components/PlanSelector";
 import FunnelSteps from "@/components/FunnelSteps";
 import CoverPreviewCard from "@/components/CoverPreviewCard";
@@ -33,22 +34,23 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
   }
 
   const style = requestedStyle || "watercolor";
-  const answerCount = interview.turns.filter((t) => t.role === "user").length;
+  const answerCount = interview.turns.filter((turn) => turn.role === "user").length;
   const packSeat = interview.shelfId
     ? await getAvailableShelfPackSeat(interview.shelfId)
     : null;
+  const t = await getTranslations("planSelect");
 
   return (
     <section className="plan-select-page">
       <FunnelSteps current={3} />
       <div className="plan-select-page__intro">
-        <p>プラン選択</p>
+        <p>{t("intro.kicker")}</p>
         <h1>
-          絵本の<span className="whitespace-nowrap">ボリュームを選ぶ</span>
+          {t.rich("intro.title", {
+            nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+          })}
         </h1>
-        <span>
-          ページ数だけが違います。どのプランでも、本文・イラスト・共有リンクまですべて含まれます。
-        </span>
+        <span>{t("intro.description")}</span>
       </div>
       {packSeat && (
         <div className="mx-auto mb-6 w-full max-w-2xl">

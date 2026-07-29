@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
+import { pickText } from "@/lib/i18n";
 
 const PLAN_COLORS: Record<PricingPlan, string> = {
   light:    "border-mint bg-mint/10",
@@ -18,6 +20,8 @@ export default function RegenerateCheckoutCard({
   bookId: string;
   illustrationStyle: string;
 }) {
+  const t = useTranslations("book.regenerate");
+  const locale = useLocale();
   const [selected, setSelected] = useState<CheckoutPlan>("standard");
   const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
   const [email, setEmail] = useState("");
@@ -56,9 +60,9 @@ export default function RegenerateCheckoutCard({
         return;
       }
 
-      setError(json.error || "再生成の決済開始に失敗しました");
+      setError(json.error || t("startFailed"));
     } catch {
-      setError("通信エラーが発生しました");
+      setError(t("networkError"));
     } finally {
       setLoading(false);
     }
@@ -67,10 +71,10 @@ export default function RegenerateCheckoutCard({
   return (
     <div className="bg-gradient-to-br from-candy/10 via-white to-lavender/10 rounded-3xl border border-candy/20 shadow-book p-6 flex flex-col gap-5">
       <div className="space-y-1">
-        <p className="text-sm font-bold text-candy-dark">気に入らない？</p>
-        <h3 className="text-xl font-bold text-charcoal">この絵本を再生成する</h3>
+        <p className="text-sm font-bold text-candy-dark">{t("teaser")}</p>
+        <h3 className="text-xl font-bold text-charcoal">{t("heading")}</h3>
         <p className="text-sm text-charcoal-light">
-          旧版は残したまま、新しい版を作成します。完成後に本棚表示が切り替わります。
+          {t("description")}
         </p>
       </div>
 
@@ -86,9 +90,9 @@ export default function RegenerateCheckoutCard({
                 selected === key ? `${PLAN_COLORS[key]} shadow-sm` : "border-charcoal/10 bg-white"
               }`}
             >
-              <p className="text-sm font-bold text-charcoal">{plan.label.ja}</p>
+              <p className="text-sm font-bold text-charcoal">{pickText(plan.label, locale)}</p>
               <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen.toLocaleString()}</p>
-              <p className="text-xs text-charcoal-light mt-0.5">{plan.pages}ページ</p>
+              <p className="text-xs text-charcoal-light mt-0.5">{t("pagesCount", { count: plan.pages })}</p>
             </button>
           )
         )}
@@ -103,9 +107,11 @@ export default function RegenerateCheckoutCard({
       >
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-sm font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label.ja}プラン</p>
+            <p className="text-sm font-bold text-charcoal">
+              {t("customPlanName", { label: pickText(CUSTOM_PLAN_CONFIG.label, locale) })}
+            </p>
             <p className="text-xs text-charcoal-light mt-0.5">
-              {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ
+              {t("pageRange", { min: CUSTOM_PLAN_CONFIG.minPages, max: CUSTOM_PLAN_CONFIG.maxPages })}
             </p>
           </div>
           <div className="text-right">
@@ -133,7 +139,7 @@ export default function RegenerateCheckoutCard({
           />
           <div className="flex justify-between text-xs text-charcoal-light">
             <span>{CUSTOM_PLAN_CONFIG.minPages}p</span>
-            <span className="font-bold text-candy-dark">{customPageCount}ページ選択中</span>
+            <span className="font-bold text-candy-dark">{t("pagesSelected", { count: customPageCount })}</span>
             <span>{CUSTOM_PLAN_CONFIG.maxPages}p</span>
           </div>
         </div>
@@ -141,7 +147,7 @@ export default function RegenerateCheckoutCard({
 
       <div className="space-y-2">
         <label htmlFor="regen-email" className="text-sm font-bold text-charcoal">
-          メールアドレス（決済確認用）
+          {t("emailLabel")}
         </label>
         <input
           id="regen-email"
@@ -152,7 +158,7 @@ export default function RegenerateCheckoutCard({
           className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-white focus:outline-none focus:border-lavender"
         />
         <p className="text-xs text-charcoal-light/80">
-          再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。
+          {t("emailNote")}
         </p>
       </div>
 
@@ -168,7 +174,7 @@ export default function RegenerateCheckoutCard({
         disabled={loading || !email.trim()}
         className="btn-primary disabled:opacity-50 self-start"
       >
-        {loading ? "決済ページへ移動中..." : "再生成の決済へ進む"}
+        {loading ? t("redirecting") : t("proceed")}
       </button>
     </div>
   );

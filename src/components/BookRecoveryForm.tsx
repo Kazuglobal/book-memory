@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 export default function BookRecoveryForm() {
+  const t = useTranslations("recover.form");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -23,13 +25,13 @@ export default function BookRecoveryForm() {
       const json = await res.json();
 
       if (!json.success) {
-        setError(json.error || "送信に失敗しました");
+        setError(json.error || t("sendFailed"));
         return;
       }
 
       setSent(true);
     } catch {
-      setError("通信エラーが発生しました");
+      setError(t("networkError"));
     } finally {
       setLoading(false);
     }
@@ -42,10 +44,8 @@ export default function BookRecoveryForm() {
         role="status"
         aria-live="polite"
       >
-        <p className="text-sumi font-bold mb-2">メールを確認してください</p>
-        <p className="text-sm text-sumi-light">
-          ご入力のメールアドレスで購入記録が見つかった場合、絵本へのアクセスを復元するリンクをお送りしました。リンクの有効期限は30分です。
-        </p>
+        <p className="text-sumi font-bold mb-2">{t("sentTitle")}</p>
+        <p className="text-sm text-sumi-light">{t("sentBody")}</p>
       </div>
     );
   }
@@ -58,14 +58,14 @@ export default function BookRecoveryForm() {
     >
       <div className="flex flex-col gap-2">
         <label htmlFor="recovery-email" className="text-sm font-bold text-sumi">
-          購入時のメールアドレス
+          {t("emailLabel")}
         </label>
         <input
           id="recovery-email"
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="例: you@example.com"
+          placeholder={t("emailPlaceholder")}
           autoComplete="email"
           inputMode="email"
           aria-invalid={error ? true : undefined}
@@ -73,7 +73,7 @@ export default function BookRecoveryForm() {
           className="px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
         />
         <p id="recovery-email-help" className="text-xs text-sumi-light">
-          決済時に入力したメールアドレス宛に、絵本へのアクセスを復元するリンクをお送りします。
+          {t("emailHelp")}
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export default function BookRecoveryForm() {
         disabled={loading || !email.trim()}
         className="btn-primary disabled:opacity-50 self-start"
       >
-        {loading ? "送信中..." : "復元リンクを送る"}
+        {loading ? t("sending") : t("submit")}
       </button>
     </form>
   );

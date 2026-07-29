@@ -1,4 +1,6 @@
-const STEPS = ["思い出を話す", "絵柄を選ぶ", "プランを選ぶ", "できあがり"] as const;
+import { getTranslations } from "next-intl/server";
+
+const STEP_KEYS = ["interview", "style", "plan", "done"] as const;
 
 interface Props {
   /** 1-based index of the current step */
@@ -9,15 +11,20 @@ interface Props {
  * Compact funnel progress shown on style-select / plan-select so the user
  * always knows where they are between the interview and checkout.
  */
-export default function FunnelSteps({ current }: Props) {
+export default async function FunnelSteps({ current }: Props) {
+  const t = await getTranslations("funnel");
+
   return (
-    <ol className="funnel-steps" aria-label={`ステップ ${current} / ${STEPS.length}`}>
-      {STEPS.map((label, i) => {
+    <ol
+      className="funnel-steps"
+      aria-label={t("progressLabel", { current, total: STEP_KEYS.length })}
+    >
+      {STEP_KEYS.map((key, i) => {
         const step = i + 1;
         const state = step < current ? "done" : step === current ? "current" : "todo";
         return (
           <li
-            key={label}
+            key={key}
             className={`funnel-steps__item funnel-steps__item--${state}`}
             aria-current={state === "current" ? "step" : undefined}
           >
@@ -30,8 +37,8 @@ export default function FunnelSteps({ current }: Props) {
                 step
               )}
             </span>
-            <span className="funnel-steps__label">{label}</span>
-            {step < STEPS.length && <span className="funnel-steps__line" aria-hidden />}
+            <span className="funnel-steps__label">{t(`steps.${key}`)}</span>
+            {step < STEP_KEYS.length && <span className="funnel-steps__line" aria-hidden />}
           </li>
         );
       })}

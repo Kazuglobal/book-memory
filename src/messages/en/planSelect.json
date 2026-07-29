@@ -1,1 +1,34 @@
-{}
+{
+  "intro": {
+    "kicker": "Choose a plan",
+    "title": "Choose the <nowrap>size of your book</nowrap>",
+    "description": "The only difference is the page count. Every plan includes the full story, illustrations, and a share link."
+  },
+  "notes": {
+    "light": "A light little book — lovely as a gift",
+    "standard": "The classic choice for a full set of memories",
+    "premium": "A rich, satisfying read"
+  },
+  "recommendedBadge": "Recommended for your answers",
+  "pagesBook": "A {pages}-page book",
+  "customPlanName": "{label} plan",
+  "customPagesRange": "Choose any length from {min} to {max} pages",
+  "customFormula": "¥{base, number} + ¥{perPage, number} × {count, plural, one {# page} other {# pages}}",
+  "customPagesAria": "Page count for the custom plan",
+  "pageCount": "{count, plural, one {# page} other {# pages}}",
+  "pagesSelected": "{count, plural, one {# page selected} other {# pages selected}}",
+  "emailLabel": "Email address (for order confirmation)",
+  "emailHint": "We'll email you a receipt and a recovery link. You'll keep working on your book in this browser, and when it's done you can send readers a share link.",
+  "cta": "Continue to payment",
+  "ctaLoading": "Taking you to checkout...",
+  "secureNote": "You'll be taken to Stripe's secure checkout page",
+  "refundNote": "If your book can't be generated, you'll be refunded automatically.",
+  "legalTokusho": "Legal Disclosure",
+  "legalPrivacy": "Privacy Policy",
+  "legalSeparator": " · ",
+  "errors": {
+    "checkoutStartFailed": "We couldn't start the checkout",
+    "checkoutUrlMissing": "We couldn't get the checkout link",
+    "network": "A network error occurred"
+  }
+}

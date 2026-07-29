@@ -2,6 +2,7 @@
 
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import CoverFace from "./CoverFace";
 import MobileBookPage from "./MobileBookPage";
 import PageTurnOverlay from "./PageTurnOverlay";
@@ -28,7 +29,6 @@ import { getTurnMotionConfig, useTurnMotion } from "@/lib/useTurnMotion";
 import { MAX_PAGE_TEXT_LENGTH } from "@/lib/validation";
 import {
   READER_FONT_SIZES,
-  READER_FONT_SIZE_LABELS,
   READER_FONT_SIZE_TEXT_CLASSNAMES,
   getStoredReaderFontSize,
   storeReaderFontSize,
@@ -50,6 +50,7 @@ export default function BookViewer({
   bookId,
   editable = false,
 }: Props) {
+  const t = useTranslations("book.viewer");
   const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
   const [isMobile, setIsMobile] = useState(false);
   const [fontSize, setFontSize] = useState<ReaderFontSize>("medium");
@@ -237,11 +238,11 @@ export default function BookViewer({
         setEditingPageId(null);
         setEditText("");
       } else {
-        setErrorMessage(json.error ?? "保存に失敗しました");
+        setErrorMessage(json.error ?? t("saveFailed"));
       }
     } catch (err) {
       console.error("Failed to save page text:", err);
-      setErrorMessage("通信エラーが発生しました");
+      setErrorMessage(t("networkError"));
     } finally {
       setSavingPage(false);
     }
@@ -275,11 +276,11 @@ export default function BookViewer({
         setLocalTitle(json.data.title);
         setEditingTitle(false);
       } else {
-        setErrorMessage(json.error ?? "保存に失敗しました");
+        setErrorMessage(json.error ?? t("saveFailed"));
       }
     } catch (err) {
       console.error("Failed to save title:", err);
-      setErrorMessage("通信エラーが発生しました");
+      setErrorMessage(t("networkError"));
     } finally {
       setSavingTitle(false);
     }
@@ -305,7 +306,7 @@ export default function BookViewer({
               onClick={() => savePageText(page.id)}
               disabled={savingPage || editText.trim().length === 0}
               className="rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
-              title="保存"
+              title={t("save")}
             >
               <CheckIcon size={16} />
             </button>
@@ -313,7 +314,7 @@ export default function BookViewer({
               onClick={cancelEditPage}
               disabled={savingPage}
               className="rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
-              title="キャンセル"
+              title={t("cancel")}
             >
               <XMarkIcon size={16} />
             </button>
@@ -327,11 +328,11 @@ export default function BookViewer({
             <button
               onClick={() => startEditPage(page)}
               className="edit-affordance"
-              title="本文を編集"
-              aria-label={`${page.pageIndex + 1}ページ目の本文を編集できます`}
+              title={t("editBodyTooltip")}
+              aria-label={t("editBodyAria", { pageNumber: page.pageIndex + 1 })}
             >
               <PencilIcon size={14} />
-              <span>編集</span>
+              <span>{t("edit")}</span>
             </button>
           </div>
         )}
@@ -347,8 +348,8 @@ export default function BookViewer({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-end gap-2">
-        <span className="text-xs font-bold text-charcoal-light">文字サイズ</span>
-        <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label="本文の文字サイズ">
+        <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
+        <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label={t("fontSizeGroupAria")}>
           {READER_FONT_SIZES.map((size) => (
             <button
               key={size}
@@ -361,7 +362,7 @@ export default function BookViewer({
                   : "text-charcoal-light hover:text-charcoal"
               }`}
             >
-              {READER_FONT_SIZE_LABELS[size]}
+              {t(`fontSize.${size}`)}
             </button>
           ))}
         </div>
@@ -454,11 +455,11 @@ export default function BookViewer({
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
           <ChevronLeftIcon className="w-5 h-5" />
-          まえ
+          {t("prev")}
         </button>
 
         <span className="text-charcoal-light text-sm sm:text-base font-bold bg-lavender/10 px-4 py-1 rounded-full">
-          {pageLabel}
+          {isOnCover ? t("coverLabel") : pageLabel}
         </span>
 
         <button
@@ -466,14 +467,14 @@ export default function BookViewer({
           disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0 || isEditing}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
-          つぎ
+          {t("next")}
           <ChevronRightIcon className="w-5 h-5" />
         </button>
       </div>
       {showShareButton && bookId && (
         <div className="flex justify-center gap-4 mt-2">
           <a href={`/library`} className="btn-secondary">
-            マイライブラリ
+            {t("myLibrary")}
           </a>
         </div>
       )}

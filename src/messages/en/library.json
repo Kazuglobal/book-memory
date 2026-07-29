@@ -1,1 +1,28 @@
-{}
+{
+  "eyebrow": "My bookshelf",
+  "title": "My library",
+  "bookCount": "{count, plural, one {# book} other {# books}}",
+  "recoveredBanner": "✅ {count, plural, one {# book} other {# books}} restored and added to My library.",
+  "actions": {
+    "createShelf": "Create a shared shelf",
+    "howItWorks": "See how it works"
+  },
+  "empty": {
+    "eyebrow": "Your first book",
+    "title": "No books yet",
+    "description": "Make your first book and fill your shelf with memories.",
+    "cta": "See how it works and get started"
+  },
+  "recoverHint": {
+    "empty": "Can't find a book you bought before? <link>Restore your purchased books</link>",
+    "withBooks": "Missing a book you bought on another device or browser? <link>Restore your purchased books</link>"
+  },
+  "card": {
+    "brand": "Omoide Ehon",
+    "generating": "✨ Creating...",
+    "author": "By {name}",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "deleteConfirm": "Delete this book?"
+  }
+}

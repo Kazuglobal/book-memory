@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { ILLUSTRATION_STYLES } from "@/lib/constants";
+import { pickText } from "@/lib/i18n";
 import { BookOpenIcon, TrashIcon } from "@/components/Icons";
 import type { BookSummary } from "@/types";
 
@@ -19,15 +21,18 @@ const CARD_ACCENTS = [
 
 export default function BookCard({ book }: Props) {
   const router = useRouter();
+  const t = useTranslations("library");
+  const locale = useLocale();
+  const format = useFormatter();
   const [deleting, setDeleting] = useState(false);
 
   const style = ILLUSTRATION_STYLES[book.illustrationStyle as keyof typeof ILLUSTRATION_STYLES];
-  const date = new Date(book.createdAt).toLocaleDateString("ja-JP");
+  const date = format.dateTime(new Date(book.createdAt));
   const accentIndex = book.id.charCodeAt(0) % CARD_ACCENTS.length;
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm("この絵本を削除しますか？")) return;
+    if (!confirm(t("card.deleteConfirm"))) return;
     setDeleting(true);
 
     try {
@@ -85,7 +90,7 @@ export default function BookCard({ book }: Props) {
             
             {/* Integrated label strip for title inside cover artwork */}
             <div className="realistic-book-card__label-strip">
-              <div className="realistic-book-card__volume">おもいでえほん</div>
+              <div className="realistic-book-card__volume">{t("card.brand")}</div>
               <h4 className="realistic-book-card__title">{book.title}</h4>
             </div>
           </div>
@@ -94,7 +99,7 @@ export default function BookCard({ book }: Props) {
           {book.status === "generating" && (
             <div className="absolute inset-0 bg-charcoal/60 flex items-center justify-center backdrop-blur-sm z-[20]">
               <span className="text-white text-xs font-bold bg-white/20 px-3 py-1.5 rounded-full border border-white/20 animate-pulse">
-                ✨ 作成中...
+                {t("card.generating")}
               </span>
             </div>
           )}
@@ -113,12 +118,14 @@ export default function BookCard({ book }: Props) {
       <div className="px-4 pb-4 pt-2">
         <h3 className="text-base font-bold text-charcoal truncate">{book.title}</h3>
         {book.authorName && (
-          <p className="text-xs text-charcoal-light mt-1">作者: {book.authorName}</p>
+          <p className="text-xs text-charcoal-light mt-1">
+            {t("card.author", { name: book.authorName })}
+          </p>
         )}
         <div className="flex items-center justify-between mt-2">
           <span className="text-xs text-charcoal-light">{date}</span>
           <span className="text-xs bg-lavender/10 text-lavender-dark px-2.5 py-1 rounded-full font-bold">
-            {style?.label.ja ?? book.illustrationStyle}
+            {style ? pickText(style.label, locale) : book.illustrationStyle}
           </span>
         </div>
         <button
@@ -127,7 +134,7 @@ export default function BookCard({ book }: Props) {
           className="mt-2.5 flex items-center gap-1 text-xs text-charcoal-light/50 hover:text-candy transition-colors"
         >
           <TrashIcon className="w-3.5 h-3.5" />
-          {deleting ? "削除中..." : "削除"}
+          {deleting ? t("card.deleting") : t("card.delete")}
         </button>
       </div>
     </div>

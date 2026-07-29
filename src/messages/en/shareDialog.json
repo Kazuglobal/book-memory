@@ -1,1 +1,16 @@
-{}
+{
+  "title": "Share with family",
+  "publicDescription": "Send this URL to your family and they can read the book (no expiry)",
+  "copy": "Copy",
+  "copied": "Copied!",
+  "makePrivate": "Make private",
+  "privateDescription": "This book is currently private. Opening the share URL won't show it.",
+  "makePublic": "Make it public again",
+  "create": "Create a share link",
+  "creating": "Creating...",
+  "errors": {
+    "createFailed": "Couldn't create the share link",
+    "updateFailed": "Couldn't change the sharing setting",
+    "network": "A network error occurred"
+  }
+}

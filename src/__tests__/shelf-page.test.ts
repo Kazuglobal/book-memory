@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   shelfBookGridProps: vi.fn(),
 }));
 
+vi.mock("next-intl/server", async () =>
+  (await import("@/test-utils/intlServer")).nextIntlServerMock()
+);
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     shelf: {

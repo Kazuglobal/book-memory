@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -17,7 +18,7 @@ const DEFAULT_PROPS = {
 };
 
 function openPanel() {
-  render(React.createElement(ShelfManagePanel, DEFAULT_PROPS));
+  renderWithIntl(React.createElement(ShelfManagePanel, DEFAULT_PROPS));
   fireEvent.click(screen.getByRole("button", { name: "本棚を管理する" }));
 }
 
@@ -28,9 +29,19 @@ describe("ShelfManagePanel", () => {
   });
 
   it("renders the toggle button and is collapsed initially", () => {
-    render(React.createElement(ShelfManagePanel, DEFAULT_PROPS));
+    renderWithIntl(React.createElement(ShelfManagePanel, DEFAULT_PROPS));
     expect(screen.getByRole("button", { name: "本棚を管理する" })).toBeTruthy();
     expect(screen.queryByLabelText("本棚名")).toBeNull();
+  });
+
+  it("renders English copy when the locale is en", () => {
+    renderWithIntl(React.createElement(ShelfManagePanel, DEFAULT_PROPS), { locale: "en" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage shelf" }));
+
+    expect(screen.getByLabelText("Shelf name")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Renew invite link" })).toBeTruthy();
   });
 
   it("shows initial values in the form after opening", () => {

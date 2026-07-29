@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getFormatter, getTranslations } from "next-intl/server";
 import ShelfJoinForm from "@/components/ShelfJoinForm";
 import { prisma } from "@/lib/prisma";
-import { formatShelfEventDate } from "@/lib/shelfMessages";
 import { isValidUuid } from "@/lib/validation";
 
 export const metadata: Metadata = {
@@ -36,22 +36,32 @@ export default async function JoinShelfPage({
     notFound();
   }
 
-  const deadlineLabel = formatShelfEventDate(shelf.answerDeadline);
+  const t = await getTranslations("shelfJoin.page");
+  const format = await getFormatter();
+  // The deadline is a date-only DateTime, so it is rendered in UTC — the same
+  // interpretation formatShelfEventDate applies for the LINE message builders.
+  const deadlineLabel = shelf.answerDeadline
+    ? format.dateTime(shelf.answerDeadline, {
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
 
   return (
     <div className="flex flex-col gap-8 py-4">
       <section className="relative border-l-[3px] border-ink pl-[18px] space-y-2">
         <span aria-hidden className="absolute -left-[3px] top-0 h-8 w-[3px] bg-mint" />
-        <p className="text-xs font-bold text-ink-3">参加ページ</p>
+        <p className="text-xs font-bold text-ink-3">{t("eyebrow")}</p>
         <h1 className="app-display text-[2.05rem] leading-[1.32] text-ink [text-wrap:balance]">
-          この本棚に、<span className="whitespace-nowrap">あなたの一冊を</span>
+          {t.rich("title", {
+            nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+          })}
         </h1>
-        <p className="text-base text-ink-2 max-w-2xl leading-loose">
-          名前を入れてインタビューに答えると、完成した絵本がみんなの本棚に並びます。基本5問・約3分です。
-        </p>
+        <p className="text-base text-ink-2 max-w-2xl leading-loose">{t("lead")}</p>
         {deadlineLabel && (
           <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
-            回答締切: {deadlineLabel}
+            {t("deadline", { deadline: deadlineLabel })}
           </p>
         )}
       </section>

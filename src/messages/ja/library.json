@@ -1,1 +1,28 @@
-{}
+{
+  "eyebrow": "私の本棚",
+  "title": "マイライブラリ",
+  "bookCount": "{count}冊の絵本",
+  "recoveredBanner": "✅ {count}冊の絵本を復元しました。マイライブラリに追加されています。",
+  "actions": {
+    "createShelf": "共有本棚をつくる",
+    "howItWorks": "つくり方を見る"
+  },
+  "empty": {
+    "eyebrow": "最初の一冊",
+    "title": "まだ絵本がありません",
+    "description": "最初の一冊を作って、思い出を本棚に並べましょう。",
+    "cta": "つくり方を見て始める"
+  },
+  "recoverHint": {
+    "empty": "以前購入した絵本が表示されない場合は <link>購入した絵本を復元する</link>",
+    "withBooks": "別の端末やブラウザで購入した絵本が見当たらない場合は <link>購入した絵本を復元する</link>"
+  },
+  "card": {
+    "brand": "おもいでえほん",
+    "generating": "✨ 作成中...",
+    "author": "作者: {name}",
+    "delete": "削除",
+    "deleting": "削除中...",
+    "deleteConfirm": "この絵本を削除しますか？"
+  }
+}

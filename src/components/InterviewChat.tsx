@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import {
   INTERVIEW_MIN_TURNS,
   INTERVIEW_RECOMMENDED_TURNS,
@@ -14,7 +15,10 @@ interface Props {
   initialStatus: string;
 }
 
-async function readApiResponse(response: Response): Promise<{
+async function readApiResponse(
+  response: Response,
+  t: (key: "errors.notFound" | "errors.network") => string
+): Promise<{
   success: boolean;
   error?: string;
   data?: {
@@ -30,14 +34,12 @@ async function readApiResponse(response: Response): Promise<{
 
   return {
     success: false,
-    error:
-      response.status === 404
-        ? "インタビューが見つかりません。参加ページからもう一度開始してください。"
-        : "通信エラーが発生しました。もう一度お試しください。",
+    error: response.status === 404 ? t("errors.notFound") : t("errors.network"),
   };
 }
 
 export default function InterviewChat({ interviewId, initialTurns, initialStatus }: Props) {
+  const t = useTranslations("interview");
   const [turns, setTurns] = useState<TurnData[]>(initialTurns);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -67,15 +69,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         body: JSON.stringify({ content: input.trim() }),
       });
 
-      const json = await readApiResponse(res);
+      const json = await readApiResponse(res, t);
       if (!json.success) {
-        setError(json.error || "送信に失敗しました");
+        setError(json.error || t("errors.sendFailed"));
         setSending(false);
         return;
       }
 
       if (!json.data?.userTurn) {
-        setError("送信に失敗しました");
+        setError(t("errors.sendFailed"));
         setSending(false);
         return;
       }
@@ -90,7 +92,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       setInput("");
       setIsComplete(Boolean(done));
     } catch {
-      setError("通信エラーが発生しました。もう一度お試しください。");
+      setError(t("errors.network"));
     } finally {
       setSending(false);
     }
@@ -107,16 +109,16 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         credentials: "same-origin",
       });
 
-      const json = await readApiResponse(res);
+      const json = await readApiResponse(res, t);
       if (!json.success) {
-        setError(json.error || "完了処理に失敗しました");
+        setError(json.error || t("errors.completeFailed"));
         setSending(false);
         return;
       }
 
       setIsComplete(true);
     } catch {
-      setError("通信エラーが発生しました。");
+      setError(t("errors.networkShort"));
     } finally {
       setSending(false);
     }
@@ -131,9 +133,12 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
     <div className="interview-chat-card">
       <div
         className="interview-progress"
-        aria-label={`質問 ${Math.min(answerCount, INTERVIEW_RECOMMENDED_TURNS)}/${INTERVIEW_RECOMMENDED_TURNS}`}
+        aria-label={t("progress.label", {
+          answered: Math.min(answerCount, INTERVIEW_RECOMMENDED_TURNS),
+          total: INTERVIEW_RECOMMENDED_TURNS,
+        })}
       >
-        <span>質問</span>
+        <span>{t("progress.question")}</span>
         <div className="interview-progress__track" aria-hidden>
           {Array.from({ length: INTERVIEW_RECOMMENDED_TURNS }).map((_, i) => (
             <div
@@ -151,8 +156,14 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       {!isComplete && (
         <p className="interview-progress-hint">
           {inExtraRound
-            ? `基本の${INTERVIEW_RECOMMENDED_TURNS}問はおしまい！ここからは任意の深掘りです（最大${INTERVIEW_MAX_TURNS}問）`
-            : `基本は${INTERVIEW_RECOMMENDED_TURNS}問・約3分。あと${remaining}問、一言の答えでも大丈夫です`}
+            ? t("hint.extra", {
+                recommended: INTERVIEW_RECOMMENDED_TURNS,
+                max: INTERVIEW_MAX_TURNS,
+              })
+            : t("hint.remaining", {
+                recommended: INTERVIEW_RECOMMENDED_TURNS,
+                remaining,
+              })}
         </p>
       )}
 
@@ -193,7 +204,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
             </div>
             <div className="interview-bubble interview-bubble--assistant">
               <p className="interview-thinking">
-                考えています
+                {t("thinking")}
                 <span>
                   {[0, 1, 2].map((i) => (
                     <i key={i} style={{ animationDelay: `${i * 0.15}s` }} />
@@ -217,23 +228,23 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       {showConfirm && (
         <div className="interview-confirm">
           <p className="interview-confirm__title">
-            ここまでの回答で絵本を作りますか？
+            {t("confirm.title")}
           </p>
           <p className="interview-confirm__body">
-            回答数: {answerCount}問（追加で質問を受けることもできます）
+            {t("confirm.body", { count: answerCount })}
           </p>
           <div className="interview-confirm__actions">
             <button
               onClick={handleManualComplete}
               className="interview-button interview-button--primary"
             >
-              絵本にする
+              {t("confirm.makeBook")}
             </button>
             <button
               onClick={() => setShowConfirm(false)}
               className="interview-button interview-button--ghost"
             >
-              もう少し話す
+              {t("confirm.keepTalking")}
             </button>
           </div>
         </div>
@@ -250,16 +261,16 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               <path d="M8 14h5" />
             </svg>
           </div>
-          <p className="interview-complete-card__eyebrow">準備が整いました</p>
-          <h2>物語の種がそろいました</h2>
+          <p className="interview-complete-card__eyebrow">{t("complete.eyebrow")}</p>
+          <h2>{t("complete.title")}</h2>
           <p className="interview-complete-card__body">
-            ここまでの話をもとに、絵本の絵柄を選びましょう。
+            {t("complete.body")}
           </p>
           <a
             href={`/style-select/${interviewId}`}
             className="interview-button interview-button--primary"
           >
-            絵本のスタイルを選ぶ
+            {t("complete.cta")}
           </a>
         </div>
       ) : (
@@ -270,7 +281,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               onClick={() => setShowConfirm(true)}
               className="interview-finish-link"
             >
-              このへんで絵本にする
+              {t("finishNow")}
             </button>
           )}
 
@@ -284,7 +295,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
                   handleSend();
                 }
               }}
-              placeholder="一言でもOK。いまの近況をそのまま書いてください…"
+              placeholder={t("composer.placeholder")}
               rows={2}
               className="interview-composer__input"
               disabled={sending}
@@ -293,7 +304,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               onClick={handleSend}
               disabled={sending || !input.trim()}
               className="interview-composer__send"
-              aria-label="回答を送信"
+              aria-label={t("composer.sendLabel")}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>

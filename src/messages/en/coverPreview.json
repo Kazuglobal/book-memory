@@ -1,1 +1,13 @@
-{}
+{
+  "kicker": "Free preview",
+  "title": "Curious what your cover will look like?",
+  "coverAlt": "Preview of your book's cover",
+  "generatedNote": "This is a sample cover. In the full book, every page has its own illustration.",
+  "pitch": "Before you pay, you can generate one free sample cover from your answers (one time only, about 30 seconds).",
+  "generateButton": "See a free cover preview",
+  "generateButtonLoading": "Drawing your cover…",
+  "errors": {
+    "generateFailed": "We couldn't generate the preview",
+    "network": "A network error occurred. Please try again."
+  }
+}

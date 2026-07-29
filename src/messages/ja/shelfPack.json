@@ -1,1 +1,27 @@
-{}
+{
+  "panel": {
+    "title": "幹事まとめ払い（人数パック）",
+    "description": "人数分をまとめて前払いすると、参加者は決済なしで絵本を作れます。会費に含める運用がおすすめです。",
+    "paidPackSummary": "<plan>{planName}プラン</plan> ・ 残り{seatsLeft}枠（{seatsUsed}/{seatsTotal}人が使用済み）",
+    "planLabel": "プラン",
+    "planOption": "{planName}（{pages}ページ ¥{price, number}）",
+    "seatsLabel": "人数",
+    "emailLabel": "領収メール送付先",
+    "emailPlaceholder": "kanji@example.com",
+    "submitLoading": "決済ページへ移動中...",
+    "submit": "{seats}人分をまとめて支払う（¥{total, number}）"
+  },
+  "redeem": {
+    "badge": "幹事支払い済み",
+    "title": "この本棚は、まとめ払いで作れます",
+    "description": "幹事が{planName}プラン（{pages}ページ）を人数分支払い済みです。 あなたの支払いは不要で、残り{seatsLeft}枠です。",
+    "submitLoading": "絵本の生成を開始しています...",
+    "submit": "無料で絵本をつくる（まとめ払いを使う）"
+  },
+  "errors": {
+    "checkoutStartFailed": "決済を開始できませんでした",
+    "network": "通信エラーが発生しました",
+    "redeemStartFailed": "絵本の生成を開始できませんでした",
+    "networkRetry": "通信エラーが発生しました。もう一度お試しください。"
+  }
+}

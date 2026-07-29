@@ -27,6 +27,11 @@ vi.mock("@/components/ShelfJoinForm", () => ({
   },
 }));
 
+// Real shipped catalogs behind the mocked server API (default locale: ja).
+vi.mock("next-intl/server", async () =>
+  (await import("@/test-utils/intlServer")).nextIntlServerMock()
+);
+
 describe("/join/[joinToken] page", () => {
   afterEach(() => {
     vi.clearAllMocks();

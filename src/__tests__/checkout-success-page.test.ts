@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
 
 const navigationMocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -40,7 +41,7 @@ describe("checkout success page", () => {
     const { default: CheckoutSuccessClient } = await import(
       "@/app/checkout/success/CheckoutSuccessClient"
     );
-    render(React.createElement(CheckoutSuccessClient));
+    renderWithIntl(React.createElement(CheckoutSuccessClient));
 
     await waitFor(() => {
       expect(navigationMocks.push).toHaveBeenCalledWith(
@@ -63,12 +64,38 @@ describe("checkout success page", () => {
     const { default: CheckoutSuccessClient } = await import(
       "@/app/checkout/success/CheckoutSuccessClient"
     );
-    render(React.createElement(CheckoutSuccessClient));
+    renderWithIntl(React.createElement(CheckoutSuccessClient));
 
     expect(
       await screen.findByRole("heading", { name: "ただいま、絵本を制作中です" })
     ).toBeTruthy();
     expect(screen.getByText("お話を組み立てています")).toBeTruthy();
     expect(screen.getByText("まもなく生成画面へ移動します")).toBeTruthy();
+  });
+
+  it("renders the waiting stage in English for the en locale", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
+          success: true,
+          data: { status: "pending", paymentId: "pay_1" },
+        }),
+      })
+    );
+
+    const { default: CheckoutSuccessClient } = await import(
+      "@/app/checkout/success/CheckoutSuccessClient"
+    );
+    renderWithIntl(React.createElement(CheckoutSuccessClient), {
+      locale: "en",
+    });
+
+    expect(
+      await screen.findByText("Putting your story together")
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Taking you to the creation screen shortly")
+    ).toBeTruthy();
   });
 });

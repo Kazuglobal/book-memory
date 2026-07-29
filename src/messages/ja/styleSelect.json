@@ -1,1 +1,27 @@
-{}
+{
+  "intro": {
+    "eyebrow": "絵柄選択",
+    "title": "絵のスタイルを選んでください",
+    "subtitle": "同じ思い出を、どんな一冊として残すかを選べます。"
+  },
+  "accents": {
+    "watercolor": "水彩のにじみ",
+    "storybook": "絵本の紙面",
+    "showaRetro": "昭和の色味",
+    "ukiyoe": "版画の線",
+    "manga": "コマ割り",
+    "oilPainting": "厚い筆跡",
+    "pencilSketch": "鉛筆の線",
+    "pixelArt": "ピクセル表現",
+    "animeFantasy": "幻想的な背景",
+    "inkWash": "墨の濃淡",
+    "crayon": "手描きの温度",
+    "popArt": "強い配色"
+  },
+  "previewAlt": "{styleName}の絵柄プレビュー",
+  "footer": {
+    "selected": "「{styleName}」を選択中",
+    "pickOne": "絵柄をひとつ選んでください",
+    "next": "この絵柄でプランを選ぶ"
+  }
+}

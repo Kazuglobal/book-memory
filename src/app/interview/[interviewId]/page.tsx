@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import InterviewChat from "@/components/InterviewChat";
 import FunnelSteps from "@/components/FunnelSteps";
 import type { TurnData } from "@/types";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
+import { localizedPathname } from "@/lib/localeResolution";
 
 interface Props {
   params: Promise<{ interviewId: string }>;
@@ -28,27 +30,33 @@ export default async function InterviewPage({ params }: Props) {
     return null;
   }
 
-  const turns: TurnData[] = interview.turns.map((t) => ({
-    id: t.id,
-    turnIndex: t.turnIndex,
-    role: t.role as "assistant" | "user",
-    content: t.content,
+  const turns: TurnData[] = interview.turns.map((turn) => ({
+    id: turn.id,
+    turnIndex: turn.turnIndex,
+    role: turn.role as "assistant" | "user",
+    content: turn.content,
   }));
+
+  const t = await getTranslations("interview.page");
+  const locale = await getLocale();
 
   return (
     <section className="interview-page">
       <FunnelSteps current={1} />
       <div className="interview-page__intro">
-        <p className="interview-page__eyebrow">インタビュー</p>
+        <p className="interview-page__eyebrow">{t("eyebrow")}</p>
         <h1>
-          いまのあなたを<span className="whitespace-nowrap">絵本にしよう</span>
+          {t.rich("title", {
+            nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+          })}
         </h1>
-        <p>
-          久しぶりに会った友達に話すように、いまの近況を気軽に教えてください。基本は5問・約3分です。
-        </p>
+        <p>{t("intro")}</p>
         <p className="interview-page__ai-note">
-          入力した内容は、質問・本文・イラストの生成のために外部AIサービスで処理されます。
-          詳しくは<a href="/legal/privacy">プライバシーポリシー</a>をご覧ください。
+          {t.rich("aiNote", {
+            privacy: (chunks) => (
+              <a href={localizedPathname("/legal/privacy", locale)}>{chunks}</a>
+            ),
+          })}
         </p>
       </div>
       <InterviewChat

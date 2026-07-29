@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { buildShelfReminderMessage } from "@/lib/shelfMessages";
 import ShelfMessageCopyCard from "@/components/ShelfMessageCopyCard";
 
@@ -21,6 +22,7 @@ export default function ShelfReminderCard({
   completedCount,
   joinToken,
 }: Props) {
+  const t = useTranslations("shelfManage");
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const message = useMemo(
     () =>
@@ -37,10 +39,10 @@ export default function ShelfReminderCard({
 
   return (
     <ShelfMessageCopyCard
-      title="リマインド文面（まだの人への声かけ用）"
-      description="参加人数と完成冊数、締切入りの文面です。LINEグループにそのまま貼れます。"
+      title={t("reminder.title")}
+      description={t("reminder.description")}
       message={message}
-      copyLabel="リマインド文面をコピー"
+      copyLabel={t("reminder.copyLabel")}
     />
   );
 }

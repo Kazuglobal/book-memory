@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { BookSummary } from "@/types";
 import { ChatBubbleIcon, HeartIcon, BookOpenIcon } from "@/components/Icons";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
@@ -40,13 +41,14 @@ function SortToggle({
   sortKey: SortKey;
   onChange: (key: SortKey) => void;
 }) {
+  const t = useTranslations("shelfView");
   const options: { key: SortKey; label: string }[] = [
-    { key: "newest", label: "新着順" },
-    { key: "name", label: "名前順" },
+    { key: "newest", label: t("sort.newest") },
+    { key: "name", label: t("sort.name") },
   ];
 
   return (
-    <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-1" role="group" aria-label="絵本の並び替え">
+    <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-1" role="group" aria-label={t("sort.label")}>
       {options.map((option) => (
         <button
           key={option.key}
@@ -67,15 +69,16 @@ function SortToggle({
 }
 
 function InProgressCard({ authorName }: { authorName: string }) {
+  const t = useTranslations("shelfView");
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-lavender/40 bg-lavender/5 p-6 text-center min-h-[220px]">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-lavender/15 text-lg font-bold text-lavender-dark">
         {authorName.slice(0, 1)}
       </span>
       <p className="text-sm font-bold text-charcoal">
-        {authorName}さんが作成中です
+        {t("inProgress.making", { authorName })}
       </p>
-      <p className="text-xs text-charcoal-light">完成するとここに並びます</p>
+      <p className="text-xs text-charcoal-light">{t("inProgress.willAppear")}</p>
     </div>
   );
 }
@@ -97,6 +100,7 @@ export default function ShelfBookGrid({
   isOwner?: boolean;
   shelfId?: string;
 }) {
+  const t = useTranslations("shelfView");
   const [sortKey, setSortKey] = useState<SortKey>("newest");
   const [readBookIds, setReadBookIds] = useState<string[] | null>(null);
   const [removedBookIds, setRemovedBookIds] = useState<Set<string>>(new Set());
@@ -133,7 +137,7 @@ export default function ShelfBookGrid({
         });
         setRemoveErrors((prev) => ({
           ...prev,
-          [bookId]: json.error || "除名に失敗しました",
+          [bookId]: json.error || t("remove.failed"),
         }));
       }
     } catch {
@@ -144,7 +148,7 @@ export default function ShelfBookGrid({
       });
       setRemoveErrors((prev) => ({
         ...prev,
-        [bookId]: "通信エラーが発生しました",
+        [bookId]: t("remove.networkError"),
       }));
     }
   };
@@ -161,9 +165,9 @@ export default function ShelfBookGrid({
   if (books.length === 0 && placeholders.length === 0) {
     return (
       <div className="bg-gradient-to-br from-white via-lavender/5 to-sky/10 rounded-3xl border border-lavender/15 shadow-book p-10 text-center">
-        <p className="text-lg font-bold text-charcoal">まだ絵本がありません</p>
+        <p className="text-lg font-bold text-charcoal">{t("empty.title")}</p>
         <p className="text-sm text-charcoal-light mt-2">
-          参加 URL から絵本が作られると、この本棚に並びます。
+          {t("empty.description")}
         </p>
         {joinHref && shareUuid && (
           <ShelfJoinCta
@@ -172,7 +176,7 @@ export default function ShelfBookGrid({
             shareUuid={shareUuid}
             location="shelf_empty"
           >
-            この本棚に自分の絵本を追加する
+            {t("cta.addYourBook")}
           </ShelfJoinCta>
         )}
       </div>
@@ -185,7 +189,7 @@ export default function ShelfBookGrid({
         <SortToggle sortKey={sortKey} onChange={setSortKey} />
         {readBookIds !== null && unreadCount > 0 && (
           <p className="text-sm font-bold text-coral" role="status">
-            まだ読んでいない絵本が{unreadCount}冊あります
+            {t("unreadNotice", { count: unreadCount })}
           </p>
         )}
       </div>
@@ -211,7 +215,7 @@ export default function ShelfBookGrid({
                 className="w-full rounded-b-3xl border-t border-[#c0392b]/15 bg-[#fff1ee]/60 px-4 py-2 text-xs font-bold text-[#9d3328] hover:bg-[#fff1ee]"
                 data-testid={`remove-book-${book.id}`}
               >
-                除名
+                {t("remove.button")}
               </button>
               {removeErrors[book.id] && (
                 <p className="px-4 pb-2 text-xs text-[#9d3328]" role="alert">
@@ -237,7 +241,7 @@ export default function ShelfBookGrid({
                   {book.coverImagePath ? (
                     <img
                       src={book.coverImagePath}
-                      alt={`${book.title} の表紙`}
+                      alt={t("card.coverAlt", { title: book.title })}
                       className="realistic-book-card__image"
                     />
                   ) : (
@@ -247,7 +251,7 @@ export default function ShelfBookGrid({
                   )}
 
                   <div className="realistic-book-card__label-strip">
-                    <div className="realistic-book-card__volume">おもいでえほん</div>
+                    <div className="realistic-book-card__volume">{t("card.brand")}</div>
                     <h4 className="realistic-book-card__title">{book.title}</h4>
                   </div>
                 </div>
@@ -255,7 +259,7 @@ export default function ShelfBookGrid({
 
               {isUnread && (
                 <span className="absolute top-3 right-3 z-[25] rounded-full bg-coral px-2.5 py-1 text-xs font-bold text-white shadow-md">
-                  未読
+                  {t("card.unread")}
                 </span>
               )}
 
@@ -277,16 +281,16 @@ export default function ShelfBookGrid({
                 </h3>
                 {book.status === "partial" && (
                   <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-gold-soft text-[#7d6533] font-bold">
-                    一部生成
+                    {t("card.partial")}
                   </span>
                 )}
               </div>
               <p className="text-xs text-ink-3">
-                {book.authorName || "匿名"}
+                {book.authorName || t("card.anonymous")}
               </p>
               {!publicShareHref && (
                 <p className="text-xs font-bold text-ink-3/80">
-                  公開リンクを準備中
+                  {t("card.sharePreparing")}
                 </p>
               )}
             </div>
@@ -318,7 +322,7 @@ export default function ShelfBookGrid({
         ))}
       </div>
 
-      <p className="text-xs text-charcoal-light/80">本棚: {shelfName}</p>
+      <p className="text-xs text-charcoal-light/80">{t("shelfLabel", { shelfName })}</p>
     </div>
   );
 }

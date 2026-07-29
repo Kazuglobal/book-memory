@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { ChatBubbleIcon, HeartIcon, ShareIcon, SpinnerIcon } from "@/components/Icons";
 import {
   MAX_COMMENT_BODY_LENGTH,
@@ -29,18 +30,13 @@ function getOrCreateVisitorId(): string {
   return next;
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("ja-JP", {
-    month: "numeric",
-    day: "numeric",
-  });
-}
-
-function getCommentAvatarLabel(displayName: string): string {
-  return displayName.trim().slice(0, 1).toUpperCase() || "匿";
+function getCommentAvatarLabel(displayName: string, fallback: string): string {
+  return displayName.trim().slice(0, 1).toUpperCase() || fallback;
 }
 
 export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string }) {
+  const t = useTranslations("shareEngagement");
+  const format = useFormatter();
   const [visitorId, setVisitorId] = useState<string | null>(null);
   const [engagement, setEngagement] = useState<BookEngagementData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,16 +69,16 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       );
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "反応を読み込めませんでした");
+        setMessage(json.error ?? t("messages.loadFailed"));
         return;
       }
       setEngagement(json.data);
     } catch {
-      setMessage("通信エラーが発生しました");
+      setMessage(t("messages.network"));
     } finally {
       setLoading(false);
     }
-  }, [shareUuid, visitorId]);
+  }, [shareUuid, visitorId, t]);
 
   useEffect(() => {
     fetchEngagement();
@@ -115,7 +111,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       const json = await res.json();
       if (!json.success) {
         setEngagement(previous);
-        setMessage(json.error ?? "いいねを更新できませんでした");
+        setMessage(json.error ?? t("messages.likeFailed"));
         return;
       }
       setEngagement((current) =>
@@ -129,7 +125,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       );
     } catch {
       setEngagement(previous);
-      setMessage("通信エラーが発生しました");
+      setMessage(t("messages.network"));
     } finally {
       setLikeSaving(false);
     }
@@ -141,7 +137,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
 
     const body = commentBody.trim();
     if (!body) {
-      setMessage("コメントを入力してください");
+      setMessage(t("messages.commentRequired"));
       return;
     }
     const submittedDisplayName = displayName
@@ -162,7 +158,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "コメントを送信できませんでした");
+        setMessage(json.error ?? t("messages.commentFailed"));
         return;
       }
 
@@ -178,9 +174,9 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       storeDisplayName(submittedDisplayName);
       setCommentBody("");
       setCommentsOpen(true);
-      setMessage("コメントを追加しました");
+      setMessage(t("messages.commentAdded"));
     } catch {
-      setMessage("通信エラーが発生しました");
+      setMessage(t("messages.network"));
     } finally {
       setCommentSaving(false);
     }
@@ -194,21 +190,21 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
     const shareUrl = window.location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: "おもいでえほん", url: shareUrl });
+        await navigator.share({ title: t("shareTitle"), url: shareUrl });
         return;
       }
 
       await navigator.clipboard?.writeText(shareUrl);
-      setMessage("共有URLをコピーしました");
+      setMessage(t("messages.shareCopied"));
     } catch {
-      setMessage("共有URLをコピーできませんでした");
+      setMessage(t("messages.shareCopyFailed"));
     }
   };
 
   const [reporting, setReporting] = useState(false);
   const reportContent = async () => {
     if (reporting) return;
-    if (!window.confirm("この絵本の内容を運営に通報しますか？")) return;
+    if (!window.confirm(t("reportConfirm"))) return;
     setReporting(true);
     setMessage(null);
     try {
@@ -220,18 +216,18 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       const json = await res.json();
       setMessage(
         json.success
-          ? json.data?.message ?? "ご報告ありがとうございます。"
-          : json.error ?? "通報を送信できませんでした"
+          ? json.data?.message ?? t("reportThanks")
+          : json.error ?? t("messages.reportFailed")
       );
     } catch {
-      setMessage("通信エラーが発生しました");
+      setMessage(t("messages.network"));
     } finally {
       setReporting(false);
     }
   };
 
   return (
-    <aside className="share-engagement-panel" aria-label="絵本への反応">
+    <aside className="share-engagement-panel" aria-label={t("panelAria")}>
       <div className="share-engagement-actions">
         <button
           type="button"
@@ -239,12 +235,12 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           onClick={toggleLike}
           disabled={!engagement || likeSaving}
           aria-pressed={engagement?.viewerLiked ?? false}
-          title="いいね"
+          title={t("like")}
         >
           <span className="share-engagement-action__icon">
             <HeartIcon className="h-7 w-7" />
           </span>
-          <span className="share-engagement-action__label">いいね</span>
+          <span className="share-engagement-action__label">{t("like")}</span>
           <span>{likeCount}</span>
         </button>
         <button
@@ -252,24 +248,24 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           className={`share-engagement-action ${commentsOpen ? "share-engagement-action--selected" : ""}`}
           onClick={() => setCommentsOpen((open) => !open)}
           aria-expanded={commentsOpen}
-          title="コメント"
+          title={t("commentsLabel")}
         >
           <span className="share-engagement-action__icon">
             <ChatBubbleIcon className="h-7 w-7" />
           </span>
-          <span className="share-engagement-action__label">コメント</span>
+          <span className="share-engagement-action__label">{t("commentsLabel")}</span>
           <span>{commentCount}</span>
         </button>
         <button
           type="button"
           className="share-engagement-action"
           onClick={shareCurrentPage}
-          title="共有"
+          title={t("share")}
         >
           <span className="share-engagement-action__icon">
             <ShareIcon className="h-7 w-7" />
           </span>
-          <span className="share-engagement-action__label">共有</span>
+          <span className="share-engagement-action__label">{t("share")}</span>
           <span>Share</span>
         </button>
         <button
@@ -277,7 +273,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           className="share-engagement-action"
           onClick={reportContent}
           disabled={reporting}
-          title="通報"
+          title={t("report")}
         >
           <span className="share-engagement-action__icon">
             <svg
@@ -294,14 +290,14 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
               <line x1="4" y1="22" x2="4" y2="15" />
             </svg>
           </span>
-          <span className="share-engagement-action__label">通報</span>
+          <span className="share-engagement-action__label">{t("report")}</span>
           <span>Report</span>
         </button>
       </div>
 
       <section
         className={`share-comment-drawer ${commentsOpen ? "share-comment-drawer--open" : ""}`}
-        aria-label="コメント"
+        aria-label={t("commentsLabel")}
         aria-hidden={!commentsOpen}
       >
         <span className="share-comment-drawer__handle" aria-hidden="true" />
@@ -314,7 +310,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
             type="button"
             className="share-comment-drawer__close"
             onClick={() => setCommentsOpen(false)}
-            aria-label="コメントを閉じる"
+            aria-label={t("closeComments")}
           >
             ×
           </button>
@@ -322,17 +318,22 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
 
         <div className="share-comment-list">
           {comments.length === 0 && !loading ? (
-            <p className="share-comment-list__empty">まだコメントはありません</p>
+            <p className="share-comment-list__empty">{t("noComments")}</p>
           ) : (
             comments.map((comment) => (
               <article key={comment.id} className="share-comment">
                 <span className="share-comment__avatar" aria-hidden="true">
-                  {getCommentAvatarLabel(comment.displayName)}
+                  {getCommentAvatarLabel(comment.displayName, t("anonymousInitial"))}
                 </span>
                 <div className="share-comment__content">
                   <div className="share-comment__heading">
                     <strong>{comment.displayName}</strong>
-                    <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
+                    <time dateTime={comment.createdAt}>
+                      {format.dateTime(new Date(comment.createdAt), {
+                        month: "numeric",
+                        day: "numeric",
+                      })}
+                    </time>
                   </div>
                   <p>{comment.body}</p>
                   <div className="share-comment__meta" aria-hidden="true">
@@ -350,8 +351,8 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             maxLength={MAX_COMMENT_DISPLAY_NAME_LENGTH}
-            placeholder="匿名"
-            aria-label="名前"
+            placeholder={t("anonymousPlaceholder")}
+            aria-label={t("nameLabel")}
           />
           <div className="share-comment-form__composer">
             <textarea
@@ -359,26 +360,24 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
               onChange={(event) => setCommentBody(event.target.value)}
               maxLength={MAX_COMMENT_BODY_LENGTH}
               rows={2}
-              placeholder="絵本への感想を書く"
-              aria-label="コメント"
+              placeholder={t("commentPlaceholder")}
+              aria-label={t("commentInputLabel")}
             />
             <button type="submit" disabled={commentSaving || !commentBody.trim()}>
-              {commentSaving ? "確認中" : "送信"}
+              {commentSaving ? t("submitting") : t("submit")}
             </button>
           </div>
           <span className="share-comment-form__counter">
             {commentBody.length} / {MAX_COMMENT_BODY_LENGTH}
           </span>
-          <span className="share-comment-form__note">
-            コメントは公開されます。投稿前に外部AI（Google Gemini）による内容チェックが行われます。
-          </span>
+          <span className="share-comment-form__note">{t("moderationNote")}</span>
         </form>
       </section>
 
       {loading && (
         <p className="share-engagement-status">
           <SpinnerIcon className="h-4 w-4 animate-spin-slow" />
-          反応を読み込み中
+          {t("loadingReactions")}
         </p>
       )}
       {message && <p className="share-engagement-message">{message}</p>}

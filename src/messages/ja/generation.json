@@ -1,1 +1,74 @@
-{}
+{
+  "header": {
+    "inProgress": "ただいま、絵本を制作中です",
+    "done": "絵本ができあがりました",
+    "failed": "絵本の生成に失敗しました"
+  },
+  "bookImageAlt": "ページをめくりながら制作中の絵本",
+  "phaseLabels": {
+    "writing": "お話を組み立てています",
+    "illustrating": "ページに絵を描いています",
+    "finishing": "絵本を仕上げています",
+    "done": "絵本ができあがりました",
+    "failed": "生成に失敗しました"
+  },
+  "steps": {
+    "ariaLabel": "絵本ができるまで",
+    "writing": {
+      "label": "お話を組み立てる",
+      "description": "回答を読み、物語にしています"
+    },
+    "illustrating": {
+      "label": "ページに絵を描く",
+      "description": "ページごとに絵を描いています"
+    },
+    "finishing": {
+      "label": "絵本を仕上げる",
+      "description": "ページをそろえて仕上げています"
+    }
+  },
+  "pageProgress": {
+    "completedOnly": "{completed}/{total}ページ完成",
+    "withActive": "{completed}/{total}ページ完成・{active}ページ作成中"
+  },
+  "meter": {
+    "ariaLabel": "生成進捗",
+    "valueAriaLabel": "生成進捗 {percent}%",
+    "failedPagesNote": "{count}ページの画像を再確認しています"
+  },
+  "reassurance": {
+    "progressVisible": "この画面で進み具合を確認できます",
+    "autoOpen": "完成すると、自動で絵本を表示します"
+  },
+  "estimate": {
+    "checking": "進み具合を確認しています",
+    "done": "表示へ移動します",
+    "failed": "処理が停止しました",
+    "writing": "目安: あと2〜5分ほど",
+    "finishing": "目安: まもなく完了",
+    "remainingRange": "目安: あと{lower}〜{upper}分ほど"
+  },
+  "stageTitle": {
+    "completed": "絵本ができあがりました",
+    "partial": "読める絵本ができました",
+    "failed": "絵本の生成に失敗しました",
+    "writing": "お話を組み立てています",
+    "illustrating": "ページに絵を描いています",
+    "finishing": "絵本を仕上げています"
+  },
+  "stageDescription": {
+    "partial": "一部の画像は未生成ですが、生成済みページから絵本を表示します。",
+    "failed": "ページを移動せず、状況を確認できるようにしています。",
+    "writing": "インタビューの回答から本文とページ構成を作成しています。",
+    "illustrating": "1ページ目の画風を基準にして、残りのページを並行して描いています。",
+    "finishing": "完成したページを確認して、絵本として読める状態にしています。"
+  },
+  "keepOpenNotice": "この画面を閉じても大丈夫です。生成はそのまま続き、あとで <library>マイライブラリ</library>から開けます。万一生成に失敗した場合は自動的に返金されます。",
+  "failedNotice": "生成を完了できませんでした。決済状況を確認し、必要に応じて返金処理へ進みます。",
+  "checkAgain": "もう一度確認する",
+  "viewSupport": "サポートを見る",
+  "errors": {
+    "statusCheck": "生成状況を確認できませんでした",
+    "network": "通信エラーが発生しました"
+  }
+}

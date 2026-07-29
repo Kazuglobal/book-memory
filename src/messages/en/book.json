@@ -1,1 +1,54 @@
-{}
+{
+  "viewer": {
+    "fontSizeLabel": "Text size",
+    "fontSizeGroupAria": "Story text size",
+    "fontSize": {
+      "small": "S",
+      "medium": "M",
+      "large": "L"
+    },
+    "coverLabel": "Cover",
+    "prev": "Back",
+    "next": "Next",
+    "myLibrary": "My library",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "editBodyTooltip": "Edit text",
+    "editBodyAria": "Edit the text on page {pageNumber}",
+    "saveFailed": "Could not save your changes",
+    "networkError": "A network error occurred"
+  },
+  "cover": {
+    "coverAria": "Cover of {title}",
+    "coverImageAlt": "Cover",
+    "coverPreparing": "Preparing the cover illustration",
+    "brand": "Omoide Ehon",
+    "editTitleTooltip": "Edit title",
+    "editTitleAria": "Edit the book title",
+    "edit": "Edit",
+    "save": "Save",
+    "cancelTooltip": "Cancel",
+    "cancelShort": "Cancel"
+  },
+  "page": {
+    "illustrationAlt": "Illustration for page {pageNumber}",
+    "illustrationPreparing": "Preparing the illustration",
+    "theEnd": "The end"
+  },
+  "regenerate": {
+    "teaser": "Not quite right?",
+    "heading": "Regenerate this book",
+    "description": "We'll create a new version while keeping the current one. Once it's ready, your shelf will show the new book.",
+    "pagesCount": "{count, plural, one {# page} other {# pages}}",
+    "customPlanName": "{label} plan",
+    "pageRange": "{min}–{max} pages",
+    "pagesSelected": "{count, plural, one {# page selected} other {# pages selected}}",
+    "emailLabel": "Email address (for payment confirmation)",
+    "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
+    "redirecting": "Taking you to checkout...",
+    "proceed": "Continue to checkout",
+    "startFailed": "Could not start the regeneration checkout",
+    "networkError": "A network error occurred"
+  }
+}

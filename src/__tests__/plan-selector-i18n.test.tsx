@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+// i18n smoke tests for the plan-select funnel step: the ja catalog must keep
+// the exact shipped strings, and the en locale must render English copy.
+import React from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
+import PlanSelector from "@/components/PlanSelector";
+import CoverPreviewCard from "@/components/CoverPreviewCard";
+
+const baseProps = {
+  interviewId: "clxinterviewabcdefghij",
+  illustrationStyle: "watercolor",
+  answerCount: 5,
+};
+
+describe("PlanSelector i18n", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders the shipped Japanese copy by default", () => {
+    renderWithIntl(<PlanSelector {...baseProps} />);
+
+    expect(screen.getByRole("button", { name: "お支払いへ進む" })).toBeTruthy();
+    expect(screen.getByText("回答数におすすめ")).toBeTruthy();
+    expect(screen.getByLabelText("メールアドレス（購入確認用）")).toBeTruthy();
+    expect(screen.getByLabelText("カスタムプランのページ数")).toBeTruthy();
+    expect(screen.getByText("13ページ選択中")).toBeTruthy();
+    expect(screen.getByText("Stripeの安全な決済ページに移動します")).toBeTruthy();
+  });
+
+  it("renders the English copy under the en locale", () => {
+    renderWithIntl(<PlanSelector {...baseProps} />, { locale: "en" });
+
+    expect(screen.getByRole("button", { name: /Continue to payment/ })).toBeTruthy();
+    expect(screen.getByText("Recommended for your answers")).toBeTruthy();
+    expect(screen.getByLabelText("Email address (for order confirmation)")).toBeTruthy();
+    expect(screen.getByText("13 pages selected")).toBeTruthy();
+    // Plan names come from the shared constants via pickText.
+    expect(screen.getByText("Standard")).toBeTruthy();
+  });
+});
+
+describe("CoverPreviewCard i18n", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders the shipped Japanese copy by default", () => {
+    renderWithIntl(<CoverPreviewCard {...baseProps} initiallyGenerated={false} />);
+
+    expect(screen.getByText("無料プレビュー")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "表紙プレビューを無料で見る" })
+    ).toBeTruthy();
+  });
+
+  it("renders the English copy under the en locale", () => {
+    renderWithIntl(<CoverPreviewCard {...baseProps} initiallyGenerated={false} />, {
+      locale: "en",
+    });
+
+    expect(screen.getByText("Free preview")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "See a free cover preview" })
+    ).toBeTruthy();
+  });
+});
