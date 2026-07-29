@@ -9,6 +9,17 @@ import {
   processShelfPackExpiredSession,
 } from "@/lib/shelfPack";
 import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
+import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i18n";
+
+// 決済経路の locale 伝播: checkout セッション作成時に埋めた Stripe 署名付き
+// metadata.locale から生成言語を復元する。欠落・不正値は DEFAULT_LOCALE（ja）。
+// locale は生成テキストの言語選択にのみ使われ、金額・整合性検証には関与しない。
+function localeFromSessionMetadata(
+  metadata: Record<string, string> | null | undefined
+): SupportedLocale {
+  const value = metadata?.locale;
+  return value != null && isSupportedLocale(value) ? value : DEFAULT_LOCALE;
+}
 
 // 600s requires the Vercel Pro plan (Hobby caps at 300s). The 30-page custom
 // plan needs ~250-300s typical, so 600s leaves retry headroom. Keep this BELOW
@@ -120,6 +131,8 @@ export async function POST(request: Request) {
         ? session.payment_intent
         : session.payment_intent?.id ?? null;
 
+    const locale = localeFromSessionMetadata(metadata);
+
     await processPaymentAndGenerateBook({
       paymentId: payment.id,
       stripePaymentIntentId,
@@ -129,6 +142,9 @@ export async function POST(request: Request) {
       pageCount: payment.pageCount,
       type: payment.type,
       sourceBookId: payment.sourceBookId,
+      // 非デフォルト locale のときだけ渡す: ja の呼び出しは従来と同一に保つ
+      // （processPaymentAndGenerateBook 側の既定値が DEFAULT_LOCALE）。
+      ...(locale === DEFAULT_LOCALE ? {} : { locale }),
     });
   }
 

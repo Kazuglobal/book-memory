@@ -1,0 +1,198 @@
+// D3: processPaymentAndGenerateBook の locale 対応
+// - locale="en": プレースホルダタイトルが英語になり、generateBookContent へ
+//   第4引数として locale が渡る
+// - locale 省略（ja 既定）: タイトル「生成中の絵本」・3引数呼び出しのまま
+//   （バイト単位で従来と同一の挙動）
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  paymentUpdateMany: vi.fn(),
+  paymentFindUnique: vi.fn(),
+  paymentUpdate: vi.fn(),
+  interviewFindUnique: vi.fn(),
+  bookFindUnique: vi.fn(),
+  bookCreate: vi.fn(),
+  bookUpdate: vi.fn(),
+  pageCreateMany: vi.fn(),
+  bookFindFirst: vi.fn(),
+  shelfBookUpsert: vi.fn(),
+  shareLinkFindFirst: vi.fn(),
+  shareLinkCreate: vi.fn(),
+  transaction: vi.fn(),
+  generateBookContent: vi.fn(),
+  moderateBookContent: vi.fn(),
+  generateBookImages: vi.fn(),
+  handleGenerationFailure: vi.fn(),
+  after: vi.fn((task: () => unknown) => {
+    void task();
+  }),
+}));
+
+vi.mock("next/server", () => ({
+  after: mocks.after,
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    payment: {
+      updateMany: mocks.paymentUpdateMany,
+      findUnique: mocks.paymentFindUnique,
+      update: mocks.paymentUpdate,
+    },
+    interview: {
+      findUnique: mocks.interviewFindUnique,
+    },
+    book: {
+      findUnique: mocks.bookFindUnique,
+      create: mocks.bookCreate,
+      update: mocks.bookUpdate,
+      findFirst: mocks.bookFindFirst,
+    },
+    page: {
+      createMany: mocks.pageCreateMany,
+    },
+    shelfBook: {
+      upsert: mocks.shelfBookUpsert,
+    },
+    shareLink: {
+      findFirst: mocks.shareLinkFindFirst,
+      create: mocks.shareLinkCreate,
+    },
+    $transaction: mocks.transaction,
+  },
+}));
+
+vi.mock("@/lib/geminiText", () => ({
+  generateBookContent: mocks.generateBookContent,
+  moderateBookContent: mocks.moderateBookContent,
+}));
+
+vi.mock("@/lib/geminiImage", () => ({
+  generateBookImages: mocks.generateBookImages,
+}));
+
+vi.mock("@/lib/refund", () => ({
+  handleGenerationFailure: mocks.handleGenerationFailure,
+}));
+
+const INTERVIEW_ID = "clxinterviewabcdefghij";
+
+function setupHappyPath() {
+  mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+  mocks.interviewFindUnique.mockResolvedValue({
+    id: INTERVIEW_ID,
+    authorName: "テストユーザー",
+    shelfId: null,
+    turns: [
+      { id: "t1", turnIndex: 0, role: "assistant", content: "質問" },
+      { id: "t2", turnIndex: 1, role: "user", content: "回答" },
+    ],
+  });
+  mocks.generateBookContent.mockResolvedValue({
+    title: "できあがった絵本",
+    pages: [{ text: "本文", imagePrompt: "prompt" }],
+  });
+  mocks.bookCreate.mockResolvedValue({ id: "book_locale" });
+  mocks.paymentUpdate.mockResolvedValue({});
+  mocks.generateBookImages.mockResolvedValue("completed");
+}
+
+describe("processPaymentAndGenerateBook: locale (D3)", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("uses the English placeholder title and passes locale to generateBookContent for locale='en'", async () => {
+    setupHappyPath();
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    const bookId = await processPaymentAndGenerateBook({
+      paymentId: "pay_en",
+      stripePaymentIntentId: "pi_en",
+      interviewId: INTERVIEW_ID,
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+      locale: "en",
+    });
+
+    expect(bookId).toBe("book_locale");
+    expect(mocks.bookCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        title: "Your book in progress",
+      }),
+    });
+    await vi.waitFor(() => {
+      expect(mocks.generateBookContent).toHaveBeenCalledWith(
+        expect.anything(),
+        "watercolor",
+        4,
+        "en"
+      );
+    });
+  });
+
+  it("keeps the ja placeholder title and the 3-argument call when locale is omitted", async () => {
+    setupHappyPath();
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    const bookId = await processPaymentAndGenerateBook({
+      paymentId: "pay_ja",
+      stripePaymentIntentId: "pi_ja",
+      interviewId: INTERVIEW_ID,
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+    });
+
+    expect(bookId).toBe("book_locale");
+    expect(mocks.bookCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        title: "生成中の絵本",
+      }),
+    });
+    await vi.waitFor(() => {
+      // 3引数のまま（第4引数なし）= 従来とバイト単位で同一の呼び出し
+      expect(mocks.generateBookContent).toHaveBeenCalledWith(
+        expect.anything(),
+        "watercolor",
+        4
+      );
+    });
+    expect(mocks.generateBookContent.mock.calls[0]).toHaveLength(3);
+  });
+
+  it("keeps the ja placeholder title and the 3-argument call when locale='ja' is passed explicitly", async () => {
+    setupHappyPath();
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    await processPaymentAndGenerateBook({
+      paymentId: "pay_ja_explicit",
+      stripePaymentIntentId: "pi_ja_explicit",
+      interviewId: INTERVIEW_ID,
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+      locale: "ja",
+    });
+
+    expect(mocks.bookCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        title: "生成中の絵本",
+      }),
+    });
+    await vi.waitFor(() => {
+      expect(mocks.generateBookContent).toHaveBeenCalledWith(
+        expect.anything(),
+        "watercolor",
+        4
+      );
+    });
+    expect(mocks.generateBookContent.mock.calls[0]).toHaveLength(3);
+  });
+});

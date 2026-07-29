@@ -145,7 +145,7 @@ export async function POST(
       { id: userTurn.id, turnIndex: userTurn.turnIndex, role: "user" as const, content: userTurn.content },
     ];
 
-    const nextQuestion = await generateNextQuestion(allTurns);
+    const nextQuestion = await generateNextQuestion(allTurns, locale);
 
     const assistantTurn = await prisma.interviewTurn.create({
       data: {

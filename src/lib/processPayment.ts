@@ -6,8 +6,21 @@ import { generateBookContent, moderateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
 import { isValidIllustrationStyle } from "./validation";
+import {
+  DEFAULT_LOCALE,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "./i18n";
 import type { TurnData } from "@/types";
 import type { GenerationStatus } from "./geminiImage";
+
+// 生成完了までの間 Book.title としてユーザーに見えるプレースホルダ。
+// 単一文言なのでメッセージカタログではなくインラインで locale 分岐する。
+const GENERATING_BOOK_TITLE: LocalizedText = {
+  ja: "生成中の絵本",
+  en: "Your book in progress",
+};
 
 function buildShelfBookUpsertInput(shelfId: string, bookId: string) {
   return {
@@ -209,6 +222,7 @@ export async function processPaymentAndGenerateBook(params: {
   pageCount: number;
   type?: "initial" | "regenerate";
   sourceBookId?: string | null;
+  locale?: SupportedLocale;
 }): Promise<string | null> {
   const {
     paymentId,
@@ -219,6 +233,7 @@ export async function processPaymentAndGenerateBook(params: {
     pageCount,
     type = "initial",
     sourceBookId,
+    locale = DEFAULT_LOCALE,
   } = params;
 
   // Atomic idempotency guard: only one caller proceeds past this point
@@ -288,7 +303,7 @@ export async function processPaymentAndGenerateBook(params: {
     const book = await prisma.book.create({
       data: {
         interviewId: targetInterviewId,
-        title: "生成中の絵本",
+        title: pickText(GENERATING_BOOK_TITLE, locale),
         authorName: targetAuthorName ?? null,
         ownerTokenSalt: randomUUID(),
         isLatest: type === "regenerate" ? false : true,
@@ -307,7 +322,12 @@ export async function processPaymentAndGenerateBook(params: {
 
     after(async () => {
       try {
-        const bookContent = await generateBookContent(turns, style, pageCount);
+        // ja（既定）は従来どおり 3 引数のまま呼ぶ: locale 省略時の挙動を
+        // バイト単位で従来と同一に保つ（既存テストが 3 引数呼び出しを検証）。
+        const bookContent =
+          locale === DEFAULT_LOCALE
+            ? await generateBookContent(turns, style, pageCount)
+            : await generateBookContent(turns, style, pageCount, locale);
 
         await prisma.book.update({
           where: { id: book.id },

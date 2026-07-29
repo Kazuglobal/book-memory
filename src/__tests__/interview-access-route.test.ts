@@ -150,6 +150,97 @@ describe("interview private API access", () => {
     expect(mocks.generateNextQuestion).not.toHaveBeenCalled();
   });
 
+  it("passes the request locale to generateNextQuestion when x-locale is en", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "active",
+      ownerTokenSalt: "salt",
+      turns: [{ id: "turn_0", turnIndex: 0, role: "assistant", content: "質問" }],
+    });
+    mocks.ensureInterviewOwnerAccess.mockResolvedValue({ ok: true });
+    mocks.interviewTurnCreate
+      .mockResolvedValueOnce({
+        id: "turn_1",
+        turnIndex: 1,
+        role: "user",
+        content: "回答です",
+      })
+      .mockResolvedValueOnce({
+        id: "turn_2",
+        turnIndex: 2,
+        role: "assistant",
+        content: "Next question",
+      });
+    mocks.generateNextQuestion.mockResolvedValue("Next question");
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/turns/route");
+    const response = await POST(
+      new Request("http://localhost", {
+        method: "POST",
+        headers: { "x-locale": "en" },
+        body: JSON.stringify({ content: "回答です" }),
+      }),
+      {
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
+      }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.generateNextQuestion).toHaveBeenCalledTimes(1);
+    expect(mocks.generateNextQuestion).toHaveBeenCalledWith(
+      [
+        { id: "turn_0", turnIndex: 0, role: "assistant", content: "質問" },
+        { id: "turn_1", turnIndex: 1, role: "user", content: "回答です" },
+      ],
+      "en"
+    );
+  });
+
+  it("passes ja to generateNextQuestion when the request carries no locale", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: "clxinterviewabcdefghij",
+      status: "active",
+      ownerTokenSalt: "salt",
+      turns: [{ id: "turn_0", turnIndex: 0, role: "assistant", content: "質問" }],
+    });
+    mocks.ensureInterviewOwnerAccess.mockResolvedValue({ ok: true });
+    mocks.interviewTurnCreate
+      .mockResolvedValueOnce({
+        id: "turn_1",
+        turnIndex: 1,
+        role: "user",
+        content: "回答です",
+      })
+      .mockResolvedValueOnce({
+        id: "turn_2",
+        turnIndex: 2,
+        role: "assistant",
+        content: "次の質問",
+      });
+    mocks.generateNextQuestion.mockResolvedValue("次の質問");
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/turns/route");
+    const response = await POST(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({ content: "回答です" }),
+      }),
+      {
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
+      }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.generateNextQuestion).toHaveBeenCalledTimes(1);
+    expect(mocks.generateNextQuestion).toHaveBeenCalledWith(
+      [
+        { id: "turn_0", turnIndex: 0, role: "assistant", content: "質問" },
+        { id: "turn_1", turnIndex: 1, role: "user", content: "回答です" },
+      ],
+      "ja"
+    );
+  });
+
   it("rejects malformed turn content before touching the database", async () => {
     const { POST } = await import("@/app/api/interviews/[interviewId]/turns/route");
     const response = await POST(

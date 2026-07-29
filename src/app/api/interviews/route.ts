@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       };
     }
 
-    const firstQuestion = await generateFirstQuestion();
+    const firstQuestion = await generateFirstQuestion(locale);
     const ownerTokenSalt = randomUUID();
 
     const interview = await prisma.$transaction(async (tx) => {

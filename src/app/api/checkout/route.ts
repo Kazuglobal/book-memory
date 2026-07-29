@@ -22,7 +22,7 @@ import {
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import type { SupportedLocale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
@@ -259,6 +259,14 @@ export async function POST(request: Request) {
         amountYen,
         status: "pending",
       };
+    }
+
+    // 決済経路の locale 伝播: webhook/verify は Stripe 署名付き metadata から
+    // 生成言語を復元する（Payment テーブルに locale カラムは持たせない方針）。
+    // 既定 locale（ja）のセッションは従来とバイト単位で同一に保つため、
+    // 非デフォルト locale のときだけキーを付与する（欠落 = DEFAULT_LOCALE）。
+    if (locale !== DEFAULT_LOCALE) {
+      sessionMetadata = { ...sessionMetadata, locale };
     }
 
     // 総額表示（税込）の前提を automatic_tax でも保つため inclusive を明示する。

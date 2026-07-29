@@ -10,16 +10,28 @@ import {
   buildCommentModerationPrompt,
 } from "./prompts";
 import { CommentModerationSchema } from "./schemas";
+import { DEFAULT_LOCALE } from "./i18n";
+import type { SupportedLocale } from "./i18n";
 
-const FALLBACK_FIRST_QUESTION =
-  "久しぶり！最近は、何をして過ごす時間が多い？";
+const FALLBACK_FIRST_QUESTIONS: Record<SupportedLocale, string> = {
+  ja: "久しぶり！最近は、何をして過ごす時間が多い？",
+  en: "Long time no see! What do you spend most of your time on these days?",
+};
 
-const FALLBACK_NEXT_QUESTIONS = [
-  "最近の毎日で、印象に残っている出来事は？",
-  "いまハマっていることや、楽しみにしていることは？",
-  "あの頃から、いちばん変わったと思うことは？",
-  "これから、やってみたいと思っていることは？",
-];
+const FALLBACK_NEXT_QUESTIONS: Record<SupportedLocale, readonly string[]> = {
+  ja: [
+    "最近の毎日で、印象に残っている出来事は？",
+    "いまハマっていることや、楽しみにしていることは？",
+    "あの頃から、いちばん変わったと思うことは？",
+    "これから、やってみたいと思っていることは？",
+  ],
+  en: [
+    "What recent moment from your daily life has stuck with you?",
+    "What are you into these days, or looking forward to?",
+    "What do you think has changed the most since the old days?",
+    "What is something you would like to try next?",
+  ],
+};
 
 function isProductionLike(): boolean {
   return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
@@ -33,16 +45,22 @@ function logDevelopmentFallback(context: string, error: unknown): void {
   console.warn(`[geminiText.${context}] Gemini unavailable; using local fallback question.`, error);
 }
 
-export function getFallbackNextQuestion(turns: TurnData[]): string {
+export function getFallbackNextQuestion(
+  turns: TurnData[],
+  locale: SupportedLocale = DEFAULT_LOCALE
+): string {
+  const questions = FALLBACK_NEXT_QUESTIONS[locale];
   const answeredCount = turns.filter((turn) => turn.role === "user").length;
   return (
-    FALLBACK_NEXT_QUESTIONS[Math.max(0, answeredCount - 1)] ??
-    FALLBACK_NEXT_QUESTIONS[FALLBACK_NEXT_QUESTIONS.length - 1]
+    questions[Math.max(0, answeredCount - 1)] ??
+    questions[questions.length - 1]
   );
 }
 
-export async function generateFirstQuestion(): Promise<string> {
-  const prompt = buildFirstQuestionPrompt();
+export async function generateFirstQuestion(
+  locale: SupportedLocale = DEFAULT_LOCALE
+): Promise<string> {
+  const prompt = buildFirstQuestionPrompt(locale);
   try {
     return await generateText(prompt);
   } catch (error) {
@@ -51,14 +69,15 @@ export async function generateFirstQuestion(): Promise<string> {
     }
 
     logDevelopmentFallback("generateFirstQuestion", error);
-    return FALLBACK_FIRST_QUESTION;
+    return FALLBACK_FIRST_QUESTIONS[locale];
   }
 }
 
 export async function generateNextQuestion(
-  turns: TurnData[]
+  turns: TurnData[],
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<string> {
-  const prompt = buildNextQuestionPrompt(turns);
+  const prompt = buildNextQuestionPrompt(turns, locale);
   try {
     return await generateText(prompt);
   } catch (error) {
@@ -67,16 +86,17 @@ export async function generateNextQuestion(
     }
 
     logDevelopmentFallback("generateNextQuestion", error);
-    return getFallbackNextQuestion(turns);
+    return getFallbackNextQuestion(turns, locale);
   }
 }
 
 export async function generateBookContent(
   turns: TurnData[],
   style: IllustrationStyle,
-  pageCount: number
+  pageCount: number,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<BookContent> {
-  const prompt = buildBookGenerationPrompt(turns, style, pageCount);
+  const prompt = buildBookGenerationPrompt(turns, style, pageCount, locale);
   const raw = await generateTextWithJson<unknown>(prompt);
 
   const parsed = BookContentSchema.safeParse(raw);

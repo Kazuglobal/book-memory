@@ -230,6 +230,45 @@ describe("interviews route", () => {
     });
   });
 
+  it("passes the request locale to generateFirstQuestion when x-locale is en", async () => {
+    mocks.randomUUID.mockReturnValue("owner-salt-locale-en");
+    mockTransaction();
+    mocks.generateFirstQuestion.mockResolvedValue("First question");
+    mocks.interviewCreate.mockResolvedValue({ id: "interview_locale_en" });
+
+    const { POST } = await import("@/app/api/interviews/route");
+    const response = await POST(
+      new Request("http://localhost/api/interviews", {
+        method: "POST",
+        headers: { "x-locale": "en" },
+        body: JSON.stringify({}),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.generateFirstQuestion).toHaveBeenCalledTimes(1);
+    expect(mocks.generateFirstQuestion).toHaveBeenCalledWith("en");
+  });
+
+  it("passes ja to generateFirstQuestion when the request carries no locale", async () => {
+    mocks.randomUUID.mockReturnValue("owner-salt-locale-ja");
+    mockTransaction();
+    mocks.generateFirstQuestion.mockResolvedValue("最初の質問");
+    mocks.interviewCreate.mockResolvedValue({ id: "interview_locale_ja" });
+
+    const { POST } = await import("@/app/api/interviews/route");
+    const response = await POST(
+      new Request("http://localhost/api/interviews", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.generateFirstQuestion).toHaveBeenCalledTimes(1);
+    expect(mocks.generateFirstQuestion).toHaveBeenCalledWith("ja");
+  });
+
   it("rejects an unknown shelfToken", async () => {
     mocks.shelfFindUnique.mockResolvedValue(null);
 

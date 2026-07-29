@@ -20,6 +20,7 @@ import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
 import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
+import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 // 600s requires the Vercel Pro plan (Hobby caps at 300s). Must stay below the
@@ -61,6 +62,16 @@ async function canClaimGeneratedBookFromExistingOwner(
     payment.interviewId,
     interview?.ownerTokenSalt
   );
+}
+
+// 決済経路の locale 伝播: 生成言語は「購入時」の locale（Stripe 署名付き
+// metadata.locale）から復元する。現在のリクエスト locale ではない点に注意。
+// 欠落・不正値は DEFAULT_LOCALE（ja）。金額・整合性検証には関与しない。
+function localeFromSessionMetadata(
+  metadata: Record<string, string> | null | undefined
+): SupportedLocale {
+  const value = metadata?.locale;
+  return value != null && isSupportedLocale(value) ? value : DEFAULT_LOCALE;
 }
 
 function isDevelopmentLoopbackRequest(request: Request): boolean {
@@ -254,6 +265,8 @@ export async function GET(request: Request) {
             ? session.payment_intent
             : (session.payment_intent as { id: string } | null)?.id ?? null;
 
+        const generationLocale = localeFromSessionMetadata(session.metadata);
+
         const bookId = await processPaymentAndGenerateBook({
           paymentId: payment.id,
           stripePaymentIntentId,
@@ -263,6 +276,11 @@ export async function GET(request: Request) {
           pageCount: payment.pageCount,
           type: payment.type,
           sourceBookId: payment.sourceBookId,
+          // 非デフォルト locale のときだけ渡す: ja の呼び出しは従来と同一に保つ
+          // （processPaymentAndGenerateBook 側の既定値が DEFAULT_LOCALE）。
+          ...(generationLocale === DEFAULT_LOCALE
+            ? {}
+            : { locale: generationLocale }),
         });
 
         if (bookId) {

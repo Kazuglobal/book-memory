@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TurnData } from "@/types";
+
+const mocks = vi.hoisted(() => ({
+  generateText: vi.fn(),
+  generateTextWithJson: vi.fn(),
+}));
+
+vi.mock("@/lib/geminiClient", () => ({
+  generateText: mocks.generateText,
+  generateTextWithJson: mocks.generateTextWithJson,
+}));
+
+const turns: TurnData[] = [
+  { id: "turn_1", turnIndex: 0, role: "assistant", content: "How have you been?" },
+  { id: "turn_2", turnIndex: 1, role: "user", content: "I moved to Fukuoka" },
+];
+
+describe("geminiText locale passthrough (geminiClient mocked)", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("generateFirstQuestion passes locale to buildFirstQuestionPrompt", async () => {
+    mocks.generateText.mockResolvedValue("What do you do these days?");
+
+    const { generateFirstQuestion } = await import("@/lib/geminiText");
+    const { buildFirstQuestionPrompt } = await import("@/lib/prompts");
+
+    await generateFirstQuestion("en");
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      buildFirstQuestionPrompt("en")
+    );
+
+    await generateFirstQuestion();
+    expect(mocks.generateText).toHaveBeenLastCalledWith(
+      buildFirstQuestionPrompt("ja")
+    );
+  });
+
+  it("generateNextQuestion passes locale to buildNextQuestionPrompt", async () => {
+    mocks.generateText.mockResolvedValue("What are you into lately?");
+
+    const { generateNextQuestion } = await import("@/lib/geminiText");
+    const { buildNextQuestionPrompt } = await import("@/lib/prompts");
+
+    await generateNextQuestion(turns, "en");
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      buildNextQuestionPrompt(turns, "en")
+    );
+
+    await generateNextQuestion(turns);
+    expect(mocks.generateText).toHaveBeenLastCalledWith(
+      buildNextQuestionPrompt(turns, "ja")
+    );
+  });
+
+  it("generateBookContent passes locale to buildBookGenerationPrompt", async () => {
+    mocks.generateTextWithJson.mockResolvedValue({
+      title: "A New Chapter",
+      characterSheet: "MAIN: a man in his 40s. PALETTE: mustard yellow",
+      pages: [
+        { text: "Page one text", imagePrompt: "MAIN stands at the harbor" },
+        { text: "Page two text", imagePrompt: "MAIN walks through a market" },
+        { text: "Page three text", imagePrompt: "MAIN sits under a tree" },
+      ],
+    });
+
+    const { generateBookContent } = await import("@/lib/geminiText");
+    const { buildBookGenerationPrompt } = await import("@/lib/prompts");
+
+    await generateBookContent(turns, "watercolor", 3, "en");
+    expect(mocks.generateTextWithJson).toHaveBeenCalledWith(
+      buildBookGenerationPrompt(turns, "watercolor", 3, "en")
+    );
+
+    await generateBookContent(turns, "watercolor", 3);
+    expect(mocks.generateTextWithJson).toHaveBeenLastCalledWith(
+      buildBookGenerationPrompt(turns, "watercolor", 3, "ja")
+    );
+  });
+});
+
+describe("geminiText locale-aware fallbacks", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("getFallbackNextQuestion keeps the ja questions when locale is omitted", async () => {
+    const { getFallbackNextQuestion } = await import("@/lib/geminiText");
+
+    expect(getFallbackNextQuestion(turns)).toBe(
+      getFallbackNextQuestion(turns, "ja")
+    );
+    expect(getFallbackNextQuestion(turns)).toContain("印象に残っている出来事");
+  });
+
+  it("getFallbackNextQuestion returns English questions for en", async () => {
+    const { getFallbackNextQuestion } = await import("@/lib/geminiText");
+
+    const question = getFallbackNextQuestion(turns, "en");
+    expect(question).toContain("stuck with you");
+    expect(question).not.toMatch(/[぀-ヿ㐀-䶿一-鿿]/);
+
+    // 回答が増えるごとに次の英語質問へ進む
+    const moreTurns: TurnData[] = [
+      ...turns,
+      { id: "turn_3", turnIndex: 2, role: "assistant", content: "Nice!" },
+      { id: "turn_4", turnIndex: 3, role: "user", content: "I opened a cafe" },
+    ];
+    expect(getFallbackNextQuestion(moreTurns, "en")).toContain(
+      "looking forward to"
+    );
+  });
+
+  it("uses an English first-question fallback in development for en", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warnSpy = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    mocks.generateText.mockRejectedValue(new Error("API key expired"));
+
+    const { generateFirstQuestion } = await import("@/lib/geminiText");
+    const question = await generateFirstQuestion("en");
+
+    expect(question).toContain("Long time no see");
+    expect(question).not.toMatch(/[぀-ヿ㐀-䶿一-鿿]/);
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
+  it("uses an English next-question fallback in development for en", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warnSpy = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    mocks.generateText.mockRejectedValue(new Error("API key expired"));
+
+    const { generateNextQuestion } = await import("@/lib/geminiText");
+    const question = await generateNextQuestion(turns, "en");
+
+    expect(question).toContain("stuck with you");
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
+  it("keeps the ja fallback byte-identical when locale is omitted (dev)", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warnSpy = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    mocks.generateText.mockRejectedValue(new Error("API key expired"));
+
+    const { generateFirstQuestion } = await import("@/lib/geminiText");
+    const question = await generateFirstQuestion();
+
+    expect(question).toBe("久しぶり！最近は、何をして過ごす時間が多い？");
+    warnSpy.mockRestore();
+  });
+});
