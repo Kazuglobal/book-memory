@@ -9,45 +9,57 @@ import {
   isValidPaymentType,
 } from "./validation";
 import { MAX_EMAIL_LENGTH } from "./apiSecurity";
+import { apiErrorText } from "./apiErrors";
+import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import type { CheckoutRequest } from "@/types";
 import type Stripe from "stripe";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateCheckoutRequest(
-  params: CheckoutRequest
+  params: CheckoutRequest,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): { valid: boolean; error?: string } {
   if (!params || typeof params !== "object") {
-    return { valid: false, error: "入力内容が正しくありません" };
+    return { valid: false, error: apiErrorText(locale, "common.invalidInput") };
   }
 
   const checkoutType = params.type ?? "initial";
 
   if (!isValidPaymentType(checkoutType)) {
-    return { valid: false, error: "無効な決済種別です" };
+    return { valid: false, error: apiErrorText(locale, "checkout.invalidType") };
   }
 
   if (checkoutType === "regenerate") {
     if (!params.bookId || !isValidId(params.bookId)) {
-      return { valid: false, error: "無効な再生成元の絵本IDです" };
+      return {
+        valid: false,
+        error: apiErrorText(locale, "checkout.invalidRegenerateSourceId"),
+      };
     }
   } else if (!params.interviewId || !isValidId(params.interviewId)) {
-    return { valid: false, error: "無効なインタビューIDです" };
+    return { valid: false, error: apiErrorText(locale, "interview.invalidId") };
   }
 
   if (!params.illustrationStyle || !isValidIllustrationStyle(params.illustrationStyle)) {
-    return { valid: false, error: "無効なイラストスタイルです" };
+    return {
+      valid: false,
+      error: apiErrorText(locale, "common.invalidIllustrationStyle"),
+    };
   }
 
   if (!params.plan || !isValidCheckoutPlan(params.plan)) {
-    return { valid: false, error: "無効なプランです" };
+    return { valid: false, error: apiErrorText(locale, "checkout.invalidPlan") };
   }
 
   if (isCustomPlan(params.plan)) {
     if (!isValidCustomPageCount(params.customPageCount)) {
       return {
         valid: false,
-        error: `カスタムプランのページ数は${CUSTOM_PLAN_CONFIG.minPages}〜${CUSTOM_PLAN_CONFIG.maxPages}ページの整数で指定してください`,
+        error: apiErrorText(locale, "checkout.customPageCountRange", {
+          min: CUSTOM_PLAN_CONFIG.minPages,
+          max: CUSTOM_PLAN_CONFIG.maxPages,
+        }),
       };
     }
   }
@@ -57,7 +69,7 @@ export function validateCheckoutRequest(
     params.email.length > MAX_EMAIL_LENGTH ||
     !EMAIL_PATTERN.test(params.email)
   ) {
-    return { valid: false, error: "有効なメールアドレスを入力してください" };
+    return { valid: false, error: apiErrorText(locale, "checkout.invalidEmail") };
   }
 
   return { valid: true };

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { INTERVIEW_MIN_TURNS } from "@/lib/constants";
@@ -13,14 +15,15 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -34,7 +37,7 @@ export async function GET(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -47,7 +50,7 @@ export async function GET(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -67,7 +70,7 @@ export async function GET(
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviews.detail.GET");
+    return internalServerError(error, "api.interviews.detail.GET", locale);
   }
 }
 
@@ -75,14 +78,15 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -94,7 +98,7 @@ export async function PATCH(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -107,14 +111,14 @@ export async function PATCH(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "active") {
       return NextResponse.json(
-        { success: false, error: "このインタビューはすでに完了しています" },
+        { success: false, error: apiErrorText(locale, "interview.alreadyCompleted") },
         { status: 400 }
       );
     }
@@ -125,7 +129,10 @@ export async function PATCH(
       return NextResponse.json(
         {
           success: false,
-          error: `最低${INTERVIEW_MIN_TURNS}問は回答してください（現在${answerCount}問）`,
+          error: apiErrorText(locale, "interview.minTurnsRequired", {
+            min: INTERVIEW_MIN_TURNS,
+            current: answerCount,
+          }),
         },
         { status: 400 }
       );
@@ -146,6 +153,6 @@ export async function PATCH(
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviews.detail.PATCH");
+    return internalServerError(error, "api.interviews.detail.PATCH", locale);
   }
 }

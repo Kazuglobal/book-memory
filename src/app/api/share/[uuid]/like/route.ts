@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -15,14 +17,15 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const { uuid } = await params;
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
@@ -30,7 +33,7 @@ export async function PUT(
     const parsed = LikeRequestSchema.safeParse(await readJsonObject(request));
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "いいねの内容が正しくありません" },
+        { success: false, error: apiErrorText(locale, "share.invalidLikePayload") },
         { status: 400 }
       );
     }
@@ -38,7 +41,7 @@ export async function PUT(
     const rateLimit = await checkShareLikeRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "いいねの更新回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "share.tooManyLikeUpdates") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -46,7 +49,7 @@ export async function PUT(
       );
     }
 
-    const publicShare = await findPublicShareBook(uuid);
+    const publicShare = await findPublicShareBook(uuid, locale);
     if (!publicShare.ok) {
       return NextResponse.json(
         { success: false, error: publicShare.error },
@@ -90,6 +93,6 @@ export async function PUT(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.like.PUT");
+    return internalServerError(error, "api.share.like.PUT", locale);
   }
 }

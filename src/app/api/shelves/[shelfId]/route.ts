@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import type { SupportedLocale } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { assertCanManageShelf } from "@/lib/shelfOwnership";
 import { isValidId } from "@/lib/validation";
 import { getStripe } from "@/lib/stripe";
@@ -20,9 +23,9 @@ import {
 // DELETE — delete the shelf (interviews are detached, shelf entries removed;
 //          books themselves stay with their owners)
 
-function notFoundResponse() {
+function notFoundResponse(locale: SupportedLocale) {
   return NextResponse.json(
-    { success: false, error: "本棚が見つかりません" },
+    { success: false, error: apiErrorText(locale, "shelf.notFound") },
     { status: 404 }
   );
 }
@@ -48,13 +51,14 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ shelfId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { shelfId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const shelf = await loadManagedShelf(request, shelfId);
-    if (!shelf) return notFoundResponse();
+    if (!shelf) return notFoundResponse(locale);
 
     const body = await readJsonObject(request);
 
@@ -72,7 +76,7 @@ export async function PATCH(
       !wantsDescription
     ) {
       return NextResponse.json(
-        { success: false, error: "変更内容が指定されていません" },
+        { success: false, error: apiErrorText(locale, "shelf.noChangesSpecified") },
         { status: 400 }
       );
     }
@@ -84,7 +88,12 @@ export async function PATCH(
         body.name.trim().length > MAX_SHELF_NAME_LENGTH
       ) {
         return NextResponse.json(
-          { success: false, error: `本棚名は${MAX_SHELF_NAME_LENGTH}文字以内で入力してください` },
+          {
+            success: false,
+            error: apiErrorText(locale, "shelf.nameTooLong", {
+              max: MAX_SHELF_NAME_LENGTH,
+            }),
+          },
           { status: 400 }
         );
       }
@@ -92,7 +101,7 @@ export async function PATCH(
       name = parseStringField(body.name, { maxLength: MAX_SHELF_NAME_LENGTH }) ?? "";
       if (!name) {
         return NextResponse.json(
-          { success: false, error: "本棚名を入力してください" },
+          { success: false, error: apiErrorText(locale, "shelf.nameRequired") },
           { status: 400 }
         );
       }
@@ -103,7 +112,7 @@ export async function PATCH(
       const eventDateResult = parseDateOnlyField(body.eventDate);
       if (!eventDateResult.ok) {
         return NextResponse.json(
-          { success: false, error: "開催日の形式が正しくありません" },
+          { success: false, error: apiErrorText(locale, "shelf.invalidEventDate") },
           { status: 400 }
         );
       }
@@ -115,7 +124,7 @@ export async function PATCH(
       const answerDeadlineResult = parseDateOnlyField(body.answerDeadline);
       if (!answerDeadlineResult.ok) {
         return NextResponse.json(
-          { success: false, error: "回答締切の形式が正しくありません" },
+          { success: false, error: apiErrorText(locale, "shelf.invalidDeadline") },
           { status: 400 }
         );
       }
@@ -129,7 +138,12 @@ export async function PATCH(
         body.description.trim().length > MAX_SHELF_DESCRIPTION_LENGTH
       ) {
         return NextResponse.json(
-          { success: false, error: `メッセージは${MAX_SHELF_DESCRIPTION_LENGTH}文字以内で入力してください` },
+          {
+            success: false,
+            error: apiErrorText(locale, "shelf.descriptionTooLong", {
+              max: MAX_SHELF_DESCRIPTION_LENGTH,
+            }),
+          },
           { status: 400 }
         );
       }
@@ -175,7 +189,7 @@ export async function PATCH(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.shelves.shelfId.PATCH");
+    return internalServerError(error, "api.shelves.shelfId.PATCH", locale);
   }
 }
 
@@ -183,13 +197,14 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ shelfId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { shelfId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const shelf = await loadManagedShelf(request, shelfId);
-    if (!shelf) return notFoundResponse();
+    if (!shelf) return notFoundResponse(locale);
 
     // Never infer Stripe's payment state from elapsed time. A checkout may have
     // completed just before expiry while its webhook is still being retried.
@@ -230,7 +245,7 @@ export async function DELETE(
       return NextResponse.json(
         {
           success: false,
-          error: "決済処理中または購入済みのまとめ払いがある本棚は削除できません。決済完了後にサポートへお問い合わせください",
+          error: apiErrorText(locale, "shelf.deleteBlockedByPack"),
         },
         { status: 400 }
       );
@@ -253,6 +268,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, data: { deleted: true } });
   } catch (error) {
-    return internalServerError(error, "api.shelves.shelfId.DELETE");
+    return internalServerError(error, "api.shelves.shelfId.DELETE", locale);
   }
 }

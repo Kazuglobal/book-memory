@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { SHARE_EXPIRY_DAYS } from "@/lib/constants";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidId } from "@/lib/validation";
 import {
   assertSameOriginRequest,
@@ -14,14 +16,15 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { bookId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(bookId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -32,7 +35,7 @@ export async function POST(
 
     if (!book) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -40,7 +43,7 @@ export async function POST(
     const canEdit = await assertCanEditBook(request, bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -87,7 +90,7 @@ export async function POST(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.books.share.POST");
+    return internalServerError(error, "api.books.share.POST", locale);
   }
 }
 
@@ -95,14 +98,15 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { bookId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(bookId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -112,7 +116,7 @@ export async function PATCH(
 
     if (typeof isPublic !== "boolean") {
       return NextResponse.json(
-        { success: false, error: "公開設定が正しくありません" },
+        { success: false, error: apiErrorText(locale, "share.invalidVisibility") },
         { status: 400 }
       );
     }
@@ -124,7 +128,7 @@ export async function PATCH(
 
     if (!book) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -132,7 +136,7 @@ export async function PATCH(
     const canEdit = await assertCanEditBook(request, bookId, book.ownerTokenSalt);
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -144,6 +148,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, data: { updated: true } });
   } catch (error) {
-    return internalServerError(error, "api.books.share.PATCH");
+    return internalServerError(error, "api.books.share.PATCH", locale);
   }
 }

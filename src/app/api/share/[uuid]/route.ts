@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { toBookResponse } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
@@ -83,11 +85,12 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { uuid } = await params;
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
@@ -95,7 +98,7 @@ export async function GET(
     const rateLimit = await checkShareViewRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "アクセスが集中しています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyAccesses") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -121,21 +124,21 @@ export async function GET(
 
     if (!shareLink) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
 
     if (!shareLink.isPublic) {
       return NextResponse.json(
-        { success: false, error: "この絵本は非公開に設定されています" },
+        { success: false, error: apiErrorText(locale, "share.bookPrivate") },
         { status: 403 }
       );
     }
 
     if (now > shareLink.expiresAt) {
       return NextResponse.json(
-        { success: false, error: "この共有リンクは期限切れです" },
+        { success: false, error: apiErrorText(locale, "share.linkExpired") },
         { status: 410 }
       );
     }
@@ -154,6 +157,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.book.GET");
+    return internalServerError(error, "api.share.book.GET", locale);
   }
 }

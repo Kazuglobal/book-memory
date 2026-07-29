@@ -1,1 +1,95 @@
-{}
+{
+  "common": {
+    "invalidId": "無効なIDです",
+    "invalidRequest": "不正なリクエストです",
+    "internalError": "処理を完了できませんでした。時間をおいて再度お試しください。解決しない場合はサポートへお問い合わせください。",
+    "tooManyRequests": "リクエストが多すぎます。少し待ってから再度お試しください",
+    "tooManyAttempts": "試行回数が多すぎます。少し待ってから再度お試しください",
+    "tooManyAccesses": "アクセスが集中しています。少し待ってから再度お試しください",
+    "invalidInput": "入力内容が正しくありません",
+    "invalidIllustrationStyle": "無効なイラストスタイルです"
+  },
+  "interview": {
+    "notFound": "インタビューが見つかりません",
+    "invalidId": "無効なインタビューIDです",
+    "alreadyCompleted": "このインタビューはすでに完了しています",
+    "notCompleted": "インタビューが完了していません",
+    "answerRequired": "回答を入力してください",
+    "answerTooLong": "回答は{max}文字以内でお願いします",
+    "tooManyAnswerSubmissions": "回答の送信回数が多すぎます。少し待ってから再度お試しください",
+    "tooManyStarts": "インタビューを開始しすぎています。少し待ってから再度お試しください",
+    "minTurnsRequired": "最低{min}問は回答してください（現在{current}問）",
+    "participantNameRequired": "参加者名を入力してください",
+    "participantNameTooLong": "参加者名は{max}文字以内で入力してください"
+  },
+  "book": {
+    "notFound": "絵本が見つかりません",
+    "pageNotFound": "ページが見つかりません",
+    "imageNotFound": "画像が見つかりません",
+    "editLockedWhileGenerating": "生成中の絵本は編集できません",
+    "invalidTitle": "タイトルが正しくありません",
+    "generationRequiresCheckout": "絵本生成は決済フローからのみ利用できます",
+    "generationStartFailed": "絵本の生成を開始できませんでした。時間をおいて再度お試しください"
+  },
+  "checkout": {
+    "tooManyAttempts": "決済開始の試行回数が多すぎます。少し待ってから再度お試しください",
+    "pageCountResolutionFailed": "ページ数の解決に失敗しました",
+    "priceCalculationFailed": "料金の計算に失敗しました",
+    "regenerateSourceNotFound": "再生成元の絵本が見つかりません",
+    "regenerateAlreadyInProgress": "すでに再生成の決済処理中です",
+    "alreadyInProgress": "すでに決済処理中です",
+    "stripeModeMismatch": "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。",
+    "startFailed": "決済処理を開始できませんでした。時間をおいて再度お試しください。",
+    "invalidType": "無効な決済種別です",
+    "invalidRegenerateSourceId": "無効な再生成元の絵本IDです",
+    "invalidPlan": "無効なプランです",
+    "customPageCountRange": "カスタムプランのページ数は{min}〜{max}ページの整数で指定してください",
+    "invalidEmail": "有効なメールアドレスを入力してください"
+  },
+  "shelf": {
+    "notFound": "本棚が見つかりません",
+    "tooManyCreations": "本棚を作成しすぎています。少し待ってから再度お試しください",
+    "nameRequired": "本棚名を入力してください",
+    "nameTooLong": "本棚名は{max}文字以内で入力してください",
+    "invalidEventDate": "開催日の形式が正しくありません",
+    "invalidDeadline": "回答締切の形式が正しくありません",
+    "descriptionTooLong": "メッセージは{max}文字以内で入力してください",
+    "noChangesSpecified": "変更内容が指定されていません",
+    "deleteBlockedByPack": "決済処理中または購入済みのまとめ払いがある本棚は削除できません。決済完了後にサポートへお問い合わせください",
+    "tooManyEngagements": "本棚の反応を送信しすぎています。少し待ってから再度お試しください",
+    "invalidEngagementType": "イベント種別が不正です"
+  },
+  "shelfPack": {
+    "notEligible": "この絵本はまとめ払いの対象ではありません",
+    "seatAlreadyUsed": "この本棚では、すでに1冊分のまとめ払い枠をご利用済みです。追加で作る場合はプランをご購入ください。",
+    "noSeatsLeft": "利用できるまとめ払いの残り枠がありません",
+    "seatsRange": "人数は{min}〜{max}人で指定してください"
+  },
+  "share": {
+    "notFound": "共有リンクが見つかりません",
+    "bookPrivate": "この絵本は非公開に設定されています",
+    "linkExpired": "この共有リンクは期限切れです",
+    "invalidViewerId": "閲覧者IDが正しくありません",
+    "invalidLikePayload": "いいねの内容が正しくありません",
+    "tooManyLikeUpdates": "いいねの更新回数が多すぎます。少し待ってから再度お試しください",
+    "commentTooLong": "コメントは160文字以内で入力してください",
+    "tooManyComments": "コメントの送信回数が多すぎます。少し待ってから再度お試しください",
+    "commentModerationFailed": "コメントの確認に失敗しました。少し待ってから再度お試しください",
+    "commentRejected": "あたたかい言葉に直してもう一度送ってください",
+    "tooManyReports": "通報の送信回数が多すぎます。少し待ってから再度お試しください",
+    "reportReceived": "ご報告ありがとうございます。運営が内容を確認します。",
+    "invalidVisibility": "公開設定が正しくありません"
+  },
+  "preview": {
+    "notFound": "プレビューが見つかりません",
+    "tooManyGenerations": "プレビューの生成回数が多すぎます。少し待ってから再度お試しください",
+    "interviewNotCompleted": "インタビュー完了後にプレビューを作成できます",
+    "inProgress": "プレビューを生成中です。少し待ってから再度お試しください",
+    "generationFailed": "プレビューの生成に失敗しました。少し時間をおいてお試しください"
+  },
+  "recover": {
+    "unavailable": "現在この機能は利用できません。お問い合わせ窓口にご連絡ください",
+    "invalidEmail": "メールアドレスを正しく入力してください",
+    "emailSentIfFound": "購入記録が見つかった場合、復元リンクをメールでお送りしました"
+  }
+}

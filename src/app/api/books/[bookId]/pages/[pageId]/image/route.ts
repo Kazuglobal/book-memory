@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { isValidId } from "@/lib/validation";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { bookAssetStorage, supportsSignedReadUrls } from "@/lib/storage";
 import { internalServerError } from "@/lib/apiSecurity";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
-function imageNotFound(): NextResponse {
+function imageNotFound(locale: SupportedLocale = DEFAULT_LOCALE): NextResponse {
   return NextResponse.json(
-    { success: false, error: "画像が見つかりません" },
+    { success: false, error: apiErrorText(locale, "book.imageNotFound") },
     { status: 404 }
   );
 }
@@ -18,11 +21,12 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ bookId: string; pageId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { bookId, pageId } = await params;
 
     if (!isValidId(bookId) || !isValidId(pageId)) {
-      return imageNotFound();
+      return imageNotFound(locale);
     }
 
     const page = await prisma.page.findUnique({
@@ -44,14 +48,14 @@ export async function GET(
     });
 
     if (!page || page.bookId !== bookId || !page.imageStorageKey) {
-      return imageNotFound();
+      return imageNotFound(locale);
     }
 
     const isOwner = await assertCanEditBook(request, bookId, page.book.ownerTokenSalt);
     const hasLiveShare = page.book.shareLinks.length > 0;
 
     if (!isOwner && !hasLiveShare) {
-      return imageNotFound();
+      return imageNotFound(locale);
     }
 
     if (supportsSignedReadUrls()) {
@@ -72,7 +76,7 @@ export async function GET(
     const image = await bookAssetStorage.readPageImage(page.imageStorageKey);
 
     if (!image) {
-      return imageNotFound();
+      return imageNotFound(locale);
     }
 
     return new NextResponse(Buffer.from(image.bytes), {
@@ -84,6 +88,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.books.pages.image.GET");
+    return internalServerError(error, "api.books.pages.image.GET", locale);
   }
 }

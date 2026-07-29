@@ -187,6 +187,27 @@ describe("interviews route", () => {
     });
   });
 
+  it("returns the English error message when the NEXT_LOCALE cookie is en", async () => {
+    const { POST } = await import("@/app/api/interviews/route");
+    const response = await POST(
+      new Request("http://localhost/api/interviews", {
+        method: "POST",
+        headers: { cookie: "NEXT_LOCALE=en" },
+        body: JSON.stringify({
+          shelfToken: "550e8400-e29b-41d4-a716-446655440000",
+          authorName: "   ",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "Please enter a participant name.",
+    });
+  });
+
   it("rejects shelf participation when authorName is too long", async () => {
     const { POST } = await import("@/app/api/interviews/route");
     const response = await POST(

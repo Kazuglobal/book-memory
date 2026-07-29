@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
@@ -10,12 +12,13 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -27,7 +30,7 @@ export async function GET(
 
     if (!interview?.ownerTokenSalt) {
       return NextResponse.json(
-        { success: false, error: "プレビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "preview.notFound") },
         { status: 404 }
       );
     }
@@ -40,7 +43,7 @@ export async function GET(
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "プレビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "preview.notFound") },
         { status: 404 }
       );
     }
@@ -52,7 +55,7 @@ export async function GET(
 
     if (!preview?.previewImage) {
       return NextResponse.json(
-        { success: false, error: "プレビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "preview.notFound") },
         { status: 404 }
       );
     }
@@ -64,6 +67,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.interviewPreviewImage.GET");
+    return internalServerError(error, "api.interviewPreviewImage.GET", locale);
   }
 }

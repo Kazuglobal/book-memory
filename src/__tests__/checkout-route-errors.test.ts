@@ -155,6 +155,56 @@ describe("checkout route - custom plan validation", () => {
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
   });
 
+  it("returns the English error message when the request locale is en", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        headers: { cookie: "NEXT_LOCALE=en" },
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "light",
+          email: `${"a".repeat(245)}@example.com`,
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "Please enter a valid email address.",
+    });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the English error message when the x-locale header is en", async () => {
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        headers: { "x-locale": "en" },
+        body: JSON.stringify({
+          interviewId: "clxinterviewabcdefghij",
+          illustrationStyle: "watercolor",
+          plan: "custom",
+          customPageCount: 41,
+          email: "test@example.com",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error:
+        "For the custom plan, please specify a whole number of pages between 13 and 30.",
+    });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
   it("returns 400 when customPageCount is out of range (41)", async () => {
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(

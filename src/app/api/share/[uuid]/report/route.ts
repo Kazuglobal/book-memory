@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -21,14 +23,15 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const { uuid } = await params;
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
@@ -36,7 +39,7 @@ export async function POST(
     const rateLimit = await checkShareLikeRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "通報の送信回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "share.tooManyReports") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -51,7 +54,7 @@ export async function POST(
         : "";
 
     // Only accept reports for a genuinely public, live share (mirrors like/comment).
-    const publicShare = await findPublicShareBook(uuid);
+    const publicShare = await findPublicShareBook(uuid, locale);
     if (!publicShare.ok) {
       return NextResponse.json(
         { success: false, error: publicShare.error },
@@ -66,9 +69,9 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { message: "ご報告ありがとうございます。運営が内容を確認します。" },
+      data: { message: apiErrorText(locale, "share.reportReceived") },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.report.POST");
+    return internalServerError(error, "api.share.report.POST", locale);
   }
 }

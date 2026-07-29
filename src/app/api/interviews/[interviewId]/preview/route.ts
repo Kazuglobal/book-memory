@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { generateCoverPreview } from "@/lib/coverPreview";
 import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
@@ -21,14 +23,15 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -38,7 +41,7 @@ export async function POST(
 
     if (!isValidIllustrationStyle(style)) {
       return NextResponse.json(
-        { success: false, error: "無効なイラストスタイルです" },
+        { success: false, error: apiErrorText(locale, "common.invalidIllustrationStyle") },
         { status: 400 }
       );
     }
@@ -46,7 +49,7 @@ export async function POST(
     const rateLimit = await checkInterviewPreviewRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "プレビューの生成回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "preview.tooManyGenerations") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -61,7 +64,7 @@ export async function POST(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -74,14 +77,14 @@ export async function POST(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "completed") {
       return NextResponse.json(
-        { success: false, error: "インタビュー完了後にプレビューを作成できます" },
+        { success: false, error: apiErrorText(locale, "preview.interviewNotCompleted") },
         { status: 400 }
       );
     }
@@ -114,7 +117,7 @@ export async function POST(
 
     if (claim.count === 0) {
       return NextResponse.json(
-        { success: false, error: "プレビューを生成中です。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "preview.inProgress") },
         { status: 409 }
       );
     }
@@ -136,7 +139,7 @@ export async function POST(
         data: { previewGeneratedAt: null, previewStyle: null },
       });
       return NextResponse.json(
-        { success: false, error: "プレビューの生成に失敗しました。少し時間をおいてお試しください" },
+        { success: false, error: apiErrorText(locale, "preview.generationFailed") },
         { status: 502 }
       );
     }
@@ -154,6 +157,6 @@ export async function POST(
       data: { alreadyGenerated: stored.count === 0, style },
     });
   } catch (error) {
-    return internalServerError(error, "api.interviewPreview.POST");
+    return internalServerError(error, "api.interviewPreview.POST", locale);
   }
 }

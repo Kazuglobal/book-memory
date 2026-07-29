@@ -13,6 +13,7 @@ import {
   verifyRecoveryToken,
 } from "@/lib/bookRecovery";
 import { checkBookRecoveryRateLimit, getClientKey } from "@/lib/rateLimit";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 
 // This handler receives a browser form POST and finishes by sending the user to
 // a GET page (/library or /recover). Use 303 See Other so the browser issues a
@@ -26,9 +27,10 @@ function seeOther(request: Request, path: string): NextResponse {
 }
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
@@ -63,6 +65,6 @@ export async function POST(request: Request) {
     }
     return response;
   } catch (error) {
-    return internalServerError(error, "api.books.recover.redeem.POST");
+    return internalServerError(error, "api.books.recover.redeem.POST", locale);
   }
 }

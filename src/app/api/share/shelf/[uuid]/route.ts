@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
@@ -9,13 +11,14 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const now = new Date();
     const { uuid } = await params;
 
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -23,7 +26,7 @@ export async function GET(
     const rateLimit = await checkShareViewRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "アクセスが集中しています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyAccesses") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -79,7 +82,7 @@ export async function GET(
 
     if (!shelf) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -111,6 +114,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.shelf.GET");
+    return internalServerError(error, "api.share.shelf.GET", locale);
   }
 }

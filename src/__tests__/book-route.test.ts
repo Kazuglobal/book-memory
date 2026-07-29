@@ -443,6 +443,50 @@ describe("DELETE /api/books/[bookId]", () => {
     );
   });
 
+  it("localizes the error to English when the NEXT_LOCALE=en cookie is set", async () => {
+    mocks.bookFindUnique.mockResolvedValue(null);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: {
+          origin: "http://localhost",
+          cookie: "NEXT_LOCALE=en",
+        },
+      }),
+      { params: Promise.resolve({ bookId: "clxcompletedbookabcdef" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "Book not found.",
+    });
+  });
+
+  it("localizes the error to English when the middleware forwards x-locale: en", async () => {
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: {
+          origin: "http://localhost",
+          "x-locale": "en",
+        },
+      }),
+      { params: Promise.resolve({ bookId: "invalid-id" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json).toEqual({
+      success: false,
+      error: "Invalid ID.",
+    });
+  });
+
   it("returns 500 and does not delete the book when asset cleanup fails", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",

@@ -16,6 +16,8 @@ import {
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { internalServerError } from "@/lib/apiSecurity";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
 import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
 
@@ -75,6 +77,7 @@ function isDevelopmentLoopbackRequest(request: Request): boolean {
 }
 
 export async function GET(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("session_id");
@@ -89,7 +92,7 @@ export async function GET(request: Request) {
     const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -278,6 +281,6 @@ export async function GET(request: Request) {
       data: { status: payment.status },
     });
   } catch (error) {
-    return internalServerError(error, "api.checkout.verify.GET");
+    return internalServerError(error, "api.checkout.verify.GET", locale);
   }
 }

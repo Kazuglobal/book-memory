@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ joinToken: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { joinToken } = await params;
     if (!isValidUuid(joinToken)) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -22,7 +25,7 @@ export async function GET(
 
     if (!shelf) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -38,6 +41,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.shelves.join.GET");
+    return internalServerError(error, "api.shelves.join.GET", locale);
   }
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { internalServerError } from "@/lib/apiSecurity";
 import {
   findPublicShareBook,
@@ -14,11 +16,12 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { uuid } = await params;
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
@@ -29,7 +32,7 @@ export async function GET(
 
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "閲覧者IDが正しくありません" },
+        { success: false, error: apiErrorText(locale, "share.invalidViewerId") },
         { status: 400 }
       );
     }
@@ -37,7 +40,7 @@ export async function GET(
     const rateLimit = await checkShareEngagementRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "アクセスが集中しています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyAccesses") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -45,7 +48,7 @@ export async function GET(
       );
     }
 
-    const publicShare = await findPublicShareBook(uuid);
+    const publicShare = await findPublicShareBook(uuid, locale);
     if (!publicShare.ok) {
       return NextResponse.json(
         { success: false, error: publicShare.error },
@@ -89,6 +92,6 @@ export async function GET(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.engagement.GET");
+    return internalServerError(error, "api.share.engagement.GET", locale);
   }
 }

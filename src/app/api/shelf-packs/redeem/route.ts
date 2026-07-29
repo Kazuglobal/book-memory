@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
   assertCanEditInterview,
   readOwnedInterviewCookies,
@@ -79,14 +81,15 @@ async function participantAlreadyHasSeat(
 // Payment 行（amountYen=0, shelfPackId 付き）を作ることで、既存の
 // 生成・返金・監視パイプラインをそのまま流用する。
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "試行回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyAttempts") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -101,14 +104,14 @@ export async function POST(request: Request) {
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なインタビューIDです" },
+        { success: false, error: apiErrorText(locale, "interview.invalidId") },
         { status: 400 }
       );
     }
 
     if (!isValidIllustrationStyle(illustrationStyle)) {
       return NextResponse.json(
-        { success: false, error: "無効なイラストスタイルです" },
+        { success: false, error: apiErrorText(locale, "common.invalidIllustrationStyle") },
         { status: 400 }
       );
     }
@@ -120,7 +123,7 @@ export async function POST(request: Request) {
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -133,21 +136,21 @@ export async function POST(request: Request) {
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "completed") {
       return NextResponse.json(
-        { success: false, error: "インタビューが完了していません" },
+        { success: false, error: apiErrorText(locale, "interview.notCompleted") },
         { status: 400 }
       );
     }
 
     if (!interview.shelfId) {
       return NextResponse.json(
-        { success: false, error: "この絵本はまとめ払いの対象ではありません" },
+        { success: false, error: apiErrorText(locale, "shelfPack.notEligible") },
         { status: 400 }
       );
     }
@@ -165,7 +168,7 @@ export async function POST(request: Request) {
         });
       }
       return NextResponse.json(
-        { success: false, error: "すでに決済処理中です" },
+        { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
         { status: 400 }
       );
     }
@@ -174,8 +177,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "この本棚では、すでに1冊分のまとめ払い枠をご利用済みです。追加で作る場合はプランをご購入ください。",
+          error: apiErrorText(locale, "shelfPack.seatAlreadyUsed"),
         },
         { status: 409 }
       );
@@ -211,7 +213,7 @@ export async function POST(request: Request) {
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
-          { success: false, error: "すでに決済処理中です" },
+          { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
           { status: 409 }
         );
       }
@@ -220,7 +222,7 @@ export async function POST(request: Request) {
 
     if (!claimed) {
       return NextResponse.json(
-        { success: false, error: "利用できるまとめ払いの残り枠がありません" },
+        { success: false, error: apiErrorText(locale, "shelfPack.noSeatsLeft") },
         { status: 409 }
       );
     }
@@ -239,7 +241,7 @@ export async function POST(request: Request) {
 
     if (!bookId) {
       return NextResponse.json(
-        { success: false, error: "絵本の生成を開始できませんでした。時間をおいて再度お試しください" },
+        { success: false, error: apiErrorText(locale, "book.generationStartFailed") },
         { status: 500 }
       );
     }
@@ -261,6 +263,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.shelfPacks.redeem.POST");
+    return internalServerError(error, "api.shelfPacks.redeem.POST", locale);
   }
 }

@@ -119,7 +119,9 @@ describe("checkout route regressions", () => {
 
   it("disables direct book generation without checkout", async () => {
     const { POST } = await import("@/app/api/books/route");
-    const response = await POST();
+    const response = await POST(
+      new Request("http://localhost/api/books", { method: "POST" })
+    );
     const json = await response.json();
 
     expect(response.status).toBe(403);

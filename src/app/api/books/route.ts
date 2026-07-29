@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { internalServerError } from "@/lib/apiSecurity";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   return NextResponse.json(
     {
       success: false,
-      error: "絵本生成は決済フローからのみ利用できます",
+      error: apiErrorText(locale, "book.generationRequiresCheckout"),
     },
     { status: 403 }
   );
 }
 
 export async function GET(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const ownedBookIds = await getOwnedBookIdsFromRequest(request);
 
@@ -50,6 +54,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, data: { books: data } });
   } catch (error) {
-    return internalServerError(error, "api.books.GET");
+    return internalServerError(error, "api.books.GET", locale);
   }
 }
