@@ -102,7 +102,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </span>
-                <span className="plan-card__name">{plan.label}</span>
+                <span className="plan-card__name">{plan.label.ja}</span>
                 <span className="plan-card__price app-display">
                   ¥{plan.priceYen.toLocaleString()}
                 </span>
@@ -127,7 +127,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         </span>
         <span className="plan-card__custom-head">
           <span>
-            <span className="plan-card__name">{CUSTOM_PLAN_CONFIG.label}プラン</span>
+            <span className="plan-card__name">{CUSTOM_PLAN_CONFIG.label.ja}プラン</span>
             <span className="plan-card__pages">
               {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ、自由に設定
             </span>

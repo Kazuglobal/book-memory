@@ -118,7 +118,7 @@ export default function BookCard({ book }: Props) {
         <div className="flex items-center justify-between mt-2">
           <span className="text-xs text-charcoal-light">{date}</span>
           <span className="text-xs bg-lavender/10 text-lavender-dark px-2.5 py-1 rounded-full font-bold">
-            {style?.label ?? book.illustrationStyle}
+            {style?.label.ja ?? book.illustrationStyle}
           </span>
         </div>
         <button

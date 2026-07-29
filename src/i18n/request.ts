@@ -13,11 +13,12 @@ import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i
 import { LOCALE_COOKIE_NAME, LOCALE_HEADER_NAME } from "@/lib/localeResolution";
 
 // Explicit per-locale loaders rather than a templated `import()`: this keeps the
-// bundler from having to build a context module over the whole directory.
+// bundler from having to build a context module over the whole directory. Each
+// locale's catalog is aggregated from per-namespace files by messages/{locale}.ts.
 const messageLoaders: Record<SupportedLocale, () => Promise<{ default: Record<string, unknown> }>> =
   {
-    ja: () => import("../messages/ja.json"),
-    en: () => import("../messages/en.json"),
+    ja: () => import("../messages/ja"),
+    en: () => import("../messages/en"),
   };
 
 async function resolveRequestLocale(): Promise<SupportedLocale> {

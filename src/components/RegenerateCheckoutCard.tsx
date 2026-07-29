@@ -86,7 +86,7 @@ export default function RegenerateCheckoutCard({
                 selected === key ? `${PLAN_COLORS[key]} shadow-sm` : "border-charcoal/10 bg-white"
               }`}
             >
-              <p className="text-sm font-bold text-charcoal">{plan.label}</p>
+              <p className="text-sm font-bold text-charcoal">{plan.label.ja}</p>
               <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen.toLocaleString()}</p>
               <p className="text-xs text-charcoal-light mt-0.5">{plan.pages}ページ</p>
             </button>
@@ -103,7 +103,7 @@ export default function RegenerateCheckoutCard({
       >
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-sm font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label}プラン</p>
+            <p className="text-sm font-bold text-charcoal">{CUSTOM_PLAN_CONFIG.label.ja}プラン</p>
             <p className="text-xs text-charcoal-light mt-0.5">
               {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ
             </p>

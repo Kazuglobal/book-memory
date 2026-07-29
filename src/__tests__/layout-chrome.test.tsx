@@ -7,8 +7,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "use-intl";
 import type { SupportedLocale } from "@/lib/i18n";
-import jaMessages from "@/messages/ja.json";
-import enMessages from "@/messages/en.json";
+import jaMessages from "@/messages/ja";
+import enMessages from "@/messages/en";
 
 // Typed against the Japanese catalog as the reference shape; i18n.test.ts is
 // what guarantees the English one has the same keys.

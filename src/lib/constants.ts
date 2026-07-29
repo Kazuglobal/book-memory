@@ -1,90 +1,133 @@
+import type { LocalizedText } from "./i18n";
+
 // --- Illustration Styles (Single Source of Truth) ---
+// label/description are user-facing and therefore localized; promptModifier is
+// injected into Gemini prompts and stays English-only.
 export const ILLUSTRATION_STYLES = {
   watercolor: {
-    label: "水彩画",
-    description: "やわらかなタッチの水彩イラスト",
+    label: { ja: "水彩画", en: "Watercolor" },
+    description: {
+      ja: "やわらかなタッチの水彩イラスト",
+      en: "Soft, gentle watercolor artwork",
+    },
     promptModifier:
       "soft watercolor illustration, gentle pastel colors, translucent wet-on-wet washes, hand-painted texture on cold-press paper, thin delicate outlines, soft diffused daylight, warm nostalgic atmosphere",
   },
   storybook: {
-    label: "絵本風",
-    description: "あたたかみのある絵本スタイル",
+    label: { ja: "絵本風", en: "Storybook" },
+    description: {
+      ja: "あたたかみのある絵本スタイル",
+      en: "Warm children's picture-book style",
+    },
     promptModifier:
       "warm children's picture book illustration, soft digital painting with flat gentle shading, gentle rounded shapes, cozy muted colors, soft warm ambient light, friendly atmosphere",
   },
   showa_retro: {
-    label: "昭和レトロ",
-    description: "なつかしい昭和の雰囲気",
+    label: { ja: "昭和レトロ", en: "Showa retro" },
+    description: {
+      ja: "なつかしい昭和の雰囲気",
+      en: "Nostalgic 1960s Japan mood",
+    },
     promptModifier:
       "Japanese Showa-era retro illustration, 1960s hand-printed poster look, nostalgic warm faded tones, slightly grainy paper texture, simple bold shapes, soft afternoon light, vintage Japanese aesthetic",
   },
   ukiyoe: {
-    label: "浮世絵風",
-    description: "和風の浮世絵タッチ",
+    label: { ja: "浮世絵風", en: "Ukiyo-e" },
+    description: {
+      ja: "和風の浮世絵タッチ",
+      en: "Traditional woodblock-print look",
+    },
     promptModifier:
       "Japanese ukiyo-e woodblock print style, bold uniform outlines, flat color planes, limited traditional pigment palette, washi paper texture, Edo-period aesthetic",
   },
   manga: {
-    label: "マンガ風",
-    description: "日本のマンガスタイル",
+    label: { ja: "マンガ風", en: "Manga" },
+    description: {
+      ja: "日本のマンガスタイル",
+      en: "Japanese manga style",
+    },
     promptModifier:
       "Japanese manga illustration, clean uniform ink lines, consistent line weight, screen tones for shading, expressive composition, white paper background",
   },
   oil_painting: {
-    label: "油絵風",
-    description: "重厚な油彩タッチ",
+    label: { ja: "油絵風", en: "Oil painting" },
+    description: {
+      ja: "重厚な油彩タッチ",
+      en: "Rich, textured oil-paint strokes",
+    },
     promptModifier:
       "rich oil painting, textured impasto brushstrokes, visible canvas grain, deep warm palette, soft directional window light, classical realism",
   },
   pencil_sketch: {
-    label: "鉛筆スケッチ",
-    description: "やさしい鉛筆画",
+    label: { ja: "鉛筆スケッチ", en: "Pencil sketch" },
+    description: {
+      ja: "やさしい鉛筆画",
+      en: "Gentle hand-drawn pencil artwork",
+    },
     promptModifier:
       "gentle pencil sketch, soft graphite shading on lightly textured paper, delicate consistent line work, monochrome warm gray tones, hand-drawn feel",
   },
   pixel_art: {
-    label: "ドット絵",
-    description: "レトロゲーム風ドット絵",
+    label: { ja: "ドット絵", en: "Pixel art" },
+    description: {
+      ja: "レトロゲーム風ドット絵",
+      en: "Retro video-game pixel style",
+    },
     promptModifier:
       "pixel art, retro 16-bit game aesthetic, limited fixed color palette, crisp clean pixels, subtle dithered shading, flat scenic backgrounds",
   },
   anime_fantasy: {
-    label: "ファンタジーアニメ調",
-    description: "幻想的なアニメスタイル",
+    label: { ja: "ファンタジーアニメ調", en: "Fantasy anime" },
+    description: {
+      ja: "幻想的なアニメスタイル",
+      en: "Dreamy, fantastical anime style",
+    },
     promptModifier:
       "fantasy anime style, clean cel shading, lush painterly nature backgrounds, soft glowing light with gentle bloom, dreamy pastel atmosphere",
   },
   ink_wash: {
-    label: "水墨画",
-    description: "墨と和紙の風合い",
+    label: { ja: "水墨画", en: "Ink wash" },
+    description: {
+      ja: "墨と和紙の風合い",
+      en: "Sumi-e ink on washi paper",
+    },
     promptModifier:
       "East Asian ink wash painting, sumi-e style, monochrome ink gradients, expressive minimal brushstrokes, rice paper texture, generous negative space",
   },
   crayon: {
-    label: "クレヨン画",
-    description: "こどもが描いたような温かみ",
+    label: { ja: "クレヨン画", en: "Crayon" },
+    description: {
+      ja: "こどもが描いたような温かみ",
+      en: "Warm, childlike crayon strokes",
+    },
     promptModifier:
       "crayon drawing style, bold colorful waxy strokes, visible textured paper grain, simple naive shapes, bright cheerful colors, childlike warmth",
   },
   pop_art: {
-    label: "ポップアート",
-    description: "カラフルでポップ",
+    label: { ja: "ポップアート", en: "Pop art" },
+    description: {
+      ja: "カラフルでポップ",
+      en: "Bold and colorful pop art",
+    },
     promptModifier:
       "bold pop art style, vibrant saturated colors, halftone dot shading, thick black outlines, flat graphic composition, 1960s screen-print look",
   },
 } as const satisfies Record<
   string,
-  { label: string; description: string; promptModifier: string }
+  { label: LocalizedText; description: LocalizedText; promptModifier: string }
 >;
 
 export type IllustrationStyle = keyof typeof ILLUSTRATION_STYLES;
 
 // --- Pricing Plans ---
 export const PRICING_PLANS = {
-  light: { label: "ライト", pages: 4, priceYen: 1280 },
-  standard: { label: "スタンダード", pages: 6, priceYen: 2480 },
-  premium: { label: "プレミアム", pages: 12, priceYen: 3980 },
-} as const;
+  light: { label: { ja: "ライト", en: "Light" }, pages: 4, priceYen: 1280 },
+  standard: { label: { ja: "スタンダード", en: "Standard" }, pages: 6, priceYen: 2480 },
+  premium: { label: { ja: "プレミアム", en: "Premium" }, pages: 12, priceYen: 3980 },
+} as const satisfies Record<
+  string,
+  { label: LocalizedText; pages: number; priceYen: number }
+>;
 
 export type PricingPlan = keyof typeof PRICING_PLANS;
 
@@ -103,7 +146,7 @@ export type CheckoutPlan = PricingPlan | CustomPlanKey;
 // stale watchdog（12分=720s）は maxDuration より長く、返金判定は維持される。
 // これ以上の拡大は生成ジョブ化（ロードマップ Phase 3）とセットで行うこと。
 export const CUSTOM_PLAN_CONFIG = {
-  label: "カスタム",
+  label: { ja: "カスタム", en: "Custom" },
   minPages: 13,
   maxPages: 30,
   basePriceYen: 380,

@@ -60,7 +60,7 @@ export default function PackRedeemCard({
         この本棚は、まとめ払いで作れます
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-ink-2">
-        幹事が{planInfo.label}プラン（{planInfo.pages}ページ）を人数分支払い済みです。
+        幹事が{planInfo.label.ja}プラン（{planInfo.pages}ページ）を人数分支払い済みです。
         あなたの支払いは不要で、残り{seatsLeft}枠です。
       </p>
       {error && (

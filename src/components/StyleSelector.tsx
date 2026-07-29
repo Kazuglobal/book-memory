@@ -110,8 +110,8 @@ export default function StyleSelector({ interviewId }: Props) {
                 {preview.preview}
               </span>
               <span className="style-selector__body">
-                <span className="style-selector__label">{style.label}</span>
-                <span className="style-selector__description">{style.description}</span>
+                <span className="style-selector__label">{style.label.ja}</span>
+                <span className="style-selector__description">{style.description.ja}</span>
                 <span className="style-selector__accent">{preview.accent}</span>
               </span>
             </button>
@@ -122,7 +122,7 @@ export default function StyleSelector({ interviewId }: Props) {
       <div className="style-selector__footer">
         <p className="style-selector__footer-hint" aria-live="polite">
           {selected
-            ? `「${ILLUSTRATION_STYLES[selected].label}」を選択中`
+            ? `「${ILLUSTRATION_STYLES[selected].label.ja}」を選択中`
             : "絵柄をひとつ選んでください"}
         </p>
         <button

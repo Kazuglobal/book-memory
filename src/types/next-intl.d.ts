@@ -4,7 +4,7 @@
 // English one has exactly the same keys).
 
 import type { SupportedLocale } from "@/lib/i18n";
-import type jaMessages from "@/messages/ja.json";
+import type jaMessages from "@/messages/ja";
 
 declare module "next-intl" {
   interface AppConfig {

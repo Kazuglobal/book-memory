@@ -74,7 +74,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
               className="rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
             >
               <span className="font-bold">
-                {PRICING_PLANS[pack.plan as PricingPlan]?.label ?? pack.plan}プラン
+                {PRICING_PLANS[pack.plan as PricingPlan]?.label.ja ?? pack.plan}プラン
               </span>
               {" ・ "}
               残り{pack.seatsTotal - pack.seatsUsed}枠（{pack.seatsUsed}/{pack.seatsTotal}人が使用済み）
@@ -94,7 +94,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
             >
               {PLAN_KEYS.map((key) => (
                 <option key={key} value={key}>
-                  {PRICING_PLANS[key].label}（{PRICING_PLANS[key].pages}ページ ¥
+                  {PRICING_PLANS[key].label.ja}（{PRICING_PLANS[key].pages}ページ ¥
                   {PRICING_PLANS[key].priceYen.toLocaleString()}）
                 </option>
               ))}

@@ -11,8 +11,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { SupportedLocale } from "@/lib/i18n";
-import jaMessages from "@/messages/ja.json";
-import enMessages from "@/messages/en.json";
+import jaMessages from "@/messages/ja";
+import enMessages from "@/messages/en";
 
 const messagesByLocale = {
   ja: jaMessages,

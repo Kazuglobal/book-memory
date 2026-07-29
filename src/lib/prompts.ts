@@ -102,7 +102,7 @@ ${conversation}
 - 各imagePromptは60語以内
 
 ## イラストスタイル
-この絵本のスタイルは「${styleInfo.label}」です。場面選びはこの雰囲気に合わせてください（スタイル指示そのものは imagePrompt に書かないこと）:
+この絵本のスタイルは「${styleInfo.label.ja}」です。場面選びはこの雰囲気に合わせてください（スタイル指示そのものは imagePrompt に書かないこと）:
 ${styleInfo.promptModifier}
 
 ## 出力形式（JSON）
