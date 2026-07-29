@@ -47,7 +47,7 @@
     "emailLabel": "Email address (for payment confirmation)",
     "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
     "redirecting": "Taking you to checkout...",
-    "proceed": "Continue to checkout",
+    "proceed": "Continue to regeneration checkout",
     "startFailed": "Could not start the regeneration checkout",
     "networkError": "A network error occurred"
   }

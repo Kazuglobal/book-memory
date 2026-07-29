@@ -14,7 +14,7 @@
   "redeem": {
     "badge": "幹事支払い済み",
     "title": "この本棚は、まとめ払いで作れます",
-    "description": "幹事が{planName}プラン（{pages}ページ）を人数分支払い済みです。 あなたの支払いは不要で、残り{seatsLeft}枠です。",
+    "description": "幹事が{planName}プラン（{pages}ページ）を人数分支払い済みです。あなたの支払いは不要で、残り{seatsLeft}枠です。",
     "submitLoading": "絵本の生成を開始しています...",
     "submit": "無料で絵本をつくる（まとめ払いを使う）"
   },

@@ -1,6 +1,6 @@
 {
   "header": {
-    "eyebrow": "Everyone's bookshelf",
+    "eyebrow": "Everyone's shelf",
     "eventDate": "Event date: {date}",
     "answerDeadline": "Answer deadline: {date}",
     "description": "Only the latest finished books are shown here. Open a card to start reading."

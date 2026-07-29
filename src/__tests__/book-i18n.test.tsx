@@ -93,7 +93,7 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("Standard");
     expect(markup).toContain("4 pages");
     expect(markup).toContain("Custom plan");
-    expect(markup).toContain("Continue to checkout");
+    expect(markup).toContain("Continue to regeneration checkout");
     expect(markup).not.toContain("ページ");
   });
 });

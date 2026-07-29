@@ -130,16 +130,6 @@ export function getCheckoutSuccessPageStatus(
   return "error";
 }
 
-export function getCheckoutSuccessProcessingMessage(
-  isRegenerate: boolean
-): string {
-  if (isRegenerate) {
-    return "決済が完了しました！\n絵本を再生成しています...";
-  }
-
-  return "決済が完了しました！\n絵本を準備しています...";
-}
-
 export type PaymentMismatchReason =
   | "plan"
   | "pageCount"

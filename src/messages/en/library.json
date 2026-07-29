@@ -1,5 +1,5 @@
 {
-  "eyebrow": "My bookshelf",
+  "eyebrow": "My shelf",
   "title": "My library",
   "bookCount": "{count, plural, one {# book} other {# books}}",
   "recoveredBanner": "✅ {count, plural, one {# book} other {# books}} restored and added to My library.",

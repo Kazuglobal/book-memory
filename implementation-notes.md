@@ -90,3 +90,43 @@ PLAUSIBLE 3 件のうち P1（Accept-Language の q パラメータ解析の不�
       `git rev-parse --show-toplevel` で解決先を確認してから結論を出すこと。
 - [Q2] CSP `enforce` モードでの next-intl 実測が未実施（RSC payload 経由のため inline script は増えない想定）。
       Phase A の検証で `next build` は通すが、enforce での実ブラウザ確認は Phase B の手動 E2E に回す。
+
+---
+
+# Phase B — コアファネル UI の全画面 i18n（2026-07-29）
+
+実施方式: 下準備（199fc32）→ 14グループ並列ワークフロー（d8edd02）→ 敵対的レビュー → 修正コミット。
+
+### 構造上の決定
+- [D8] 辞書は namespace 別ファイル（`src/messages/{ja,en}/<ns>.json`）+ barrel（`ja.ts`/`en.ts`）に分割。
+      並列エージェントの書き込み競合を「1 namespace = 1 オーナー」で構造的に排除するため。
+      namespace 追加時は json 2つ + barrel 2行 + key-parity は i18n.test.ts が担保。
+- [D9] constants.ts のプラン/スタイル表示名は辞書でなく `LocalizedText {ja,en}` + `pickText(label, locale)`。
+      価格・promptModifier など非翻訳フィールドと同居するデータであり、辞書キーの動的参照
+      （テンプレートリテラルキー）による型安全性低下を避けるため。
+- [D10] server component テストは `vi.mock("next-intl/server", ...)` を共通ヘルパ
+      `src/test-utils/intlServer.ts`（実カタログ + createTranslator）で行う。14グループが
+      各自モックを手書きして流儀が割れるのを防ぐため下準備で先に用意した。
+
+### 検証（全て実出力で確認）
+- tsc --noEmit 0 errors / vitest 100 files・762 tests 全緑（+11 files, +43 tests）/
+  next build --webpack 成功 / 対象40ファイルの残存表示日本語ゼロ（JSX コメント2行のみ）
+- ja 辞書 518 キーは変換前文言の逐語コピー方針 — 既存テストのアサーション無改修で全緑が裏付け
+
+### 敵対的レビュー結果（6視点 + 反証検証: CONFIRMED 0 / PLAUSIBLE 0 / MINOR 13）
+critical/major はゼロ。ICU 全 1050 メッセージのパース + フォーマット実行検査もエラー0。
+MINOR のうち修正したもの（3コミット目）:
+- 死コード除去: `getCheckoutSuccessProcessingMessage`（checkout.ts、辞書と重複）+ 対応テスト、
+  `READER_FONT_SIZE_LABELS`（readerFontSize.ts）
+- en 用語統一: "connection error" → "network error"（4キー、ja の再試行文言有無に合わせ調整）、
+  "bookshelf" → "shelf"（2キー）、regenerate.proceed に "regeneration" を明示、
+  cardLead の直訳調（"one picture book"）を自然化
+- ja 空白統一: JSX 改行圧縮由来の文中半角スペースを除去（shelfPack.redeem.description）
+
+### 既知の残タスク（意図的スコープ外）
+- [P2-1] `shelfMessages.ts`（LINE 招待/リマインド文面）は ja 固定のまま — プラン Phase 2 スコープ。
+      en ロケールでもコピーされる文面だけ日本語になる点は既知の制限。
+- [P2-2] `qa/book-viewer` ページ（内部 QA 用）と legal/privacy/support の ja/en 二重実体は Phase 2。
+- [P2-3] checkout.success 配下 7 キーは ja のみ <br></br> を含む（en は1文構成の意図的判断、動作正常）。
+- [P2-4] マーケ文面の「絵本」は book / picture book / memory book が文脈使い分けで並存
+      （機能 UI は "book" 統一、ブランドレベルは meta の "memory book"）。レビュー上 minor、現状維持。

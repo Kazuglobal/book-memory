@@ -85,7 +85,7 @@ describe("PackRedeemCard", () => {
     expect(markup).toContain("幹事支払い済み");
     expect(markup).toContain("この本棚は、まとめ払いで作れます");
     expect(markup).toContain(
-      "幹事がスタンダードプラン（6ページ）を人数分支払い済みです。 あなたの支払いは不要で、残り8枠です。"
+      "幹事がスタンダードプラン（6ページ）を人数分支払い済みです。あなたの支払いは不要で、残り8枠です。"
     );
     expect(markup).toContain("無料で絵本をつくる（まとめ払いを使う）");
   });
