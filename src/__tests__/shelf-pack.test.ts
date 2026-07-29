@@ -408,7 +408,34 @@ describe("POST /api/shelf-packs/redeem", () => {
     expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
       expect.objectContaining({ paymentId: "payment_1", pageCount: 6 })
     );
+    // ja (default) keeps the historical 8-property call shape — no locale key.
+    expect(mocks.processPaymentAndGenerateBook.mock.calls[0][0]).not.toHaveProperty(
+      "locale"
+    );
     expect(response.headers.get("set-cookie")).toContain("ehon_owner_book_1=");
+  });
+
+  it("generates in the requester's locale when redeeming a seat", async () => {
+    // Redeem is the one production payment path with no Stripe session, so
+    // purchase-time == request-time and the request locale drives generation.
+    mockRedeemHappyPath();
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: {
+          cookie: await interviewOwnerCookieHeader(),
+          "x-locale": "en",
+        },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: "payment_1", locale: "en" })
+    );
   });
 
   it("returns 409 when no seats are available", async () => {

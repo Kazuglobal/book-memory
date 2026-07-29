@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import {
   assertCanEditInterview,
   readOwnedInterviewCookies,
@@ -237,6 +238,9 @@ export async function POST(request: Request) {
       plan: seat.plan,
       pageCount: seat.pageCount,
       type: "initial",
+      // Unlike the Stripe paths there is no session metadata: redeem-time IS
+      // purchase-time, so the request locale is the generation locale.
+      ...(locale === DEFAULT_LOCALE ? {} : { locale }),
     });
 
     if (!bookId) {

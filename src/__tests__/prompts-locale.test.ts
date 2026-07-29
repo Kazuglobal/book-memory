@@ -121,13 +121,17 @@ describe("buildBookGenerationPrompt (en)", () => {
     expect(prompt).not.toMatch(JAPANESE_CHARS);
   });
 
-  it("specifies body length in words (50-60) fitting MAX_PAGE_TEXT_LENGTH", () => {
-    expect(prompt).toContain("50-60 words");
+  it("keeps the word budget safely under MAX_PAGE_TEXT_LENGTH=400", () => {
+    // 60 words of narrative English ≈ 330-350 chars; the hard "never more
+    // than 60" line is what keeps a routine overshoot from failing the whole
+    // paid book (schema max(400) has no truncation — a breach means refund).
+    expect(prompt).toContain("about 45-55 words");
+    expect(prompt).toContain("never more than 60 words");
     expect(prompt).not.toContain("200〜300文字");
   });
 
-  it("caps the title at about 6 words within MAX_TITLE_LENGTH", () => {
-    expect(prompt).toContain("6 words");
+  it("caps the title within MAX_TITLE_LENGTH=30", () => {
+    expect(prompt).toContain("3-5 words");
     expect(prompt).toContain("30 characters");
   });
 

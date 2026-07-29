@@ -130,3 +130,42 @@ MINOR のうち修正したもの（3コミット目）:
 - [P2-3] checkout.success 配下 7 キーは ja のみ <br></br> を含む（en は1文構成の意図的判断、動作正常）。
 - [P2-4] マーケ文面の「絵本」は book / picture book / memory book が文脈使い分けで並存
       （機能 UI は "book" 統一、ブランドレベルは meta の "memory book"）。レビュー上 minor、現状維持。
+
+---
+
+# Phase C — API エラー i18n / Phase D — 生成物 locale 化（2026-07-29）
+
+実施方式: C = インベントリ単独エージェント（errors 辞書 75 キー + apiErrorText 構築）→ ルート群別
+5 並列変換 → 共通エラー locale 伝播スイープ。D = Core（prompts/geminiText）→ 並列伝播
+（interviews / checkout 経路）。コミット: 1fd890a (C), 4d46b04 (D), + レビュー修正。
+
+### 決定・逸脱
+- [D11] API エラーは errors namespace + `apiErrorText(locale, key, values)`（use-intl createTranslator、
+      edge 安全）。ApiErrorKey は ja カタログから型導出。
+- [X4] プラン原案の「クライアントが body に locale を付与」は不採用 — middleware の x-locale /
+      NEXT_LOCALE cookie で同情報が届くため getLocaleFromRequest に一本化（スキーマ・クライアント変更ゼロ）。
+- [X5] Stripe metadata.locale は非 ja のときのみ付与（欠落 = ja と定義）。既存テストが metadata を
+      deep-equal 検証しており「ja 時バイト同一」を守るため。読み側は isSupportedLocale 検証 + ja フォールバック。
+- [D12] 絵本の生成言語は「購入時」の locale（Stripe session.metadata、署名付き）を使用。
+      redeem（まとめ払い）は Stripe セッションが無く redeem 時 = 購入時なのでリクエスト locale を直接使用。
+
+### 敵対的レビュー（C+D 合同・5視点 + 反証検証: CONFIRMED 2 / PLAUSIBLE 0 / MINOR 16）
+- **[R7] redeem 経路の locale 欠落（CONFIRMED・修正済み）**: 幹事まとめ払いのシート消費
+      （唯一の非 Stripe 本番決済経路）が locale を渡さず、en 参加者の絵本が常に日本語生成になっていた。
+      webhook/verify と同じ `...(locale === ja ? {} : { locale })` パターンで修正 + 伝播テスト追加。
+- **[R8] en 語数バジェットが上限に近すぎ（CONFIRMED・修正済み）**: 「about 50-60 words」は
+      MAX_PAGE_TEXT_LENGTH=400 の 82-87% で、1 ページの超過が決済済み絵本全体の生成失敗 → 自動返金
+      に直結。「about 45-55 words — never more than 60 words (roughly 350 characters)」へ、
+      タイトルも「3-5 words, at most 30 characters」（6語は30字と矛盾）へ修正。
+- MINOR 修正: en errors の "group payment" → "shelf pack"（Phase B 用語へ統一）、サポート窓口
+      表現統一、en フォールバック質問の口語化。
+
+### 既知の残タスク（意図的スコープ外・レビューで再確認）
+- [P2-5] Stripe Checkout の商品名/説明（product_data）は ja 固定（Phase 2）。
+- [P2-6] アクセス復元メール（bookRecovery/email）は ja 固定（Phase 2）。
+- [P2-7] coverPreview / moderation プロンプトは ja 指示のまま（MVP スコープ外。moderation は
+      en コンテンツにも判定は機能する）。コメント匿名表示名「匿名」も ja 固定（データ既定値）。
+- [P2-8] regenerate は「再生成時の UI locale」で生成される（元の絵本の言語ではない）。
+      仕様として許容（言語を変えて再生成できる自由度でもある）。webhook regenerate 経路の
+      locale テストは未追加。
+- [P2-9] dev simulate-payment は locale 非対応（開発専用・本番 404）。

@@ -55,14 +55,14 @@
     "invalidDeadline": "The answer deadline format is not valid.",
     "descriptionTooLong": "The message must be {max} characters or fewer.",
     "noChangesSpecified": "No changes were specified.",
-    "deleteBlockedByPack": "This shelf can't be deleted because it has a group payment that is pending or completed. Please contact support once the payment is settled.",
+    "deleteBlockedByPack": "This shelf can't be deleted because it has a shelf pack that is pending or completed. Please contact support once the payment is settled.",
     "tooManyEngagements": "Too many shelf reactions sent. Please wait a moment and try again.",
     "invalidEngagementType": "Invalid event type."
   },
   "shelfPack": {
-    "notEligible": "This book is not covered by the group payment.",
-    "seatAlreadyUsed": "You have already used your group payment seat for one book on this shelf. To create another book, please purchase a plan.",
-    "noSeatsLeft": "No group payment seats are left.",
+    "notEligible": "This book is not covered by the shelf pack.",
+    "seatAlreadyUsed": "You have already used your shelf pack seat for one book on this shelf. To create another book, please purchase a plan.",
+    "noSeatsLeft": "No shelf pack seats are left.",
     "seatsRange": "Please choose between {min} and {max} people."
   },
   "share": {
@@ -88,7 +88,7 @@
     "generationFailed": "Preview generation failed. Please try again in a little while."
   },
   "recover": {
-    "unavailable": "This feature is currently unavailable. Please contact our support desk.",
+    "unavailable": "This feature is currently unavailable. Please contact support.",
     "invalidEmail": "Please enter a valid email address.",
     "emailSentIfFound": "If we found a purchase record, we've sent a recovery link to your email."
   }

@@ -29,7 +29,7 @@ const FALLBACK_NEXT_QUESTIONS: Record<SupportedLocale, readonly string[]> = {
     "What recent moment from your daily life has stuck with you?",
     "What are you into these days, or looking forward to?",
     "What do you think has changed the most since the old days?",
-    "What is something you would like to try next?",
+    "What's something you'd like to try next?",
   ],
 };
 
