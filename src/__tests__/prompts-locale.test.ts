@@ -130,9 +130,11 @@ describe("buildBookGenerationPrompt (en)", () => {
     expect(prompt).not.toContain("200〜300文字");
   });
 
-  it("caps the title within MAX_TITLE_LENGTH=30", () => {
+  it("caps the title with headroom under MAX_TITLE_LENGTH=30", () => {
+    // "about 25" instead of the hard cap: a 1-char overshoot of the zod max
+    // would fail the whole paid book, so the prompt target stays below it.
     expect(prompt).toContain("3-5 words");
-    expect(prompt).toContain("30 characters");
+    expect(prompt).toContain("about 25 characters");
   });
 
   it("keeps the <user_answer> injection defense in English", () => {

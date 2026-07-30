@@ -5,12 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
-import {
-  DEFAULT_LOCALE,
-  isSupportedLocale,
-  pickText,
-  type SupportedLocale,
-} from "@/lib/i18n";
+import { pickText } from "@/lib/i18n";
 
 type Props = {
   interviewId: string;
@@ -28,10 +23,7 @@ export default function PackRedeemCard({
   seatsLeft,
 }: Props) {
   const t = useTranslations("shelfPack");
-  const rawLocale = useLocale();
-  const locale: SupportedLocale = isSupportedLocale(rawLocale)
-    ? rawLocale
-    : DEFAULT_LOCALE;
+  const locale = useLocale();
 
   const router = useRouter();
   const [loading, setLoading] = useState(false);

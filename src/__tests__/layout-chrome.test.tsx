@@ -49,6 +49,7 @@ vi.mock("next-intl", () => ({
 // translations rather than fixtures.
 vi.mock("next-intl/server", () => ({
   getLocale: async () => mocks.locale.current,
+  getMessages: async () => messagesByLocale[mocks.locale.current],
   getTranslations: async (namespace: LayoutNamespace) =>
     createTranslator({
       locale: mocks.locale.current,

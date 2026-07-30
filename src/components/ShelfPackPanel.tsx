@@ -4,12 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
-import {
-  DEFAULT_LOCALE,
-  isSupportedLocale,
-  pickText,
-  type SupportedLocale,
-} from "@/lib/i18n";
+import { pickText } from "@/lib/i18n";
 
 export type ShelfPackSummary = {
   id: string;
@@ -30,10 +25,7 @@ const PLAN_KEYS = Object.keys(PRICING_PLANS) as PricingPlan[];
 // 参加者はプラン選択画面で決済なしに絵本を作れる。
 export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const t = useTranslations("shelfPack");
-  const rawLocale = useLocale();
-  const locale: SupportedLocale = isSupportedLocale(rawLocale)
-    ? rawLocale
-    : DEFAULT_LOCALE;
+  const locale = useLocale();
 
   const [plan, setPlan] = useState<PricingPlan>("standard");
   const [seats, setSeats] = useState(10);

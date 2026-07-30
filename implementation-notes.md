@@ -169,3 +169,25 @@ MINOR のうち修正したもの（3コミット目）:
       仕様として許容（言語を変えて再生成できる自由度でもある）。webhook regenerate 経路の
       locale テストは未追加。
 - [P2-9] dev simulate-payment は locale 非対応（開発専用・本番 404）。
+
+### 最終レビュー（/adversarial-review・フェーズ横断: CONFIRMED 3 / PLAUSIBLE 8）
+CONFIRMED（修正済み）:
+- **[R9] errors namespace が全ページのクライアントペイロードに常時配信**: props なしの
+  NextIntlClientProvider が全カタログを継承し、API 専用の errors 辞書（STRIPE_SECRET_KEY 等の
+  env 変数名を含む運用者向け診断文言も）を全訪問者の HTML に埋め込んでいた。layout.tsx で
+  getMessages() から errors を除外して明示的に渡す形へ修正。本番ビルド + curl で
+  除外を実証（ペイロード −6.8KB）。
+- [R10] useLocale() の冗長な実行時再ガード（ShelfPackPanel/PackRedeemCard、型・実行時とも
+  到達不能なデッドコード）を除去し他 6 コンポーネントと統一。
+- [R11] en 通信エラー文言の句点ドリフト 2 キーを多数派へ統一（構造的な common 集約は Phase 2 [P2-10]）。
+
+PLAUSIBLE への対応:
+- タイトル指示 "at most 30 characters" は zod ハード上限と余裕ゼロ → "about 25 characters" へ（即修正）。
+- [P2-10] 汎用文言（通信エラー等、ja 側 14 namespace × 18 箇所に複製）の common 集約は Phase 2。
+- [P2-11] モデレーションプロンプトの en 対応（公開ゲートが ja 指示のまま en 判定）は Phase 2。
+- [P2-12] EN 決済画面の「Legal Disclosure」リンクが ja のみの /legal/tokusho に遷移 —
+  Phase 2 の legal 二重実体統合で解消する。
+- [P2-13] インタビュー言語は cookie/header から毎回解決（DB 非永続、スキーマ変更なしの決定 [X4] の
+  帰結）。途中で言語を切り替えると質問が混在し、絵本言語は決済時 locale に従う。仕様として許容・記録。
+- processPayment 系の条件付き locale spread（4箇所）は「ja 時の呼び出し形状バイト同一」を
+  テストで固定するための意図的パターンとして維持。

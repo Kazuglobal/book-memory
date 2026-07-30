@@ -154,7 +154,7 @@ ${conversation}
 ## Book rules
 - Page count: ${pageCount} pages (not counting the cover)
 - Body text per page: about 45-55 words — never more than 60 words (roughly 350 characters). Include rich episode details and description, in a natural narrative style that adult readers can enjoy, keeping a warm, familiar voice
-- Title: a short title for the whole book (English, 3-5 words, at most 30 characters)
+- Title: a short title for the whole book (English, 3-5 words, about 25 characters)
 
 ## Character sheet (characterSheet) — the key to image consistency across all pages
 Before writing the story, define a fixed design in English for every person or animal that appears repeatedly, and output it in the characterSheet field. The system automatically injects this description into every page's image prompt:

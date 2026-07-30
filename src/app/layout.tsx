@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { getLegalDisclosure } from "@/lib/appConfig";
 import { localizedPathname } from "@/lib/localeResolution";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
@@ -89,6 +89,11 @@ export default async function RootLayout({
   const legalDisclosure = getLegalDisclosure();
   const locale = await getLocale();
   const t = await getTranslations("nav");
+  // The errors namespace is API-only (read via apiErrorText, never rendered on
+  // the client). Left implicit, the provider would inherit the full catalog and
+  // serialize the entire API error dictionary — operator-facing diagnostics
+  // included — into every page's payload.
+  const { errors: _apiOnlyErrors, ...clientMessages } = await getMessages();
 
   return (
     <html
@@ -96,7 +101,7 @@ export default async function RootLayout({
       className={`${siteSans.variable} ${zenKaku.variable} ${zenOldMincho.variable}`}
     >
       <body className="font-sans antialiased bg-paper text-ink min-h-screen">
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages}>
           <header className="sticky top-0 z-50 header-glass">
             <div className="app-header__inner max-w-6xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
               <a href={localizedPathname("/", locale)} className="app-header__brand flex items-center gap-2.5">

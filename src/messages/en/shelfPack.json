@@ -20,7 +20,7 @@
   },
   "errors": {
     "checkoutStartFailed": "We couldn't start checkout. Please try again.",
-    "network": "A network error occurred.",
+    "network": "A network error occurred",
     "redeemStartFailed": "We couldn't start creating your book. Please try again.",
     "networkRetry": "A network error occurred. Please try again."
   }
