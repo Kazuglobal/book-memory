@@ -4,16 +4,15 @@
 // and so the precedence can be unit-tested directly.
 //
 // Precedence (decided 2026-07-25): URL prefix > NEXT_LOCALE cookie >
-// DEFAULT_LOCALE. The URL wins because `/en`, `/en/legal` and `/en/support`
+// Accept-Language > DEFAULT_LOCALE. The URL wins because `/en`, `/en/legal`
+// and `/en/support`
 // already exist as real routes — a visitor landing there from search or a shared
 // link has no cookie yet, and falling back to Japanese chrome is exactly the
 // drop-off this work removes.
 //
-// `Accept-Language` is deliberately NOT part of the chain. Every screen below
-// the landing page still renders hardcoded Japanese until Phase B translates
-// them, so honouring an `en` browser preference would wrap Japanese content in
-// English chrome and emit `<html lang="en">` over it — worse than being
-// consistently Japanese. It gets added back once the bodies are translated.
+// Accept-Language is the final request-derived fallback now that the funnel and
+// public deep-link routes are translated. This matters for first-time visitors
+// opening `/join`, `/share`, `/shelf`, or recovery links without a locale cookie.
 
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "./i18n";
 
@@ -66,6 +65,42 @@ export function localeFromCookieHeader(
 }
 
 /**
+ * Selects the supported language with the highest Accept-Language quality.
+ * Unsupported ranges and q=0 entries are ignored; equal qualities retain the
+ * browser-provided order. Region subtags resolve through their primary tag.
+ */
+export function localeFromAcceptLanguage(
+  acceptLanguage: string | null | undefined
+): SupportedLocale | null {
+  if (!acceptLanguage) return null;
+
+  let bestLocale: SupportedLocale | null = null;
+  let bestQuality = -1;
+
+  for (const entry of acceptLanguage.split(",")) {
+    const [rawRange, ...rawParameters] = entry.trim().split(";");
+    const primaryTag = rawRange.trim().toLowerCase().split("-")[0];
+    if (!isSupportedLocale(primaryTag)) continue;
+
+    let quality = 1;
+    const qualityParameter = rawParameters.find((parameter) =>
+      parameter.trim().toLowerCase().startsWith("q=")
+    );
+    if (qualityParameter) {
+      const parsed = Number(qualityParameter.trim().slice(2));
+      quality = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 0;
+    }
+
+    if (quality > 0 && quality > bestQuality) {
+      bestLocale = primaryTag;
+      bestQuality = quality;
+    }
+  }
+
+  return bestLocale;
+}
+
+/**
  * Paths that exist in both languages (`/legal` ↔ `/en/legal`). The funnel
  * (/shelf, /interview, …) is intentionally absent: it has no /en routes and
  * takes its language from the cookie, so those paths must never be prefixed.
@@ -102,15 +137,19 @@ export interface LocaleResolutionInput {
   pathname?: string | null;
   /** Raw `Cookie:` header value. */
   cookieHeader?: string | null;
+  /** Raw `Accept-Language:` header value. */
+  acceptLanguage?: string | null;
 }
 
 export function resolveLocale({
   pathname,
   cookieHeader,
+  acceptLanguage,
 }: LocaleResolutionInput): SupportedLocale {
   return (
     (pathname ? localeFromPathname(pathname) : null) ??
     localeFromCookieHeader(cookieHeader) ??
+    localeFromAcceptLanguage(acceptLanguage) ??
     DEFAULT_LOCALE
   );
 }

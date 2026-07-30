@@ -10,7 +10,11 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i18n";
-import { LOCALE_COOKIE_NAME, LOCALE_HEADER_NAME } from "@/lib/localeResolution";
+import {
+  LOCALE_COOKIE_NAME,
+  LOCALE_HEADER_NAME,
+  localeFromAcceptLanguage,
+} from "@/lib/localeResolution";
 
 // Explicit per-locale loaders rather than a templated `import()`: this keeps the
 // bundler from having to build a context module over the whole directory. Each
@@ -30,7 +34,13 @@ async function resolveRequestLocale(): Promise<SupportedLocale> {
   }
 
   const cookieLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
-  return cookieLocale && isSupportedLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
+  if (cookieLocale && isSupportedLocale(cookieLocale)) {
+    return cookieLocale;
+  }
+
+  return (
+    localeFromAcceptLanguage(headerList.get("accept-language")) ?? DEFAULT_LOCALE
+  );
 }
 
 export default getRequestConfig(async ({ locale }) => {

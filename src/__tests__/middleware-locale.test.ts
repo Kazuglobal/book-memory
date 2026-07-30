@@ -52,12 +52,12 @@ describe("middleware locale resolution", () => {
     expect(response.cookies.get(LOCALE_COOKIE_NAME)).toBeUndefined();
   });
 
-  it("ignores Accept-Language so chrome cannot drift from the page body", () => {
+  it("uses Accept-Language for a first visit to an unprefixed translated route", () => {
     const response = middleware(
-      requestFor("/legal", { "accept-language": "en-US,en;q=0.9" })
+      requestFor("/share/example", { "accept-language": "en-US,en;q=0.9" })
     );
 
-    expect(forwardedLocale(response)).toBe("ja");
+    expect(forwardedLocale(response)).toBe("en");
   });
 
   it("survives a malformed NEXT_LOCALE cookie on every route", () => {

@@ -9,6 +9,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act, cleanup, render } from "@testing-library/react";
 import { ShelfScene } from "@/components/lp/omoide/ShelfScene";
 
+vi.mock("next-intl/server", () => ({
+  getLocale: vi.fn().mockResolvedValue("ja"),
+}));
+
 // One full workshop cycle: 6 stage ticks + 1 tick that drops the finished
 // book onto the featured shelf (STAGE_MS = 950 in ShelfScene).
 const ONE_BOOK_CYCLE_MS = 950 * 7;
@@ -49,7 +53,7 @@ describe("LP shelf scene decorative titles (i18n)", () => {
 
   it("keeps the Japanese decorative titles unchanged on the default landing page", async () => {
     const { default: HomePage } = await import("@/app/page");
-    const markup = renderToStaticMarkup(React.createElement(HomePage));
+    const markup = renderToStaticMarkup(await HomePage());
 
     expect(markup).toContain("みんなの絵本");
     expect(markup).toContain("3年A組");

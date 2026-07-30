@@ -40,7 +40,11 @@ export function middleware(request: NextRequest) {
   // unenforceable further down. The result is forwarded on `x-locale`, which
   // src/i18n/request.ts and src/lib/requestLocale.ts both read.
   const cookieLocale = localeFromCookieHeader(cookieHeader);
-  const locale = resolveLocale({ pathname, cookieHeader });
+  const locale = resolveLocale({
+    pathname,
+    cookieHeader,
+    acceptLanguage: request.headers.get("accept-language"),
+  });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER_NAME, locale);
 

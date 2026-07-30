@@ -29,11 +29,13 @@ export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Local
         <button
           key={l}
           onClick={() => {
+            if (l === lang) return;
             setLang(l);
-            // The LP renders its own copy from React state, but the funnel it
-            // links to reads NEXT_LOCALE — without this the English CTA would
-            // still land visitors on Japanese screens.
             writeLocaleCookie(l);
+            // The landing pages have canonical locale-specific URLs. Navigating
+            // keeps the document lang/metadata and the client-rendered LP copy
+            // in sync instead of changing only the visible body text.
+            window.location.assign(l === "en" ? "/en" : "/");
           }}
           style={{
             padding: "5px 12px",

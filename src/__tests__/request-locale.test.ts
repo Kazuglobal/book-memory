@@ -30,12 +30,10 @@ describe("getLocaleFromRequest", () => {
     ).toBe("en");
   });
 
-  it("defaults to Japanese rather than reading Accept-Language", () => {
-    // API responses must match the language of the page that called them, and
-    // the page never infers its locale from Accept-Language either.
+  it("uses Accept-Language when middleware and cookie context are absent", () => {
     expect(
       getLocaleFromRequest(requestWith({ "accept-language": "en-US,en;q=0.9" }))
-    ).toBe("ja");
+    ).toBe("en");
     expect(getLocaleFromRequest(requestWith({}))).toBe("ja");
   });
 

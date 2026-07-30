@@ -46,7 +46,22 @@ describe("book recovery tokens (audit H-1)", () => {
     );
 
     const token = createRecoveryToken("  User@Example.COM ");
-    expect(verifyRecoveryToken(token)).toEqual({ email: "user@example.com" });
+    expect(verifyRecoveryToken(token)).toEqual({
+      email: "user@example.com",
+      locale: "ja",
+    });
+  });
+
+  it("round-trips the requested locale in the signed token", async () => {
+    const { createRecoveryToken, verifyRecoveryToken } = await import(
+      "@/lib/bookRecovery"
+    );
+
+    const token = createRecoveryToken("user@example.com", Date.now(), "en");
+    expect(verifyRecoveryToken(token)).toEqual({
+      email: "user@example.com",
+      locale: "en",
+    });
   });
 
   it("rejects an expired token", async () => {
@@ -135,6 +150,32 @@ describe("book recovery API (audit H-1)", () => {
         text: expect.stringContaining("/api/books/recover?token="),
       })
     );
+  });
+
+  it("signs the English locale into an English recovery link", async () => {
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+
+    const { POST, GET } = await import("@/app/api/books/recover/route");
+    await POST(
+      new Request("http://localhost:3000/api/books/recover", {
+        method: "POST",
+        headers: {
+          origin: "http://localhost:3000",
+          cookie: "NEXT_LOCALE=en",
+        },
+        body: JSON.stringify({ email: "user@example.com" }),
+      })
+    );
+
+    const recoveryText = mocks.sendEmail.mock.calls[0]?.[0]?.text as string;
+    const recoveryUrl = recoveryText
+      .split("\n")
+      .find((line) => line.startsWith("http://localhost:3000/api/books/recover?token="));
+    expect(recoveryUrl).toBeTruthy();
+
+    const response = await GET(new Request(recoveryUrl!));
+    expect(response.headers.get("location")).toContain("/recover/confirm?token=");
+    expect(response.headers.get("set-cookie")).toContain("NEXT_LOCALE=en");
   });
 
   it("returns the same success response without sending mail when no books match", async () => {

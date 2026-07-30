@@ -200,6 +200,11 @@ Phase 2（b62bbc8）: Stripe 商品名 / 復元メール / LINE 定型文 / mode
 legal・support 統合（/en/legal/tokusho 新設・EN_MIRRORED_PATHS 拡張）/ 共通文言 common 集約。
 LP 装飾タイトルの EN 化は既存実装と判明（テストのみ追加）。詳細はコミットメッセージ参照。
 
+レビュー修正: Phase A [R2] で一時撤去していた `Accept-Language` を、全公開導線の翻訳完了に
+合わせて locale 解決へ復活（URL → cookie → Accept-Language → ja）。Cookie のない初回訪問でも
+`/join`・`/share`・`/shelf` がブラウザ設定に従う。復元メールの locale は署名済みトークンにも
+格納し、別端末で開いた確認画面へ `NEXT_LOCALE` cookie として安全に引き継ぐ。
+
 ### en E2E（HTTP レベル・dev サーバー実走）
 Chrome 拡張未接続のためブラウザ操作は不可 → dev サーバーへの HTTP 検証で代替。確認済み:
 - `/en` 訪問で NEXT_LOCALE=en cookie（1年）が焼かれ、chrome/LP が英語化

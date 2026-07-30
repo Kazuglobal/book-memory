@@ -3,7 +3,11 @@
 // `getTranslations({locale, namespace: "errors"})` to localize responses.
 
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "./i18n";
-import { LOCALE_HEADER_NAME, localeFromCookieHeader } from "./localeResolution";
+import {
+  LOCALE_HEADER_NAME,
+  localeFromAcceptLanguage,
+  localeFromCookieHeader,
+} from "./localeResolution";
 
 /**
  * Resolves the request locale from headers only, so it works with both
@@ -20,5 +24,9 @@ export function getLocaleFromRequest(request: { headers: Headers }): SupportedLo
     return fromMiddleware;
   }
 
-  return localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
+  return (
+    localeFromCookieHeader(request.headers.get("cookie")) ??
+    localeFromAcceptLanguage(request.headers.get("accept-language")) ??
+    DEFAULT_LOCALE
+  );
 }

@@ -3,6 +3,11 @@ import { apiErrorText } from "@/lib/apiErrors";
 import { getBaseUrl } from "@/lib/appConfig";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_COOKIE_NAME,
+} from "@/lib/localeResolution";
+import type { SupportedLocale } from "@/lib/i18n";
+import {
   buildRecoveryEmail,
   findRecoverableBooks,
   issueRecoveryToken,
@@ -28,10 +33,19 @@ import {
 const MAX_EMAIL_LENGTH = 254;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function recoveryRedirect(url: string) {
+function recoveryRedirect(url: string, locale?: SupportedLocale) {
   const response = NextResponse.redirect(url);
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
+  if (locale) {
+    response.cookies.set(LOCALE_COOKIE_NAME, locale, {
+      path: "/",
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      httpOnly: false,
+      secure: new URL(url).protocol === "https:",
+    });
+  }
   return response;
 }
 
@@ -77,7 +91,7 @@ export async function POST(request: Request) {
     const books = await findRecoverableBooks(email);
 
     if (books.length > 0) {
-      const token = await issueRecoveryToken(email);
+      const token = await issueRecoveryToken(email, locale);
       const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
       const mail = buildRecoveryEmail({ recoveryUrl }, locale);
 
@@ -129,11 +143,15 @@ export async function GET(request: Request) {
     const books = await findRecoverableBooks(verified.email);
 
     if (books.length === 0) {
-      return recoveryRedirect(`${baseUrl}/recover?error=notfound`);
+      return recoveryRedirect(
+        `${baseUrl}/recover?error=notfound`,
+        verified.locale
+      );
     }
 
     return recoveryRedirect(
-      `${baseUrl}/recover/confirm?token=${encodeURIComponent(token)}`
+      `${baseUrl}/recover/confirm?token=${encodeURIComponent(token)}`,
+      verified.locale
     );
   } catch (error) {
     return internalServerError(error, "api.books.recover.GET", locale);

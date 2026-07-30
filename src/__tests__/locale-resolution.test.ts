@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LOCALE_COOKIE_NAME,
+  localeFromAcceptLanguage,
   localeFromCookieHeader,
   localeFromPathname,
   localizedPathname,
@@ -69,17 +70,35 @@ describe("resolveLocale", () => {
     ).toBe("en");
   });
 
-  it("never infers a locale from Accept-Language", () => {
-    // Screens below the landing page still render hardcoded Japanese until
-    // Phase B, so honouring an `en` browser preference would produce English
-    // chrome and <html lang="en"> wrapped around Japanese content.
+  it("uses the highest-priority supported Accept-Language after URL and cookie", () => {
+    expect(localeFromAcceptLanguage("fr-FR;q=0.9, en-US;q=0.8, ja;q=0.7")).toBe(
+      "en"
+    );
+    expect(localeFromAcceptLanguage("en;q=0.4, ja-JP;q=0.9")).toBe("ja");
+    expect(localeFromAcceptLanguage("fr, de;q=0.8")).toBeNull();
+
     expect(
       resolveLocale({
-        pathname: "/legal",
+        pathname: "/share/example",
         cookieHeader: null,
-        // @ts-expect-error -- the field is gone on purpose; a stray caller
-        // passing it must not silently switch the language back on.
         acceptLanguage: "en-US,en;q=0.9",
+      })
+    ).toBe("en");
+  });
+
+  it("keeps URL and cookie ahead of Accept-Language", () => {
+    expect(
+      resolveLocale({
+        pathname: "/en",
+        cookieHeader: `${LOCALE_COOKIE_NAME}=ja`,
+        acceptLanguage: "ja",
+      })
+    ).toBe("en");
+    expect(
+      resolveLocale({
+        pathname: "/share/example",
+        cookieHeader: `${LOCALE_COOKIE_NAME}=ja`,
+        acceptLanguage: "en",
       })
     ).toBe("ja");
   });
