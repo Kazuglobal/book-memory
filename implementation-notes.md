@@ -191,3 +191,28 @@ PLAUSIBLE への対応:
   帰結）。途中で言語を切り替えると質問が混在し、絵本言語は決済時 locale に従う。仕様として許容・記録。
 - processPayment 系の条件付き locale spread（4箇所）は「ja 時の呼び出し形状バイト同一」を
   テストで固定するための意図的パターンとして維持。
+
+---
+
+# Phase 2 + en E2E（2026-07-30）
+
+Phase 2（b62bbc8）: Stripe 商品名 / 復元メール / LINE 定型文 / moderation・coverPreview プロンプト /
+legal・support 統合（/en/legal/tokusho 新設・EN_MIRRORED_PATHS 拡張）/ 共通文言 common 集約。
+LP 装飾タイトルの EN 化は既存実装と判明（テストのみ追加）。詳細はコミットメッセージ参照。
+
+### en E2E（HTTP レベル・dev サーバー実走）
+Chrome 拡張未接続のためブラウザ操作は不可 → dev サーバーへの HTTP 検証で代替。確認済み:
+- `/en` 訪問で NEXT_LOCALE=en cookie（1年）が焼かれ、chrome/LP が英語化
+- en cookie 付きで /shelf/new・/recover・/checkout/cancel・/library・/shelf/[uuid] が全英語
+  （残存日本語は言語切替ボタンの「日本語に切り替える」= 仕様、legal の事業者情報 = データ値のみ）
+- /en/legal・/en/legal/privacy・/en/legal/tokusho（新設）・/en/support すべて 200・英語
+- API エラーが cookie の locale に追従（en → 英語 / 既定 → 日本語）
+- 外部からの x-locale ヘッダ偽装は middleware が上書きして無効化（仕様どおり。
+  実サーバー経由の API で en を得る正規経路は cookie）
+- 検証スクリプト: scratchpad/e2e-en.mjs（セッション一時領域）
+
+### 未実施（環境ブロック・要ユーザー環境）
+- [E2E-1] DB 書き込みを伴うファネル実走（本棚作成→参加→インタビュー英語質問→選択→決済手前）:
+      ローカル Supabase（127.0.0.1:54322）が停止・Docker Desktop 未起動のため不可。
+      `supabase start` 後に scratchpad/e2e-en.mjs の後半（API funnel）が通る想定。
+- [E2E-2] 実ブラウザでの見た目確認・CSP enforce 実測（[Q2]）: Chrome 拡張接続後に実施可。
