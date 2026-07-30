@@ -20,7 +20,6 @@
   "reportThanks": "ご報告ありがとうございます。",
   "messages": {
     "loadFailed": "反応を読み込めませんでした",
-    "network": "通信エラーが発生しました",
     "likeFailed": "いいねを更新できませんでした",
     "commentRequired": "コメントを入力してください",
     "commentFailed": "コメントを送信できませんでした",

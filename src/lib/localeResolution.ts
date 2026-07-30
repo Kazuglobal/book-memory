@@ -69,9 +69,14 @@ export function localeFromCookieHeader(
  * Paths that exist in both languages (`/legal` ↔ `/en/legal`). The funnel
  * (/shelf, /interview, …) is intentionally absent: it has no /en routes and
  * takes its language from the cookie, so those paths must never be prefixed.
- * `/legal/tokusho` is JA-only and likewise stays unprefixed.
  */
-const EN_MIRRORED_PATHS = new Set(["/", "/legal", "/legal/privacy", "/support"]);
+const EN_MIRRORED_PATHS = new Set([
+  "/",
+  "/legal",
+  "/legal/privacy",
+  "/legal/tokusho",
+  "/support",
+]);
 
 /**
  * Rewrites a pathname to its counterpart in `locale`, or returns it unchanged

@@ -46,6 +46,7 @@ export default function ShelfManagePanel({
   initialJoinToken,
 }: Props) {
   const t = useTranslations("shelfManage");
+  const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [eventDate, setEventDate] = useState(initialEventDate ?? "");
@@ -94,7 +95,7 @@ export default function ShelfManagePanel({
 
       setSuccessMessage(t("panel.saved"));
     } catch {
-      setError(t("panel.errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setSaving(false);
     }
@@ -122,7 +123,7 @@ export default function ShelfManagePanel({
       setConfirmRotate(false);
       setSuccessMessage(t("panel.rotateSuccess"));
     } catch {
-      setError(t("panel.errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setRotating(false);
     }

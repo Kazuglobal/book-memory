@@ -45,8 +45,7 @@
   },
   "remove": {
     "button": "除名",
-    "failed": "除名に失敗しました",
-    "networkError": "通信エラーが発生しました"
+    "failed": "除名に失敗しました"
   },
   "shelfLabel": "本棚: {shelfName}"
 }

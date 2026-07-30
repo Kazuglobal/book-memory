@@ -1,5 +1,11 @@
 {
   "localeSwitcherLabel": "Language",
   "switchToJapanese": "日本語に切り替える",
-  "switchToEnglish": "Switch to English"
+  "switchToEnglish": "Switch to English",
+  "myLibrary": "My library",
+  "checkoutRedirecting": "Taking you to checkout...",
+  "errors": {
+    "network": "A network error occurred",
+    "networkRetry": "A network error occurred. Please try again."
+  }
 }

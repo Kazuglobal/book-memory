@@ -27,6 +27,7 @@ const INITIAL_GENERATION_STATUS: GenerationStatusPayload = {
 
 export default function GenerationProgress({ bookId }: Props) {
   const t = useTranslations("generation");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const [generation, setGeneration] = useState<GenerationStatusPayload>(
     INITIAL_GENERATION_STATUS
@@ -79,7 +80,7 @@ export default function GenerationProgress({ bookId }: Props) {
         }
       } catch {
         if (!cancelled) {
-          setError(t("errors.network"));
+          setError(tCommon("errors.network"));
         }
       }
     };
@@ -94,7 +95,7 @@ export default function GenerationProgress({ bookId }: Props) {
         clearTimeout(redirectId);
       }
     };
-  }, [bookId, router, t]);
+  }, [bookId, router, t, tCommon]);
 
   const estimatedRemainingLabel = useMemo(
     () => getEstimatedRemainingLabel(t, generation),

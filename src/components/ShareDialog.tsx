@@ -15,6 +15,7 @@ export default function ShareDialog({
   existingIsPublic = true,
 }: Props) {
   const t = useTranslations("shareDialog");
+  const tCommon = useTranslations("common");
   const [uuid, setUuid] = useState<string | null>(existingUuid);
   const [isPublic, setIsPublic] = useState(existingIsPublic);
   const [loading, setLoading] = useState(false);
@@ -43,7 +44,7 @@ export default function ShareDialog({
       setUuid(json.data.uuid);
       setIsPublic(true);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }
@@ -67,7 +68,7 @@ export default function ShareDialog({
       }
       setIsPublic(nextIsPublic);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }

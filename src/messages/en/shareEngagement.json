@@ -20,7 +20,6 @@
   "reportThanks": "Thank you for letting us know.",
   "messages": {
     "loadFailed": "Couldn't load reactions",
-    "network": "A network error occurred",
     "likeFailed": "Couldn't update your like",
     "commentRequired": "Please write a comment",
     "commentFailed": "Couldn't send your comment",

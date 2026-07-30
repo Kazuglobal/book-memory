@@ -1,6 +1,5 @@
 {
   "eyebrow": "私の本棚",
-  "title": "マイライブラリ",
   "bookCount": "{count}冊の絵本",
   "recoveredBanner": "✅ {count}冊の絵本を復元しました。マイライブラリに追加されています。",
   "actions": {

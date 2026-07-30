@@ -19,8 +19,7 @@
     "submit": "Join with this name",
     "submitLoading": "Preparing your interview...",
     "errors": {
-      "joinFailed": "Could not start joining the shelf",
-      "network": "A network error occurred"
+      "joinFailed": "Could not start joining the shelf"
     }
   },
   "page": {

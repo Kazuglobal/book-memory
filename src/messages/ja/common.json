@@ -1,5 +1,11 @@
 {
   "localeSwitcherLabel": "表示言語",
   "switchToJapanese": "日本語に切り替える",
-  "switchToEnglish": "Switch to English"
+  "switchToEnglish": "Switch to English",
+  "myLibrary": "マイライブラリ",
+  "checkoutRedirecting": "決済ページへ移動中...",
+  "errors": {
+    "network": "通信エラーが発生しました",
+    "networkRetry": "通信エラーが発生しました。もう一度お試しください。"
+  }
 }

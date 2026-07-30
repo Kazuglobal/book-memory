@@ -19,8 +19,7 @@
     "submit": "この名前で参加する",
     "submitLoading": "インタビューを準備しています...",
     "errors": {
-      "joinFailed": "参加の開始に失敗しました",
-      "network": "通信エラーが発生しました"
+      "joinFailed": "参加の開始に失敗しました"
     }
   },
   "page": {

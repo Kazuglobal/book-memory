@@ -22,8 +22,7 @@
     "inputAriaLabel": "{label}のURL"
   },
   "errors": {
-    "createFailed": "本棚の作成に失敗しました",
-    "network": "通信エラーが発生しました"
+    "createFailed": "本棚の作成に失敗しました"
   },
   "success": {
     "title": "本棚ができました",

@@ -17,7 +17,8 @@ interface Props {
 
 async function readApiResponse(
   response: Response,
-  t: (key: "errors.notFound" | "errors.network") => string
+  t: (key: "errors.notFound") => string,
+  tCommon: (key: "errors.networkRetry") => string
 ): Promise<{
   success: boolean;
   error?: string;
@@ -34,12 +35,13 @@ async function readApiResponse(
 
   return {
     success: false,
-    error: response.status === 404 ? t("errors.notFound") : t("errors.network"),
+    error: response.status === 404 ? t("errors.notFound") : tCommon("errors.networkRetry"),
   };
 }
 
 export default function InterviewChat({ interviewId, initialTurns, initialStatus }: Props) {
   const t = useTranslations("interview");
+  const tCommon = useTranslations("common");
   const [turns, setTurns] = useState<TurnData[]>(initialTurns);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -69,7 +71,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         body: JSON.stringify({ content: input.trim() }),
       });
 
-      const json = await readApiResponse(res, t);
+      const json = await readApiResponse(res, t, tCommon);
       if (!json.success) {
         setError(json.error || t("errors.sendFailed"));
         setSending(false);
@@ -92,7 +94,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       setInput("");
       setIsComplete(Boolean(done));
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.networkRetry"));
     } finally {
       setSending(false);
     }
@@ -109,7 +111,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         credentials: "same-origin",
       });
 
-      const json = await readApiResponse(res, t);
+      const json = await readApiResponse(res, t, tCommon);
       if (!json.success) {
         setError(json.error || t("errors.completeFailed"));
         setSending(false);

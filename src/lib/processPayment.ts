@@ -60,7 +60,8 @@ type BookTextContent = {
 // unaffected; only the automatic shelf publication is skipped).
 async function canPublishToShelf(
   bookId: string,
-  content: BookTextContent | null
+  content: BookTextContent | null,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<boolean> {
   try {
     if (!content) {
@@ -71,7 +72,12 @@ async function canPublishToShelf(
       return false;
     }
 
-    const verdict = await moderateBookContent(content);
+    // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
+    // バイト単位で従来と同一に保つ（generateBookContent と同じパターン）。
+    const verdict =
+      locale === DEFAULT_LOCALE
+        ? await moderateBookContent(content)
+        : await moderateBookContent(content, locale);
     if (!verdict.allowed) {
       console.error(
         `[ALERT][book_moderation_blocked] Book ${bookId} was not auto-published to its shelf: ` +
@@ -132,6 +138,7 @@ export async function finalizeGeneratedBook(params: {
   status: GenerationStatus;
   sourceBookId?: string | null;
   content?: BookTextContent | null;
+  locale?: SupportedLocale;
 }): Promise<void> {
   const {
     bookId,
@@ -140,6 +147,7 @@ export async function finalizeGeneratedBook(params: {
     status,
     sourceBookId = null,
     content = null,
+    locale = DEFAULT_LOCALE,
   } = params;
 
   if (status !== "completed" && status !== "partial") {
@@ -147,7 +155,7 @@ export async function finalizeGeneratedBook(params: {
   }
 
   const publishToShelf = shelfId
-    ? await canPublishToShelf(bookId, content)
+    ? await canPublishToShelf(bookId, content, locale)
     : false;
 
   if (!sourceBookId) {
@@ -373,6 +381,8 @@ export async function processPaymentAndGenerateBook(params: {
             title: bookContent.title,
             pageTexts: bookContent.pages.map((page) => page.text),
           },
+          // ja（既定）はプロパティごと省略し、従来と同一の呼び出し形状を保つ。
+          ...(locale === DEFAULT_LOCALE ? {} : { locale }),
         });
       } catch (error) {
         console.error("[PROCESS_PAYMENT] Background book generation failed:", error);

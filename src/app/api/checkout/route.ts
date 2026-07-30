@@ -22,7 +22,12 @@ import {
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "@/lib/i18n";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
@@ -33,6 +38,26 @@ function isUniqueConstraintError(error: unknown): boolean {
     "code" in error &&
     (error as { code?: unknown }).code === "P2002"
   );
+}
+
+// カスタムプランの Stripe Checkout 表示テキスト（サーバー専用のため errors 辞書には
+// 入れない）。ja は従来の文言とバイト単位で同一に保つこと。
+function getCustomPlanProductData(
+  pageCount: number,
+  locale: SupportedLocale
+): { name: string; description: string } {
+  const name: LocalizedText = {
+    ja: `おもいで絵本 カスタム (${pageCount}ページ)`,
+    en: `Omoide Ehon Custom (${pageCount} pages)`,
+  };
+  const description: LocalizedText = {
+    ja: "ご指定ページ数で生成",
+    en: "Generated with your chosen page count",
+  };
+  return {
+    name: pickText(name, locale),
+    description: pickText(description, locale),
+  };
 }
 
 function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): string {
@@ -280,10 +305,7 @@ export async function POST(request: Request) {
             currency: "jpy",
             unit_amount: amountYen,
             ...(taxModeAutomatic ? { tax_behavior: "inclusive" as const } : {}),
-            product_data: {
-              name: `おもいで絵本 カスタム (${pageCount}ページ)`,
-              description: "ご指定ページ数で生成",
-            },
+            product_data: getCustomPlanProductData(pageCount, locale),
           },
           quantity: 1 as const,
         }

@@ -104,19 +104,22 @@ describe("localizedPathname", () => {
     expect(localizedPathname("/", "en")).toBe("/en");
     expect(localizedPathname("/legal", "en")).toBe("/en/legal");
     expect(localizedPathname("/legal/privacy", "en")).toBe("/en/legal/privacy");
+    // The checkout screen links here (PlanSelector), so the en locale must
+    // land on the English legal disclosure.
+    expect(localizedPathname("/legal/tokusho", "en")).toBe("/en/legal/tokusho");
     expect(localizedPathname("/support", "en")).toBe("/en/support");
   });
 
-  it("leaves funnel and JA-only routes unprefixed", () => {
+  it("leaves funnel routes unprefixed", () => {
     // The funnel has no /en routes — prefixing would 404.
     expect(localizedPathname("/shelf/new", "en")).toBe("/shelf/new");
     expect(localizedPathname("/library", "en")).toBe("/library");
-    expect(localizedPathname("/legal/tokusho", "en")).toBe("/legal/tokusho");
   });
 
   it("strips the prefix when switching back to Japanese", () => {
     expect(localizedPathname("/en", "ja")).toBe("/");
     expect(localizedPathname("/en/legal/privacy", "ja")).toBe("/legal/privacy");
+    expect(localizedPathname("/en/legal/tokusho", "ja")).toBe("/legal/tokusho");
     expect(localizedPathname("/library", "ja")).toBe("/library");
   });
 

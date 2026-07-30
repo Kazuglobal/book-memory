@@ -17,6 +17,7 @@ export default function CoverPreviewCard({
   initiallyGenerated,
 }: Props) {
   const t = useTranslations("coverPreview");
+  const tCommon = useTranslations("common");
   const [generated, setGenerated] = useState(initiallyGenerated);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export default function CoverPreviewCard({
       setImageVersion((version) => version + 1);
       setGenerated(true);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.networkRetry"));
     } finally {
       setLoading(false);
     }

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 export default function BookRecoveryForm() {
   const t = useTranslations("recover.form");
+  const tCommon = useTranslations("common");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -31,7 +32,7 @@ export default function BookRecoveryForm() {
 
       setSent(true);
     } catch {
-      setError(t("networkError"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }

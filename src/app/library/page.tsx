@@ -67,6 +67,7 @@ export default async function LibraryPage({
       : 0;
 
   const t = await getTranslations("library");
+  const tCommon = await getTranslations("common");
   const ownedBookIds = await getOwnedBookIdsFromCookies();
 
   if (ownedBookIds.length === 0) {
@@ -76,7 +77,7 @@ export default async function LibraryPage({
         <div className="library-page__header">
           <div>
             <p className="library-page__eyebrow">{t("eyebrow")}</p>
-            <h1>{t("title")}</h1>
+            <h1>{tCommon("myLibrary")}</h1>
           </div>
           <div className="library-page__actions">
             <a href="/shelf/new" className="library-page__action">
@@ -138,7 +139,7 @@ export default async function LibraryPage({
       <div className="library-page__header">
         <div>
           <p className="library-page__eyebrow">{t("eyebrow")}</p>
-          <h1>{t("title")}</h1>
+          <h1>{tCommon("myLibrary")}</h1>
           {bookSummaries.length > 0 && (
             <p className="library-page__count">
               {t("bookCount", { count: bookSummaries.length })}

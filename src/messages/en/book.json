@@ -10,14 +10,12 @@
     "coverLabel": "Cover",
     "prev": "Back",
     "next": "Next",
-    "myLibrary": "My library",
     "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel",
     "editBodyTooltip": "Edit text",
     "editBodyAria": "Edit the text on page {pageNumber}",
-    "saveFailed": "Could not save your changes",
-    "networkError": "A network error occurred"
+    "saveFailed": "Could not save your changes"
   },
   "cover": {
     "coverAria": "Cover of {title}",
@@ -46,9 +44,7 @@
     "pagesSelected": "{count, plural, one {# page selected} other {# pages selected}}",
     "emailLabel": "Email address (for payment confirmation)",
     "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
-    "redirecting": "Taking you to checkout...",
     "proceed": "Continue to regeneration checkout",
-    "startFailed": "Could not start the regeneration checkout",
-    "networkError": "A network error occurred"
+    "startFailed": "Could not start the regeneration checkout"
   }
 }

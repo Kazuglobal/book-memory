@@ -45,8 +45,7 @@
   },
   "remove": {
     "button": "Remove",
-    "failed": "Could not remove this book",
-    "networkError": "A network error occurred"
+    "failed": "Could not remove this book"
   },
   "shelfLabel": "Shelf: {shelfName}"
 }

@@ -2,6 +2,12 @@ import "server-only";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import {
+  DEFAULT_LOCALE,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "@/lib/i18n";
 
 // Audit H-1: books were reachable only through the HMAC owner cookie — clearing
 // cookies or switching devices permanently lost paid books. This module backs a
@@ -198,21 +204,46 @@ export async function findRecoverableBooks(
   return books;
 }
 
-export function buildRecoveryEmail(params: {
-  recoveryUrl: string;
-}): { subject: string; text: string } {
+const RECOVERY_EMAIL_SUBJECT: LocalizedText = {
+  ja: "【おもいでえほん】絵本へのアクセスを復元するリンク",
+  en: "[Omoide Ehon] Link to restore access to your memory books",
+};
+
+function buildRecoveryEmailBodyLines(
+  recoveryUrl: string
+): Record<SupportedLocale, string[]> {
   return {
-    subject: "【おもいでえほん】絵本へのアクセスを復元するリンク",
-    text: [
+    ja: [
       "おもいでえほんをご利用いただきありがとうございます。",
       "",
       "以下のリンクを開くと、このメールアドレスで購入された絵本に",
       "このブラウザから再びアクセスできるようになります。",
       "",
-      params.recoveryUrl,
+      recoveryUrl,
       "",
       "リンクの有効期限は30分です。",
       "このメールに心当たりがない場合は、破棄してください。",
-    ].join("\n"),
+    ],
+    en: [
+      "Thank you for using Omoide Ehon.",
+      "",
+      "Open the link below to regain access from this browser to the",
+      "memory books purchased with this email address.",
+      "",
+      recoveryUrl,
+      "",
+      "This link expires in 30 minutes.",
+      "If you did not request this email, please disregard it.",
+    ],
+  };
+}
+
+export function buildRecoveryEmail(
+  params: { recoveryUrl: string },
+  locale: SupportedLocale = DEFAULT_LOCALE
+): { subject: string; text: string } {
+  return {
+    subject: pickText(RECOVERY_EMAIL_SUBJECT, locale),
+    text: buildRecoveryEmailBodyLines(params.recoveryUrl)[locale].join("\n"),
   };
 }

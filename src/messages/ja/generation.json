@@ -68,7 +68,6 @@
   "checkAgain": "もう一度確認する",
   "viewSupport": "サポートを見る",
   "errors": {
-    "statusCheck": "生成状況を確認できませんでした",
-    "network": "通信エラーが発生しました"
+    "statusCheck": "生成状況を確認できませんでした"
   }
 }

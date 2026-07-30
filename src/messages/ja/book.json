@@ -10,14 +10,12 @@
     "coverLabel": "表紙",
     "prev": "まえ",
     "next": "つぎ",
-    "myLibrary": "マイライブラリ",
     "edit": "編集",
     "save": "保存",
     "cancel": "キャンセル",
     "editBodyTooltip": "本文を編集",
     "editBodyAria": "{pageNumber}ページ目の本文を編集できます",
-    "saveFailed": "保存に失敗しました",
-    "networkError": "通信エラーが発生しました"
+    "saveFailed": "保存に失敗しました"
   },
   "cover": {
     "coverAria": "{title} の表紙",
@@ -46,9 +44,7 @@
     "pagesSelected": "{count}ページ選択中",
     "emailLabel": "メールアドレス（決済確認用）",
     "emailNote": "再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。",
-    "redirecting": "決済ページへ移動中...",
     "proceed": "再生成の決済へ進む",
-    "startFailed": "再生成の決済開始に失敗しました",
-    "networkError": "通信エラーが発生しました"
+    "startFailed": "再生成の決済開始に失敗しました"
   }
 }

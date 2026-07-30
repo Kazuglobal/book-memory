@@ -23,6 +23,7 @@ export default function PackRedeemCard({
   seatsLeft,
 }: Props) {
   const t = useTranslations("shelfPack");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
 
   const router = useRouter();
@@ -53,7 +54,7 @@ export default function PackRedeemCard({
 
       router.push(`/generate/${json.data.bookId}`);
     } catch {
-      setError(t("errors.networkRetry"));
+      setError(tCommon("errors.networkRetry"));
       setLoading(false);
     }
   };

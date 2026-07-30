@@ -196,3 +196,105 @@ describe("processPaymentAndGenerateBook: locale (D3)", () => {
     expect(mocks.generateBookContent.mock.calls[0]).toHaveLength(3);
   });
 });
+
+// moderation locale: finalizeGeneratedBook → canPublishToShelf → moderateBookContent
+// - locale="en": moderateBookContent へ第2引数として locale が渡る
+// - locale 省略（ja 既定）: 1引数呼び出しのまま（バイト単位で従来と同一の挙動）
+describe("finalizeGeneratedBook: moderation locale", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("passes locale to moderateBookContent for locale='en'", async () => {
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    mocks.shareLinkFindFirst.mockResolvedValue({ id: "share_1" });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_mod_en",
+      interviewId: INTERVIEW_ID,
+      shelfId: "shelf_1",
+      status: "completed",
+      content: { title: "A New Chapter", pageTexts: ["Page one text"] },
+      locale: "en",
+    });
+
+    expect(mocks.moderateBookContent).toHaveBeenCalledWith(
+      { title: "A New Chapter", pageTexts: ["Page one text"] },
+      "en"
+    );
+    expect(mocks.shelfBookUpsert).toHaveBeenCalled();
+  });
+
+  it("keeps the 1-argument moderateBookContent call when locale is omitted", async () => {
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    mocks.shareLinkFindFirst.mockResolvedValue({ id: "share_1" });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_mod_ja",
+      interviewId: INTERVIEW_ID,
+      shelfId: "shelf_1",
+      status: "completed",
+      content: { title: "タイトル", pageTexts: ["本文"] },
+    });
+
+    expect(mocks.moderateBookContent).toHaveBeenCalledWith({
+      title: "タイトル",
+      pageTexts: ["本文"],
+    });
+    expect(mocks.moderateBookContent.mock.calls[0]).toHaveLength(1);
+  });
+
+  it("keeps the 1-argument moderateBookContent call when locale='ja' is passed explicitly", async () => {
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    mocks.shareLinkFindFirst.mockResolvedValue({ id: "share_1" });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_mod_ja_explicit",
+      interviewId: INTERVIEW_ID,
+      shelfId: "shelf_1",
+      status: "completed",
+      content: { title: "タイトル", pageTexts: ["本文"] },
+      locale: "ja",
+    });
+
+    expect(mocks.moderateBookContent.mock.calls[0]).toHaveLength(1);
+  });
+
+  it("threads locale from processPaymentAndGenerateBook to the moderation gate (en, shelf book)", async () => {
+    setupHappyPath();
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      authorName: "Test User",
+      shelfId: "shelf_1",
+      turns: [
+        { id: "t1", turnIndex: 0, role: "assistant", content: "Question" },
+        { id: "t2", turnIndex: 1, role: "user", content: "Answer" },
+      ],
+    });
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    mocks.shareLinkFindFirst.mockResolvedValue({ id: "share_1" });
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    await processPaymentAndGenerateBook({
+      paymentId: "pay_en_shelf",
+      stripePaymentIntentId: "pi_en_shelf",
+      interviewId: INTERVIEW_ID,
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial",
+      locale: "en",
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.moderateBookContent).toHaveBeenCalledWith(
+        { title: "できあがった絵本", pageTexts: ["本文"] },
+        "en"
+      );
+    });
+  });
+});

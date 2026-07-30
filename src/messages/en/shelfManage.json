@@ -28,8 +28,7 @@
     },
     "errors": {
       "saveFailed": "Could not save your changes",
-      "rotateFailed": "Could not renew the invite link",
-      "network": "A network error occurred"
+      "rotateFailed": "Could not renew the invite link"
     }
   },
   "delete": {
@@ -39,8 +38,7 @@
     "deleting": "Deleting...",
     "cancel": "Cancel",
     "errors": {
-      "deleteFailed": "Could not delete the shelf",
-      "network": "A network error occurred"
+      "deleteFailed": "Could not delete the shelf"
     }
   },
   "copyCard": {

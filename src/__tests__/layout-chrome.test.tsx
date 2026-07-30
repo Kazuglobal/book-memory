@@ -17,7 +17,7 @@ const messagesByLocale: Record<SupportedLocale, typeof jaMessages> = {
   en: enMessages,
 };
 
-type LayoutNamespace = "meta" | "nav";
+type LayoutNamespace = "meta" | "nav" | "common";
 
 const mocks = vi.hoisted(() => ({
   locale: { current: "ja" as "ja" | "en" },

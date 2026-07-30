@@ -7,7 +7,6 @@
   "generateButton": "表紙プレビューを無料で見る",
   "generateButtonLoading": "表紙を描いています…",
   "errors": {
-    "generateFailed": "プレビューの生成に失敗しました",
-    "network": "通信エラーが発生しました。もう一度お試しください。"
+    "generateFailed": "プレビューの生成に失敗しました"
   }
 }

@@ -1,7 +1,6 @@
 {
   "loading": "絵本を開いています...",
   "fetchError": "絵本の取得に失敗しました",
-  "networkError": "通信エラーが発生しました",
   "errorHint": "リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。",
   "errorHomeAria": "トップページへ",
   "errorHomeLink": "おもいでえほんのトップへ",

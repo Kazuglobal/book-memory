@@ -1,6 +1,5 @@
 {
   "brand": "おもいでえほん",
-  "library": "マイライブラリ",
   "createShelf": "本棚をつくる",
   "footer": {
     "tagline": "再会を、あとからも読み返せる思い出に。",
@@ -9,7 +8,6 @@
     "privacy": "プライバシーポリシー",
     "contact": "お問合せ",
     "support": "サポート / Support",
-    "library": "マイライブラリ",
     "copyright": "© {year} おもいでえほん. All rights reserved."
   }
 }

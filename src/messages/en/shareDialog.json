@@ -10,7 +10,6 @@
   "creating": "Creating...",
   "errors": {
     "createFailed": "Couldn't create the share link",
-    "updateFailed": "Couldn't change the sharing setting",
-    "network": "A network error occurred"
+    "updateFailed": "Couldn't change the sharing setting"
   }
 }

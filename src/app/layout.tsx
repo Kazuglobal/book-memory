@@ -89,6 +89,7 @@ export default async function RootLayout({
   const legalDisclosure = getLegalDisclosure();
   const locale = await getLocale();
   const t = await getTranslations("nav");
+  const tCommon = await getTranslations("common");
   // The errors namespace is API-only (read via apiErrorText, never rendered on
   // the client). Left implicit, the provider would inherit the full catalog and
   // serialize the entire API error dictionary — operator-facing diagnostics
@@ -125,7 +126,7 @@ export default async function RootLayout({
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
                   </svg>
-                  {t("library")}
+                  {tCommon("myLibrary")}
                 </a>
                 <a
                   href="/shelf/new"
@@ -176,7 +177,7 @@ export default async function RootLayout({
                   href="/library"
                   className="hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
-                  {t("footer.library")}
+                  {tCommon("myLibrary")}
                 </a>
               </nav>
             </div>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { toDataURL } from "qrcode";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { buildShelfInviteMessage } from "@/lib/shelfMessages";
 import {
@@ -187,7 +187,9 @@ function UrlShareBlock({
 
 export default function ShelfCreateForm() {
   const t = useTranslations("shelfCreate");
+  const tCommon = useTranslations("common");
   const format = useFormatter();
+  const locale = useLocale();
   const [name, setName] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [answerDeadline, setAnswerDeadline] = useState("");
@@ -221,15 +223,18 @@ export default function ShelfCreateForm() {
   const inviteMessage = useMemo(
     () =>
       createdShelf
-        ? buildShelfInviteMessage({
-            shelfName: createdShelf.name,
-            eventDate: createdShelf.eventDate,
-            answerDeadline: createdShelf.answerDeadline,
-            joinUrl,
-            shareUrl,
-          })
+        ? buildShelfInviteMessage(
+            {
+              shelfName: createdShelf.name,
+              eventDate: createdShelf.eventDate,
+              answerDeadline: createdShelf.answerDeadline,
+              joinUrl,
+              shareUrl,
+            },
+            locale
+          )
         : "",
-    [createdShelf, joinUrl, shareUrl]
+    [createdShelf, joinUrl, shareUrl, locale]
   );
 
   const handleInviteCopy = async () => {
@@ -267,7 +272,7 @@ export default function ShelfCreateForm() {
 
       setCreatedShelf(json.data.shelf as CreatedShelf);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }

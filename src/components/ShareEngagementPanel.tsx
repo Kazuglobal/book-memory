@@ -36,6 +36,7 @@ function getCommentAvatarLabel(displayName: string, fallback: string): string {
 
 export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string }) {
   const t = useTranslations("shareEngagement");
+  const tCommon = useTranslations("common");
   const format = useFormatter();
   const [visitorId, setVisitorId] = useState<string | null>(null);
   const [engagement, setEngagement] = useState<BookEngagementData | null>(null);
@@ -74,11 +75,11 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       }
       setEngagement(json.data);
     } catch {
-      setMessage(t("messages.network"));
+      setMessage(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }
-  }, [shareUuid, visitorId, t]);
+  }, [shareUuid, visitorId, t, tCommon]);
 
   useEffect(() => {
     fetchEngagement();
@@ -125,7 +126,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       );
     } catch {
       setEngagement(previous);
-      setMessage(t("messages.network"));
+      setMessage(tCommon("errors.network"));
     } finally {
       setLikeSaving(false);
     }
@@ -176,7 +177,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       setCommentsOpen(true);
       setMessage(t("messages.commentAdded"));
     } catch {
-      setMessage(t("messages.network"));
+      setMessage(tCommon("errors.network"));
     } finally {
       setCommentSaving(false);
     }
@@ -220,7 +221,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           : json.error ?? t("messages.reportFailed")
       );
     } catch {
-      setMessage(t("messages.network"));
+      setMessage(tCommon("errors.network"));
     } finally {
       setReporting(false);
     }

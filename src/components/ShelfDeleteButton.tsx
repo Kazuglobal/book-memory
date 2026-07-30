@@ -9,6 +9,7 @@ type Props = {
 
 export default function ShelfDeleteButton({ shelfId }: Props) {
   const t = useTranslations("shelfManage");
+  const tCommon = useTranslations("common");
   const [confirming, setConfirming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
 
       window.location.href = "/";
     } catch {
-      setError(t("delete.errors.network"));
+      setError(tCommon("errors.network"));
       setLoading(false);
       setConfirming(false);
     }

@@ -21,6 +21,7 @@ export default function RegenerateCheckoutCard({
   illustrationStyle: string;
 }) {
   const t = useTranslations("book.regenerate");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const [selected, setSelected] = useState<CheckoutPlan>("standard");
   const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
@@ -62,7 +63,7 @@ export default function RegenerateCheckoutCard({
 
       setError(json.error || t("startFailed"));
     } catch {
-      setError(t("networkError"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }
@@ -174,7 +175,7 @@ export default function RegenerateCheckoutCard({
         disabled={loading || !email.trim()}
         className="btn-primary disabled:opacity-50 self-start"
       >
-        {loading ? t("redirecting") : t("proceed")}
+        {loading ? tCommon("checkoutRedirecting") : t("proceed")}
       </button>
     </div>
   );

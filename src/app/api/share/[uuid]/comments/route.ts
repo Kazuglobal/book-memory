@@ -11,6 +11,7 @@ import {
 import { findPublicShareBook, toCommentResponse } from "@/lib/bookEngagement";
 import { CommentRequestSchema } from "@/lib/schemas";
 import { moderateShareComment } from "@/lib/geminiText";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { isValidUuid } from "@/lib/validation";
 import { checkShareCommentRateLimit, getClientKey } from "@/lib/rateLimit";
 
@@ -60,7 +61,12 @@ export async function POST(
 
     let moderation: { allowed: boolean };
     try {
-      moderation = await moderateShareComment(parsed.data.body);
+      // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
+      // バイト単位で従来と同一に保つ（既存テストが 1 引数呼び出しを検証）。
+      moderation =
+        locale === DEFAULT_LOCALE
+          ? await moderateShareComment(parsed.data.body)
+          : await moderateShareComment(parsed.data.body, locale);
     } catch (error) {
       console.error("[commentModeration]", error);
       return NextResponse.json(

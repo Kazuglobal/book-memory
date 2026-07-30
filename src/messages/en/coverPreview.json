@@ -7,7 +7,6 @@
   "generateButton": "See a free cover preview",
   "generateButtonLoading": "Drawing your cover…",
   "errors": {
-    "generateFailed": "We couldn't generate the preview",
-    "network": "A network error occurred. Please try again."
+    "generateFailed": "We couldn't generate the preview"
   }
 }

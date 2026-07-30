@@ -20,7 +20,6 @@
   "emailLabel": "Email address (for order confirmation)",
   "emailHint": "We'll email you a receipt and a recovery link. You'll keep working on your book in this browser, and when it's done you can send readers a share link.",
   "cta": "Continue to payment",
-  "ctaLoading": "Taking you to checkout...",
   "secureNote": "You'll be taken to Stripe's secure checkout page",
   "refundNote": "If your book can't be generated, you'll be refunded automatically.",
   "legalTokusho": "Legal Disclosure",
@@ -28,7 +27,6 @@
   "legalSeparator": " · ",
   "errors": {
     "checkoutStartFailed": "We couldn't start the checkout",
-    "checkoutUrlMissing": "We couldn't get the checkout link",
-    "network": "A network error occurred"
+    "checkoutUrlMissing": "We couldn't get the checkout link"
   }
 }

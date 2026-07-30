@@ -68,7 +68,6 @@
   "checkAgain": "Check again",
   "viewSupport": "Visit support",
   "errors": {
-    "statusCheck": "We couldn't check the generation status",
-    "network": "A network error occurred"
+    "statusCheck": "We couldn't check the generation status"
   }
 }

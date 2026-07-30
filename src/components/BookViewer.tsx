@@ -51,6 +51,7 @@ export default function BookViewer({
   editable = false,
 }: Props) {
   const t = useTranslations("book.viewer");
+  const tCommon = useTranslations("common");
   const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
   const [isMobile, setIsMobile] = useState(false);
   const [fontSize, setFontSize] = useState<ReaderFontSize>("medium");
@@ -242,7 +243,7 @@ export default function BookViewer({
       }
     } catch (err) {
       console.error("Failed to save page text:", err);
-      setErrorMessage(t("networkError"));
+      setErrorMessage(tCommon("errors.network"));
     } finally {
       setSavingPage(false);
     }
@@ -280,7 +281,7 @@ export default function BookViewer({
       }
     } catch (err) {
       console.error("Failed to save title:", err);
-      setErrorMessage(t("networkError"));
+      setErrorMessage(tCommon("errors.network"));
     } finally {
       setSavingTitle(false);
     }
@@ -474,7 +475,7 @@ export default function BookViewer({
       {showShareButton && bookId && (
         <div className="flex justify-center gap-4 mt-2">
           <a href={`/library`} className="btn-secondary">
-            {t("myLibrary")}
+            {tCommon("myLibrary")}
           </a>
         </div>
       )}

@@ -17,6 +17,7 @@ interface Props {
 
 export default function PlanSelector({ interviewId, illustrationStyle, answerCount }: Props) {
   const t = useTranslations("planSelect");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const recommended = recommendPlan(answerCount);
   const [selected, setSelected] = useState<CheckoutPlan>(recommended);
@@ -72,7 +73,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
       setError(t("errors.checkoutUrlMissing"));
       setLoading(false);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
       setLoading(false);
     }
   };
@@ -191,7 +192,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           disabled={!selected || !email.trim() || loading}
           className="btn-accent plan-checkout__cta disabled:opacity-45 disabled:shadow-none"
         >
-          {loading ? t("ctaLoading") : t("cta")}
+          {loading ? tCommon("checkoutRedirecting") : t("cta")}
         </button>
         <p className="plan-checkout__secure">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

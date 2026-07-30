@@ -10,7 +10,6 @@
   "creating": "作成中...",
   "errors": {
     "createFailed": "共有リンクの作成に失敗しました",
-    "updateFailed": "公開設定の変更に失敗しました",
-    "network": "通信エラーが発生しました"
+    "updateFailed": "公開設定の変更に失敗しました"
   }
 }

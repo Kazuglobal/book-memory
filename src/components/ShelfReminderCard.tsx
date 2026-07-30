@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { buildShelfReminderMessage } from "@/lib/shelfMessages";
 import ShelfMessageCopyCard from "@/components/ShelfMessageCopyCard";
 
@@ -23,18 +23,22 @@ export default function ShelfReminderCard({
   joinToken,
 }: Props) {
   const t = useTranslations("shelfManage");
+  const locale = useLocale();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const message = useMemo(
     () =>
-      buildShelfReminderMessage({
-        shelfName,
-        eventDate,
-        answerDeadline,
-        participantCount,
-        completedCount,
-        joinUrl: `${origin}/join/${joinToken}`,
-      }),
-    [shelfName, eventDate, answerDeadline, participantCount, completedCount, origin, joinToken]
+      buildShelfReminderMessage(
+        {
+          shelfName,
+          eventDate,
+          answerDeadline,
+          participantCount,
+          completedCount,
+          joinUrl: `${origin}/join/${joinToken}`,
+        },
+        locale
+      ),
+    [shelfName, eventDate, answerDeadline, participantCount, completedCount, origin, joinToken, locale]
   );
 
   return (

@@ -124,11 +124,14 @@ export async function generateBookContent(
 // Audit M-5: books linked to a shelf are auto-published on completion, so the
 // generated text passes one moderation gate first (same shape as comment
 // moderation). Callers fail closed: on error the book is NOT published.
-export async function moderateBookContent(content: {
-  title: string;
-  pageTexts: string[];
-}): Promise<{ allowed: boolean; reason?: string }> {
-  const prompt = buildBookModerationPrompt(content.title, content.pageTexts);
+export async function moderateBookContent(
+  content: {
+    title: string;
+    pageTexts: string[];
+  },
+  locale: SupportedLocale = DEFAULT_LOCALE
+): Promise<{ allowed: boolean; reason?: string }> {
+  const prompt = buildBookModerationPrompt(content.title, content.pageTexts, locale);
   const raw = await generateTextWithJson<unknown>(prompt);
   const parsed = CommentModerationSchema.safeParse(raw);
 
@@ -144,9 +147,10 @@ export async function moderateBookContent(content: {
 }
 
 export async function moderateShareComment(
-  comment: string
+  comment: string,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<{ allowed: boolean; reason?: string }> {
-  const prompt = buildCommentModerationPrompt(comment);
+  const prompt = buildCommentModerationPrompt(comment, locale);
   const raw = await generateTextWithJson<unknown>(prompt);
   const parsed = CommentModerationSchema.safeParse(raw);
 

@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     if (books.length > 0) {
       const token = await issueRecoveryToken(email);
       const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
-      const mail = buildRecoveryEmail({ recoveryUrl });
+      const mail = buildRecoveryEmail({ recoveryUrl }, locale);
 
       try {
         await sendEmail({ to: email, subject: mail.subject, text: mail.text });

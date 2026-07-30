@@ -12,6 +12,7 @@ import type { PageData, BookWithPages, ShareNavigation } from "@/types";
 
 export default function ShareBookView() {
   const t = useTranslations("share");
+  const tCommon = useTranslations("common");
   const params = useParams();
   const router = useRouter();
   const uuid = params.uuid as string;
@@ -38,14 +39,14 @@ export default function ShareBookView() {
           setNavigation(json.data.navigation ?? null);
         }
       } catch {
-        setError(t("networkError"));
+        setError(tCommon("errors.network"));
       } finally {
         setLoading(false);
         navigatingRef.current = false;
       }
     }
     fetchBook();
-  }, [uuid, t]);
+  }, [uuid, t, tCommon]);
 
   useEffect(() => {
     if (book) {

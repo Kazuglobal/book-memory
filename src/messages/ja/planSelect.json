@@ -20,7 +20,6 @@
   "emailLabel": "メールアドレス（購入確認用）",
   "emailHint": "購入の控えと復元用リンクをお送りします。絵本の編集はこのブラウザで続き、読む相手には完成後の共有リンクを渡せます。",
   "cta": "お支払いへ進む",
-  "ctaLoading": "決済ページへ移動中...",
   "secureNote": "Stripeの安全な決済ページに移動します",
   "refundNote": "生成に失敗した場合は自動的に返金されます。",
   "legalTokusho": "特定商取引法に基づく表記",
@@ -28,7 +27,6 @@
   "legalSeparator": " ・ ",
   "errors": {
     "checkoutStartFailed": "決済開始に失敗しました",
-    "checkoutUrlMissing": "決済URLの取得に失敗しました",
-    "network": "通信エラーが発生しました"
+    "checkoutUrlMissing": "決済URLの取得に失敗しました"
   }
 }

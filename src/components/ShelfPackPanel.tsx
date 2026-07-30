@@ -25,6 +25,7 @@ const PLAN_KEYS = Object.keys(PRICING_PLANS) as PricingPlan[];
 // 参加者はプラン選択画面で決済なしに絵本を作れる。
 export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const t = useTranslations("shelfPack");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
 
   const [plan, setPlan] = useState<PricingPlan>("standard");
@@ -57,7 +58,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
 
       window.location.href = json.data.checkoutUrl;
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
       setLoading(false);
     }
   };
@@ -153,7 +154,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
           className="btn-primary self-start text-sm disabled:opacity-50"
         >
           {loading
-            ? t("panel.submitLoading")
+            ? tCommon("checkoutRedirecting")
             : t("panel.submit", { seats, total: totalYen })}
         </button>
       </form>

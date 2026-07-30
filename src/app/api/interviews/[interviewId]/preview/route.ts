@@ -3,6 +3,7 @@ import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { generateCoverPreview } from "@/lib/coverPreview";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
 import { ensureInterviewOwnerAccess } from "@/lib/interviewOwnership";
 import {
@@ -131,7 +132,12 @@ export async function POST(
 
     let preview;
     try {
-      preview = await generateCoverPreview(turns, style);
+      // ja（既定）は従来どおり 2 引数のまま呼ぶ: locale 省略時の挙動を
+      // バイト単位で従来と同一に保つ。
+      preview =
+        locale === DEFAULT_LOCALE
+          ? await generateCoverPreview(turns, style)
+          : await generateCoverPreview(turns, style, locale);
     } catch (error) {
       console.error("[api.interviewPreview.POST] generation failed:", error);
       await prisma.interview.updateMany({

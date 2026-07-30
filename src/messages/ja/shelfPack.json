@@ -8,7 +8,6 @@
     "seatsLabel": "人数",
     "emailLabel": "領収メール送付先",
     "emailPlaceholder": "kanji@example.com",
-    "submitLoading": "決済ページへ移動中...",
     "submit": "{seats}人分をまとめて支払う（¥{total, number}）"
   },
   "redeem": {
@@ -20,8 +19,6 @@
   },
   "errors": {
     "checkoutStartFailed": "決済を開始できませんでした",
-    "network": "通信エラーが発生しました",
-    "redeemStartFailed": "絵本の生成を開始できませんでした",
-    "networkRetry": "通信エラーが発生しました。もう一度お試しください。"
+    "redeemStartFailed": "絵本の生成を開始できませんでした"
   }
 }

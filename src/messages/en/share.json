@@ -1,7 +1,6 @@
 {
   "loading": "Opening the book...",
   "fetchError": "Couldn't load the book",
-  "networkError": "A network error occurred",
   "errorHint": "The link may have been made private, or the URL may be wrong. Try checking with the person who sent it to you.",
   "errorHomeAria": "Go to the top page",
   "errorHomeLink": "Go to Omoide Ehon",

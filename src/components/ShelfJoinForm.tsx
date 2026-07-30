@@ -23,6 +23,7 @@ export default function ShelfJoinForm({
 }) {
   const router = useRouter();
   const t = useTranslations("shelfJoin.form");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const [authorName, setAuthorName] = useState("");
   const [consented, setConsented] = useState(false);
@@ -70,7 +71,7 @@ export default function ShelfJoinForm({
 
       router.push(`/interview/${json.data.interviewId}`);
     } catch {
-      setError(t("errors.network"));
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }

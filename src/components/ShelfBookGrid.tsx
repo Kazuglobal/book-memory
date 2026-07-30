@@ -101,6 +101,7 @@ export default function ShelfBookGrid({
   shelfId?: string;
 }) {
   const t = useTranslations("shelfView");
+  const tCommon = useTranslations("common");
   const [sortKey, setSortKey] = useState<SortKey>("newest");
   const [readBookIds, setReadBookIds] = useState<string[] | null>(null);
   const [removedBookIds, setRemovedBookIds] = useState<Set<string>>(new Set());
@@ -148,7 +149,7 @@ export default function ShelfBookGrid({
       });
       setRemoveErrors((prev) => ({
         ...prev,
-        [bookId]: t("remove.networkError"),
+        [bookId]: tCommon("errors.network"),
       }));
     }
   };

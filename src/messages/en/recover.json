@@ -1,7 +1,6 @@
 {
   "form": {
     "sendFailed": "We couldn't send the email. Please try again.",
-    "networkError": "A network error occurred",
     "sentTitle": "Check your email",
     "sentBody": "If we found a purchase under that email address, we've sent you a link to restore access to your books. The link expires in 30 minutes.",
     "emailLabel": "Email address used at purchase",

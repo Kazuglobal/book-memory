@@ -16,7 +16,6 @@
   "thinking": "Thinking",
   "errors": {
     "notFound": "We couldn't find your interview. Please start again from the join page.",
-    "network": "A network error occurred. Please try again.",
     "networkShort": "A network error occurred.",
     "sendFailed": "Couldn't send your answer",
     "completeFailed": "Couldn't finish the interview"

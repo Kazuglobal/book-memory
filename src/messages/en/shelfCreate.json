@@ -22,8 +22,7 @@
     "inputAriaLabel": "URL for {label}"
   },
   "errors": {
-    "createFailed": "We couldn't create your shelf",
-    "network": "A network error occurred"
+    "createFailed": "We couldn't create your shelf"
   },
   "success": {
     "title": "Your shelf is ready",
