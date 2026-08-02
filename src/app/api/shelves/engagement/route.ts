@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -6,6 +7,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
   checkShareEngagementRateLimit,
   getClientKey,
@@ -29,14 +31,15 @@ function parseOptionalLabel(value: unknown): string | null {
 }
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkShareEngagementRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "本棚の反応を送信しすぎています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "shelf.tooManyEngagements") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
 
     if (!eventType) {
       return NextResponse.json(
-        { success: false, error: "イベント種別が不正です" },
+        { success: false, error: apiErrorText(locale, "shelf.invalidEngagementType") },
         { status: 400 }
       );
     }
@@ -70,7 +73,7 @@ export async function POST(request: Request) {
 
     if (!where) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -82,7 +85,7 @@ export async function POST(request: Request) {
 
     if (!shelf) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -100,6 +103,6 @@ export async function POST(request: Request) {
       data: { eventType },
     });
   } catch (error) {
-    return internalServerError(error, "api.shelves.engagement.POST");
+    return internalServerError(error, "api.shelves.engagement.POST", locale);
   }
 }

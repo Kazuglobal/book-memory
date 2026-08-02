@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 type Props = {
   shelfId: string;
 };
 
 export default function ShelfDeleteButton({ shelfId }: Props) {
+  const t = useTranslations("shelfManage");
+  const tCommon = useTranslations("common");
   const [confirming, setConfirming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +25,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
       const json = await response.json();
 
       if (!json.success) {
-        setError(json.error || "本棚の削除に失敗しました");
+        setError(json.error || t("delete.errors.deleteFailed"));
         setLoading(false);
         setConfirming(false);
         return;
@@ -30,7 +33,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
 
       window.location.href = "/";
     } catch {
-      setError("通信エラーが発生しました");
+      setError(tCommon("errors.network"));
       setLoading(false);
       setConfirming(false);
     }
@@ -39,7 +42,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
   if (confirming) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-bold text-charcoal">本当に削除しますか？</p>
+        <p className="text-sm font-bold text-charcoal">{t("delete.confirmTitle")}</p>
         {error && (
           <p className="text-sm text-shu" role="alert">
             {error}
@@ -52,7 +55,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
             disabled={loading}
             className="rounded-2xl bg-shu px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
-            {loading ? "削除中..." : "削除する"}
+            {loading ? t("delete.deleting") : t("delete.confirmButton")}
           </button>
           <button
             type="button"
@@ -63,7 +66,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
             disabled={loading}
             className="rounded-2xl border border-charcoal/20 px-4 py-2 text-sm font-bold text-charcoal disabled:opacity-50"
           >
-            キャンセル
+            {t("delete.cancel")}
           </button>
         </div>
       </div>
@@ -82,7 +85,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
         onClick={() => setConfirming(true)}
         className="rounded-2xl border border-shu px-4 py-2 text-sm font-bold text-shu"
       >
-        本棚を削除する
+        {t("delete.button")}
       </button>
     </div>
   );

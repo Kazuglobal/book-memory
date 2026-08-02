@@ -1,0 +1,51 @@
+{
+  "header": {
+    "eyebrow": "Everyone's shelf",
+    "eventDate": "Event date: {date}",
+    "answerDeadline": "Answer deadline: {date}",
+    "description": "Only the latest finished books are shown here. Open a card to start reading."
+  },
+  "countdown": {
+    "today": "The reunion is today!",
+    "daysLeft": "{daysLeft, plural, one {# day until the reunion} other {# days until the reunion}}"
+  },
+  "participation": {
+    "summary": "{participantCount, plural, one {# participant} other {# participants}} · {completedCount, plural, one {# book finished} other {# books finished}}",
+    "progressLabel": "Book completion progress"
+  },
+  "cta": {
+    "addYourBook": "Add your book to this shelf",
+    "joinAndCreate": "Create your book and join"
+  },
+  "invite": {
+    "title": "Your memories belong on this shelf too",
+    "description": "Enter your name and start the interview — your finished book will join this shelf."
+  },
+  "sort": {
+    "label": "Sort books",
+    "newest": "Newest first",
+    "name": "By name"
+  },
+  "unreadNotice": "You have {count, plural, one {# unread book} other {# unread books}}",
+  "inProgress": {
+    "making": "{authorName} is making their book",
+    "willAppear": "It will appear here when finished"
+  },
+  "empty": {
+    "title": "No books yet",
+    "description": "Books created from the invite link will appear on this shelf."
+  },
+  "card": {
+    "coverAlt": "Cover of {title}",
+    "brand": "Omoide Ehon",
+    "unread": "Unread",
+    "partial": "Partially created",
+    "anonymous": "Anonymous",
+    "sharePreparing": "Share link coming soon"
+  },
+  "remove": {
+    "button": "Remove",
+    "failed": "Could not remove this book"
+  },
+  "shelfLabel": "Shelf: {shelfName}"
+}

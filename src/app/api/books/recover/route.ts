@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { getBaseUrl } from "@/lib/appConfig";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
+import {
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_COOKIE_NAME,
+} from "@/lib/localeResolution";
+import type { SupportedLocale } from "@/lib/i18n";
 import {
   buildRecoveryEmail,
   findRecoverableBooks,
@@ -26,22 +33,32 @@ import {
 const MAX_EMAIL_LENGTH = 254;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function recoveryRedirect(url: string) {
+function recoveryRedirect(url: string, locale?: SupportedLocale) {
   const response = NextResponse.redirect(url);
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
+  if (locale) {
+    response.cookies.set(LOCALE_COOKIE_NAME, locale, {
+      path: "/",
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      httpOnly: false,
+      secure: new URL(url).protocol === "https:",
+    });
+  }
   return response;
 }
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -51,7 +68,7 @@ export async function POST(request: Request) {
 
     if (!isEmailConfigured()) {
       return NextResponse.json(
-        { success: false, error: "現在この機能は利用できません。お問い合わせ窓口にご連絡ください" },
+        { success: false, error: apiErrorText(locale, "recover.unavailable") },
         { status: 503 }
       );
     }
@@ -65,7 +82,7 @@ export async function POST(request: Request) {
       !EMAIL_PATTERN.test(rawEmail)
     ) {
       return NextResponse.json(
-        { success: false, error: "メールアドレスを正しく入力してください" },
+        { success: false, error: apiErrorText(locale, "recover.invalidEmail") },
         { status: 400 }
       );
     }
@@ -74,9 +91,9 @@ export async function POST(request: Request) {
     const books = await findRecoverableBooks(email);
 
     if (books.length > 0) {
-      const token = await issueRecoveryToken(email);
+      const token = await issueRecoveryToken(email, locale);
       const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
-      const mail = buildRecoveryEmail({ recoveryUrl });
+      const mail = buildRecoveryEmail({ recoveryUrl }, locale);
 
       try {
         await sendEmail({ to: email, subject: mail.subject, text: mail.text });
@@ -93,20 +110,21 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
-        message: "購入記録が見つかった場合、復元リンクをメールでお送りしました",
+        message: apiErrorText(locale, "recover.emailSentIfFound"),
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.books.recover.POST");
+    return internalServerError(error, "api.books.recover.POST", locale);
   }
 }
 
 export async function GET(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -125,13 +143,17 @@ export async function GET(request: Request) {
     const books = await findRecoverableBooks(verified.email);
 
     if (books.length === 0) {
-      return recoveryRedirect(`${baseUrl}/recover?error=notfound`);
+      return recoveryRedirect(
+        `${baseUrl}/recover?error=notfound`,
+        verified.locale
+      );
     }
 
     return recoveryRedirect(
-      `${baseUrl}/recover/confirm?token=${encodeURIComponent(token)}`
+      `${baseUrl}/recover/confirm?token=${encodeURIComponent(token)}`,
+      verified.locale
     );
   } catch (error) {
-    return internalServerError(error, "api.books.recover.GET");
+    return internalServerError(error, "api.books.recover.GET", locale);
   }
 }

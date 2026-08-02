@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidId } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { buildGenerationStatusPayload } from "@/lib/generationStatus";
@@ -10,11 +12,12 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { bookId } = await params;
     if (!isValidId(bookId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -31,7 +34,7 @@ export async function GET(
 
     if (!book) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -44,7 +47,7 @@ export async function GET(
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -57,6 +60,6 @@ export async function GET(
       data: buildGenerationStatusPayload({ ...book, status: effectiveStatus }),
     });
   } catch (error) {
-    return internalServerError(error, "api.books.status.GET");
+    return internalServerError(error, "api.books.status.GET", locale);
   }
 }

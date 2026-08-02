@@ -1,0 +1,54 @@
+{
+  "panel": {
+    "title": "本棚を管理する",
+    "close": "閉じる",
+    "nameLabel": "本棚名",
+    "eventDateLabel": "開催日(任意)",
+    "answerDeadlineLabel": "回答締切(任意)",
+    "answerDeadlineHint": "リマインド文面と参加ページに表示されます。",
+    "descriptionLabel": "幹事からのメッセージ(任意)",
+    "saveButton": "変更を保存する",
+    "saving": "保存中...",
+    "saved": "保存しました",
+    "joinUrlTitle": "参加URL",
+    "currentJoinUrlLabel": "現在の参加URL",
+    "rotateHint": "参加URLを更新すると、古いURLは無効になります。",
+    "rotateButton": "参加URLを更新する",
+    "rotateConfirm": "本当に参加URLを更新しますか？古いURLからは参加できなくなります。",
+    "rotateConfirmButton": "更新する",
+    "rotating": "更新中...",
+    "rotateSuccess": "参加URLを更新しました",
+    "cancel": "キャンセル",
+    "validation": {
+      "nameRequired": "本棚名は必須です",
+      "nameTooLong": "本棚名は{max}文字以内で入力してください",
+      "descriptionTooLong": "メッセージは{max}文字以内で入力してください",
+      "eventDateFormat": "開催日はYYYY-MM-DD形式で入力してください",
+      "answerDeadlineFormat": "回答締切はYYYY-MM-DD形式で入力してください"
+    },
+    "errors": {
+      "saveFailed": "保存に失敗しました",
+      "rotateFailed": "参加URLの更新に失敗しました"
+    }
+  },
+  "delete": {
+    "button": "本棚を削除する",
+    "confirmTitle": "本当に削除しますか？",
+    "confirmButton": "削除する",
+    "deleting": "削除中...",
+    "cancel": "キャンセル",
+    "errors": {
+      "deleteFailed": "本棚の削除に失敗しました"
+    }
+  },
+  "copyCard": {
+    "copyDefault": "メッセージをコピー",
+    "copied": "コピー済み",
+    "copyFailedHint": "コピーできませんでした。上の欄から手動でコピーしてください。"
+  },
+  "reminder": {
+    "title": "リマインド文面（まだの人への声かけ用）",
+    "description": "参加人数と完成冊数、締切入りの文面です。LINEグループにそのまま貼れます。",
+    "copyLabel": "リマインド文面をコピー"
+  }
+}

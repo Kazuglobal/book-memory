@@ -1,0 +1,15 @@
+{
+  "title": "家族に共有する",
+  "publicDescription": "このURLを家族に送ると、絵本を見てもらえます（無期限）",
+  "copy": "コピー",
+  "copied": "コピーしました！",
+  "makePrivate": "非公開にする",
+  "privateDescription": "この絵本は現在は非公開です。共有URLにアクセスしても表示されません。",
+  "makePublic": "ふたたび公開する",
+  "create": "共有リンクをつくる",
+  "creating": "作成中...",
+  "errors": {
+    "createFailed": "共有リンクの作成に失敗しました",
+    "updateFailed": "公開設定の変更に失敗しました"
+  }
+}

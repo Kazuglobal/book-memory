@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { createShelfOwnerCookie } from "@/lib/shelfOwnership";
 import {
   checkShelfCreationRateLimit,
@@ -18,14 +20,15 @@ import {
 } from "@/lib/apiSecurity";
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkShelfCreationRateLimit(getShelfCreationClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "本棚を作成しすぎています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "shelf.tooManyCreations") },
         {
           status: 429,
           headers: {
@@ -42,7 +45,12 @@ export async function POST(request: Request) {
       body.name.trim().length > MAX_SHELF_NAME_LENGTH
     ) {
       return NextResponse.json(
-        { success: false, error: `本棚名は${MAX_SHELF_NAME_LENGTH}文字以内で入力してください` },
+        {
+          success: false,
+          error: apiErrorText(locale, "shelf.nameTooLong", {
+            max: MAX_SHELF_NAME_LENGTH,
+          }),
+        },
         { status: 400 }
       );
     }
@@ -53,7 +61,7 @@ export async function POST(request: Request) {
 
     if (!name) {
       return NextResponse.json(
-        { success: false, error: "本棚名を入力してください" },
+        { success: false, error: apiErrorText(locale, "shelf.nameRequired") },
         { status: 400 }
       );
     }
@@ -61,7 +69,7 @@ export async function POST(request: Request) {
     const eventDateResult = parseDateOnlyField(body.eventDate);
     if (!eventDateResult.ok) {
       return NextResponse.json(
-        { success: false, error: "開催日の形式が正しくありません" },
+        { success: false, error: apiErrorText(locale, "shelf.invalidEventDate") },
         { status: 400 }
       );
     }
@@ -69,7 +77,7 @@ export async function POST(request: Request) {
     const answerDeadlineResult = parseDateOnlyField(body.answerDeadline);
     if (!answerDeadlineResult.ok) {
       return NextResponse.json(
-        { success: false, error: "回答締切の形式が正しくありません" },
+        { success: false, error: apiErrorText(locale, "shelf.invalidDeadline") },
         { status: 400 }
       );
     }
@@ -79,7 +87,12 @@ export async function POST(request: Request) {
       body.description.trim().length > MAX_SHELF_DESCRIPTION_LENGTH
     ) {
       return NextResponse.json(
-        { success: false, error: `メッセージは${MAX_SHELF_DESCRIPTION_LENGTH}文字以内で入力してください` },
+        {
+          success: false,
+          error: apiErrorText(locale, "shelf.descriptionTooLong", {
+            max: MAX_SHELF_DESCRIPTION_LENGTH,
+          }),
+        },
         { status: 400 }
       );
     }
@@ -124,6 +137,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.shelves.POST");
+    return internalServerError(error, "api.shelves.POST", locale);
   }
 }

@@ -30,6 +30,12 @@ vi.mock("next/navigation", () => ({
   redirect: mocks.redirect,
 }));
 
+// The funnel pages read their copy through next-intl's server API; back it with
+// the real shipped catalogs (see src/test-utils/intlServer.ts).
+vi.mock("next-intl/server", async () =>
+  (await import("@/test-utils/intlServer")).nextIntlServerMock()
+);
+
 vi.mock("@/components/InterviewChat", () => ({
   default: () => React.createElement("div", { "data-testid": "interview-chat" }),
 }));

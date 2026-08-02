@@ -2,6 +2,13 @@ import "server-only";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import {
+  DEFAULT_LOCALE,
+  isSupportedLocale,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "@/lib/i18n";
 
 // Audit H-1: books were reachable only through the HMAC owner cookie — clearing
 // cookies or switching devices permanently lost paid books. This module backs a
@@ -16,6 +23,12 @@ type RecoveryPayload = {
   jti: string;
   email: string;
   exp: number;
+  locale?: SupportedLocale;
+};
+
+type VerifiedRecoveryPayload = Omit<RecoveryPayload, "locale"> & {
+  locale: SupportedLocale;
+  jtiHash: string;
 };
 
 function isProductionLike(): boolean {
@@ -54,12 +67,17 @@ export function normalizeRecoveryEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function createRecoveryToken(email: string, now = Date.now()): string {
+export function createRecoveryToken(
+  email: string,
+  now = Date.now(),
+  locale: SupportedLocale = DEFAULT_LOCALE
+): string {
   const payload: RecoveryPayload = {
     v: 2,
     jti: randomBytes(16).toString("base64url"),
     email: normalizeRecoveryEmail(email),
     exp: now + RECOVERY_TOKEN_TTL_MS,
+    locale,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encodedPayload}.${signPayload(encodedPayload)}`;
@@ -72,7 +90,7 @@ function hashJti(jti: string): string {
 function parseVerifiedPayload(
   token: string,
   now = Date.now()
-): (RecoveryPayload & { jtiHash: string }) | null {
+): VerifiedRecoveryPayload | null {
   const separatorIndex = token.lastIndexOf(".");
   if (separatorIndex <= 0) return null;
 
@@ -108,11 +126,22 @@ function parseVerifiedPayload(
     return null;
   }
 
-  return { ...payload, jtiHash: hashJti(payload.jti) };
+  const locale =
+    payload.locale === undefined
+      ? DEFAULT_LOCALE
+      : isSupportedLocale(payload.locale)
+        ? payload.locale
+        : null;
+  if (locale === null) return null;
+
+  return { ...payload, locale, jtiHash: hashJti(payload.jti) };
 }
 
-export async function issueRecoveryToken(email: string): Promise<string> {
-  const token = createRecoveryToken(email);
+export async function issueRecoveryToken(
+  email: string,
+  locale: SupportedLocale = DEFAULT_LOCALE
+): Promise<string> {
+  const token = createRecoveryToken(email, Date.now(), locale);
   const payload = parseVerifiedPayload(token);
   if (!payload) throw new Error("Failed to create recovery token");
 
@@ -129,7 +158,7 @@ export async function issueRecoveryToken(email: string): Promise<string> {
 
 export async function consumeRecoveryToken(
   token: string
-): Promise<{ email: string } | null> {
+): Promise<{ email: string; locale: SupportedLocale } | null> {
   const payload = parseVerifiedPayload(token);
   if (!payload) return null;
 
@@ -142,15 +171,17 @@ export async function consumeRecoveryToken(
     data: { consumedAt: new Date() },
   });
 
-  return result.count === 1 ? { email: payload.email } : null;
+  return result.count === 1
+    ? { email: payload.email, locale: payload.locale }
+    : null;
 }
 
 export function verifyRecoveryToken(
   token: string,
   now = Date.now()
-): { email: string } | null {
+): { email: string; locale: SupportedLocale } | null {
   const payload = parseVerifiedPayload(token, now);
-  return payload ? { email: payload.email } : null;
+  return payload ? { email: payload.email, locale: payload.locale } : null;
 }
 
 export type RecoverableBook = {
@@ -198,21 +229,46 @@ export async function findRecoverableBooks(
   return books;
 }
 
-export function buildRecoveryEmail(params: {
-  recoveryUrl: string;
-}): { subject: string; text: string } {
+const RECOVERY_EMAIL_SUBJECT: LocalizedText = {
+  ja: "【おもいでえほん】絵本へのアクセスを復元するリンク",
+  en: "[Omoide Ehon] Link to restore access to your memory books",
+};
+
+function buildRecoveryEmailBodyLines(
+  recoveryUrl: string
+): Record<SupportedLocale, string[]> {
   return {
-    subject: "【おもいでえほん】絵本へのアクセスを復元するリンク",
-    text: [
+    ja: [
       "おもいでえほんをご利用いただきありがとうございます。",
       "",
       "以下のリンクを開くと、このメールアドレスで購入された絵本に",
       "このブラウザから再びアクセスできるようになります。",
       "",
-      params.recoveryUrl,
+      recoveryUrl,
       "",
       "リンクの有効期限は30分です。",
       "このメールに心当たりがない場合は、破棄してください。",
-    ].join("\n"),
+    ],
+    en: [
+      "Thank you for using Omoide Ehon.",
+      "",
+      "Open the link below to regain access from this browser to the",
+      "memory books purchased with this email address.",
+      "",
+      recoveryUrl,
+      "",
+      "This link expires in 30 minutes.",
+      "If you did not request this email, please disregard it.",
+    ],
+  };
+}
+
+export function buildRecoveryEmail(
+  params: { recoveryUrl: string },
+  locale: SupportedLocale = DEFAULT_LOCALE
+): { subject: string; text: string } {
+  return {
+    subject: pickText(RECOVERY_EMAIL_SUBJECT, locale),
+    text: buildRecoveryEmailBodyLines(params.recoveryUrl)[locale].join("\n"),
   };
 }

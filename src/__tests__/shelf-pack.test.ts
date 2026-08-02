@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   paymentUpdate: vi.fn(),
   paymentUpdateMany: vi.fn(),
   interviewFindUnique: vi.fn(),
+  interviewFindMany: vi.fn(),
   bookFindUnique: vi.fn(),
   stripeSessionCreate: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
@@ -33,12 +34,21 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.paymentUpdate,
       updateMany: mocks.paymentUpdateMany,
     },
-    interview: { findUnique: mocks.interviewFindUnique },
+    interview: {
+      findUnique: mocks.interviewFindUnique,
+      findMany: mocks.interviewFindMany,
+    },
     book: { findUnique: mocks.bookFindUnique },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
-        payment: { updateMany: mocks.paymentUpdateMany },
-        shelfPack: { updateMany: mocks.shelfPackUpdateMany },
+        payment: {
+          updateMany: mocks.paymentUpdateMany,
+          create: mocks.paymentCreate,
+        },
+        shelfPack: {
+          updateMany: mocks.shelfPackUpdateMany,
+          findMany: mocks.shelfPackFindMany,
+        },
       })
     ),
   },
@@ -355,6 +365,7 @@ describe("POST /api/shelf-packs/redeem", () => {
       ownerTokenSalt: SALT,
     });
     mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.interviewFindMany.mockResolvedValue([]);
     mocks.shelfPackFindMany.mockResolvedValue([
       { id: "pack_1", plan: "standard", seatsTotal: 10, seatsUsed: 3, email: "kanji@example.com" },
     ]);
@@ -397,7 +408,34 @@ describe("POST /api/shelf-packs/redeem", () => {
     expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
       expect.objectContaining({ paymentId: "payment_1", pageCount: 6 })
     );
+    // ja (default) keeps the historical 8-property call shape — no locale key.
+    expect(mocks.processPaymentAndGenerateBook.mock.calls[0][0]).not.toHaveProperty(
+      "locale"
+    );
     expect(response.headers.get("set-cookie")).toContain("ehon_owner_book_1=");
+  });
+
+  it("generates in the requester's locale when redeeming a seat", async () => {
+    // Redeem is the one production payment path with no Stripe session, so
+    // purchase-time == request-time and the request locale drives generation.
+    mockRedeemHappyPath();
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: {
+          cookie: await interviewOwnerCookieHeader(),
+          "x-locale": "en",
+        },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: "payment_1", locale: "en" })
+    );
   });
 
   it("returns 409 when no seats are available", async () => {
@@ -423,7 +461,7 @@ describe("POST /api/shelf-packs/redeem", () => {
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 
-  it("returns the seat when the payment row loses the unique-index race", async () => {
+  it("rolls back the seat claim when the payment row loses the unique-index race", async () => {
     mockRedeemHappyPath();
     mocks.paymentCreate.mockRejectedValue(
       Object.assign(new Error("unique"), { code: "P2002" })
@@ -439,8 +477,10 @@ describe("POST /api/shelf-packs/redeem", () => {
     );
 
     expect(response.status).toBe(409);
-    // 1回目: claim（increment）、2回目: 返却（decrement）
-    expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
+    expect(mocks.paymentCreate).toHaveBeenCalled();
+    // S-L7: claim + create share one $transaction, so a P2002 rolls the whole
+    // thing back — the seat returns via rollback, not an explicit decrement.
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalledWith({
       where: { id: "pack_1", seatsUsed: { gt: 0 } },
       data: { seatsUsed: { decrement: 1 } },
     });
@@ -463,6 +503,66 @@ describe("POST /api/shelf-packs/redeem", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  it("rejects a participant who already consumed a seat in the same shelf (S-M1)", async () => {
+    const OTHER_INTERVIEW_ID = "clxotherinterviewabcde12";
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      status: "completed",
+      shelfId: SHELF_ID,
+      ownerTokenSalt: SALT,
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    // The browser already owns another interview in this shelf that consumed a seat.
+    mocks.interviewFindMany.mockResolvedValue([
+      { id: OTHER_INTERVIEW_ID, ownerTokenSalt: SALT },
+    ]);
+
+    const { createInterviewOwnerCookie } = await import("@/lib/interviewOwnership");
+    const currentCookie = createInterviewOwnerCookie(INTERVIEW_ID, SALT);
+    const otherCookie = createInterviewOwnerCookie(OTHER_INTERVIEW_ID, SALT);
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: {
+          cookie: `${currentCookie.name}=${currentCookie.value}; ${otherCookie.name}=${otherCookie.value}`,
+        },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+
+    expect(response.status).toBe(409);
+    // No seat claimed, no payment created — the cap short-circuits before both.
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows redemption when the browser's other interviews belong to a different shelf", async () => {
+    mockRedeemHappyPath();
+    // findMany is scoped to shelfId, so an unrelated-shelf interview is not returned.
+    mocks.interviewFindMany.mockResolvedValue([]);
+
+    const { createInterviewOwnerCookie } = await import("@/lib/interviewOwnership");
+    const currentCookie = createInterviewOwnerCookie(INTERVIEW_ID, SALT);
+    const otherCookie = createInterviewOwnerCookie("clxunrelatedinterview123", SALT);
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: {
+          cookie: `${currentCookie.name}=${currentCookie.value}; ${otherCookie.name}=${otherCookie.value}`,
+        },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.bookId).toBe("book_1");
   });
 });
 

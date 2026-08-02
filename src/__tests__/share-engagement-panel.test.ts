@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
 
 function installLocalStorageMock() {
   const store = new Map<string, string>();
@@ -86,7 +87,7 @@ describe("ShareEngagementPanel", () => {
 
     const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
       .default;
-    render(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
 
     await screen.findByTitle("コメント");
 
@@ -145,7 +146,7 @@ describe("ShareEngagementPanel", () => {
 
     const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
       .default;
-    render(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
 
     await screen.findByTitle("コメント");
     fireEvent.click(screen.getByTitle("コメント"));
@@ -180,7 +181,7 @@ describe("ShareEngagementPanel", () => {
 
     const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
       .default;
-    render(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
 
     const input = await screen.findByPlaceholderText("匿名");
     await waitFor(() => {

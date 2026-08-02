@@ -1,0 +1,40 @@
+{
+  "page": {
+    "eyebrow": "Interview",
+    "title": "Let's turn who you are today <nowrap>into a memory book</nowrap>",
+    "intro": "Tell us how things are going, like catching up with an old friend. Just 5 basic questions — about 3 minutes.",
+    "aiNote": "What you write is processed by external AI services to generate the questions, story text, and illustrations. See our <privacy>Privacy Policy</privacy> for details."
+  },
+  "progress": {
+    "question": "Question",
+    "label": "Question {answered} of {total}"
+  },
+  "hint": {
+    "extra": "That's all {recommended} basic questions! From here on it's optional — go deeper if you'd like (up to {max} questions)",
+    "remaining": "Just {recommended} basic questions — about 3 minutes. {remaining, plural, one {# more question} other {# more questions}} to go, and a one-line answer is perfectly fine"
+  },
+  "thinking": "Thinking",
+  "errors": {
+    "notFound": "We couldn't find your interview. Please start again from the join page.",
+    "networkShort": "A network error occurred.",
+    "sendFailed": "Couldn't send your answer",
+    "completeFailed": "Couldn't finish the interview"
+  },
+  "confirm": {
+    "title": "Make your book from what you've shared so far?",
+    "body": "{count, plural, one {# answer} other {# answers}} so far (you can keep answering more questions if you'd like)",
+    "makeBook": "Make my book",
+    "keepTalking": "Keep talking"
+  },
+  "complete": {
+    "eyebrow": "All set",
+    "title": "The seeds of your story are ready",
+    "body": "Now let's choose an art style for your book, based on what you've shared.",
+    "cta": "Choose your book's style"
+  },
+  "finishNow": "Make my book from here",
+  "composer": {
+    "placeholder": "A single line is fine. Just write how things are going lately…",
+    "sendLabel": "Send your answer"
+  }
+}

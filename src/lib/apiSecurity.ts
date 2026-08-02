@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "./apiErrors";
+import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 
 export const MAX_AUTHOR_NAME_LENGTH = 60;
 export const MAX_SHELF_NAME_LENGTH = 80;
@@ -149,20 +151,23 @@ export function assertSameOriginRequest(
   return { ok: false, status: 403 };
 }
 
-export function sameOriginError() {
+export function sameOriginError(locale: SupportedLocale = DEFAULT_LOCALE) {
   return NextResponse.json(
-    { success: false, error: "不正なリクエストです" },
+    { success: false, error: apiErrorText(locale, "common.invalidRequest") },
     { status: 403 }
   );
 }
 
-export function internalServerError(error: unknown, context: string) {
+export function internalServerError(
+  error: unknown,
+  context: string,
+  locale: SupportedLocale = DEFAULT_LOCALE
+) {
   console.error(`[${context}]`, error);
   return NextResponse.json(
     {
       success: false,
-      error:
-        "処理を完了できませんでした。時間をおいて再度お試しください。解決しない場合はサポートへお問い合わせください。",
+      error: apiErrorText(locale, "common.internalError"),
     },
     { status: 500 }
   );

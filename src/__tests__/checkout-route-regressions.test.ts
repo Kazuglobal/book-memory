@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   processPaymentAndGenerateBook: vi.fn(),
   createBookOwnerCookie: vi.fn(),
   readCheckoutClaimCookie: vi.fn(),
+  assertCanEditBook: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -40,6 +41,7 @@ vi.mock("@/lib/processPayment", () => ({
 vi.mock("@/lib/bookOwnership", () => ({
   createBookOwnerCookie: mocks.createBookOwnerCookie,
   readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
+  assertCanEditBook: mocks.assertCanEditBook,
 }));
 
 describe("checkout route regressions", () => {
@@ -69,7 +71,7 @@ describe("checkout route regressions", () => {
     expect(mocks.shouldProcessWebhook).not.toHaveBeenCalled();
   });
 
-  it("does not set the owner cookie when the checkout claim cookie is missing", async () => {
+  it("does not set the owner cookie or disclose bookId when the checkout claim cookie is missing", async () => {
     mocks.paymentFindUnique.mockResolvedValue({
       id: "pay_123",
       interviewId: "clxinterviewvalidabcde123",
@@ -104,9 +106,12 @@ describe("checkout route regressions", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
+    // Unauthorized caller (no matching claim cookie, no existing owner cookie):
+    // must not receive the owner cookie AND must not be told the bookId (SEC:
+    // session_id can leak via Referer/logs — bookId is withheld from bare holders).
     expect(json).toEqual({
       success: true,
-      data: { status: "paid", bookId: "clxbookidvalidabcde12345" },
+      data: { status: "paid" },
     });
     expect(response.headers.get("set-cookie") ?? "").not.toContain("ehon_owner_");
     expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
@@ -114,7 +119,9 @@ describe("checkout route regressions", () => {
 
   it("disables direct book generation without checkout", async () => {
     const { POST } = await import("@/app/api/books/route");
-    const response = await POST();
+    const response = await POST(
+      new Request("http://localhost/api/books", { method: "POST" })
+    );
     const json = await response.json();
 
     expect(response.status).toBe(403);

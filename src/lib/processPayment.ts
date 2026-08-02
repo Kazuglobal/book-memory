@@ -6,8 +6,21 @@ import { generateBookContent, moderateBookContent } from "./geminiText";
 import { generateBookImages } from "./geminiImage";
 import { handleGenerationFailure } from "./refund";
 import { isValidIllustrationStyle } from "./validation";
+import {
+  DEFAULT_LOCALE,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "./i18n";
 import type { TurnData } from "@/types";
 import type { GenerationStatus } from "./geminiImage";
+
+// 生成完了までの間 Book.title としてユーザーに見えるプレースホルダ。
+// 単一文言なのでメッセージカタログではなくインラインで locale 分岐する。
+const GENERATING_BOOK_TITLE: LocalizedText = {
+  ja: "生成中の絵本",
+  en: "Your book in progress",
+};
 
 function buildShelfBookUpsertInput(shelfId: string, bookId: string) {
   return {
@@ -47,7 +60,8 @@ type BookTextContent = {
 // unaffected; only the automatic shelf publication is skipped).
 async function canPublishToShelf(
   bookId: string,
-  content: BookTextContent | null
+  content: BookTextContent | null,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<boolean> {
   try {
     if (!content) {
@@ -58,7 +72,12 @@ async function canPublishToShelf(
       return false;
     }
 
-    const verdict = await moderateBookContent(content);
+    // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
+    // バイト単位で従来と同一に保つ（generateBookContent と同じパターン）。
+    const verdict =
+      locale === DEFAULT_LOCALE
+        ? await moderateBookContent(content)
+        : await moderateBookContent(content, locale);
     if (!verdict.allowed) {
       console.error(
         `[ALERT][book_moderation_blocked] Book ${bookId} was not auto-published to its shelf: ` +
@@ -119,6 +138,7 @@ export async function finalizeGeneratedBook(params: {
   status: GenerationStatus;
   sourceBookId?: string | null;
   content?: BookTextContent | null;
+  locale?: SupportedLocale;
 }): Promise<void> {
   const {
     bookId,
@@ -127,6 +147,7 @@ export async function finalizeGeneratedBook(params: {
     status,
     sourceBookId = null,
     content = null,
+    locale = DEFAULT_LOCALE,
   } = params;
 
   if (status !== "completed" && status !== "partial") {
@@ -134,7 +155,7 @@ export async function finalizeGeneratedBook(params: {
   }
 
   const publishToShelf = shelfId
-    ? await canPublishToShelf(bookId, content)
+    ? await canPublishToShelf(bookId, content, locale)
     : false;
 
   if (!sourceBookId) {
@@ -209,6 +230,7 @@ export async function processPaymentAndGenerateBook(params: {
   pageCount: number;
   type?: "initial" | "regenerate";
   sourceBookId?: string | null;
+  locale?: SupportedLocale;
 }): Promise<string | null> {
   const {
     paymentId,
@@ -219,6 +241,7 @@ export async function processPaymentAndGenerateBook(params: {
     pageCount,
     type = "initial",
     sourceBookId,
+    locale = DEFAULT_LOCALE,
   } = params;
 
   // Atomic idempotency guard: only one caller proceeds past this point
@@ -288,7 +311,7 @@ export async function processPaymentAndGenerateBook(params: {
     const book = await prisma.book.create({
       data: {
         interviewId: targetInterviewId,
-        title: "生成中の絵本",
+        title: pickText(GENERATING_BOOK_TITLE, locale),
         authorName: targetAuthorName ?? null,
         ownerTokenSalt: randomUUID(),
         isLatest: type === "regenerate" ? false : true,
@@ -307,7 +330,12 @@ export async function processPaymentAndGenerateBook(params: {
 
     after(async () => {
       try {
-        const bookContent = await generateBookContent(turns, style, pageCount);
+        // ja（既定）は従来どおり 3 引数のまま呼ぶ: locale 省略時の挙動を
+        // バイト単位で従来と同一に保つ（既存テストが 3 引数呼び出しを検証）。
+        const bookContent =
+          locale === DEFAULT_LOCALE
+            ? await generateBookContent(turns, style, pageCount)
+            : await generateBookContent(turns, style, pageCount, locale);
 
         await prisma.book.update({
           where: { id: book.id },
@@ -353,6 +381,8 @@ export async function processPaymentAndGenerateBook(params: {
             title: bookContent.title,
             pageTexts: bookContent.pages.map((page) => page.text),
           },
+          // ja（既定）はプロパティごと省略し、従来と同一の呼び出し形状を保つ。
+          ...(locale === DEFAULT_LOCALE ? {} : { locale }),
         });
       } catch (error) {
         console.error("[PROCESS_PAYMENT] Background book generation failed:", error);

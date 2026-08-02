@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getFormatter, getTranslations } from "next-intl/server";
 import ShelfBookGrid from "@/components/ShelfBookGrid";
 import ShelfDeleteButton from "@/components/ShelfDeleteButton";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
@@ -20,23 +21,10 @@ export const metadata: Metadata = {
   },
 };
 
-const EVENT_DATE_FORMATTER = new Intl.DateTimeFormat("ja-JP", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-
-function CountdownBadge({ eventDate, now }: { eventDate: Date; now: Date }) {
-  const countdown = getEventCountdown(eventDate, now);
-
-  if (countdown.kind === "past") {
-    return null;
-  }
-
+function CountdownBadge({ label }: { label: string }) {
   return (
     <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
-      {countdown.kind === "today"
-        ? "いよいよ今日が同窓会です"
-        : `同窓会まであと${countdown.daysLeft}日`}
+      {label}
     </p>
   );
 }
@@ -44,9 +32,13 @@ function CountdownBadge({ eventDate, now }: { eventDate: Date; now: Date }) {
 function ParticipationProgress({
   participantCount,
   completedCount,
+  summary,
+  progressLabel,
 }: {
   participantCount: number;
   completedCount: number;
+  summary: string;
+  progressLabel: string;
 }) {
   if (participantCount === 0) {
     return null;
@@ -59,16 +51,14 @@ function ParticipationProgress({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-sm font-bold text-charcoal">
-        {participantCount}人が参加 ・ {completedCount}冊完成
-      </p>
+      <p className="text-sm font-bold text-charcoal">{summary}</p>
       <div
         className="h-2 w-full max-w-sm overflow-hidden rounded-full bg-charcoal/10"
         role="progressbar"
         aria-valuenow={completedCount}
         aria-valuemin={0}
         aria-valuemax={participantCount}
-        aria-label="絵本の完成状況"
+        aria-label={progressLabel}
       >
         <div
           className="h-full rounded-full bg-gradient-to-r from-mint to-sky"
@@ -86,6 +76,8 @@ export default async function ShelfPage({
 }) {
   const now = new Date();
   const { shareUuid } = await params;
+  const t = await getTranslations("shelfView");
+  const format = await getFormatter();
 
   if (!isValidUuid(shareUuid)) {
     notFound();
@@ -193,6 +185,19 @@ export default async function ShelfPage({
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
   const canManage = await isShelfOwner(shelf.id, shelf.ownerTokenSalt);
 
+  const countdown = shelf.eventDate
+    ? getEventCountdown(shelf.eventDate, now)
+    : null;
+  const countdownLabel =
+    countdown === null || countdown.kind === "past"
+      ? null
+      : countdown.kind === "today"
+        ? t("countdown.today")
+        : t("countdown.daysLeft", { daysLeft: countdown.daysLeft });
+
+  const formatEventDate = (date: Date) =>
+    format.dateTime(date, { dateStyle: "long", timeZone: "UTC" });
+
   const packs = canManage
     ? await prisma.shelfPack.findMany({
         where: { shelfId: shelf.id },
@@ -212,23 +217,25 @@ export default async function ShelfPage({
       <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
-            <p className="text-xs font-bold text-accent-deep tracking-wide">みんなの絵本棚</p>
+            <p className="text-xs font-bold text-accent-deep tracking-wide">{t("header.eyebrow")}</p>
             <h1 className="app-display text-3xl text-ink">{shelf.name}</h1>
             {(shelf.eventDate || shelf.answerDeadline) && (
               <div className="flex flex-wrap items-center gap-3">
                 {shelf.eventDate && (
                   <p className="text-sm font-bold text-charcoal">
-                    開催日: {EVENT_DATE_FORMATTER.format(shelf.eventDate)}
+                    {t("header.eventDate", {
+                      date: formatEventDate(shelf.eventDate),
+                    })}
                   </p>
                 )}
                 {shelf.answerDeadline && (
                   <p className="text-sm font-bold text-charcoal">
-                    回答締切: {EVENT_DATE_FORMATTER.format(shelf.answerDeadline)}
+                    {t("header.answerDeadline", {
+                      date: formatEventDate(shelf.answerDeadline),
+                    })}
                   </p>
                 )}
-                {shelf.eventDate && (
-                  <CountdownBadge eventDate={shelf.eventDate} now={now} />
-                )}
+                {countdownLabel && <CountdownBadge label={countdownLabel} />}
               </div>
             )}
             {shelf.description && (
@@ -239,9 +246,14 @@ export default async function ShelfPage({
             <ParticipationProgress
               participantCount={participantCount}
               completedCount={books.length}
+              summary={t("participation.summary", {
+                participantCount,
+                completedCount: books.length,
+              })}
+              progressLabel={t("participation.progressLabel")}
             />
             <p className="text-base text-charcoal-light max-w-2xl">
-              完成した最新版の絵本だけを一覧表示しています。カードを開くとそのまま読めます。
+              {t("header.description")}
             </p>
           </div>
           <ShelfJoinCta
@@ -250,7 +262,7 @@ export default async function ShelfPage({
             shareUuid={shelf.shareUuid}
             location="shelf_header"
           >
-            この本棚に自分の絵本を追加する
+            {t("cta.addYourBook")}
           </ShelfJoinCta>
         </div>
       </section>
@@ -305,9 +317,9 @@ export default async function ShelfPage({
       />
 
       <section className="rounded-3xl border border-line bg-gradient-to-b from-paper-card to-paper-deep p-6 py-9 text-center shadow-book">
-        <h2 className="app-display text-2xl text-ink">あなたの思い出も、本棚に並べませんか</h2>
+        <h2 className="app-display text-2xl text-ink">{t("invite.title")}</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-charcoal-light">
-          名前を入力してインタビューを始めると、完成した絵本がこの本棚に追加されます。
+          {t("invite.description")}
         </p>
         <ShelfJoinCta
           href={joinHref}
@@ -315,7 +327,7 @@ export default async function ShelfPage({
           shareUuid={shelf.shareUuid}
           location="shelf_footer"
         >
-          絵本を作って参加する
+          {t("cta.joinAndCreate")}
         </ShelfJoinCta>
       </section>
     </div>

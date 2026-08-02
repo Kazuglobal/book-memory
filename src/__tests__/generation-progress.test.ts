@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/intl";
 import GenerationProgress from "@/components/GenerationProgress";
 
 const navigationMocks = vi.hoisted(() => ({
@@ -46,7 +47,7 @@ describe("GenerationProgress", () => {
       })
     );
 
-    render(React.createElement(GenerationProgress, {
+    renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
     }));
 
@@ -77,7 +78,7 @@ describe("GenerationProgress", () => {
       })
     );
 
-    render(React.createElement(GenerationProgress, {
+    renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
     }));
 

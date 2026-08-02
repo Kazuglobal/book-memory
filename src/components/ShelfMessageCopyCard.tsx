@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
 type Props = {
@@ -14,10 +15,13 @@ export default function ShelfMessageCopyCard({
   title,
   description,
   message,
-  copyLabel = "メッセージをコピー",
+  copyLabel,
 }: Props) {
+  const t = useTranslations("shelfManage");
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+
+  const effectiveCopyLabel = copyLabel ?? t("copyCard.copyDefault");
 
   const handleCopy = async () => {
     const didCopy = await copyTextToClipboard(message);
@@ -45,11 +49,11 @@ export default function ShelfMessageCopyCard({
           onClick={handleCopy}
           className="btn-secondary self-start px-4 py-2 text-sm"
         >
-          {copied ? "コピー済み" : copyLabel}
+          {copied ? t("copyCard.copied") : effectiveCopyLabel}
         </button>
         {copyFailed ? (
           <p className="text-xs text-shu" role="status">
-            コピーできませんでした。上の欄から手動でコピーしてください。
+            {t("copyCard.copyFailedHint")}
           </p>
         ) : null}
       </div>

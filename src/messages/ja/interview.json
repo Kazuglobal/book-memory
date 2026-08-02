@@ -1,0 +1,40 @@
+{
+  "page": {
+    "eyebrow": "インタビュー",
+    "title": "いまのあなたを<nowrap>絵本にしよう</nowrap>",
+    "intro": "久しぶりに会った友達に話すように、いまの近況を気軽に教えてください。基本は5問・約3分です。",
+    "aiNote": "入力した内容は、質問・本文・イラストの生成のために外部AIサービスで処理されます。詳しくは<privacy>プライバシーポリシー</privacy>をご覧ください。"
+  },
+  "progress": {
+    "question": "質問",
+    "label": "質問 {answered}/{total}"
+  },
+  "hint": {
+    "extra": "基本の{recommended}問はおしまい！ここからは任意の深掘りです（最大{max}問）",
+    "remaining": "基本は{recommended}問・約3分。あと{remaining}問、一言の答えでも大丈夫です"
+  },
+  "thinking": "考えています",
+  "errors": {
+    "notFound": "インタビューが見つかりません。参加ページからもう一度開始してください。",
+    "networkShort": "通信エラーが発生しました。",
+    "sendFailed": "送信に失敗しました",
+    "completeFailed": "完了処理に失敗しました"
+  },
+  "confirm": {
+    "title": "ここまでの回答で絵本を作りますか？",
+    "body": "回答数: {count}問（追加で質問を受けることもできます）",
+    "makeBook": "絵本にする",
+    "keepTalking": "もう少し話す"
+  },
+  "complete": {
+    "eyebrow": "準備が整いました",
+    "title": "物語の種がそろいました",
+    "body": "ここまでの話をもとに、絵本の絵柄を選びましょう。",
+    "cta": "絵本のスタイルを選ぶ"
+  },
+  "finishNow": "このへんで絵本にする",
+  "composer": {
+    "placeholder": "一言でもOK。いまの近況をそのまま書いてください…",
+    "sendLabel": "回答を送信"
+  }
+}

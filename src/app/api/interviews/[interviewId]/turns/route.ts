@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { generateNextQuestion } from "@/lib/geminiText";
 import { INTERVIEW_MAX_TURNS } from "@/lib/constants";
@@ -17,14 +19,15 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -34,14 +37,19 @@ export async function POST(
 
     if (!content || content.trim().length === 0) {
       return NextResponse.json(
-        { success: false, error: "回答を入力してください" },
+        { success: false, error: apiErrorText(locale, "interview.answerRequired") },
         { status: 400 }
       );
     }
 
     if (content.trim().length > MAX_CONTENT_LENGTH) {
       return NextResponse.json(
-        { success: false, error: `回答は${MAX_CONTENT_LENGTH}文字以内でお願いします` },
+        {
+          success: false,
+          error: apiErrorText(locale, "interview.answerTooLong", {
+            max: MAX_CONTENT_LENGTH,
+          }),
+        },
         { status: 400 }
       );
     }
@@ -49,7 +57,7 @@ export async function POST(
     const rateLimit = await checkInterviewTurnRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "回答の送信回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "interview.tooManyAnswerSubmissions") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -64,7 +72,7 @@ export async function POST(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -77,14 +85,14 @@ export async function POST(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "active") {
       return NextResponse.json(
-        { success: false, error: "このインタビューはすでに完了しています" },
+        { success: false, error: apiErrorText(locale, "interview.alreadyCompleted") },
         { status: 400 }
       );
     }
@@ -137,7 +145,7 @@ export async function POST(
       { id: userTurn.id, turnIndex: userTurn.turnIndex, role: "user" as const, content: userTurn.content },
     ];
 
-    const nextQuestion = await generateNextQuestion(allTurns);
+    const nextQuestion = await generateNextQuestion(allTurns, locale);
 
     const assistantTurn = await prisma.interviewTurn.create({
       data: {
@@ -162,7 +170,7 @@ export async function POST(
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviewTurns.POST");
+    return internalServerError(error, "api.interviewTurns.POST", locale);
   }
 }
 
@@ -170,11 +178,12 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -186,7 +195,7 @@ export async function GET(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -199,7 +208,7 @@ export async function GET(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -216,6 +225,6 @@ export async function GET(
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviewTurns.GET");
+    return internalServerError(error, "api.interviewTurns.GET", locale);
   }
 }

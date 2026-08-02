@@ -1,0 +1,13 @@
+{
+  "brand": "おもいでえほん",
+  "createShelf": "本棚をつくる",
+  "footer": {
+    "tagline": "再会を、あとからも読み返せる思い出に。",
+    "menuLabel": "フッターメニュー",
+    "legal": "特定商取引法に基づく表記",
+    "privacy": "プライバシーポリシー",
+    "contact": "お問合せ",
+    "support": "サポート / Support",
+    "copyright": "© {year} おもいでえほん. All rights reserved."
+  }
+}

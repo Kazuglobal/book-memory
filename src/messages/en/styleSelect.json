@@ -1,0 +1,27 @@
+{
+  "intro": {
+    "eyebrow": "Art style",
+    "title": "Choose an art style",
+    "subtitle": "The same memories can become a very different book — pick the look you love."
+  },
+  "accents": {
+    "watercolor": "Soft watercolor blooms",
+    "storybook": "Picture-book pages",
+    "showaRetro": "Nostalgic Showa colors",
+    "ukiyoe": "Woodblock lines",
+    "manga": "Manga panels",
+    "oilPainting": "Thick brushstrokes",
+    "pencilSketch": "Pencil lines",
+    "pixelArt": "Pixel details",
+    "animeFantasy": "Dreamy backdrops",
+    "inkWash": "Ink gradations",
+    "crayon": "Hand-drawn warmth",
+    "popArt": "Bold colors"
+  },
+  "previewAlt": "{styleName} style preview",
+  "footer": {
+    "selected": "“{styleName}” selected",
+    "pickOne": "Choose one art style to continue",
+    "next": "Choose a plan with this style"
+  }
+}

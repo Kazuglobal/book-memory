@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { PageData } from "@/types";
 import type { ViewerSheetContent } from "@/lib/bookLayout";
 
@@ -28,6 +29,7 @@ export default function SpreadSheet({
   textClassName,
   renderTextBody,
 }: SpreadSheetProps) {
+  const t = useTranslations("book.page");
   const sideClass = side === "right" ? " picture-book-sheet--right" : "";
 
   if (sheet.mode === "blank") {
@@ -36,7 +38,7 @@ export default function SpreadSheet({
         className={`picture-book-sheet${sideClass} picture-book-sheet--blank overflow-hidden h-full relative`}
       >
         <div className="picture-book-sheet__body flex items-center justify-center">
-          <p className="select-none">おしまい</p>
+          <p className="select-none">{t("theEnd")}</p>
         </div>
       </article>
     );
@@ -56,13 +58,13 @@ export default function SpreadSheet({
           {page.imagePath ? (
             <img
               src={page.imagePath}
-              alt={`${page.pageIndex + 1}ページ目のイラスト`}
+              alt={t("illustrationAlt", { pageNumber: page.pageIndex + 1 })}
               className="h-full w-full object-cover select-none"
               draggable={false}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm text-charcoal-light bg-charcoal/5">
-              イラストを準備中
+              {t("illustrationPreparing")}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import StyleSelector from "@/components/StyleSelector";
 import FunnelSteps from "@/components/FunnelSteps";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
@@ -45,13 +46,15 @@ export default async function StyleSelectPage({ params }: Props) {
     redirect(`/generate/${existingBook.id}`);
   }
 
+  const t = await getTranslations("styleSelect");
+
   return (
     <section className="style-select-page">
       <FunnelSteps current={2} />
       <div className="style-select-page__intro">
-        <p>絵柄選択</p>
-        <h1>絵のスタイルを選んでください</h1>
-        <span>同じ思い出を、どんな一冊として残すかを選べます。</span>
+        <p>{t("intro.eyebrow")}</p>
+        <h1>{t("intro.title")}</h1>
+        <span>{t("intro.subtitle")}</span>
       </div>
       <StyleSelector interviewId={interviewId} />
     </section>

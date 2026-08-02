@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -9,24 +11,23 @@ import {
 import { findPublicShareBook, toCommentResponse } from "@/lib/bookEngagement";
 import { CommentRequestSchema } from "@/lib/schemas";
 import { moderateShareComment } from "@/lib/geminiText";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { isValidUuid } from "@/lib/validation";
 import { checkShareCommentRateLimit, getClientKey } from "@/lib/rateLimit";
-
-const COMMENT_REJECTED_MESSAGE =
-  "あたたかい言葉に直してもう一度送ってください";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const { uuid } = await params;
     if (!isValidUuid(uuid)) {
       return NextResponse.json(
-        { success: false, error: "共有リンクが見つかりません" },
+        { success: false, error: apiErrorText(locale, "share.notFound") },
         { status: 404 }
       );
     }
@@ -34,7 +35,7 @@ export async function POST(
     const parsed = CommentRequestSchema.safeParse(await readJsonObject(request));
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "コメントは160文字以内で入力してください" },
+        { success: false, error: apiErrorText(locale, "share.commentTooLong") },
         { status: 400 }
       );
     }
@@ -42,7 +43,7 @@ export async function POST(
     const rateLimit = await checkShareCommentRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "コメントの送信回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "share.tooManyComments") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -50,7 +51,7 @@ export async function POST(
       );
     }
 
-    const publicShare = await findPublicShareBook(uuid);
+    const publicShare = await findPublicShareBook(uuid, locale);
     if (!publicShare.ok) {
       return NextResponse.json(
         { success: false, error: publicShare.error },
@@ -60,13 +61,18 @@ export async function POST(
 
     let moderation: { allowed: boolean };
     try {
-      moderation = await moderateShareComment(parsed.data.body);
+      // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
+      // バイト単位で従来と同一に保つ（既存テストが 1 引数呼び出しを検証）。
+      moderation =
+        locale === DEFAULT_LOCALE
+          ? await moderateShareComment(parsed.data.body)
+          : await moderateShareComment(parsed.data.body, locale);
     } catch (error) {
       console.error("[commentModeration]", error);
       return NextResponse.json(
         {
           success: false,
-          error: "コメントの確認に失敗しました。少し待ってから再度お試しください",
+          error: apiErrorText(locale, "share.commentModerationFailed"),
         },
         { status: 503 }
       );
@@ -74,7 +80,7 @@ export async function POST(
 
     if (!moderation.allowed) {
       return NextResponse.json(
-        { success: false, error: COMMENT_REJECTED_MESSAGE },
+        { success: false, error: apiErrorText(locale, "share.commentRejected") },
         { status: 400 }
       );
     }
@@ -105,6 +111,6 @@ export async function POST(
       },
     });
   } catch (error) {
-    return internalServerError(error, "api.share.comments.POST");
+    return internalServerError(error, "api.share.comments.POST", locale);
   }
 }

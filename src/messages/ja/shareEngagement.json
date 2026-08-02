@@ -1,0 +1,31 @@
+{
+  "panelAria": "絵本への反応",
+  "like": "いいね",
+  "commentsLabel": "コメント",
+  "share": "共有",
+  "report": "通報",
+  "shareTitle": "おもいでえほん",
+  "closeComments": "コメントを閉じる",
+  "noComments": "まだコメントはありません",
+  "anonymousInitial": "匿",
+  "anonymousPlaceholder": "匿名",
+  "nameLabel": "名前",
+  "commentInputLabel": "コメント",
+  "commentPlaceholder": "絵本への感想を書く",
+  "submit": "送信",
+  "submitting": "確認中",
+  "moderationNote": "コメントは公開されます。投稿前に外部AI（Google Gemini）による内容チェックが行われます。",
+  "loadingReactions": "反応を読み込み中",
+  "reportConfirm": "この絵本の内容を運営に通報しますか？",
+  "reportThanks": "ご報告ありがとうございます。",
+  "messages": {
+    "loadFailed": "反応を読み込めませんでした",
+    "likeFailed": "いいねを更新できませんでした",
+    "commentRequired": "コメントを入力してください",
+    "commentFailed": "コメントを送信できませんでした",
+    "commentAdded": "コメントを追加しました",
+    "shareCopied": "共有URLをコピーしました",
+    "shareCopyFailed": "共有URLをコピーできませんでした",
+    "reportFailed": "通報を送信できませんでした"
+  }
+}

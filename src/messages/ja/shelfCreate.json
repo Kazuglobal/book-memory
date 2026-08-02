@@ -1,0 +1,106 @@
+{
+  "page": {
+    "title": "みんなの本棚をつくる",
+    "lead": "URLを共有するだけで、みんなの絵本が集まります。"
+  },
+  "copy": {
+    "action": "コピー",
+    "done": "コピー済み",
+    "ariaLabel": "{label}をコピー",
+    "manualFallback": "コピーできませんでした。URL欄から手動でコピーしてください。"
+  },
+  "qr": {
+    "creating": "QRコードを作成中...",
+    "createFailed": "QRコードを作成できませんでした。",
+    "imageAlt": "{label}のQRコード",
+    "heading": "{label}のQRコード",
+    "hint": "印刷物や案内メッセージに添付できます。",
+    "downloadAriaLabel": "{label}のQRコードをPNGでダウンロード",
+    "download": "PNGをダウンロード"
+  },
+  "urlShare": {
+    "inputAriaLabel": "{label}のURL"
+  },
+  "errors": {
+    "createFailed": "本棚の作成に失敗しました"
+  },
+  "success": {
+    "title": "本棚ができました",
+    "lead": "みんなの絵本が集まる本棚をつくりました。",
+    "meta": {
+      "event": "イベント",
+      "answerDeadline": "回答の締切"
+    },
+    "tablistLabel": "本棚作成後の操作",
+    "inviteTab": "仲間を招待",
+    "shelfTab": "本棚を見る",
+    "invite": {
+      "kicker": "LINEで招待する",
+      "lead": "インタビューに答えるよう、仲間に案内しましょう。",
+      "copyButton": "招待メッセージをコピー",
+      "copied": "コピーしました",
+      "hintFailed": "コピーできませんでした。参加URLを開いて手動でコピーしてください。",
+      "hintCopied": "LINEを開いて、そのまま貼り付けられます。",
+      "hintDefault": "コピー後、LINEのトークに貼り付けて送れます。",
+      "urlToolTitle": "参加URLをコピー",
+      "urlToolHint": "URLだけを送りたいときに使います。",
+      "joinUrlLabel": "参加URL（仲間に配る）",
+      "joinUrlHint": "受け取った人は名前を入れて、すぐインタビューを始められます。",
+      "qrToolTitle": "QRコードを表示",
+      "qrToolHint": "印刷物や会場での案内に便利です。",
+      "joinQrFileName": "{name}-参加URL-QRコード"
+    },
+    "view": {
+      "kicker": "できあがった本棚を見る",
+      "lead": "集まった絵本を確認したり、閲覧用URLをみんなに共有できます。",
+      "openShelf": "本棚を開く",
+      "shareUrlLabel": "閲覧URL（読む専用）",
+      "shareUrlDescription": "完成した絵本を一覧で読むための公開ページです。",
+      "shareQrFileName": "{name}-閲覧URL-QRコード"
+    },
+    "management": {
+      "title": "本棚の管理はこのブラウザで行います。",
+      "hint": "このページをブックマークしておくと、あとから確認しやすくなります。",
+      "openShelf": "本棚を開く"
+    }
+  },
+  "flow": {
+    "label": "本棚作成後の流れ",
+    "create": {
+      "title": "作る",
+      "caption": "名前を決める"
+    },
+    "share": {
+      "title": "URLを配る",
+      "caption": "仲間に知らせる"
+    },
+    "collect": {
+      "title": "絵本が集まる",
+      "caption": "完成を待つ"
+    }
+  },
+  "form": {
+    "nameLabel": "本棚名",
+    "requiredBadge": "必須",
+    "namePlaceholder": "例：2026年卒 同期会、家族旅行メモリーズ",
+    "optionalSummary": "日程やメッセージを追加",
+    "optionalBadge": "任意",
+    "eventDateLabel": "開催日（任意）",
+    "eventDateHint": "本棚にイベントまでの日数を表示します。",
+    "answerDeadlineLabel": "回答締切（任意）",
+    "answerDeadlineHint": "招待文と参加ページに締切を表示します。",
+    "descriptionLabel": "幹事からのメッセージ（任意）",
+    "descriptionPlaceholder": "例：当日までにみんなの絵本を読んでおいてね。",
+    "preview": {
+      "title": "完成イメージ",
+      "lead": "このような本棚の招待ページが作成されます。",
+      "cardTitle": "みんなでつくる絵本",
+      "cardLead": "思い出の写真と言葉で、<br></br>一冊の絵本をつくりましょう。",
+      "cardBadge": "URLを共有して参加を募集",
+      "imageAlt": "絵本と家族写真が飾られた、仲間を招く本棚のイメージ"
+    },
+    "aiDisclosure": "入力情報と参加者の回答は、招待ページと絵本の生成に使用し、外部AIサービスで処理されます。機微情報は入力しないでください。",
+    "submitLoading": "本棚を準備しています...",
+    "submit": "無料で本棚をつくる"
+  }
+}

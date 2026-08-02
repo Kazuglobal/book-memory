@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   getShelfRows: vi.fn(),
 }));
 
+vi.mock("next-intl/server", async () =>
+  (await import("@/test-utils/intlServer")).nextIntlServerMock()
+);
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: {
@@ -41,7 +45,7 @@ describe("library page", () => {
     mocks.bookFindMany.mockResolvedValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.bookFindMany).toHaveBeenCalledWith({
       where: {
@@ -64,7 +68,7 @@ describe("library page", () => {
     mocks.getShelfRows.mockReturnValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.bookFindMany).not.toHaveBeenCalled();
   });
@@ -91,7 +95,7 @@ describe("library page", () => {
     mocks.getShelfRows.mockReturnValue([]);
 
     const LibraryPage = (await import("@/app/library/page")).default;
-    await LibraryPage();
+    await LibraryPage({ searchParams: Promise.resolve({}) });
 
     expect(mocks.getShelfRows).toHaveBeenCalledWith(
       [

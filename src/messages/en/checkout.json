@@ -1,0 +1,51 @@
+{
+  "success": {
+    "checking": {
+      "title": "Confirming your payment",
+      "description": "Once your payment is confirmed, we'll start creating your book.",
+      "estimatedRemaining": "Checking with Stripe"
+    },
+    "processing": {
+      "title": "Putting your story together",
+      "estimatedRemaining": "Taking you to the creation screen shortly",
+      "message": "Payment complete!\nPreparing your book...",
+      "messageRegenerate": "Payment complete!\nRegenerating your book..."
+    },
+    "done": {
+      "title": "Taking you to the creation screen",
+      "description": "Opening the screen that shows your book's progress.",
+      "estimatedRemaining": "Redirecting"
+    },
+    "refunded": {
+      "title": "Your payment went through, but we couldn't create your book, so it has been refunded automatically.",
+      "description": "Depending on your card company, the refund may take a few days to appear. We're sorry — please start over from the beginning.",
+      "backToTop": "Back to home"
+    },
+    "generationFailed": {
+      "title": "We couldn't create your book. We're checking the refund status now.",
+      "description": "If nothing changes after a while, please check back later or contact support.",
+      "retry": "Check again"
+    },
+    "integrityError": {
+      "title": "Your payment is complete, but we need to review the details.",
+      "description": "Please contact support. We'll look into your situation and issue a refund if needed.",
+      "backToTop": "Back to home"
+    },
+    "error": {
+      "title": "Your payment is complete. Your book is taking a little longer to get ready.",
+      "description": "Please wait a moment, or reload the page after a short while. If your book can't be created, you'll be refunded automatically — no need to worry.",
+      "reload": "Reload"
+    },
+    "fallback": {
+      "title": "Checking your payment details",
+      "description": "Once your payment is confirmed, we'll take you to the book creation screen.",
+      "estimatedRemaining": "Loading"
+    }
+  },
+  "cancel": {
+    "title": "Your payment was interrupted",
+    "description": "Your interview answers are safely saved. Whenever you're ready, you can continue to payment.",
+    "openLibrary": "Open My library",
+    "backToTop": "Back to home"
+  }
+}

@@ -433,6 +433,45 @@ describe("share engagement APIs", () => {
     });
   });
 
+  it("returns the English error when the NEXT_LOCALE=en cookie is set", async () => {
+    const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
+    const response = await GET(
+      new Request(
+        "http://localhost/api/share/not-a-uuid/engagement?visitorId=visitor_12345",
+        { headers: { cookie: "NEXT_LOCALE=en" } }
+      ),
+      { params: Promise.resolve({ uuid: "not-a-uuid" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(json).toEqual({
+      success: false,
+      error: "Share link not found.",
+    });
+  });
+
+  it("localizes findPublicShareBook errors via the x-locale header", async () => {
+    mockShareLink({ isPublic: false });
+
+    const { PUT } = await import("@/app/api/share/[uuid]/like/route");
+    const response = await PUT(
+      new Request(`http://localhost/api/share/${VALID_UUID}/like`, {
+        method: "PUT",
+        headers: { "x-locale": "en" },
+        body: JSON.stringify({ visitorId: VISITOR_ID, liked: true }),
+      }),
+      { params: Promise.resolve({ uuid: VALID_UUID }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json).toEqual({
+      success: false,
+      error: "This book is set to private.",
+    });
+  });
+
   it("rejects invalid comment bodies before querying", async () => {
     const { POST } = await import("@/app/api/share/[uuid]/comments/route");
     const response = await POST(

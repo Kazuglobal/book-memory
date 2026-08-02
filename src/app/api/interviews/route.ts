@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { generateFirstQuestion } from "@/lib/geminiText";
 import { createInterviewOwnerCookie } from "@/lib/interviewOwnership";
@@ -18,14 +20,15 @@ import {
 } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkInterviewCreationRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "インタビューを開始しすぎています。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "interview.tooManyStarts") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -47,21 +50,26 @@ export async function POST(request: Request) {
         body.authorName.trim().length > MAX_AUTHOR_NAME_LENGTH
       ) {
         return NextResponse.json(
-          { success: false, error: `参加者名は${MAX_AUTHOR_NAME_LENGTH}文字以内で入力してください` },
+          {
+            success: false,
+            error: apiErrorText(locale, "interview.participantNameTooLong", {
+              max: MAX_AUTHOR_NAME_LENGTH,
+            }),
+          },
           { status: 400 }
         );
       }
 
       if (!authorName) {
         return NextResponse.json(
-          { success: false, error: "参加者名を入力してください" },
+          { success: false, error: apiErrorText(locale, "interview.participantNameRequired") },
           { status: 400 }
         );
       }
 
       if (!isValidUuid(shelfToken)) {
         return NextResponse.json(
-          { success: false, error: "本棚が見つかりません" },
+          { success: false, error: apiErrorText(locale, "shelf.notFound") },
           { status: 404 }
         );
       }
@@ -73,7 +81,7 @@ export async function POST(request: Request) {
 
       if (!shelf) {
         return NextResponse.json(
-          { success: false, error: "本棚が見つかりません" },
+          { success: false, error: apiErrorText(locale, "shelf.notFound") },
           { status: 404 }
         );
       }
@@ -84,7 +92,7 @@ export async function POST(request: Request) {
       };
     }
 
-    const firstQuestion = await generateFirstQuestion();
+    const firstQuestion = await generateFirstQuestion(locale);
     const ownerTokenSalt = randomUUID();
 
     const interview = await prisma.$transaction(async (tx) => {
@@ -120,6 +128,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviews.POST");
+    return internalServerError(error, "api.interviews.POST", locale);
   }
 }

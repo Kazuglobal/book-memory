@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
 import { getCheckoutRedirectTarget, recommendPlan } from "@/lib/checkout";
 import { safeSetLocalStorage } from "@/lib/browserStorage";
+import { pickText } from "@/lib/i18n";
+import { localizedPathname } from "@/lib/localeResolution";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 interface Props {
@@ -12,13 +15,10 @@ interface Props {
   answerCount: number;
 }
 
-const PLAN_NOTES: Record<PricingPlan, string> = {
-  light: "気軽に一冊、贈り物にも",
-  standard: "思い出をひととおり収める定番",
-  premium: "じっくり読み応えのある一冊",
-};
-
 export default function PlanSelector({ interviewId, illustrationStyle, answerCount }: Props) {
+  const t = useTranslations("planSelect");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
   const recommended = recommendPlan(answerCount);
   const [selected, setSelected] = useState<CheckoutPlan>(recommended);
   const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
@@ -60,7 +60,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
       }
 
       if (!json.success) {
-        setError(json.error || "決済開始に失敗しました");
+        setError(json.error || t("errors.checkoutStartFailed"));
         setLoading(false);
         return;
       }
@@ -70,10 +70,10 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         JSON.stringify({ interviewId, plan: selected, email: email.trim(), ts: Date.now() })
       );
 
-      setError("決済URLの取得に失敗しました");
+      setError(t("errors.checkoutUrlMissing"));
       setLoading(false);
     } catch {
-      setError("通信エラーが発生しました");
+      setError(tCommon("errors.network"));
       setLoading(false);
     }
   };
@@ -95,19 +95,19 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
                 className={`plan-card ${isSelected ? "plan-card--selected" : ""}`}
               >
                 {isRecommended && (
-                  <span className="plan-card__badge">回答数におすすめ</span>
+                  <span className="plan-card__badge">{t("recommendedBadge")}</span>
                 )}
                 <span className="plan-card__check" aria-hidden>
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </span>
-                <span className="plan-card__name">{plan.label}</span>
+                <span className="plan-card__name">{pickText(plan.label, locale)}</span>
                 <span className="plan-card__price app-display">
                   ¥{plan.priceYen.toLocaleString()}
                 </span>
-                <span className="plan-card__pages">{plan.pages}ページの絵本</span>
-                <span className="plan-card__note">{PLAN_NOTES[key]}</span>
+                <span className="plan-card__pages">{t("pagesBook", { pages: plan.pages })}</span>
+                <span className="plan-card__note">{t(`notes.${key}`)}</span>
               </button>
             );
           }
@@ -127,16 +127,24 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         </span>
         <span className="plan-card__custom-head">
           <span>
-            <span className="plan-card__name">{CUSTOM_PLAN_CONFIG.label}プラン</span>
+            <span className="plan-card__name">
+              {t("customPlanName", { label: pickText(CUSTOM_PLAN_CONFIG.label, locale) })}
+            </span>
             <span className="plan-card__pages">
-              {CUSTOM_PLAN_CONFIG.minPages}〜{CUSTOM_PLAN_CONFIG.maxPages}ページ、自由に設定
+              {t("customPagesRange", {
+                min: CUSTOM_PLAN_CONFIG.minPages,
+                max: CUSTOM_PLAN_CONFIG.maxPages,
+              })}
             </span>
           </span>
           <span className="plan-card__custom-price">
             <span className="plan-card__price app-display">¥{customPrice.toLocaleString()}</span>
             <span className="plan-card__formula">
-              ¥{CUSTOM_PLAN_CONFIG.basePriceYen.toLocaleString()} + ¥
-              {CUSTOM_PLAN_CONFIG.perPagePriceYen.toLocaleString()} × {customPageCount}ページ
+              {t("customFormula", {
+                base: CUSTOM_PLAN_CONFIG.basePriceYen,
+                perPage: CUSTOM_PLAN_CONFIG.perPagePriceYen,
+                count: customPageCount,
+              })}
             </span>
           </span>
         </span>
@@ -144,7 +152,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         <span className="plan-card__slider" onClick={(e) => e.stopPropagation()}>
           <input
             type="range"
-            aria-label="カスタムプランのページ数"
+            aria-label={t("customPagesAria")}
             min={CUSTOM_PLAN_CONFIG.minPages}
             max={CUSTOM_PLAN_CONFIG.maxPages}
             value={customPageCount}
@@ -154,16 +162,16 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
             }}
           />
           <span className="plan-card__slider-scale">
-            <span>{CUSTOM_PLAN_CONFIG.minPages}ページ</span>
-            <strong>{customPageCount}ページ選択中</strong>
-            <span>{CUSTOM_PLAN_CONFIG.maxPages}ページ</span>
+            <span>{t("pageCount", { count: CUSTOM_PLAN_CONFIG.minPages })}</span>
+            <strong>{t("pagesSelected", { count: customPageCount })}</strong>
+            <span>{t("pageCount", { count: CUSTOM_PLAN_CONFIG.maxPages })}</span>
           </span>
         </span>
       </button>
 
       <div className="plan-checkout">
         <label htmlFor="checkout-email" className="plan-checkout__label">
-          メールアドレス（購入確認用）
+          {t("emailLabel")}
         </label>
         <input
           id="checkout-email"
@@ -174,9 +182,7 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           autoComplete="email"
           className="plan-checkout__input"
         />
-        <p className="plan-checkout__hint">
-          購入の控えと復元用リンクをお送りします。絵本の編集はこのブラウザで続き、読む相手には完成後の共有リンクを渡せます。
-        </p>
+        <p className="plan-checkout__hint">{t("emailHint")}</p>
 
         {error && <div className="plan-checkout__error">{error}</div>}
 
@@ -186,13 +192,33 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           disabled={!selected || !email.trim() || loading}
           className="btn-accent plan-checkout__cta disabled:opacity-45 disabled:shadow-none"
         >
-          {loading ? "決済ページへ移動中..." : "お支払いへ進む"}
+          {loading ? tCommon("checkoutRedirecting") : t("cta")}
         </button>
         <p className="plan-checkout__secure">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
-          Stripeの安全な決済ページに移動します
+          {t("secureNote")}
+        </p>
+        <p className="mt-2 text-center text-xs text-ink-3">{t("refundNote")}</p>
+        <p className="mt-1 text-center text-xs text-ink-3">
+          <a
+            href={localizedPathname("/legal/tokusho", locale)}
+            className="underline"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("legalTokusho")}
+          </a>
+          {t("legalSeparator")}
+          <a
+            href={localizedPathname("/legal/privacy", locale)}
+            className="underline"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("legalPrivacy")}
+          </a>
         </p>
       </div>
     </div>

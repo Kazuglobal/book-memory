@@ -1,14 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps } from "react";
 import type ShelfBookGridComponent from "@/components/ShelfBookGrid";
+import { renderMarkupWithIntl } from "@/test-utils/intl";
+import type { SupportedLocale } from "@/lib/i18n";
 
 type ShelfBookGridProps = ComponentProps<typeof ShelfBookGridComponent>;
 
-async function renderGrid(props: ShelfBookGridProps): Promise<string> {
+async function renderGrid(
+  props: ShelfBookGridProps,
+  locale?: SupportedLocale
+): Promise<string> {
   const ShelfBookGrid = (await import("@/components/ShelfBookGrid")).default;
-  return renderToStaticMarkup(React.createElement(ShelfBookGrid, props));
+  return renderMarkupWithIntl(
+    React.createElement(ShelfBookGrid, props),
+    locale ? { locale } : {}
+  );
 }
 
 function makeBook(overrides: Partial<ShelfBookGridProps["books"][number]>) {
@@ -127,5 +134,23 @@ describe("ShelfBookGrid", () => {
     });
 
     expect(markup).toContain("除名");
+  });
+
+  it("renders English labels in the en locale", async () => {
+    const markup = await renderGrid(
+      {
+        shelfName: "Class of 2026",
+        books: [makeBook({ authorName: null, publicShareUuid: null })],
+        inProgressAuthors: ["Hanako"],
+      },
+      "en"
+    );
+
+    expect(markup).toContain("Newest first");
+    expect(markup).toContain("By name");
+    expect(markup).toContain("Anonymous");
+    expect(markup).toContain("Share link coming soon");
+    expect(markup).toContain("Hanako is making their book");
+    expect(markup).toContain("Shelf: Class of 2026");
   });
 });

@@ -1,0 +1,95 @@
+{
+  "common": {
+    "invalidId": "Invalid ID.",
+    "invalidRequest": "Invalid request.",
+    "internalError": "We couldn't complete your request. Please try again later. If the problem persists, please contact support.",
+    "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+    "tooManyAttempts": "Too many attempts. Please wait a moment and try again.",
+    "tooManyAccesses": "We're experiencing heavy traffic. Please wait a moment and try again.",
+    "invalidInput": "The submitted information is not valid.",
+    "invalidIllustrationStyle": "Invalid illustration style."
+  },
+  "interview": {
+    "notFound": "Interview not found.",
+    "invalidId": "Invalid interview ID.",
+    "alreadyCompleted": "This interview has already been completed.",
+    "notCompleted": "The interview has not been completed yet.",
+    "answerRequired": "Please enter an answer.",
+    "answerTooLong": "Please keep your answer within {max} characters.",
+    "tooManyAnswerSubmissions": "Too many answers submitted. Please wait a moment and try again.",
+    "tooManyStarts": "Too many interviews started. Please wait a moment and try again.",
+    "minTurnsRequired": "Please answer at least {min} questions (currently {current}).",
+    "participantNameRequired": "Please enter a participant name.",
+    "participantNameTooLong": "The participant name must be {max} characters or fewer."
+  },
+  "book": {
+    "notFound": "Book not found.",
+    "pageNotFound": "Page not found.",
+    "imageNotFound": "Image not found.",
+    "editLockedWhileGenerating": "This book can't be edited while it is being generated.",
+    "invalidTitle": "The title is not valid.",
+    "generationRequiresCheckout": "Book generation is only available through the checkout flow.",
+    "generationStartFailed": "We couldn't start generating your book. Please try again later."
+  },
+  "checkout": {
+    "tooManyAttempts": "Too many checkout attempts. Please wait a moment and try again.",
+    "pageCountResolutionFailed": "We couldn't determine the page count.",
+    "priceCalculationFailed": "We couldn't calculate the price.",
+    "regenerateSourceNotFound": "The original book for regeneration was not found.",
+    "regenerateAlreadyInProgress": "A regeneration payment is already in progress.",
+    "alreadyInProgress": "A payment is already in progress.",
+    "stripeModeMismatch": "The Stripe configuration mixes live and test modes. Please set STRIPE_SECRET_KEY and STRIPE_PRICE_* to the same mode.",
+    "startFailed": "We couldn't start the checkout. Please try again later.",
+    "invalidType": "Invalid checkout type.",
+    "invalidRegenerateSourceId": "Invalid source book ID for regeneration.",
+    "invalidPlan": "Invalid plan.",
+    "customPageCountRange": "For the custom plan, please specify a whole number of pages between {min} and {max}.",
+    "invalidEmail": "Please enter a valid email address."
+  },
+  "shelf": {
+    "notFound": "Shelf not found.",
+    "tooManyCreations": "Too many shelves created. Please wait a moment and try again.",
+    "nameRequired": "Please enter a shelf name.",
+    "nameTooLong": "The shelf name must be {max} characters or fewer.",
+    "invalidEventDate": "The event date format is not valid.",
+    "invalidDeadline": "The answer deadline format is not valid.",
+    "descriptionTooLong": "The message must be {max} characters or fewer.",
+    "noChangesSpecified": "No changes were specified.",
+    "deleteBlockedByPack": "This shelf can't be deleted because it has a shelf pack that is pending or completed. Please contact support once the payment is settled.",
+    "tooManyEngagements": "Too many shelf reactions sent. Please wait a moment and try again.",
+    "invalidEngagementType": "Invalid event type."
+  },
+  "shelfPack": {
+    "notEligible": "This book is not covered by the shelf pack.",
+    "seatAlreadyUsed": "You have already used your shelf pack seat for one book on this shelf. To create another book, please purchase a plan.",
+    "noSeatsLeft": "No shelf pack seats are left.",
+    "seatsRange": "Please choose between {min} and {max} people."
+  },
+  "share": {
+    "notFound": "Share link not found.",
+    "bookPrivate": "This book is set to private.",
+    "linkExpired": "This share link has expired.",
+    "invalidViewerId": "The viewer ID is not valid.",
+    "invalidLikePayload": "The like request is not valid.",
+    "tooManyLikeUpdates": "Too many like updates. Please wait a moment and try again.",
+    "commentTooLong": "Comments must be 160 characters or fewer.",
+    "tooManyComments": "Too many comments submitted. Please wait a moment and try again.",
+    "commentModerationFailed": "We couldn't review your comment. Please wait a moment and try again.",
+    "commentRejected": "Please rephrase your comment with kinder words and send it again.",
+    "tooManyReports": "Too many reports submitted. Please wait a moment and try again.",
+    "reportReceived": "Thank you for your report. Our team will review it.",
+    "invalidVisibility": "The visibility setting is not valid."
+  },
+  "preview": {
+    "notFound": "Preview not found.",
+    "tooManyGenerations": "Too many preview attempts. Please wait a moment and try again.",
+    "interviewNotCompleted": "You can create a preview after completing the interview.",
+    "inProgress": "Your preview is being generated. Please wait a moment and try again.",
+    "generationFailed": "Preview generation failed. Please try again in a little while."
+  },
+  "recover": {
+    "unavailable": "This feature is currently unavailable. Please contact support.",
+    "invalidEmail": "Please enter a valid email address.",
+    "emailSentIfFound": "If we found a purchase record, we've sent a recovery link to your email."
+  }
+}

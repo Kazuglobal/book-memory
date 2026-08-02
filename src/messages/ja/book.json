@@ -1,0 +1,50 @@
+{
+  "viewer": {
+    "fontSizeLabel": "文字サイズ",
+    "fontSizeGroupAria": "本文の文字サイズ",
+    "fontSize": {
+      "small": "小",
+      "medium": "中",
+      "large": "大"
+    },
+    "coverLabel": "表紙",
+    "prev": "まえ",
+    "next": "つぎ",
+    "edit": "編集",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "editBodyTooltip": "本文を編集",
+    "editBodyAria": "{pageNumber}ページ目の本文を編集できます",
+    "saveFailed": "保存に失敗しました"
+  },
+  "cover": {
+    "coverAria": "{title} の表紙",
+    "coverImageAlt": "表紙",
+    "coverPreparing": "表紙イラストを準備中",
+    "brand": "おもいでえほん",
+    "editTitleTooltip": "タイトルを編集",
+    "editTitleAria": "タイトルを編集できます",
+    "edit": "編集",
+    "save": "保存",
+    "cancelTooltip": "キャンセル",
+    "cancelShort": "取消"
+  },
+  "page": {
+    "illustrationAlt": "{pageNumber}ページ目のイラスト",
+    "illustrationPreparing": "イラストを準備中",
+    "theEnd": "おしまい"
+  },
+  "regenerate": {
+    "teaser": "気に入らない？",
+    "heading": "この絵本を再生成する",
+    "description": "旧版は残したまま、新しい版を作成します。完成後に本棚表示が切り替わります。",
+    "pagesCount": "{count}ページ",
+    "customPlanName": "{label}プラン",
+    "pageRange": "{min}〜{max}ページ",
+    "pagesSelected": "{count}ページ選択中",
+    "emailLabel": "メールアドレス（決済確認用）",
+    "emailNote": "再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。",
+    "proceed": "再生成の決済へ進む",
+    "startFailed": "再生成の決済開始に失敗しました"
+  }
+}

@@ -16,8 +16,11 @@ import {
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { internalServerError } from "@/lib/apiSecurity";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
 import { resolveStalePendingIntegrityMismatch } from "@/lib/paymentIntegrity";
+import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 // 600s requires the Vercel Pro plan (Hobby caps at 300s). Must stay below the
@@ -61,6 +64,16 @@ async function canClaimGeneratedBookFromExistingOwner(
   );
 }
 
+// 決済経路の locale 伝播: 生成言語は「購入時」の locale（Stripe 署名付き
+// metadata.locale）から復元する。現在のリクエスト locale ではない点に注意。
+// 欠落・不正値は DEFAULT_LOCALE（ja）。金額・整合性検証には関与しない。
+function localeFromSessionMetadata(
+  metadata: Record<string, string> | null | undefined
+): SupportedLocale {
+  const value = metadata?.locale;
+  return value != null && isSupportedLocale(value) ? value : DEFAULT_LOCALE;
+}
+
 function isDevelopmentLoopbackRequest(request: Request): boolean {
   if (process.env.NODE_ENV !== "development") {
     return false;
@@ -75,6 +88,7 @@ function isDevelopmentLoopbackRequest(request: Request): boolean {
 }
 
 export async function GET(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("session_id");
@@ -89,7 +103,7 @@ export async function GET(request: Request) {
     const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "リクエストが多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -101,14 +115,39 @@ export async function GET(request: Request) {
       bookId: string,
       paymentForClaim: PaymentForClaim | null
     ) => {
-      const response = NextResponse.json({
-        success: true,
-        data: { status: "paid", bookId },
+      // Only disclose the generated bookId to a caller that can prove ownership:
+      // already holds this book's owner cookie, a matching checkout claim cookie,
+      // an existing owner cookie for the source resource, or a local dev loopback.
+      // A bare session_id holder — session_id can leak via Referer/logs — gets
+      // status:"paid" without the identifier, so it cannot probe/link books it
+      // does not own.
+      const unauthorizedResponse = () =>
+        NextResponse.json({ success: true, data: { status: "paid" } });
+      const authorizedResponse = () =>
+        NextResponse.json({ success: true, data: { status: "paid", bookId } });
+
+      const book = await prisma.book.findUnique({
+        where: { id: bookId },
+        select: { ownerTokenSalt: true },
       });
+
+      if (!book?.ownerTokenSalt) {
+        return unauthorizedResponse();
+      }
+
+      // Re-visiting the success page after the first verify already issued the
+      // owner cookie (and cleared the one-time claim token): the requester
+      // already owns the book, so re-disclose bookId to let the page navigate to
+      // /generate. No cookie re-issue or token mutation needed.
+      if (await assertCanEditBook(request, bookId, book.ownerTokenSalt)) {
+        return authorizedResponse();
+      }
 
       const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
       const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
-      if (!ownerClaimToken && !hasLocalDevelopmentClaim) return response;
+      if (!ownerClaimToken && !hasLocalDevelopmentClaim) {
+        return unauthorizedResponse();
+      }
 
       const hasCheckoutClaim =
         ownerClaimToken !== null &&
@@ -122,17 +161,10 @@ export async function GET(request: Request) {
         : false;
 
       if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
-        return response;
+        return unauthorizedResponse();
       }
 
-      const book = await prisma.book.findUnique({
-        where: { id: bookId },
-        select: { ownerTokenSalt: true },
-      });
-
-      if (!book?.ownerTokenSalt) {
-        return response;
-      }
+      const response = authorizedResponse();
 
       const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
       response.cookies.set(ownerCookie.name, ownerCookie.value, ownerCookie.options);
@@ -233,6 +265,8 @@ export async function GET(request: Request) {
             ? session.payment_intent
             : (session.payment_intent as { id: string } | null)?.id ?? null;
 
+        const generationLocale = localeFromSessionMetadata(session.metadata);
+
         const bookId = await processPaymentAndGenerateBook({
           paymentId: payment.id,
           stripePaymentIntentId,
@@ -242,6 +276,11 @@ export async function GET(request: Request) {
           pageCount: payment.pageCount,
           type: payment.type,
           sourceBookId: payment.sourceBookId,
+          // 非デフォルト locale のときだけ渡す: ja の呼び出しは従来と同一に保つ
+          // （processPaymentAndGenerateBook 側の既定値が DEFAULT_LOCALE）。
+          ...(generationLocale === DEFAULT_LOCALE
+            ? {}
+            : { locale: generationLocale }),
         });
 
         if (bookId) {
@@ -260,6 +299,6 @@ export async function GET(request: Request) {
       data: { status: payment.status },
     });
   } catch (error) {
-    return internalServerError(error, "api.checkout.verify.GET");
+    return internalServerError(error, "api.checkout.verify.GET", locale);
   }
 }

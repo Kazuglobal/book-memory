@@ -1,0 +1,73 @@
+{
+  "header": {
+    "inProgress": "We're creating your book right now",
+    "done": "Your book is ready",
+    "failed": "We couldn't create your book"
+  },
+  "bookImageAlt": "An open picture book being made, with pages turning",
+  "phaseLabels": {
+    "writing": "Putting your story together",
+    "illustrating": "Drawing the pages",
+    "finishing": "Finishing your book",
+    "done": "Your book is ready",
+    "failed": "Generation failed"
+  },
+  "steps": {
+    "ariaLabel": "How your book comes together",
+    "writing": {
+      "label": "Put the story together",
+      "description": "Reading your answers and shaping the story"
+    },
+    "illustrating": {
+      "label": "Draw the pages",
+      "description": "Drawing a picture for each page"
+    },
+    "finishing": {
+      "label": "Finish the book",
+      "description": "Bringing the pages together"
+    }
+  },
+  "pageProgress": {
+    "completedOnly": "{completed} of {total, plural, one {# page} other {# pages}} done",
+    "withActive": "{completed} of {total, plural, one {# page} other {# pages}} done · {active} in progress"
+  },
+  "meter": {
+    "ariaLabel": "Generation progress",
+    "valueAriaLabel": "Generation progress {percent}%",
+    "failedPagesNote": "Rechecking images on {count, plural, one {# page} other {# pages}}"
+  },
+  "reassurance": {
+    "progressVisible": "You can watch the progress on this screen",
+    "autoOpen": "Your book will open automatically when it's ready"
+  },
+  "estimate": {
+    "checking": "Checking progress",
+    "done": "Taking you to your book",
+    "failed": "Generation has stopped",
+    "writing": "About 2–5 minutes left",
+    "finishing": "Almost done",
+    "remainingRange": "About {lower}–{upper} minutes left"
+  },
+  "stageTitle": {
+    "completed": "Your book is ready",
+    "partial": "Your book is ready to read",
+    "failed": "We couldn't create your book",
+    "writing": "Putting your story together",
+    "illustrating": "Drawing the pages",
+    "finishing": "Finishing your book"
+  },
+  "stageDescription": {
+    "partial": "Some images aren't finished yet, but you can read your book with the pages that are ready.",
+    "failed": "Stay on this page to check what's happening.",
+    "writing": "Turning your interview answers into the story and page layout.",
+    "illustrating": "Using the first page's art style as the guide while drawing the remaining pages in parallel.",
+    "finishing": "Reviewing the finished pages and getting your book ready to read."
+  },
+  "keepOpenNotice": "It's okay to close this screen. Your book will keep generating, and you can open it later from <library>My library</library>. If generation fails, you'll be refunded automatically.",
+  "failedNotice": "We couldn't finish creating your book. We'll check your payment and process a refund if needed.",
+  "checkAgain": "Check again",
+  "viewSupport": "Visit support",
+  "errors": {
+    "statusCheck": "We couldn't check the generation status"
+  }
+}

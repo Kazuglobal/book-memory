@@ -3,6 +3,8 @@ import "server-only";
 import { createHmac } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getBookEngagementSecret } from "@/lib/appConfig";
+import { apiErrorText } from "@/lib/apiErrors";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
 
 type PublicShareBookResult =
   | { ok: true; bookId: string }
@@ -22,7 +24,8 @@ export function hashEngagementVisitorId(visitorId: string): string {
 }
 
 export async function findPublicShareBook(
-  uuid: string
+  uuid: string,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<PublicShareBookResult> {
   const shareLink = await prisma.shareLink.findUnique({
     where: { uuid },
@@ -36,14 +39,18 @@ export async function findPublicShareBook(
   });
 
   if (!shareLink) {
-    return { ok: false, status: 404, error: "共有リンクが見つかりません" };
+    return {
+      ok: false,
+      status: 404,
+      error: apiErrorText(locale, "share.notFound"),
+    };
   }
 
   if (!shareLink.isPublic) {
     return {
       ok: false,
       status: 403,
-      error: "この絵本は非公開に設定されています",
+      error: apiErrorText(locale, "share.bookPrivate"),
     };
   }
 
@@ -51,7 +58,7 @@ export async function findPublicShareBook(
     return {
       ok: false,
       status: 410,
-      error: "この共有リンクは期限切れです",
+      error: apiErrorText(locale, "share.linkExpired"),
     };
   }
 

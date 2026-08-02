@@ -20,6 +20,14 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
+import {
+  DEFAULT_LOCALE,
+  pickText,
+  type LocalizedText,
+  type SupportedLocale,
+} from "@/lib/i18n";
 import type { PricingPlan } from "@/lib/constants";
 import type { CheckoutRequest } from "@/types";
 
@@ -32,29 +40,50 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
-function getCheckoutErrorMessage(error: unknown): string {
+// カスタムプランの Stripe Checkout 表示テキスト（サーバー専用のため errors 辞書には
+// 入れない）。ja は従来の文言とバイト単位で同一に保つこと。
+function getCustomPlanProductData(
+  pageCount: number,
+  locale: SupportedLocale
+): { name: string; description: string } {
+  const name: LocalizedText = {
+    ja: `おもいで絵本 カスタム (${pageCount}ページ)`,
+    en: `Omoide Ehon Custom (${pageCount} pages)`,
+  };
+  const description: LocalizedText = {
+    ja: "ご指定ページ数で生成",
+    en: "Generated with your chosen page count",
+  };
+  return {
+    name: pickText(name, locale),
+    description: pickText(description, locale),
+  };
+}
+
+function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): string {
   const message = error instanceof Error ? error.message : "Unknown error";
 
   if (
     /No such price:/i.test(message) &&
     /similar object exists in (test|live) mode/i.test(message)
   ) {
-    return "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。";
+    return apiErrorText(locale, "checkout.stripeModeMismatch");
   }
 
   console.error("[api.checkout.POST]", error);
-  return "決済処理を開始できませんでした。時間をおいて再度お試しください。";
+  return apiErrorText(locale, "checkout.startFailed");
 }
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "checkout.tooManyAttempts") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -64,7 +93,7 @@ export async function POST(request: Request) {
 
     const body = (await readJsonObject(request)) as unknown as CheckoutRequest;
 
-    const validation = validateCheckoutRequest(body);
+    const validation = validateCheckoutRequest(body, locale);
     if (!validation.valid) {
       return NextResponse.json(
         { success: false, error: validation.error },
@@ -78,7 +107,10 @@ export async function POST(request: Request) {
     const pageCount = getPageCountForPlan(plan, body.customPageCount);
     if (pageCount === null) {
       return NextResponse.json(
-        { success: false, error: "ページ数の解決に失敗しました" },
+        {
+          success: false,
+          error: apiErrorText(locale, "checkout.pageCountResolutionFailed"),
+        },
         { status: 400 }
       );
     }
@@ -86,7 +118,10 @@ export async function POST(request: Request) {
     const amountYen = getPriceYenForPlan(plan, pageCount);
     if (amountYen === null) {
       return NextResponse.json(
-        { success: false, error: "料金の計算に失敗しました" },
+        {
+          success: false,
+          error: apiErrorText(locale, "checkout.priceCalculationFailed"),
+        },
         { status: 400 }
       );
     }
@@ -119,7 +154,10 @@ export async function POST(request: Request) {
 
       if (!sourceBook) {
         return NextResponse.json(
-          { success: false, error: "再生成元の絵本が見つかりません" },
+          {
+            success: false,
+            error: apiErrorText(locale, "checkout.regenerateSourceNotFound"),
+          },
           { status: 404 }
         );
       }
@@ -132,7 +170,7 @@ export async function POST(request: Request) {
 
       if (!canEditSourceBook) {
         return NextResponse.json(
-          { success: false, error: "絵本が見つかりません" },
+          { success: false, error: apiErrorText(locale, "book.notFound") },
           { status: 404 }
         );
       }
@@ -151,7 +189,10 @@ export async function POST(request: Request) {
 
       if (existingPayment) {
         return NextResponse.json(
-          { success: false, error: "すでに再生成の決済処理中です" },
+          {
+            success: false,
+            error: apiErrorText(locale, "checkout.regenerateAlreadyInProgress"),
+          },
           { status: 400 }
         );
       }
@@ -185,7 +226,7 @@ export async function POST(request: Request) {
 
       if (!interview || interview.status !== "completed") {
         return NextResponse.json(
-          { success: false, error: "インタビューが完了していません" },
+          { success: false, error: apiErrorText(locale, "interview.notCompleted") },
           { status: 400 }
         );
       }
@@ -198,7 +239,7 @@ export async function POST(request: Request) {
 
       if (!canEditInterview) {
         return NextResponse.json(
-          { success: false, error: "インタビューが見つかりません" },
+          { success: false, error: apiErrorText(locale, "interview.notFound") },
           { status: 404 }
         );
       }
@@ -218,7 +259,10 @@ export async function POST(request: Request) {
           });
         }
         return NextResponse.json(
-          { success: false, error: "すでに決済処理中です" },
+          {
+            success: false,
+            error: apiErrorText(locale, "checkout.alreadyInProgress"),
+          },
           { status: 400 }
         );
       }
@@ -242,6 +286,14 @@ export async function POST(request: Request) {
       };
     }
 
+    // 決済経路の locale 伝播: webhook/verify は Stripe 署名付き metadata から
+    // 生成言語を復元する（Payment テーブルに locale カラムは持たせない方針）。
+    // 既定 locale（ja）のセッションは従来とバイト単位で同一に保つため、
+    // 非デフォルト locale のときだけキーを付与する（欠落 = DEFAULT_LOCALE）。
+    if (locale !== DEFAULT_LOCALE) {
+      sessionMetadata = { ...sessionMetadata, locale };
+    }
+
     // 総額表示（税込）の前提を automatic_tax でも保つため inclusive を明示する。
     // これにより amount_total == amountYen が維持され、Webhook/verify の整合チェックが
     // 正常購入を誤って弾かない。定額プランは Stripe Price ID 側の tax_behavior 設定
@@ -253,10 +305,7 @@ export async function POST(request: Request) {
             currency: "jpy",
             unit_amount: amountYen,
             ...(taxModeAutomatic ? { tax_behavior: "inclusive" as const } : {}),
-            product_data: {
-              name: `おもいで絵本 カスタム (${pageCount}ページ)`,
-              description: "ご指定ページ数で生成",
-            },
+            product_data: getCustomPlanProductData(pageCount, locale),
           },
           quantity: 1 as const,
         }
@@ -305,8 +354,8 @@ export async function POST(request: Request) {
             success: false,
             error:
               checkoutType === "regenerate"
-                ? "すでに再生成の決済処理中です"
-                : "すでに決済処理中です",
+                ? apiErrorText(locale, "checkout.regenerateAlreadyInProgress")
+                : apiErrorText(locale, "checkout.alreadyInProgress"),
           },
           { status: 409 }
         );
@@ -325,7 +374,7 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: getCheckoutErrorMessage(error) },
+      { success: false, error: getCheckoutErrorMessage(error, locale) },
       { status: 500 }
     );
   }

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
+import { pickText } from "@/lib/i18n";
 
 type Props = {
   interviewId: string;
@@ -20,6 +22,10 @@ export default function PackRedeemCard({
   plan,
   seatsLeft,
 }: Props) {
+  const t = useTranslations("shelfPack");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,27 +47,28 @@ export default function PackRedeemCard({
       const json = await res.json();
 
       if (!json.success || !json.data?.bookId) {
-        setError(json.error || "絵本の生成を開始できませんでした");
+        setError(json.error || t("errors.redeemStartFailed"));
         setLoading(false);
         return;
       }
 
       router.push(`/generate/${json.data.bookId}`);
     } catch {
-      setError("通信エラーが発生しました。もう一度お試しください。");
+      setError(tCommon("errors.networkRetry"));
       setLoading(false);
     }
   };
 
   return (
     <div className="rounded-3xl border-2 border-mint/50 bg-paper-card p-6 shadow-book">
-      <p className="text-xs font-bold text-mint-dark">幹事支払い済み</p>
-      <h2 className="app-display mt-1 text-xl text-ink">
-        この本棚は、まとめ払いで作れます
-      </h2>
+      <p className="text-xs font-bold text-mint-dark">{t("redeem.badge")}</p>
+      <h2 className="app-display mt-1 text-xl text-ink">{t("redeem.title")}</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink-2">
-        幹事が{planInfo.label}プラン（{planInfo.pages}ページ）を人数分支払い済みです。
-        あなたの支払いは不要で、残り{seatsLeft}枠です。
+        {t("redeem.description", {
+          planName: pickText(planInfo.label, locale),
+          pages: planInfo.pages,
+          seatsLeft,
+        })}
       </p>
       {error && (
         <p className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]">
@@ -74,7 +81,7 @@ export default function PackRedeemCard({
         disabled={loading}
         className="btn-primary mt-4 disabled:opacity-50"
       >
-        {loading ? "絵本の生成を開始しています..." : "無料で絵本をつくる（まとめ払いを使う）"}
+        {loading ? t("redeem.submitLoading") : t("redeem.submit")}
       </button>
     </div>
   );

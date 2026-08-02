@@ -1,5 +1,7 @@
 import { prisma } from "./prisma";
+import { apiErrorText } from "./apiErrors";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "./constants";
+import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { isValidPricingPlan } from "./validation";
 import { MAX_EMAIL_LENGTH } from "./apiSecurity";
 import type { PricingPlan } from "./constants";
@@ -18,7 +20,8 @@ export interface ShelfPackPurchaseRequest {
 }
 
 export function validateShelfPackPurchase(
-  params: ShelfPackPurchaseRequest
+  params: ShelfPackPurchaseRequest,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): { valid: false; error: string } | {
   valid: true;
   plan: PricingPlan;
@@ -27,7 +30,7 @@ export function validateShelfPackPurchase(
 } {
   const plan = typeof params.plan === "string" ? params.plan : "";
   if (!isValidPricingPlan(plan)) {
-    return { valid: false, error: "無効なプランです" };
+    return { valid: false, error: apiErrorText(locale, "checkout.invalidPlan") };
   }
 
   const seats = params.seats;
@@ -39,13 +42,16 @@ export function validateShelfPackPurchase(
   ) {
     return {
       valid: false,
-      error: `人数は${SHELF_PACK_CONFIG.minSeats}〜${SHELF_PACK_CONFIG.maxSeats}人で指定してください`,
+      error: apiErrorText(locale, "shelfPack.seatsRange", {
+        min: SHELF_PACK_CONFIG.minSeats,
+        max: SHELF_PACK_CONFIG.maxSeats,
+      }),
     };
   }
 
   const email = typeof params.email === "string" ? params.email : "";
   if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-    return { valid: false, error: "有効なメールアドレスを入力してください" };
+    return { valid: false, error: apiErrorText(locale, "checkout.invalidEmail") };
   }
 
   return { valid: true, plan: plan as PricingPlan, seats, email };
@@ -69,10 +75,11 @@ export interface ClaimedShelfPackSeat {
 // Prisma はカラム同士の比較（seatsUsed < seatsTotal）を where に書けないため、
 // 候補を読み、読んだ時点の seatsUsed を条件に updateMany で楽観的に claim する。
 export async function claimShelfPackSeat(
-  shelfId: string
+  shelfId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma
 ): Promise<ClaimedShelfPackSeat | null> {
   for (let attempt = 0; attempt < SEAT_CLAIM_MAX_ATTEMPTS; attempt += 1) {
-    const packs = await prisma.shelfPack.findMany({
+    const packs = await db.shelfPack.findMany({
       where: { shelfId, status: "paid" },
       orderBy: { createdAt: "asc" },
       select: {
@@ -89,7 +96,7 @@ export async function claimShelfPackSeat(
       return null;
     }
 
-    const claimed = await prisma.shelfPack.updateMany({
+    const claimed = await db.shelfPack.updateMany({
       where: {
         id: candidate.id,
         status: "paid",

@@ -1,0 +1,51 @@
+{
+  "success": {
+    "checking": {
+      "title": "決済を確認しています",
+      "description": "決済完了を確認したら、絵本の生成を開始します。",
+      "estimatedRemaining": "Stripeと照合中"
+    },
+    "processing": {
+      "title": "お話を組み立てています",
+      "estimatedRemaining": "まもなく生成画面へ移動します",
+      "message": "決済が完了しました！\n絵本を準備しています...",
+      "messageRegenerate": "決済が完了しました！\n絵本を再生成しています..."
+    },
+    "done": {
+      "title": "生成画面へ移動します",
+      "description": "絵本の進捗を表示する画面を開いています。",
+      "estimatedRemaining": "リダイレクト中"
+    },
+    "refunded": {
+      "title": "決済は処理されましたが、絵本の生成に失敗したため<br></br>自動的に返金されました。",
+      "description": "返金はカード会社の処理により数日かかる場合があります。<br></br>お手数ですが、最初からやり直してください。",
+      "backToTop": "トップに戻る"
+    },
+    "generationFailed": {
+      "title": "絵本の生成に失敗しました。<br></br>返金状況を確認しています。",
+      "description": "しばらく待っても表示が変わらない場合は、時間を置いてから確認するか<br></br>サポートへお問い合わせください。",
+      "retry": "もう一度確認する"
+    },
+    "integrityError": {
+      "title": "決済は完了していますが、内容の確認が必要です。",
+      "description": "お手数ですが、サポートへお問い合わせください。<br></br>ご状況を確認のうえ、必要に応じて返金いたします。",
+      "backToTop": "トップに戻る"
+    },
+    "error": {
+      "title": "決済は完了しています。<br></br>絵本の準備に少し時間がかかっています。",
+      "description": "このまま少しお待ちいただくか、時間をおいて再読み込みしてください。<br></br>万一生成できなかった場合は自動的に返金されますので、ご安心ください。",
+      "reload": "再読み込み"
+    },
+    "fallback": {
+      "title": "決済情報を確認しています",
+      "description": "決済完了後、絵本の生成画面へ移動します。",
+      "estimatedRemaining": "読み込み中"
+    }
+  },
+  "cancel": {
+    "title": "お支払いを中断しました",
+    "description": "インタビューの内容はそのまま残っています。準備ができたら、いつでもお支払いに進めます。",
+    "openLibrary": "マイライブラリを開く",
+    "backToTop": "トップに戻る"
+  }
+}

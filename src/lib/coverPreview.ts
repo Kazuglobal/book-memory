@@ -3,6 +3,8 @@ import type { IllustrationStyle } from "./constants";
 import { generateText } from "./geminiClient";
 import { generatePreviewImage } from "./geminiImage";
 import { buildCoverPreviewPrompt } from "./prompts";
+import { DEFAULT_LOCALE } from "./i18n";
+import type { SupportedLocale } from "./i18n";
 
 export interface CoverPreviewResult {
   bytes: Uint8Array;
@@ -13,9 +15,12 @@ export interface CoverPreviewResult {
 // テキスト1回（表紙プロンプト生成）+ 画像1回のみで完結する。
 export async function generateCoverPreview(
   turns: TurnData[],
-  style: IllustrationStyle
+  style: IllustrationStyle,
+  locale: SupportedLocale = DEFAULT_LOCALE
 ): Promise<CoverPreviewResult> {
-  const imagePrompt = await generateText(buildCoverPreviewPrompt(turns, style));
+  const imagePrompt = await generateText(
+    buildCoverPreviewPrompt(turns, style, locale)
+  );
   const result = await generatePreviewImage(imagePrompt);
 
   if (!result.success || !result.imageBytes) {

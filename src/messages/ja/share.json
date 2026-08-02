@@ -1,0 +1,50 @@
+{
+  "loading": "絵本を開いています...",
+  "fetchError": "絵本の取得に失敗しました",
+  "errorHint": "リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。",
+  "errorHomeAria": "トップページへ",
+  "errorHomeLink": "おもいでえほんのトップへ",
+  "hero": {
+    "brand": "おもいでえほん",
+    "brandAria": "おもいでえほんのトップへ",
+    "titleWithAuthor": "{authorName}さんのおもいでが、一冊の絵本になりました",
+    "title": "おもいでが、一冊の絵本になりました",
+    "lead": "インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。",
+    "position": "本棚の{current}冊目 / 全{total}冊"
+  },
+  "navigation": {
+    "regionAria": "本棚内の絵本移動",
+    "swipeHint": "上スワイプで次へ",
+    "nextLabel": "次の絵本: {title}",
+    "nextFallback": "次の絵本",
+    "previousLabel": "前の絵本: {title}",
+    "previousFallback": "前の絵本"
+  },
+  "onboarding": {
+    "eyebrow": "おもいでえほんとは",
+    "heading": "思い出を話すだけで、絵本になる。",
+    "lead": "いま読んだ絵本も、本人がインタビューに答えて作った一冊です。あなたの思い出も、同じように残せます。",
+    "steps": {
+      "talk": {
+        "title": "思い出を、話す",
+        "body": "AIのやさしいインタビューに3〜10問答えるだけ。書く力はいりません。"
+      },
+      "become": {
+        "title": "絵本に、なる",
+        "body": "話した思い出から、本文とイラストの入った一冊をAIが仕立てます。"
+      },
+      "shelf": {
+        "title": "本棚に、あつまる",
+        "body": "共有リンクでいつでも読み返せて、仲間の本棚にも並べられます。"
+      }
+    },
+    "cta": "自分の思い出も絵本にしてみる",
+    "ctaNote": "3〜5分のインタビューから始まります"
+  },
+  "meta": {
+    "descriptionWithAuthor": "{authorName}さんの思い出が、一冊の絵本になりました。おもいでえほんで読む。",
+    "description": "思い出が、一冊の絵本になりました。おもいでえほんで読む。",
+    "fullTitle": "{title} — おもいでえほん",
+    "coverAlt": "{title}の表紙"
+  }
+}

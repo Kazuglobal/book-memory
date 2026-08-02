@@ -13,26 +13,17 @@ export const localeLabels: Record<SupportedLocale, string> = {
   en: "English",
 };
 
-export const marketingCopy = {
-  ja: {
-    appName: "おもいでえほん",
-    headline: "再会を、あとからも読み返せる一冊に。",
-    lead:
-      "幹事が本棚をつくって招待URLを送るだけ。参加者の思い出をインタビューし、絵本として共有できます。",
-    primaryCta: "本棚をつくる",
-    secondaryCta: "マイライブラリ",
-    privacy: "プライバシーポリシー",
-    legal: "特定商取引法に基づく表記",
-  },
-  en: {
-    appName: "Omoide Ehon",
-    headline: "Every life story, beautifully illustrated.",
-    lead:
-      "Create a shared shelf, invite your group, and let each person's memories become their own illustrated book — yours to keep, shareable in one link.",
-    primaryCta: "Start your shelf — free",
-    secondaryCta: "My library",
-    privacy: "Privacy Policy",
-    legal: "Legal Disclosure",
-  },
-} as const;
+/**
+ * A user-facing string carried in code (not in the message catalogs) — used for
+ * data-like constants such as plan/style labels where the value lives next to
+ * non-translatable fields (prices, prompt modifiers).
+ */
+export interface LocalizedText {
+  ja: string;
+  en: string;
+}
+
+export function pickText(text: LocalizedText, locale: SupportedLocale): string {
+  return text[locale];
+}
 

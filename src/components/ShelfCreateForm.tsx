@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { toDataURL } from "qrcode";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { buildShelfInviteMessage } from "@/lib/shelfMessages";
 import {
@@ -28,17 +29,8 @@ type CreatedShelf = {
 
 const MAX_DESCRIPTION_LENGTH = 500;
 
-function formatShelfDate(value: string | null): string | null {
-  if (!value) return null;
-
-  return new Intl.DateTimeFormat("ja-JP", {
-    month: "numeric",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
-
 function CopyButton({ label, value }: { label: string; value: string }) {
+  const t = useTranslations("shelfCreate");
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
@@ -58,13 +50,13 @@ function CopyButton({ label, value }: { label: string; value: string }) {
         type="button"
         onClick={handleCopy}
         className="btn-secondary text-sm px-4 py-2"
-        aria-label={`${label}をコピー`}
+        aria-label={t("copy.ariaLabel", { label })}
       >
-        {copied ? "コピー済み" : "コピー"}
+        {copied ? t("copy.done") : t("copy.action")}
       </button>
       {copyFailed ? (
         <p className="text-xs text-shu" role="status">
-          コピーできませんでした。URL欄から手動でコピーしてください。
+          {t("copy.manualFallback")}
         </p>
       ) : null}
     </div>
@@ -88,13 +80,14 @@ function QrCodeDownload({
   fileName: string;
   value: string;
 }) {
+  const t = useTranslations("shelfCreate");
   const [qrCodeUrl, setQrCodeUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
     setQrCodeUrl("");
-    setError(null);
+    setHasError(false);
 
     toDataURL(value, {
       errorCorrectionLevel: "M",
@@ -110,7 +103,7 @@ function QrCodeDownload({
         if (isCurrent) setQrCodeUrl(dataUrl);
       })
       .catch(() => {
-        if (isCurrent) setError("QRコードを作成できませんでした。");
+        if (isCurrent) setHasError(true);
       });
 
     return () => {
@@ -134,17 +127,17 @@ function QrCodeDownload({
       <div className="flex items-center gap-4">
         <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-charcoal/10 bg-white p-2">
           {qrCodeUrl ? (
-            <img src={qrCodeUrl} alt={`${label}のQRコード`} className="h-full w-full" />
+            <img src={qrCodeUrl} alt={t("qr.imageAlt", { label })} className="h-full w-full" />
           ) : (
             <span className="text-center text-xs text-charcoal-light">
-              {error ?? "QRコードを作成中..."}
+              {hasError ? t("qr.createFailed") : t("qr.creating")}
             </span>
           )}
         </div>
         <div className="space-y-1">
-          <p className="text-sm font-bold text-charcoal">{label}のQRコード</p>
+          <p className="text-sm font-bold text-charcoal">{t("qr.heading", { label })}</p>
           <p className="text-xs leading-relaxed text-charcoal-light">
-            印刷物や案内メッセージに添付できます。
+            {t("qr.hint")}
           </p>
         </div>
       </div>
@@ -153,9 +146,9 @@ function QrCodeDownload({
         onClick={handleDownload}
         disabled={!qrCodeUrl}
         className="btn-secondary px-4 py-2 text-sm disabled:opacity-50"
-        aria-label={`${label}のQRコードをPNGでダウンロード`}
+        aria-label={t("qr.downloadAriaLabel", { label })}
       >
-        PNGをダウンロード
+        {t("qr.download")}
       </button>
     </div>
   );
@@ -172,6 +165,8 @@ function UrlShareBlock({
   label: string;
   value: string;
 }) {
+  const t = useTranslations("shelfCreate");
+
   return (
     <div className="space-y-3">
       <p className="text-sm font-bold text-charcoal">{label}</p>
@@ -179,7 +174,7 @@ function UrlShareBlock({
         <input
           readOnly
           value={value}
-          aria-label={`${label}のURL`}
+          aria-label={t("urlShare.inputAriaLabel", { label })}
           className="flex-1 rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
         />
         <CopyButton label={label} value={value} />
@@ -191,6 +186,10 @@ function UrlShareBlock({
 }
 
 export default function ShelfCreateForm() {
+  const t = useTranslations("shelfCreate");
+  const tCommon = useTranslations("common");
+  const format = useFormatter();
+  const locale = useLocale();
   const [name, setName] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [answerDeadline, setAnswerDeadline] = useState("");
@@ -202,6 +201,15 @@ export default function ShelfCreateForm() {
   const [expandedShareTool, setExpandedShareTool] = useState<"url" | "qr" | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [inviteCopyFailed, setInviteCopyFailed] = useState(false);
+
+  const formatShelfDate = (value: string | null): string | null =>
+    value
+      ? format.dateTime(new Date(value), {
+          month: "numeric",
+          day: "numeric",
+          timeZone: "UTC",
+        })
+      : null;
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const joinUrl = useMemo(
@@ -215,15 +223,18 @@ export default function ShelfCreateForm() {
   const inviteMessage = useMemo(
     () =>
       createdShelf
-        ? buildShelfInviteMessage({
-            shelfName: createdShelf.name,
-            eventDate: createdShelf.eventDate,
-            answerDeadline: createdShelf.answerDeadline,
-            joinUrl,
-            shareUrl,
-          })
+        ? buildShelfInviteMessage(
+            {
+              shelfName: createdShelf.name,
+              eventDate: createdShelf.eventDate,
+              answerDeadline: createdShelf.answerDeadline,
+              joinUrl,
+              shareUrl,
+            },
+            locale
+          )
         : "",
-    [createdShelf, joinUrl, shareUrl]
+    [createdShelf, joinUrl, shareUrl, locale]
   );
 
   const handleInviteCopy = async () => {
@@ -255,13 +266,13 @@ export default function ShelfCreateForm() {
       const json = await response.json();
 
       if (!json.success) {
-        setError(json.error || "本棚の作成に失敗しました");
+        setError(json.error || t("errors.createFailed"));
         return;
       }
 
       setCreatedShelf(json.data.shelf as CreatedShelf);
     } catch {
-      setError("通信エラーが発生しました");
+      setError(tCommon("errors.network"));
     } finally {
       setLoading(false);
     }
@@ -270,6 +281,7 @@ export default function ShelfCreateForm() {
   if (createdShelf) {
     const eventDateLabel = formatShelfDate(createdShelf.eventDate);
     const answerDeadlineLabel = formatShelfDate(createdShelf.answerDeadline);
+    const joinUrlLabel = t("success.invite.joinUrlLabel");
 
     return (
       <div className="shelf-success-hub animate-fade-up">
@@ -277,22 +289,22 @@ export default function ShelfCreateForm() {
           <span className="shelf-success-check" aria-hidden>
             <CheckIcon size={27} />
           </span>
-          <h2 id="shelf-success-title" className="app-display">本棚ができました</h2>
-          <p>みんなの絵本が集まる本棚をつくりました。</p>
+          <h2 id="shelf-success-title" className="app-display">{t("success.title")}</h2>
+          <p>{t("success.lead")}</p>
           <strong className="app-display">{createdShelf.name}</strong>
           {eventDateLabel || answerDeadlineLabel ? (
             <dl className="shelf-success-meta">
               {eventDateLabel ? (
-                <div><dt>イベント</dt><dd>{eventDateLabel}</dd></div>
+                <div><dt>{t("success.meta.event")}</dt><dd>{eventDateLabel}</dd></div>
               ) : null}
               {answerDeadlineLabel ? (
-                <div><dt>回答の締切</dt><dd>{answerDeadlineLabel}</dd></div>
+                <div><dt>{t("success.meta.answerDeadline")}</dt><dd>{answerDeadlineLabel}</dd></div>
               ) : null}
             </dl>
           ) : null}
         </section>
 
-        <div className="shelf-success-tabs" role="tablist" aria-label="本棚作成後の操作">
+        <div className="shelf-success-tabs" role="tablist" aria-label={t("success.tablistLabel")}>
           <button
             type="button"
             role="tab"
@@ -305,7 +317,7 @@ export default function ShelfCreateForm() {
             }}
           >
             <LinkIcon size={20} />
-            仲間を招待
+            {t("success.inviteTab")}
           </button>
           <button
             type="button"
@@ -319,7 +331,7 @@ export default function ShelfCreateForm() {
             }}
           >
             <BookOpenIcon size={20} />
-            本棚を見る
+            {t("success.shelfTab")}
           </button>
         </div>
 
@@ -331,20 +343,20 @@ export default function ShelfCreateForm() {
             aria-labelledby="shelf-invite-tab"
           >
             <div className="shelf-success-panel-heading">
-              <p className="shelf-success-kicker">LINEで招待する</p>
-              <p>インタビューに答えるよう、仲間に案内しましょう。</p>
+              <p className="shelf-success-kicker">{t("success.invite.kicker")}</p>
+              <p>{t("success.invite.lead")}</p>
             </div>
 
             <button type="button" onClick={handleInviteCopy} className="shelf-success-primary">
               {inviteCopied ? <CheckIcon size={21} /> : <LinkIcon size={21} />}
-              {inviteCopied ? "コピーしました" : "招待メッセージをコピー"}
+              {inviteCopied ? t("success.invite.copied") : t("success.invite.copyButton")}
             </button>
             <p className="shelf-success-copy-hint" role="status" aria-live="polite">
               {inviteCopyFailed
-                ? "コピーできませんでした。参加URLを開いて手動でコピーしてください。"
+                ? t("success.invite.hintFailed")
                 : inviteCopied
-                  ? "LINEを開いて、そのまま貼り付けられます。"
-                  : "コピー後、LINEのトークに貼り付けて送れます。"}
+                  ? t("success.invite.hintCopied")
+                  : t("success.invite.hintDefault")}
             </p>
 
             <div className="shelf-success-tools">
@@ -356,23 +368,23 @@ export default function ShelfCreateForm() {
                 onClick={() => setExpandedShareTool(expandedShareTool === "url" ? null : "url")}
               >
                 <span><LinkIcon size={22} /></span>
-                <span><strong>参加URLをコピー</strong><small>URLだけを送りたいときに使います。</small></span>
+                <span><strong>{t("success.invite.urlToolTitle")}</strong><small>{t("success.invite.urlToolHint")}</small></span>
                 <ChevronRightIcon size={19} />
               </button>
               {expandedShareTool === "url" ? (
                 <div id="join-url-tool" className="shelf-success-tool-panel">
-                  <p className="text-sm font-bold text-charcoal">参加URL（仲間に配る）</p>
+                  <p className="text-sm font-bold text-charcoal">{joinUrlLabel}</p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <input
                       readOnly
                       value={joinUrl}
-                      aria-label="参加URL（仲間に配る）のURL"
+                      aria-label={t("urlShare.inputAriaLabel", { label: joinUrlLabel })}
                       className="flex-1 rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
                     />
-                    <CopyButton label="参加URL（仲間に配る）" value={joinUrl} />
+                    <CopyButton label={joinUrlLabel} value={joinUrl} />
                   </div>
                   <p className="mt-2 text-xs text-charcoal-light">
-                    受け取った人は名前を入れて、すぐインタビューを始められます。
+                    {t("success.invite.joinUrlHint")}
                   </p>
                 </div>
               ) : null}
@@ -385,14 +397,14 @@ export default function ShelfCreateForm() {
                 onClick={() => setExpandedShareTool(expandedShareTool === "qr" ? null : "qr")}
               >
                 <span aria-hidden><ShareIcon size={22} /></span>
-                <span><strong>QRコードを表示</strong><small>印刷物や会場での案内に便利です。</small></span>
+                <span><strong>{t("success.invite.qrToolTitle")}</strong><small>{t("success.invite.qrToolHint")}</small></span>
                 <ChevronRightIcon size={19} />
               </button>
               {expandedShareTool === "qr" ? (
                 <div id="join-qr-tool" className="shelf-success-tool-panel">
                   <QrCodeDownload
-                    label="参加URL（仲間に配る）"
-                    fileName={`${createdShelf.name}-参加URL-QRコード`}
+                    label={joinUrlLabel}
+                    fileName={t("success.invite.joinQrFileName", { name: createdShelf.name })}
                     value={joinUrl}
                   />
                 </div>
@@ -407,19 +419,19 @@ export default function ShelfCreateForm() {
             aria-labelledby="shelf-view-tab"
           >
             <div className="shelf-success-panel-heading">
-              <p className="shelf-success-kicker">できあがった本棚を見る</p>
-              <p>集まった絵本を確認したり、閲覧用URLをみんなに共有できます。</p>
+              <p className="shelf-success-kicker">{t("success.view.kicker")}</p>
+              <p>{t("success.view.lead")}</p>
             </div>
             <a href={`/shelf/${createdShelf.shareUuid}`} className="shelf-success-primary">
               <BookOpenIcon size={22} />
-              本棚を開く
+              {t("success.view.openShelf")}
             </a>
             <div className="shelf-success-view-share">
               <UrlShareBlock
-                label="閲覧URL（読む専用）"
+                label={t("success.view.shareUrlLabel")}
                 value={shareUrl}
-                fileName={`${createdShelf.name}-閲覧URL-QRコード`}
-                description="完成した絵本を一覧で読むための公開ページです。"
+                fileName={t("success.view.shareQrFileName", { name: createdShelf.name })}
+                description={t("success.view.shareUrlDescription")}
               />
             </div>
           </section>
@@ -428,12 +440,12 @@ export default function ShelfCreateForm() {
         <aside className="shelf-success-management">
           <AlertCircleIcon size={23} />
           <div>
-            <strong>本棚の管理はこのブラウザで行います。</strong>
-            <p>このページをブックマークしておくと、あとから確認しやすくなります。</p>
+            <strong>{t("success.management.title")}</strong>
+            <p>{t("success.management.hint")}</p>
           </div>
           <a href={`/shelf/${createdShelf.shareUuid}`}>
             <BookOpenIcon size={20} />
-            本棚を開く
+            {t("success.management.openShelf")}
           </a>
         </aside>
       </div>
@@ -442,21 +454,21 @@ export default function ShelfCreateForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <ol className="shelf-create-flow" aria-label="本棚作成後の流れ">
+      <ol className="shelf-create-flow" aria-label={t("flow.label")}>
         <li>
           <span aria-hidden><PencilIcon size={18} /></span>
-          <strong>作る</strong>
-          <small>名前を決める</small>
+          <strong>{t("flow.create.title")}</strong>
+          <small>{t("flow.create.caption")}</small>
         </li>
         <li>
           <span aria-hidden><LinkIcon size={18} /></span>
-          <strong>URLを配る</strong>
-          <small>仲間に知らせる</small>
+          <strong>{t("flow.share.title")}</strong>
+          <small>{t("flow.share.caption")}</small>
         </li>
         <li>
           <span aria-hidden><BookOpenIcon size={18} /></span>
-          <strong>絵本が集まる</strong>
-          <small>完成を待つ</small>
+          <strong>{t("flow.collect.title")}</strong>
+          <small>{t("flow.collect.caption")}</small>
         </li>
       </ol>
 
@@ -468,17 +480,17 @@ export default function ShelfCreateForm() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label htmlFor="shelf-name" className="text-base font-bold text-ink">
-              本棚名
+              {t("form.nameLabel")}
             </label>
             <span className="rounded-md border border-accent/50 px-2 py-0.5 text-[11px] font-bold leading-5 text-accent-deep">
-              必須
+              {t("form.requiredBadge")}
             </span>
           </div>
           <input
             id="shelf-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="例：2026年卒 同期会、家族旅行メモリーズ"
+            placeholder={t("form.namePlaceholder")}
             required
             autoComplete="off"
             className="shelf-create-input"
@@ -488,17 +500,17 @@ export default function ShelfCreateForm() {
         <details className="shelf-create-optional group">
           <summary>
             <span>
-              <strong>日程やメッセージを追加</strong>
-              <small>任意</small>
+              <strong>{t("form.optionalSummary")}</strong>
+              <small>{t("form.optionalBadge")}</small>
             </span>
           </summary>
           <div className="shelf-create-optional__content">
             <div className="space-y-1.5">
               <label htmlFor="shelf-event-date" className="text-sm font-bold text-ink">
-                開催日（任意）
+                {t("form.eventDateLabel")}
               </label>
               <p className="text-xs leading-relaxed text-ink-3">
-                本棚にイベントまでの日数を表示します。
+                {t("form.eventDateHint")}
               </p>
               <input
                 id="shelf-event-date"
@@ -510,10 +522,10 @@ export default function ShelfCreateForm() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="shelf-answer-deadline" className="text-sm font-bold text-ink">
-                回答締切（任意）
+                {t("form.answerDeadlineLabel")}
               </label>
               <p className="text-xs leading-relaxed text-ink-3">
-                招待文と参加ページに締切を表示します。
+                {t("form.answerDeadlineHint")}
               </p>
               <input
                 id="shelf-answer-deadline"
@@ -525,7 +537,7 @@ export default function ShelfCreateForm() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="shelf-description" className="text-sm font-bold text-ink">
-                幹事からのメッセージ（任意）
+                {t("form.descriptionLabel")}
               </label>
               <textarea
                 id="shelf-description"
@@ -533,7 +545,7 @@ export default function ShelfCreateForm() {
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={MAX_DESCRIPTION_LENGTH}
                 rows={3}
-                placeholder="例：当日までにみんなの絵本を読んでおいてね。"
+                placeholder={t("form.descriptionPlaceholder")}
                 className="shelf-create-input min-h-28 resize-y"
               />
             </div>
@@ -543,23 +555,23 @@ export default function ShelfCreateForm() {
         <section className="space-y-3" aria-labelledby="shelf-preview-title">
           <div>
             <h2 id="shelf-preview-title" className="text-base font-bold text-ink">
-              完成イメージ
+              {t("form.preview.title")}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-3">
-              このような本棚の招待ページが作成されます。
+              {t("form.preview.lead")}
             </p>
           </div>
           <div className="shelf-create-preview">
             <div className="shelf-create-preview__copy">
-              <p className="app-display text-[16px] text-ink sm:text-2xl">みんなでつくる絵本</p>
+              <p className="app-display text-[16px] text-ink sm:text-2xl">{t("form.preview.cardTitle")}</p>
               <p className="text-[10px] leading-loose text-ink-2 sm:text-sm">
-                思い出の写真と言葉で、<br />一冊の絵本をつくりましょう。
+                {t.rich("form.preview.cardLead", { br: () => <br /> })}
               </p>
-              <span>URLを共有して参加を募集</span>
+              <span>{t("form.preview.cardBadge")}</span>
             </div>
             <Image
               src="/shelf-create-preview.png"
-              alt="絵本と家族写真が飾られた、仲間を招く本棚のイメージ"
+              alt={t("form.preview.imageAlt")}
               width={1862}
               height={845}
               sizes="(max-width: 639px) 44vw, 280px"
@@ -570,7 +582,7 @@ export default function ShelfCreateForm() {
         </section>
 
         <p className="border-t border-line pt-3 text-[11px] leading-relaxed text-ink-3 sm:text-xs">
-          入力情報と参加者の回答は、招待ページと絵本の生成に使用し、外部AIサービスで処理されます。機微情報は入力しないでください。
+          {t("form.aiDisclosure")}
         </p>
         {error && (
           <div
@@ -586,7 +598,7 @@ export default function ShelfCreateForm() {
           disabled={loading || !name.trim()}
           className="shelf-create-submit"
         >
-          {loading ? "本棚を準備しています..." : "無料で本棚をつくる"}
+          {loading ? t("form.submitLoading") : t("form.submit")}
         </button>
       </form>
     </div>

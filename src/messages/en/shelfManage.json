@@ -1,0 +1,54 @@
+{
+  "panel": {
+    "title": "Manage shelf",
+    "close": "Close",
+    "nameLabel": "Shelf name",
+    "eventDateLabel": "Event date (optional)",
+    "answerDeadlineLabel": "Answer deadline (optional)",
+    "answerDeadlineHint": "Shown in the reminder message and on the join page.",
+    "descriptionLabel": "Message from the organizer (optional)",
+    "saveButton": "Save changes",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "joinUrlTitle": "Invite link",
+    "currentJoinUrlLabel": "Current invite link",
+    "rotateHint": "Renewing the invite link will disable the old one.",
+    "rotateButton": "Renew invite link",
+    "rotateConfirm": "Renew the invite link? No one will be able to join from the old link.",
+    "rotateConfirmButton": "Renew",
+    "rotating": "Renewing...",
+    "rotateSuccess": "Invite link renewed",
+    "cancel": "Cancel",
+    "validation": {
+      "nameRequired": "Please enter a shelf name",
+      "nameTooLong": "Shelf name must be {max} characters or fewer",
+      "descriptionTooLong": "Message must be {max} characters or fewer",
+      "eventDateFormat": "Please enter the event date as YYYY-MM-DD",
+      "answerDeadlineFormat": "Please enter the answer deadline as YYYY-MM-DD"
+    },
+    "errors": {
+      "saveFailed": "Could not save your changes",
+      "rotateFailed": "Could not renew the invite link"
+    }
+  },
+  "delete": {
+    "button": "Delete shelf",
+    "confirmTitle": "Delete this shelf?",
+    "confirmButton": "Delete",
+    "deleting": "Deleting...",
+    "cancel": "Cancel",
+    "errors": {
+      "deleteFailed": "Could not delete the shelf"
+    }
+  },
+  "copyCard": {
+    "copyDefault": "Copy message",
+    "copied": "Copied",
+    "copyFailedHint": "Copy didn't work. Please copy the text above manually."
+  },
+  "reminder": {
+    "title": "Reminder message (for nudging those still writing)",
+    "description": "Includes the participant count, finished books, and the deadline. Paste it straight into your LINE group.",
+    "copyLabel": "Copy reminder message"
+  }
+}

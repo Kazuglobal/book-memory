@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithIntl } from "@/test-utils/intl";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -42,7 +43,7 @@ describe("ShelfJoinForm", () => {
     );
 
     const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
-    render(
+    renderWithIntl(
       <ShelfJoinForm
         shelfName="同期会 2026"
         joinToken="550e8400-e29b-41d4-a716-446655440000"
@@ -71,7 +72,7 @@ describe("ShelfJoinForm", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
-    render(
+    renderWithIntl(
       <ShelfJoinForm
         shelfName="同期会 2026"
         joinToken="550e8400-e29b-41d4-a716-446655440000"
@@ -91,5 +92,22 @@ describe("ShelfJoinForm", () => {
 
     fireEvent.click(screen.getByRole("checkbox"));
     expect(submit.disabled).toBe(false);
+  });
+
+  it("renders the English catalog when the locale is en", async () => {
+    const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
+    renderWithIntl(
+      <ShelfJoinForm
+        shelfName="Class of 2026"
+        joinToken="550e8400-e29b-41d4-a716-446655440000"
+      />,
+      { locale: "en" }
+    );
+
+    expect(screen.getByLabelText("Display name")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join with this name" })).toBeTruthy();
+    // The privacy link follows the locale to the mirrored /en route.
+    const privacyLink = screen.getByRole("link", { name: "Privacy Policy" });
+    expect(privacyLink.getAttribute("href")).toBe("/en/legal/privacy");
   });
 });

@@ -1,0 +1,31 @@
+{
+  "form": {
+    "shelfLabel": "Shelf you're joining",
+    "intro": "Enter your name, and your finished book will appear on this shelf automatically.",
+    "browserNote": "You can only come back to your interview from this browser. To let others read your book, share the link you'll get once it's finished.",
+    "stepsLabel": "Steps to finish your book",
+    "steps": {
+      "name": "Enter your name",
+      "interview": "Memory interview (about 5 questions, 3 min)",
+      "style": "Pick an art style",
+      "plan": "Choose a plan to finish and add to the shelf"
+    },
+    "paymentNote": "Finishing your book requires a paid plan (from ¥1,280). If the organizer has already paid with a shelf pack, you can create yours at no extra cost.",
+    "nameLabel": "Display name",
+    "namePlaceholder": "e.g. Taro Yamada",
+    "publishNotice": "Your finished book will automatically be visible to everyone who can see this shelf (anyone with the shelf URL). If you change your mind, you can make it private anytime from the sharing settings on your book page.",
+    "privacyNotice": "What you write in the interview is processed by external AI services to generate the questions, story text, and illustrations. See our <privacyLink>Privacy Policy</privacyLink> for details.",
+    "consentLabel": "I agree that my finished book will be published on this shelf",
+    "submit": "Join with this name",
+    "submitLoading": "Preparing your interview...",
+    "errors": {
+      "joinFailed": "Could not start joining the shelf"
+    }
+  },
+  "page": {
+    "eyebrow": "Join page",
+    "title": "Add <nowrap>your own book</nowrap> to this shelf",
+    "lead": "Enter your name and answer the interview — your finished book will join everyone's shelf. Just 5 questions, about 3 minutes.",
+    "deadline": "Answer by {deadline}"
+  }
+}

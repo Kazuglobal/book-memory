@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import GenerationBookStage from "@/components/GenerationBookStage";
 import type { GenerationStatusPayload } from "@/lib/generationStatus";
 
 interface Props {
   bookId: string;
 }
+
+type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
 
 const INITIAL_GENERATION_STATUS: GenerationStatusPayload = {
   status: "generating",
@@ -23,6 +26,8 @@ const INITIAL_GENERATION_STATUS: GenerationStatusPayload = {
 };
 
 export default function GenerationProgress({ bookId }: Props) {
+  const t = useTranslations("generation");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const [generation, setGeneration] = useState<GenerationStatusPayload>(
     INITIAL_GENERATION_STATUS
@@ -52,7 +57,7 @@ export default function GenerationProgress({ bookId }: Props) {
         }
 
         if (!json.success) {
-          setError(json.error ?? "生成状況を確認できませんでした");
+          setError(json.error ?? t("errors.statusCheck"));
           return;
         }
 
@@ -75,7 +80,7 @@ export default function GenerationProgress({ bookId }: Props) {
         }
       } catch {
         if (!cancelled) {
-          setError("通信エラーが発生しました");
+          setError(tCommon("errors.network"));
         }
       }
     };
@@ -90,11 +95,11 @@ export default function GenerationProgress({ bookId }: Props) {
         clearTimeout(redirectId);
       }
     };
-  }, [bookId, router]);
+  }, [bookId, router, t, tCommon]);
 
   const estimatedRemainingLabel = useMemo(
-    () => getEstimatedRemainingLabel(generation),
-    [generation]
+    () => getEstimatedRemainingLabel(t, generation),
+    [generation, t]
   );
 
   return (
@@ -107,25 +112,37 @@ export default function GenerationProgress({ bookId }: Props) {
         failedPages={generation.failedPages}
         activePages={generation.activePages}
         pages={generation.pages}
-        title={getStageTitle(generation)}
-        description={getStageDescription(generation)}
+        title={getStageTitle(t, generation)}
+        description={getStageDescription(t, generation)}
         estimatedRemainingLabel={estimatedRemainingLabel}
       />
+
+      {generation.status === "generating" && generation.phase !== "failed" && (
+        <p className="w-full max-w-md text-center text-sm text-ink-3 leading-relaxed">
+          {t.rich("keepOpenNotice", {
+            library: (chunks) => (
+              <Link href="/library" className="underline">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
+      )}
 
       {generation.phase === "failed" && (
         <div className="w-full max-w-md rounded-lg border border-candy/20 bg-candy/10 px-5 py-4 text-center">
           <p className="text-base font-bold text-candy-dark">
-            生成を完了できませんでした。決済状況を確認し、必要に応じて返金処理へ進みます。
+            {t("failedNotice")}
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <button
               onClick={() => window.location.reload()}
               className="btn-primary"
             >
-              もう一度確認する
+              {t("checkAgain")}
             </button>
             <Link href="/support" className="btn-secondary">
-              サポートを見る
+              {t("viewSupport")}
             </Link>
           </div>
         </div>
@@ -140,65 +157,74 @@ export default function GenerationProgress({ bookId }: Props) {
   );
 }
 
-function getStageTitle(generation: GenerationStatusPayload): string {
+function getStageTitle(
+  t: GenerationTranslator,
+  generation: GenerationStatusPayload
+): string {
   if (generation.status === "completed") {
-    return "絵本ができあがりました";
+    return t("stageTitle.completed");
   }
 
   if (generation.status === "partial") {
-    return "読める絵本ができました";
+    return t("stageTitle.partial");
   }
 
   if (generation.phase === "failed") {
-    return "絵本の生成に失敗しました";
+    return t("stageTitle.failed");
   }
 
   if (generation.phase === "writing") {
-    return "お話を組み立てています";
+    return t("stageTitle.writing");
   }
 
   if (generation.phase === "finishing") {
-    return "絵本を仕上げています";
+    return t("stageTitle.finishing");
   }
 
-  return "ページに絵を描いています";
+  return t("stageTitle.illustrating");
 }
 
-function getStageDescription(generation: GenerationStatusPayload): string {
+function getStageDescription(
+  t: GenerationTranslator,
+  generation: GenerationStatusPayload
+): string {
   if (generation.status === "partial") {
-    return "一部の画像は未生成ですが、生成済みページから絵本を表示します。";
+    return t("stageDescription.partial");
   }
 
   if (generation.phase === "failed") {
-    return "ページを移動せず、状況を確認できるようにしています。";
+    return t("stageDescription.failed");
   }
 
   if (generation.phase === "writing") {
-    return "インタビューの回答から本文とページ構成を作成しています。";
+    return t("stageDescription.writing");
   }
 
   if (generation.phase === "finishing") {
-    return "完成したページを確認して、絵本として読める状態にしています。";
+    return t("stageDescription.finishing");
   }
 
-  return "1ページ目の画風を基準にして、残りのページを並行して描いています。";
+  return t("stageDescription.illustrating");
 }
 
-function getEstimatedRemainingLabel(generation: GenerationStatusPayload): string {
+function getEstimatedRemainingLabel(
+  t: GenerationTranslator,
+  generation: GenerationStatusPayload
+): string {
   if (generation.phase === "done") {
-    return "表示へ移動します";
+    return t("estimate.done");
   }
 
   if (generation.phase === "failed") {
-    return "処理が停止しました";
+    return t("estimate.failed");
   }
 
   if (generation.phase === "writing") {
-    return "目安: あと2〜5分ほど";
+    return t("estimate.writing");
   }
 
   if (generation.phase === "finishing") {
-    return "目安: まもなく完了";
+    return t("estimate.finishing");
   }
 
   const remainingPages = Math.max(
@@ -208,5 +234,8 @@ function getEstimatedRemainingLabel(generation: GenerationStatusPayload): string
   const lowerMinutes = Math.max(1, Math.ceil(remainingPages / 3));
   const upperMinutes = Math.max(lowerMinutes + 1, lowerMinutes + 2);
 
-  return `目安: あと${lowerMinutes}〜${upperMinutes}分ほど`;
+  return t("estimate.remainingRange", {
+    lower: lowerMinutes,
+    upper: upperMinutes,
+  });
 }

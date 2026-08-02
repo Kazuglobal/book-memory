@@ -1,7 +1,11 @@
 // JP / EN copy for the omoide-ehon landing page (variant C · Storybook Shelf).
 // Ported from the Claude Design handoff (storybook/project/components/i18n.js).
 
-export type Locale = "ja" | "en";
+import type { SupportedLocale } from "@/lib/i18n";
+
+// Single source of truth for the locale union — the landing page and the
+// next-intl chrome must not be able to drift apart.
+export type Locale = SupportedLocale;
 
 export interface PlanFixed {
   id: string;
@@ -178,6 +182,9 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
         { q: "コメントの誹謗中傷が心配です。", a: "AIモデレーションを行います。所有者は削除も可能です。" },
         { q: "支払い方法は？", a: "Stripeでカード決済。メールアドレスのみで完結します。" },
+        { q: "料金はいくらですか？", a: "本棚づくりとインタビューは無料です。絵本の完成には有料プランが必要で、ライト¥1,280（4ページ）〜プレミアム¥3,980（12ページ）、カスタムは13〜30ページで選べます。" },
+        { q: "生成に失敗したら返金されますか？", a: "はい。絵本の生成に失敗した場合は自動的に全額返金されます。安心してお試しください。" },
+        { q: "絵本ができるまでどのくらいかかりますか？", a: "決済後、およそ2〜5分で読める状態になります。生成中に画面を閉じても大丈夫。あとでマイライブラリからいつでも開けます。" },
       ],
     },
     foot: {
@@ -283,6 +290,9 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
         { q: "What if someone leaves a rude comment?", a: "Every comment is AI-moderated before it goes live. Book owners can delete anything, anytime." },
         { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
+        { q: "How much does it cost?", a: "Creating a shelf and the interview are free. Completing a book needs a paid plan: Light ¥1,280 (4 pages) to Premium ¥3,980 (12 pages), or Custom at 13–30 pages." },
+        { q: "Do I get a refund if generation fails?", a: "Yes. If your book fails to generate, you're automatically refunded in full — there's no risk in trying." },
+        { q: "How long until my book is ready?", a: "About 2–5 minutes after checkout. You can safely close the tab while it generates and open it later from My Library." },
       ],
     },
     foot: {

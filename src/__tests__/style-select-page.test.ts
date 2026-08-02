@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next-intl/server", async () =>
+  (await import("@/test-utils/intlServer")).nextIntlServerMock()
+);
+
 const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   bookFindFirst: vi.fn(),

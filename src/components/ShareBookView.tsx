@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import ShareOnboarding from "@/components/ShareOnboarding";
@@ -10,6 +11,8 @@ import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation } from "@/types";
 
 export default function ShareBookView() {
+  const t = useTranslations("share");
+  const tCommon = useTranslations("common");
   const params = useParams();
   const router = useRouter();
   const uuid = params.uuid as string;
@@ -30,20 +33,20 @@ export default function ShareBookView() {
         const res = await fetch(`/api/share/${uuid}`);
         const json = await res.json();
         if (!json.success) {
-          setError(json.error || "絵本の取得に失敗しました");
+          setError(json.error || t("fetchError"));
         } else {
           setBook(json.data.book);
           setNavigation(json.data.navigation ?? null);
         }
       } catch {
-        setError("通信エラーが発生しました");
+        setError(tCommon("errors.network"));
       } finally {
         setLoading(false);
         navigatingRef.current = false;
       }
     }
     fetchBook();
-  }, [uuid]);
+  }, [uuid, t, tCommon]);
 
   useEffect(() => {
     if (book) {
@@ -115,7 +118,7 @@ export default function ShareBookView() {
     return (
       <div className="flex flex-col items-center gap-4 py-24">
         <SpinnerIcon className="w-10 h-10 text-accent animate-spin-slow" />
-        <p className="text-ink-3 text-base font-bold">絵本を開いています...</p>
+        <p className="text-ink-3 text-base font-bold">{t("loading")}</p>
       </div>
     );
   }
@@ -127,11 +130,9 @@ export default function ShareBookView() {
           <AlertCircleIcon className="w-8 h-8 text-accent-deep" />
         </div>
         <p className="text-ink text-xl font-bold">{error}</p>
-        <p className="text-ink-3 text-sm max-w-sm">
-          リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。
-        </p>
-        <a href="/" className="btn-secondary mt-2" aria-label="トップページへ">
-          おもいでえほんのトップへ
+        <p className="text-ink-3 text-sm max-w-sm">{t("errorHint")}</p>
+        <a href="/" className="btn-secondary mt-2" aria-label={t("errorHomeAria")}>
+          {t("errorHomeLink")}
         </a>
       </div>
     );
@@ -162,25 +163,26 @@ export default function ShareBookView() {
       onTouchEnd={handleTouchEnd}
     >
       <header className="share-hero">
-        <a href="/" className="share-hero__brand" aria-label="おもいでえほんのトップへ">
+        <a href="/" className="share-hero__brand" aria-label={t("hero.brandAria")}>
           <span aria-hidden className="share-hero__brand-mark">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
             </svg>
           </span>
-          おもいでえほん
+          {t("hero.brand")}
         </a>
         <h1 className="share-hero__title app-display">
           {book.authorName
-            ? `${book.authorName}さんのおもいでが、一冊の絵本になりました`
-            : "おもいでが、一冊の絵本になりました"}
+            ? t("hero.titleWithAuthor", { authorName: book.authorName })
+            : t("hero.title")}
         </h1>
-        <p className="share-hero__lead">
-          インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。
-        </p>
+        <p className="share-hero__lead">{t("hero.lead")}</p>
         {navigation?.position && navigation.position.total > 1 && (
           <p className="share-hero__position">
-            本棚の{navigation.position.current}冊目 / 全{navigation.position.total}冊
+            {t("hero.position", {
+              current: navigation.position.current,
+              total: navigation.position.total,
+            })}
           </p>
         )}
       </header>
@@ -193,12 +195,14 @@ export default function ShareBookView() {
         <ShareEngagementPanel shareUuid={uuid} />
       </div>
       {(navigation?.previous || navigation?.next) && (
-        <div className="share-swipe-navigation" aria-label="本棚内の絵本移動">
+        <div className="share-swipe-navigation" aria-label={t("navigation.regionAria")}>
           {showSingleNavigation ? (
             <>
-              <span>上スワイプで次へ</span>
+              <span>{t("navigation.swipeHint")}</span>
               <button type="button" onClick={() => navigateVertical("next")}>
-                次の絵本: {nextBook?.title ?? "次の絵本"}
+                {t("navigation.nextLabel", {
+                  title: nextBook?.title ?? t("navigation.nextFallback"),
+                })}
               </button>
             </>
           ) : (
@@ -208,15 +212,19 @@ export default function ShareBookView() {
                 onClick={() => navigateVertical("next")}
                 disabled={!nextBook}
               >
-                次の絵本: {nextBook?.title ?? "次の絵本"}
+                {t("navigation.nextLabel", {
+                  title: nextBook?.title ?? t("navigation.nextFallback"),
+                })}
               </button>
-              <span>上スワイプで次へ</span>
+              <span>{t("navigation.swipeHint")}</span>
               <button
                 type="button"
                 onClick={() => navigateVertical("previous")}
                 disabled={!previousBook}
               >
-                前の絵本: {previousBook?.title ?? "前の絵本"}
+                {t("navigation.previousLabel", {
+                  title: previousBook?.title ?? t("navigation.previousFallback"),
+                })}
               </button>
             </>
           )}

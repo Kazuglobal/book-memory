@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CheckIcon, PencilIcon, XMarkIcon } from "@/components/Icons";
 import { MAX_TITLE_LENGTH } from "@/lib/validation";
 
@@ -28,8 +29,9 @@ export default function CoverFace({
   onCancelTitleEdit,
   isSaving = false,
 }: CoverFaceProps) {
+  const t = useTranslations("book.cover");
   return (
-    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none" role="img" aria-label={`${title} の表紙`}>
+    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none" role="img" aria-label={t("coverAria", { title })}>
       {/* 3D Spine and creasing */}
       <div className="realistic-book-card__spine" style={{ width: 20 }} />
       <div className="realistic-book-card__crease" style={{ left: 20 }} />
@@ -53,12 +55,12 @@ export default function CoverFace({
         {coverImagePath ? (
           <img
             src={coverImagePath}
-            alt="表紙"
+            alt={t("coverImageAlt")}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-102"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-charcoal/10 text-white/50 font-bold text-lg">
-            表紙イラストを準備中
+            {t("coverPreparing")}
           </div>
         )}
 
@@ -83,17 +85,17 @@ export default function CoverFace({
                     onClick={onSaveTitle}
                     disabled={isSaving || editTitleValue.trim().length === 0}
                     className="rounded bg-lavender px-2 py-1 text-xs text-white hover:bg-lavender/80 disabled:opacity-40"
-                    title="保存"
+                    title={t("save")}
                   >
-                    保存
+                    {t("save")}
                   </button>
                   <button
                     onClick={onCancelTitleEdit}
                     disabled={isSaving}
                     className="rounded bg-charcoal-light/20 px-2 py-1 text-xs text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
-                    title="キャンセル"
+                    title={t("cancelTooltip")}
                   >
-                    取消
+                    {t("cancelShort")}
                   </button>
                 </div>
               </div>
@@ -105,15 +107,15 @@ export default function CoverFace({
                   <button
                     onClick={onStartTitleEdit}
                     className="edit-affordance scale-90"
-                    title="タイトルを編集"
-                    aria-label="タイトルを編集できます"
+                    title={t("editTitleTooltip")}
+                    aria-label={t("editTitleAria")}
                   >
                     <PencilIcon size={12} />
-                    <span>編集</span>
+                    <span>{t("edit")}</span>
                   </button>
                 </div>
               )}
-              <p className="text-[10px] font-bold text-[#8a6a36] tracking-[0.3em] mb-1 font-serif">おもいでえほん</p>
+              <p className="text-[10px] font-bold text-[#8a6a36] tracking-[0.3em] mb-1 font-serif">{t("brand")}</p>
               <h2 className="text-xl sm:text-2xl font-bold text-charcoal leading-tight font-serif select-none line-clamp-2 tracking-wide">
                 {title}
               </h2>

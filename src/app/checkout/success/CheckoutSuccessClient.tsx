@@ -2,9 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   getCheckoutSuccessPageStatus,
-  getCheckoutSuccessProcessingMessage,
   type CheckoutSuccessPageStatus,
 } from "@/lib/checkout";
 import { safeSetLocalStorage } from "@/lib/browserStorage";
@@ -12,14 +12,21 @@ import GenerationBookStage from "@/components/GenerationBookStage";
 
 type PageStatus = "checking" | "done" | CheckoutSuccessPageStatus;
 
+const richTags = {
+  br: () => <br />,
+};
+
 function CheckoutSuccessContent() {
+  const t = useTranslations("checkout.success");
   const searchParams = useSearchParams();
   const router = useRouter();
   const sessionId = searchParams.get("session_id");
   const isRegenerate = searchParams.get("regen") === "true";
   const [status, setStatus] = useState<PageStatus>("checking");
   const [pollAttempt, setPollAttempt] = useState(0);
-  const processingMessage = getCheckoutSuccessProcessingMessage(isRegenerate);
+  const processingMessage = t(
+    isRegenerate ? "processing.messageRegenerate" : "processing.message"
+  );
 
   useEffect(() => {
     if (!sessionId) {
@@ -89,91 +96,86 @@ function CheckoutSuccessContent() {
           phase="writing"
           progressPercent={waitingProgress}
           title={
-            status === "checking"
-              ? "決済を確認しています"
-              : "お話を組み立てています"
+            status === "checking" ? t("checking.title") : t("processing.title")
           }
           description={
-            status === "checking"
-              ? "決済完了を確認したら、絵本の生成を開始します。"
-              : processingMessage
+            status === "checking" ? t("checking.description") : processingMessage
           }
           estimatedRemainingLabel={
-            status === "checking" ? "Stripeと照合中" : "まもなく生成画面へ移動します"
+            status === "checking"
+              ? t("checking.estimatedRemaining")
+              : t("processing.estimatedRemaining")
           }
         />
       ) : status === "done" ? (
         <GenerationBookStage
           phase="done"
           progressPercent={100}
-          title="生成画面へ移動します"
-          description="絵本の進捗を表示する画面を開いています。"
-          estimatedRemainingLabel="リダイレクト中"
+          title={t("done.title")}
+          description={t("done.description")}
+          estimatedRemainingLabel={t("done.estimatedRemaining")}
         />
       ) : status === "refunded" ? (
         <>
           <div className="text-5xl">💸</div>
           <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
-            決済は処理されましたが、絵本の生成に失敗したため<br />
-            自動的に返金されました。
+            {t.rich("refunded.title", richTags)}
           </p>
           <p className="text-sm text-center opacity-70">
-            返金はカード会社の処理により数日かかる場合があります。<br />
-            お手数ですが、最初からやり直してください。
+            {t.rich("refunded.description", richTags)}
           </p>
           <button
             onClick={() => router.push("/")}
             className="btn-primary"
           >
-            トップに戻る
+            {t("refunded.backToTop")}
           </button>
         </>
       ) : status === "generation_failed" ? (
         <>
           <div className="text-5xl">⚠️</div>
           <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
-            絵本の生成に失敗しました。<br />
-            返金状況を確認しています。
+            {t.rich("generationFailed.title", richTags)}
           </p>
           <p className="text-sm text-center opacity-70">
-            しばらく待っても表示が変わらない場合は、時間を置いてから確認するか<br />
-            サポートへお問い合わせください。
+            {t.rich("generationFailed.description", richTags)}
           </p>
           <button
             onClick={() => window.location.reload()}
             className="btn-primary"
           >
-            もう一度確認する
+            {t("generationFailed.retry")}
           </button>
         </>
       ) : status === "integrity_error" ? (
         <>
           <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
-            決済は完了していますが、内容の確認が必要です。
+            {t.rich("integrityError.title", richTags)}
           </p>
           <p className="text-sm text-center opacity-70">
-            お手数ですが、サポートへお問い合わせください。<br />
-            ご状況を確認のうえ、必要に応じて返金いたします。
+            {t.rich("integrityError.description", richTags)}
           </p>
           <button
             onClick={() => router.push("/")}
             className="btn-primary"
           >
-            トップに戻る
+            {t("integrityError.backToTop")}
           </button>
         </>
       ) : (
         <>
-          <div className="text-5xl">😢</div>
-          <p className="text-lg font-bold text-candy text-center">
-            エラーが発生しました。<br />
-            しばらく待ってからページを再読み込みしてください。
+          <div className="text-5xl">⏳</div>
+          <p className="text-lg font-bold text-center" style={{ color: "var(--color-candy, #f87171)" }}>
+            {t.rich("error.title", richTags)}
+          </p>
+          <p className="text-sm text-center opacity-70">
+            {t.rich("error.description", richTags)}
           </p>
           <button
             onClick={() => window.location.reload()}
             className="btn-primary"
           >
-            再読み込み
+            {t("error.reload")}
           </button>
         </>
       )}
@@ -182,14 +184,16 @@ function CheckoutSuccessContent() {
 }
 
 function CheckoutSuccessFallback() {
+  const t = useTranslations("checkout.success");
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 py-10">
       <GenerationBookStage
         phase="writing"
         progressPercent={8}
-        title="決済情報を確認しています"
-        description="決済完了後、絵本の生成画面へ移動します。"
-        estimatedRemainingLabel="読み込み中"
+        title={t("fallback.title")}
+        description={t("fallback.description")}
+        estimatedRemainingLabel={t("fallback.estimatedRemaining")}
       />
     </div>
   );

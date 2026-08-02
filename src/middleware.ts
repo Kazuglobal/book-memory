@@ -1,5 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, resolveCspMode } from "@/lib/csp";
+import {
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_COOKIE_NAME,
+  LOCALE_HEADER_NAME,
+  localeFromCookieHeader,
+  localeFromPathname,
+  resolveLocale,
+} from "@/lib/localeResolution";
 
 // Audit M-4: per-request nonce CSP. Staged via CSP_MODE:
 //   off (default)  -> pass-through; the static CSP in next.config.mjs stands.
@@ -24,30 +32,68 @@ function isProductionLike(): boolean {
 }
 
 export function middleware(request: NextRequest) {
+  const cookieHeader = request.headers.get("cookie");
+  const { pathname } = request.nextUrl;
+
+  // Locale resolution lives here because this is the only place that can see the
+  // pathname: server components can't read it, so the `/en...` URL rule would be
+  // unenforceable further down. The result is forwarded on `x-locale`, which
+  // src/i18n/request.ts and src/lib/requestLocale.ts both read.
+  const cookieLocale = localeFromCookieHeader(cookieHeader);
+  const locale = resolveLocale({
+    pathname,
+    cookieHeader,
+    acceptLanguage: request.headers.get("accept-language"),
+  });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(LOCALE_HEADER_NAME, locale);
+
   const mode = resolveCspMode(process.env.CSP_MODE, isProductionLike());
-  if (mode === "off") {
-    return NextResponse.next();
+  let csp: string | null = null;
+  if (mode !== "off") {
+    const nonce = generateNonce();
+    csp = buildCsp({
+      nonce,
+      isDev: process.env.NODE_ENV === "development",
+      reportUri: process.env.CSP_REPORT_URI,
+    });
+    requestHeaders.set("x-nonce", nonce);
+    // Next.js extracts the nonce from this request header to nonce its scripts.
+    requestHeaders.set("Content-Security-Policy", csp);
   }
 
-  const nonce = generateNonce();
-  const csp = buildCsp({
-    nonce,
-    isDev: process.env.NODE_ENV === "development",
-    reportUri: process.env.CSP_REPORT_URI,
-  });
-
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  // Next.js extracts the nonce from this request header to nonce its scripts.
-  requestHeaders.set("Content-Security-Policy", csp);
-
   const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set(
-    mode === "enforce"
-      ? "Content-Security-Policy"
-      : "Content-Security-Policy-Report-Only",
-    csp
-  );
+
+  if (csp) {
+    response.headers.set(
+      mode === "enforce"
+        ? "Content-Security-Policy"
+        : "Content-Security-Policy-Report-Only",
+      csp
+    );
+  }
+
+  // Someone arriving on /en from search or a shared link carries the locale in
+  // the URL only. The funnel (/shelf/new, /interview/…) has no /en routes, so
+  // seed the cookie here — otherwise the English landing page's CTA would drop
+  // them straight into Japanese screens.
+  //
+  // Only when no cookie exists yet: re-stamping on every /en request would
+  // silently undo a language the visitor picked in the switcher, so someone who
+  // chose Japanese while reading /en would be flipped back to English on reload.
+  // Changing an existing preference is the switcher's job, not the URL's.
+  const urlLocale = localeFromPathname(pathname);
+  if (urlLocale && cookieLocale === null) {
+    response.cookies.set(LOCALE_COOKIE_NAME, urlLocale, {
+      path: "/",
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      // Readable by the in-page language switches, which write it client-side.
+      httpOnly: false,
+      secure: isProductionLike(),
+    });
+  }
+
   return response;
 }
 

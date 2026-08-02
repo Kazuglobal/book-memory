@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
-import { assertCanEditInterview } from "@/lib/interviewOwnership";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
+import {
+  assertCanEditInterview,
+  readOwnedInterviewCookies,
+  verifyInterviewOwnerToken,
+} from "@/lib/interviewOwnership";
 import { createBookOwnerCookie } from "@/lib/bookOwnership";
-import { claimShelfPackSeat, returnShelfPackSeat } from "@/lib/shelfPack";
+import { claimShelfPackSeat, type ClaimedShelfPackSeat } from "@/lib/shelfPack";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
 import {
@@ -23,19 +30,67 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+// S-M1: enforce "at most one prepaid shelf-pack seat per participant (browser)
+// per shelf". Interview owner cookies are path="/", so the browser presents
+// every interview it owns; we check whether any OTHER owned interview in the
+// same shelf already consumed a seat (pending/paid shelf-pack Payment), verifying
+// each owner cookie's signature to avoid false positives from forged cookies.
+// Residual: clearing cookies / incognito yields a fresh identity — unavoidable
+// without accounts (a deliberate product constraint); bounded by the pack's
+// total seat count and per-IP rate limiting.
+async function participantAlreadyHasSeat(
+  request: Request,
+  shelfId: string,
+  currentInterviewId: string
+): Promise<boolean> {
+  const ownedCookies = readOwnedInterviewCookies(request).filter(
+    (cookie) => cookie.interviewId !== currentInterviewId
+  );
+  if (ownedCookies.length === 0) {
+    return false;
+  }
+
+  // Bound the work: a real participant owns a handful of interviews.
+  const candidateIds = ownedCookies.slice(0, 30).map((cookie) => cookie.interviewId);
+  const consumingInterviews = await prisma.interview.findMany({
+    where: {
+      id: { in: candidateIds },
+      shelfId,
+      payments: {
+        some: { shelfPackId: { not: null }, status: { in: ["pending", "paid"] } },
+      },
+    },
+    select: { id: true, ownerTokenSalt: true },
+  });
+
+  const valueByInterviewId = new Map(
+    ownedCookies.map((cookie) => [cookie.interviewId, cookie.value])
+  );
+  return consumingInterviews.some(
+    (interview) =>
+      interview.ownerTokenSalt != null &&
+      verifyInterviewOwnerToken(
+        interview.id,
+        interview.ownerTokenSalt,
+        valueByInterviewId.get(interview.id) ?? ""
+      )
+  );
+}
+
 // 施策5: まとめ払いシートの消費。参加者は Stripe を通らず、
 // シェルフの支払い済みパックから1シートを使って絵本を生成する。
 // Payment 行（amountYen=0, shelfPackId 付き）を作ることで、既存の
 // 生成・返金・監視パイプラインをそのまま流用する。
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
   try {
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "試行回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "common.tooManyAttempts") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -50,14 +105,14 @@ export async function POST(request: Request) {
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なインタビューIDです" },
+        { success: false, error: apiErrorText(locale, "interview.invalidId") },
         { status: 400 }
       );
     }
 
     if (!isValidIllustrationStyle(illustrationStyle)) {
       return NextResponse.json(
-        { success: false, error: "無効なイラストスタイルです" },
+        { success: false, error: apiErrorText(locale, "common.invalidIllustrationStyle") },
         { status: 400 }
       );
     }
@@ -69,7 +124,7 @@ export async function POST(request: Request) {
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -82,24 +137,25 @@ export async function POST(request: Request) {
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "completed") {
       return NextResponse.json(
-        { success: false, error: "インタビューが完了していません" },
+        { success: false, error: apiErrorText(locale, "interview.notCompleted") },
         { status: 400 }
       );
     }
 
     if (!interview.shelfId) {
       return NextResponse.json(
-        { success: false, error: "この絵本はまとめ払いの対象ではありません" },
+        { success: false, error: apiErrorText(locale, "shelfPack.notEligible") },
         { status: 400 }
       );
     }
+    const shelfId = interview.shelfId;
 
     const existingPayment = await prisma.payment.findFirst({
       where: { interviewId, status: { in: ["pending", "paid"] } },
@@ -113,47 +169,66 @@ export async function POST(request: Request) {
         });
       }
       return NextResponse.json(
-        { success: false, error: "すでに決済処理中です" },
+        { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
         { status: 400 }
       );
     }
 
-    const seat = await claimShelfPackSeat(interview.shelfId);
-    if (!seat) {
+    if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
       return NextResponse.json(
-        { success: false, error: "利用できるまとめ払いの残り枠がありません" },
+        {
+          success: false,
+          error: apiErrorText(locale, "shelfPack.seatAlreadyUsed"),
+        },
         { status: 409 }
       );
     }
 
-    let paymentId: string;
+    // S-L7: claim a seat and create the ¥0 Payment atomically. A crash between
+    // the two would otherwise consume a seat with no Payment (and no return). A
+    // P2002 from the partial-unique index (concurrent duplicate) rolls the whole
+    // transaction back, returning the seat automatically — no explicit revert.
+    let claimed: { seat: ClaimedShelfPackSeat; paymentId: string } | null;
     try {
-      const payment = await prisma.payment.create({
-        data: {
-          interviewId,
-          email: seat.email,
-          type: "initial",
-          illustrationStyle,
-          plan: seat.plan,
-          pageCount: seat.pageCount,
-          amountYen: 0,
-          stripeSessionId: `shelfpack_${randomUUID()}`,
-          status: "pending",
-          shelfPackId: seat.packId,
-        },
+      claimed = await prisma.$transaction(async (tx) => {
+        const seat = await claimShelfPackSeat(shelfId, tx);
+        if (!seat) {
+          return null;
+        }
+        const payment = await tx.payment.create({
+          data: {
+            interviewId,
+            email: seat.email,
+            type: "initial",
+            illustrationStyle,
+            plan: seat.plan,
+            pageCount: seat.pageCount,
+            amountYen: 0,
+            stripeSessionId: `shelfpack_${randomUUID()}`,
+            status: "pending",
+            shelfPackId: seat.packId,
+          },
+        });
+        return { seat, paymentId: payment.id };
       });
-      paymentId = payment.id;
     } catch (error) {
-      // 同時リクエストが部分ユニークインデックスに弾かれた場合はシートを戻す
-      await returnShelfPackSeat(seat.packId);
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
-          { success: false, error: "すでに決済処理中です" },
+          { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
           { status: 409 }
         );
       }
       throw error;
     }
+
+    if (!claimed) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "shelfPack.noSeatsLeft") },
+        { status: 409 }
+      );
+    }
+
+    const { seat, paymentId } = claimed;
 
     const bookId = await processPaymentAndGenerateBook({
       paymentId,
@@ -163,11 +238,14 @@ export async function POST(request: Request) {
       plan: seat.plan,
       pageCount: seat.pageCount,
       type: "initial",
+      // Unlike the Stripe paths there is no session metadata: redeem-time IS
+      // purchase-time, so the request locale is the generation locale.
+      ...(locale === DEFAULT_LOCALE ? {} : { locale }),
     });
 
     if (!bookId) {
       return NextResponse.json(
-        { success: false, error: "絵本の生成を開始できませんでした。時間をおいて再度お試しください" },
+        { success: false, error: apiErrorText(locale, "book.generationStartFailed") },
         { status: 500 }
       );
     }
@@ -189,6 +267,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.shelfPacks.redeem.POST");
+    return internalServerError(error, "api.shelfPacks.redeem.POST", locale);
   }
 }

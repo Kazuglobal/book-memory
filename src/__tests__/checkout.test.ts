@@ -524,24 +524,3 @@ describe("Checkout success page status mapping", () => {
     expect(await getCheckoutSuccessPageStatus("pending")).toBe("processing");
   });
 });
-
-describe("Checkout success copy", () => {
-  async function getCheckoutSuccessProcessingMessage(isRegenerate: boolean): Promise<string> {
-    const { getCheckoutSuccessProcessingMessage: getMessage } = await import(
-      "@/lib/checkout"
-    );
-    return getMessage(isRegenerate);
-  }
-
-  it("should show the initial generation message by default", async () => {
-    expect(await getCheckoutSuccessProcessingMessage(false)).toBe(
-      "決済が完了しました！\n絵本を準備しています..."
-    );
-  });
-
-  it("should show the regenerate message when regen=true", async () => {
-    expect(await getCheckoutSuccessProcessingMessage(true)).toBe(
-      "決済が完了しました！\n絵本を再生成しています..."
-    );
-  });
-});

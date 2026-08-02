@@ -215,6 +215,41 @@ describe("shelf APIs", () => {
     });
   });
 
+  it("returns the English error message when the request carries an en locale", async () => {
+    const { POST } = await import("@/app/api/shelves/route");
+
+    const cookieResponse = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        headers: { cookie: "NEXT_LOCALE=en" },
+        body: JSON.stringify({ name: "   " }),
+      })
+    );
+    const cookieJson = await cookieResponse.json();
+
+    expect(cookieResponse.status).toBe(400);
+    expect(mocks.shelfCreate).not.toHaveBeenCalled();
+    expect(cookieJson).toEqual({
+      success: false,
+      error: "Please enter a shelf name.",
+    });
+
+    const headerResponse = await POST(
+      new Request("http://localhost/api/shelves", {
+        method: "POST",
+        headers: { "x-locale": "en" },
+        body: JSON.stringify({ name: "同".repeat(81) }),
+      })
+    );
+    const headerJson = await headerResponse.json();
+
+    expect(headerResponse.status).toBe(400);
+    expect(headerJson).toEqual({
+      success: false,
+      error: "The shelf name must be 80 characters or fewer.",
+    });
+  });
+
   it("rejects oversized shelf names before creating records", async () => {
     const { POST } = await import("@/app/api/shelves/route");
     const response = await POST(

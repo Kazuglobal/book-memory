@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
+import { pickText } from "@/lib/i18n";
 
 export type ShelfPackSummary = {
   id: string;
@@ -22,6 +24,10 @@ const PLAN_KEYS = Object.keys(PRICING_PLANS) as PricingPlan[];
 // 施策5: 幹事まとめ払い。幹事が人数分のプランを前払いすると、
 // 参加者はプラン選択画面で決済なしに絵本を作れる。
 export default function ShelfPackPanel({ shelfId, packs }: Props) {
+  const t = useTranslations("shelfPack");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+
   const [plan, setPlan] = useState<PricingPlan>("standard");
   const [seats, setSeats] = useState(10);
   const [email, setEmail] = useState("");
@@ -46,13 +52,13 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
       const json = await res.json();
 
       if (!json.success || !json.data?.checkoutUrl) {
-        setError(json.error || "決済を開始できませんでした");
+        setError(json.error || t("errors.checkoutStartFailed"));
         return;
       }
 
       window.location.href = json.data.checkoutUrl;
     } catch {
-      setError("通信エラーが発生しました");
+      setError(tCommon("errors.network"));
       setLoading(false);
     }
   };
@@ -60,33 +66,43 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-sm font-bold text-charcoal">幹事まとめ払い（人数パック）</p>
+        <p className="text-sm font-bold text-charcoal">{t("panel.title")}</p>
         <p className="mt-1 text-xs leading-relaxed text-charcoal-light">
-          人数分をまとめて前払いすると、参加者は決済なしで絵本を作れます。会費に含める運用がおすすめです。
+          {t("panel.description")}
         </p>
       </div>
 
       {paidPacks.length > 0 && (
         <ul className="space-y-2">
-          {paidPacks.map((pack) => (
-            <li
-              key={pack.id}
-              className="rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
-            >
-              <span className="font-bold">
-                {PRICING_PLANS[pack.plan as PricingPlan]?.label ?? pack.plan}プラン
-              </span>
-              {" ・ "}
-              残り{pack.seatsTotal - pack.seatsUsed}枠（{pack.seatsUsed}/{pack.seatsTotal}人が使用済み）
-            </li>
-          ))}
+          {paidPacks.map((pack) => {
+            const planDef = PRICING_PLANS[pack.plan as PricingPlan];
+            const planName = planDef
+              ? pickText(planDef.label, locale)
+              : pack.plan;
+            return (
+              <li
+                key={pack.id}
+                className="rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
+              >
+                {t.rich("panel.paidPackSummary", {
+                  planName,
+                  seatsLeft: pack.seatsTotal - pack.seatsUsed,
+                  seatsUsed: pack.seatsUsed,
+                  seatsTotal: pack.seatsTotal,
+                  plan: (chunks) => (
+                    <span className="font-bold">{chunks}</span>
+                  ),
+                })}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <form onSubmit={handlePurchase} className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-3">
           <label className="flex flex-col gap-1 text-xs font-bold text-charcoal">
-            プラン
+            {t("panel.planLabel")}
             <select
               value={plan}
               onChange={(e) => setPlan(e.target.value as PricingPlan)}
@@ -94,14 +110,17 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
             >
               {PLAN_KEYS.map((key) => (
                 <option key={key} value={key}>
-                  {PRICING_PLANS[key].label}（{PRICING_PLANS[key].pages}ページ ¥
-                  {PRICING_PLANS[key].priceYen.toLocaleString()}）
+                  {t("panel.planOption", {
+                    planName: pickText(PRICING_PLANS[key].label, locale),
+                    pages: PRICING_PLANS[key].pages,
+                    price: PRICING_PLANS[key].priceYen,
+                  })}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs font-bold text-charcoal">
-            人数
+            {t("panel.seatsLabel")}
             <input
               type="number"
               min={SHELF_PACK_CONFIG.minSeats}
@@ -112,12 +131,12 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
             />
           </label>
           <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs font-bold text-charcoal">
-            領収メール送付先
+            {t("panel.emailLabel")}
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="kanji@example.com"
+              placeholder={t("panel.emailPlaceholder")}
               className="rounded-2xl border border-charcoal/15 bg-snow px-3 py-2.5 text-sm font-normal"
             />
           </label>
@@ -135,8 +154,8 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
           className="btn-primary self-start text-sm disabled:opacity-50"
         >
           {loading
-            ? "決済ページへ移動中..."
-            : `${seats}人分をまとめて支払う（¥${totalYen.toLocaleString()}）`}
+            ? tCommon("checkoutRedirecting")
+            : t("panel.submit", { seats, total: totalYen })}
         </button>
       </form>
     </div>

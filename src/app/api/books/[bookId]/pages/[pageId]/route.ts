@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
 import { toPageResponse } from "@/lib/bookResponse";
@@ -15,14 +17,15 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ bookId: string; pageId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { bookId, pageId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(bookId) || !isValidId(pageId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -34,14 +37,14 @@ export async function PATCH(
 
     if (!page || page.bookId !== bookId) {
       return NextResponse.json(
-        { success: false, error: "ページが見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.pageNotFound") },
         { status: 404 }
       );
     }
 
     if (page.book.status !== "completed" && page.book.status !== "partial") {
       return NextResponse.json(
-        { success: false, error: "生成中の絵本は編集できません" },
+        { success: false, error: apiErrorText(locale, "book.editLockedWhileGenerating") },
         { status: 400 }
       );
     }
@@ -54,7 +57,7 @@ export async function PATCH(
 
     if (!canEdit) {
       return NextResponse.json(
-        { success: false, error: "絵本が見つかりません" },
+        { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
     }
@@ -64,7 +67,7 @@ export async function PATCH(
 
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "入力内容が正しくありません" },
+        { success: false, error: apiErrorText(locale, "common.invalidInput") },
         { status: 400 }
       );
     }
@@ -79,6 +82,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, data: toPageResponse(updatedPage) });
   } catch (error) {
-    return internalServerError(error, "api.books.pages.PATCH");
+    return internalServerError(error, "api.books.pages.PATCH", locale);
   }
 }

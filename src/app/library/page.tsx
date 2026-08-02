@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
@@ -5,7 +6,8 @@ import { resolveImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
-function EmptyLibraryState() {
+async function EmptyLibraryState() {
+  const t = await getTranslations("library");
   return (
     <section className="library-empty-card" aria-labelledby="empty-library-title">
       <div className="library-empty-card__art" aria-hidden>
@@ -25,34 +27,64 @@ function EmptyLibraryState() {
         </div>
       </div>
       <div className="library-empty-card__copy">
-        <p className="library-empty-card__eyebrow">最初の一冊</p>
-        <h2 id="empty-library-title">まだ絵本がありません</h2>
-        <p>最初の一冊を作って、思い出を本棚に並べましょう。</p>
+        <p className="library-empty-card__eyebrow">{t("empty.eyebrow")}</p>
+        <h2 id="empty-library-title">{t("empty.title")}</h2>
+        <p>{t("empty.description")}</p>
       </div>
       <a href="/" className="library-empty-card__button">
-        つくり方を見て始める
+        {t("empty.cta")}
       </a>
     </section>
   );
 }
 
-export default async function LibraryPage() {
+async function RecoveredBanner({ count }: { count: number }) {
+  if (count <= 0) return null;
+  const t = await getTranslations("library");
+  return (
+    <div
+      role="status"
+      className="mb-6 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-center text-sm text-green-800"
+    >
+      {t("recoveredBanner", { count })}
+    </div>
+  );
+}
+
+export default async function LibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ recovered?: string }>;
+}) {
+  const { recovered } = await searchParams;
+  const parsedRecovered = Number.parseInt(recovered ?? "", 10);
+  // Clamp: the real redeem flow passes a small positive count (books.length).
+  // A hand-crafted ?recovered=9999 is harmless (React-escaped, no XSS) but the
+  // clamp keeps the cosmetic banner from showing an implausible number.
+  const recoveredCount =
+    Number.isFinite(parsedRecovered) && parsedRecovered > 0
+      ? Math.min(parsedRecovered, 999)
+      : 0;
+
+  const t = await getTranslations("library");
+  const tCommon = await getTranslations("common");
   const ownedBookIds = await getOwnedBookIdsFromCookies();
 
   if (ownedBookIds.length === 0) {
     return (
       <div className="library-page">
+        <RecoveredBanner count={recoveredCount} />
         <div className="library-page__header">
           <div>
-            <p className="library-page__eyebrow">私の本棚</p>
-            <h1>マイライブラリ</h1>
+            <p className="library-page__eyebrow">{t("eyebrow")}</p>
+            <h1>{tCommon("myLibrary")}</h1>
           </div>
           <div className="library-page__actions">
             <a href="/shelf/new" className="library-page__action">
-              共有本棚をつくる
+              {t("actions.createShelf")}
             </a>
             <a href="/" className="library-page__action">
-              つくり方を見る
+              {t("actions.howItWorks")}
             </a>
           </div>
         </div>
@@ -60,10 +92,13 @@ export default async function LibraryPage() {
         <EmptyLibraryState />
 
         <p className="text-sm text-sumi-light mt-6">
-          以前購入した絵本が表示されない場合は{" "}
-          <a href="/recover" className="underline">
-            購入した絵本を復元する
-          </a>
+          {t.rich("recoverHint.empty", {
+            link: (chunks) => (
+              <a href="/recover" className="underline">
+                {chunks}
+              </a>
+            ),
+          })}
         </p>
       </div>
     );
@@ -100,22 +135,23 @@ export default async function LibraryPage() {
 
   return (
     <div className="library-page">
+      <RecoveredBanner count={recoveredCount} />
       <div className="library-page__header">
         <div>
-          <p className="library-page__eyebrow">私の本棚</p>
-          <h1>マイライブラリ</h1>
+          <p className="library-page__eyebrow">{t("eyebrow")}</p>
+          <h1>{tCommon("myLibrary")}</h1>
           {bookSummaries.length > 0 && (
             <p className="library-page__count">
-              {bookSummaries.length}冊の絵本
+              {t("bookCount", { count: bookSummaries.length })}
             </p>
           )}
         </div>
         <div className="library-page__actions">
           <a href="/shelf/new" className="library-page__action">
-            共有本棚をつくる
+            {t("actions.createShelf")}
           </a>
           <a href="/" className="library-page__action">
-            つくり方を見る
+            {t("actions.howItWorks")}
           </a>
         </div>
       </div>
@@ -137,6 +173,16 @@ export default async function LibraryPage() {
           ))}
         </div>
       )}
+
+      <p className="text-sm text-sumi-light mt-8">
+        {t.rich("recoverHint.withBooks", {
+          link: (chunks) => (
+            <a href="/recover" className="underline">
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
     </div>
   );
 }

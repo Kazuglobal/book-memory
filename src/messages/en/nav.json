@@ -1,0 +1,13 @@
+{
+  "brand": "Omoide Ehon",
+  "createShelf": "Create a shelf",
+  "footer": {
+    "tagline": "Turn a reunion into something you can read again.",
+    "menuLabel": "Footer menu",
+    "legal": "Legal Disclosure",
+    "privacy": "Privacy Policy",
+    "contact": "Contact",
+    "support": "Support",
+    "copyright": "© {year} Omoide Ehon. All rights reserved."
+  }
+}

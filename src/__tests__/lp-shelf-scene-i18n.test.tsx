@@ -1,0 +1,97 @@
+// @vitest-environment happy-dom
+// LP decorative bookshelf (ShelfScene) i18n: the sample book titles that dress
+// the shared shelf must render in English on the /en landing page and stay
+// byte-identical in Japanese on the default landing page.
+
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { act, cleanup, render } from "@testing-library/react";
+import { ShelfScene } from "@/components/lp/omoide/ShelfScene";
+
+vi.mock("next-intl/server", () => ({
+  getLocale: vi.fn().mockResolvedValue("ja"),
+}));
+
+// One full workshop cycle: 6 stage ticks + 1 tick that drops the finished
+// book onto the featured shelf (STAGE_MS = 950 in ShelfScene).
+const ONE_BOOK_CYCLE_MS = 950 * 7;
+
+describe("LP shelf scene decorative titles (i18n)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  it("renders English decorative class-row titles on the /en landing page", async () => {
+    const { default: EnglishHomePage } = await import("@/app/en/page");
+    const markup = renderToStaticMarkup(React.createElement(EnglishHomePage));
+
+    // shelf chrome (apostrophes are HTML-escaped by renderToStaticMarkup,
+    // so assert on apostrophe-free labels)
+    expect(markup).toContain("Class 3-A");
+    expect(markup).toContain("Class 3-B");
+    expect(markup).toContain("Class 3-C");
+
+    // decorative sample book titles, one from each class row
+    expect(markup).toContain("Taking Over the Farm");
+    expect(markup).toContain("Night Shifts as a Taxi Driver");
+    expect(markup).toContain("Life as an Illustrator");
+
+    // workshop stage labels
+    expect(markup).toContain("Summarizing your story");
+    expect(markup).toContain("Sketching illustrations");
+
+    // must NOT leak the Japanese decorative titles
+    expect(markup).not.toContain("農家を継いで");
+    expect(markup).not.toContain("タクシー運転手の夜");
+    expect(markup).not.toContain("3年A組");
+    expect(markup).not.toContain("シナリオ要約");
+  });
+
+  it("keeps the Japanese decorative titles unchanged on the default landing page", async () => {
+    const { default: HomePage } = await import("@/app/page");
+    const markup = renderToStaticMarkup(await HomePage());
+
+    expect(markup).toContain("みんなの絵本");
+    expect(markup).toContain("3年A組");
+    expect(markup).toContain("農家を継いで");
+    expect(markup).toContain("タクシー運転手の夜");
+    expect(markup).toContain("イラストレーターの仕事部屋");
+    expect(markup).toContain("シナリオ要約");
+
+    // the ja page must not show the English shelf decoration
+    expect(markup).not.toContain("Taking Over the Farm");
+    expect(markup).not.toContain("Class 3-A");
+  });
+
+  it("lands an English featured book on the shelf after one workshop cycle", () => {
+    vi.useFakeTimers();
+    const { container } = render(<ShelfScene locale="en" />);
+
+    act(() => {
+      vi.advanceTimersByTime(ONE_BOOK_CYCLE_MS);
+    });
+
+    const html = container.innerHTML;
+    expect(html).toContain("Becoming a Nurse");
+    expect(html).toContain("Yuki");
+    expect(html).not.toContain("看護師になった私");
+  });
+
+  it("lands the unchanged Japanese featured book on the shelf after one workshop cycle", () => {
+    vi.useFakeTimers();
+    const { container } = render(<ShelfScene locale="ja" />);
+
+    act(() => {
+      vi.advanceTimersByTime(ONE_BOOK_CYCLE_MS);
+    });
+
+    const html = container.innerHTML;
+    expect(html).toContain("看護師になった私");
+    expect(html).toContain("ユキ");
+    expect(html).not.toContain("Becoming a Nurse");
+  });
+});

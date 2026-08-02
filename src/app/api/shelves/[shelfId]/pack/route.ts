@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { getBaseUrl, getStripeTaxMode } from "@/lib/appConfig";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { assertCanManageShelf } from "@/lib/shelfOwnership";
@@ -22,15 +24,16 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ shelfId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { shelfId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     const rateLimit = await checkCheckoutRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { success: false, error: "決済開始の試行回数が多すぎます。少し待ってから再度お試しください" },
+        { success: false, error: apiErrorText(locale, "checkout.tooManyAttempts") },
         {
           status: 429,
           headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
@@ -40,7 +43,7 @@ export async function POST(
 
     if (!isValidId(shelfId)) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
@@ -52,13 +55,13 @@ export async function POST(
 
     if (!shelf || !assertCanManageShelf(request, shelfId, shelf.ownerTokenSalt)) {
       return NextResponse.json(
-        { success: false, error: "本棚が見つかりません" },
+        { success: false, error: apiErrorText(locale, "shelf.notFound") },
         { status: 404 }
       );
     }
 
     const body = await readJsonObject(request);
-    const validation = validateShelfPackPurchase(body);
+    const validation = validateShelfPackPurchase(body, locale);
     if (!validation.valid) {
       return NextResponse.json(
         { success: false, error: validation.error },
@@ -106,6 +109,6 @@ export async function POST(
       data: { checkoutUrl: session.url },
     });
   } catch (error) {
-    return internalServerError(error, "api.shelves.pack.POST");
+    return internalServerError(error, "api.shelves.pack.POST", locale);
   }
 }

@@ -1,0 +1,31 @@
+{
+  "panelAria": "Reactions to this book",
+  "like": "Like",
+  "commentsLabel": "Comments",
+  "share": "Share",
+  "report": "Report",
+  "shareTitle": "Omoide Ehon",
+  "closeComments": "Close comments",
+  "noComments": "No comments yet",
+  "anonymousInitial": "A",
+  "anonymousPlaceholder": "Anonymous",
+  "nameLabel": "Name",
+  "commentInputLabel": "Comment",
+  "commentPlaceholder": "Share your thoughts about this book",
+  "submit": "Send",
+  "submitting": "Checking...",
+  "moderationNote": "Comments are public. Before posting, an external AI (Google Gemini) checks the content.",
+  "loadingReactions": "Loading reactions",
+  "reportConfirm": "Report this book's content to the Omoide Ehon team?",
+  "reportThanks": "Thank you for letting us know.",
+  "messages": {
+    "loadFailed": "Couldn't load reactions",
+    "likeFailed": "Couldn't update your like",
+    "commentRequired": "Please write a comment",
+    "commentFailed": "Couldn't send your comment",
+    "commentAdded": "Your comment was added",
+    "shareCopied": "Share link copied",
+    "shareCopyFailed": "Couldn't copy the share link",
+    "reportFailed": "Couldn't send the report"
+  }
+}

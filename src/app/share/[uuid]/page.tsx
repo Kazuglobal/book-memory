@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import ShareBookView from "@/components/ShareBookView";
 import { resolveImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
@@ -53,11 +54,12 @@ export async function generateMetadata({
     return NOINDEX;
   }
 
+  const t = await getTranslations("share.meta");
   const { book } = shareLink;
   const description = book.authorName
-    ? `${book.authorName}さんの思い出が、一冊の絵本になりました。おもいでえほんで読む。`
-    : "思い出が、一冊の絵本になりました。おもいでえほんで読む。";
-  const fullTitle = `${book.title} — おもいでえほん`;
+    ? t("descriptionWithAuthor", { authorName: book.authorName })
+    : t("description");
+  const fullTitle = t("fullTitle", { title: book.title });
   const coverImage = book.pages[0] ? resolveImagePath(book.pages[0]) : null;
 
   return {
@@ -69,7 +71,7 @@ export async function generateMetadata({
       title: fullTitle,
       description,
       images: coverImage
-        ? [{ url: coverImage, alt: `${book.title}の表紙` }]
+        ? [{ url: coverImage, alt: t("coverAlt", { title: book.title }) }]
         : undefined,
     },
     twitter: {

@@ -1,0 +1,32 @@
+{
+  "intro": {
+    "kicker": "プラン選択",
+    "title": "絵本の<nowrap>ボリュームを選ぶ</nowrap>",
+    "description": "ページ数だけが違います。どのプランでも、本文・イラスト・共有リンクまですべて含まれます。"
+  },
+  "notes": {
+    "light": "気軽に一冊、贈り物にも",
+    "standard": "思い出をひととおり収める定番",
+    "premium": "じっくり読み応えのある一冊"
+  },
+  "recommendedBadge": "回答数におすすめ",
+  "pagesBook": "{pages}ページの絵本",
+  "customPlanName": "{label}プラン",
+  "customPagesRange": "{min}〜{max}ページ、自由に設定",
+  "customFormula": "¥{base, number} + ¥{perPage, number} × {count}ページ",
+  "customPagesAria": "カスタムプランのページ数",
+  "pageCount": "{count}ページ",
+  "pagesSelected": "{count}ページ選択中",
+  "emailLabel": "メールアドレス（購入確認用）",
+  "emailHint": "購入の控えと復元用リンクをお送りします。絵本の編集はこのブラウザで続き、読む相手には完成後の共有リンクを渡せます。",
+  "cta": "お支払いへ進む",
+  "secureNote": "Stripeの安全な決済ページに移動します",
+  "refundNote": "生成に失敗した場合は自動的に返金されます。",
+  "legalTokusho": "特定商取引法に基づく表記",
+  "legalPrivacy": "プライバシーポリシー",
+  "legalSeparator": " ・ ",
+  "errors": {
+    "checkoutStartFailed": "決済開始に失敗しました",
+    "checkoutUrlMissing": "決済URLの取得に失敗しました"
+  }
+}

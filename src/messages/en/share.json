@@ -1,0 +1,50 @@
+{
+  "loading": "Opening the book...",
+  "fetchError": "Couldn't load the book",
+  "errorHint": "The link may have been made private, or the URL may be wrong. Try checking with the person who sent it to you.",
+  "errorHomeAria": "Go to the top page",
+  "errorHomeLink": "Go to Omoide Ehon",
+  "hero": {
+    "brand": "Omoide Ehon",
+    "brandAria": "Go to the Omoide Ehon top page",
+    "titleWithAuthor": "{authorName}'s memories became a picture book",
+    "title": "These memories became a picture book",
+    "lead": "Answer a simple interview and your memories become a picture book. Open the cover and take your time reading.",
+    "position": "Book {current} of {total} on this shelf"
+  },
+  "navigation": {
+    "regionAria": "Move between books on this shelf",
+    "swipeHint": "Swipe up for the next book",
+    "nextLabel": "Next book: {title}",
+    "nextFallback": "Next book",
+    "previousLabel": "Previous book: {title}",
+    "previousFallback": "Previous book"
+  },
+  "onboarding": {
+    "eyebrow": "What is Omoide Ehon?",
+    "heading": "Just talk about your memories, and they become a book.",
+    "lead": "The book you just read was made by answering an interview. Your memories can be kept the same way.",
+    "steps": {
+      "talk": {
+        "title": "Talk about a memory",
+        "body": "Just answer 3–10 questions in a gentle AI interview. No writing skills needed."
+      },
+      "become": {
+        "title": "It becomes a book",
+        "body": "From the memories you share, AI crafts a book with text and illustrations."
+      },
+      "shelf": {
+        "title": "It joins a shelf",
+        "body": "Read it again anytime with a share link, and place it on a shelf with friends."
+      }
+    },
+    "cta": "Turn your own memories into a book",
+    "ctaNote": "It starts with a 3–5 minute interview"
+  },
+  "meta": {
+    "descriptionWithAuthor": "{authorName}'s memories became a picture book. Read it on Omoide Ehon.",
+    "description": "These memories became a picture book. Read it on Omoide Ehon.",
+    "fullTitle": "{title} — Omoide Ehon",
+    "coverAlt": "Cover of {title}"
+  }
+}

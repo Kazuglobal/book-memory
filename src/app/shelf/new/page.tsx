@@ -1,14 +1,17 @@
+import { getTranslations } from "next-intl/server";
 import ShelfCreateForm from "@/components/ShelfCreateForm";
 
-export default function NewShelfPage() {
+export default async function NewShelfPage() {
+  const t = await getTranslations("shelfCreate");
+
   return (
     <div className="shelf-create-page flex flex-col gap-5 py-0 sm:gap-9 sm:py-5">
       <section className="mx-auto max-w-2xl space-y-2 text-center">
         <h1 className="app-display text-[1.85rem] leading-[1.3] text-ink [text-wrap:balance] sm:text-[2.85rem]">
-          みんなの本棚をつくる
+          {t("page.title")}
         </h1>
         <p className="mx-auto max-w-xl text-[13px] leading-loose text-ink-2 sm:text-base">
-          URLを共有するだけで、みんなの絵本が集まります。
+          {t("page.lead")}
         </p>
       </section>
 

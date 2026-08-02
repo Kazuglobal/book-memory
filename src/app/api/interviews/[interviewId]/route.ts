@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiErrorText } from "@/lib/apiErrors";
+import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { INTERVIEW_MIN_TURNS } from "@/lib/constants";
@@ -13,14 +15,15 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -34,7 +37,7 @@ export async function GET(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -47,19 +50,27 @@ export async function GET(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
-    const response = NextResponse.json({ success: true, data: interview });
+    // Strip server-only / heavy columns from the owner-facing payload. The
+    // access check above needs ownerTokenSalt, but the salt must never ship to
+    // the client, and previewImage (raw bytes) is served via its own gated
+    // route — including either here is pure over-exposure.
+    const safeInterview: Record<string, unknown> = { ...interview };
+    delete safeInterview.ownerTokenSalt;
+    delete safeInterview.previewImage;
+
+    const response = NextResponse.json({ success: true, data: safeInterview });
     if (access.claimCookie) {
       response.cookies.set(access.claimCookie);
     }
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviews.detail.GET");
+    return internalServerError(error, "api.interviews.detail.GET", locale);
   }
 }
 
@@ -67,14 +78,15 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
 ) {
+  const locale = getLocaleFromRequest(request);
   try {
     const { interviewId } = await params;
     const sameOrigin = assertSameOriginRequest(request);
-    if (!sameOrigin.ok) return sameOriginError();
+    if (!sameOrigin.ok) return sameOriginError(locale);
 
     if (!isValidId(interviewId)) {
       return NextResponse.json(
-        { success: false, error: "無効なIDです" },
+        { success: false, error: apiErrorText(locale, "common.invalidId") },
         { status: 400 }
       );
     }
@@ -86,7 +98,7 @@ export async function PATCH(
 
     if (!interview) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
@@ -99,14 +111,14 @@ export async function PATCH(
 
     if (!access.ok) {
       return NextResponse.json(
-        { success: false, error: "インタビューが見つかりません" },
+        { success: false, error: apiErrorText(locale, "interview.notFound") },
         { status: 404 }
       );
     }
 
     if (interview.status !== "active") {
       return NextResponse.json(
-        { success: false, error: "このインタビューはすでに完了しています" },
+        { success: false, error: apiErrorText(locale, "interview.alreadyCompleted") },
         { status: 400 }
       );
     }
@@ -117,7 +129,10 @@ export async function PATCH(
       return NextResponse.json(
         {
           success: false,
-          error: `最低${INTERVIEW_MIN_TURNS}問は回答してください（現在${answerCount}問）`,
+          error: apiErrorText(locale, "interview.minTurnsRequired", {
+            min: INTERVIEW_MIN_TURNS,
+            current: answerCount,
+          }),
         },
         { status: 400 }
       );
@@ -138,6 +153,6 @@ export async function PATCH(
 
     return response;
   } catch (error) {
-    return internalServerError(error, "api.interviews.detail.PATCH");
+    return internalServerError(error, "api.interviews.detail.PATCH", locale);
   }
 }

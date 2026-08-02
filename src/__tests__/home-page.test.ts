@@ -1,8 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 
+const mocks = vi.hoisted(() => ({
+  getLocale: vi.fn(),
+}));
+
+vi.mock("next-intl/server", () => ({
+  getLocale: mocks.getLocale,
+}));
+
 describe("home page", () => {
+  beforeEach(() => {
+    mocks.getLocale.mockResolvedValue("ja");
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
@@ -10,7 +22,7 @@ describe("home page", () => {
 
   it("renders the variant C 'Storybook Shelf' landing page from the design handoff", async () => {
     const { default: HomePage } = await import("@/app/page");
-    const markup = renderToStaticMarkup(React.createElement(HomePage));
+    const markup = renderToStaticMarkup(await HomePage());
 
     // brand + hero
     expect(markup).toContain("omoide");
@@ -37,5 +49,16 @@ describe("home page", () => {
     expect(markup).toContain('href="/legal/privacy"');
     expect(markup).toContain('href="/support"');
     expect(markup).not.toContain('href="/en/legal"');
+  });
+
+  it("renders English LP copy when request locale resolves to English", async () => {
+    mocks.getLocale.mockResolvedValue("en");
+
+    const { default: HomePage } = await import("@/app/page");
+    const markup = renderToStaticMarkup(await HomePage());
+
+    expect(markup).toContain("Start your shelf");
+    expect(markup).toContain("Taking Over the Farm");
+    expect(markup).not.toContain("本棚をつくる（無料）");
   });
 });
