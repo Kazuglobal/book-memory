@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   shelfFindUnique: vi.fn(),
   notFound: vi.fn(),
-  shelfBookGridProps: vi.fn(),
+  shelf3dProps: vi.fn(),
 }));
 
 vi.mock("next-intl/server", async () =>
@@ -24,9 +24,11 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
-vi.mock("@/components/ShelfBookGrid", () => ({
+// 棚は3D本棚コンポーネントが描く。ここでは canvas を立ち上げず、
+// ページが渡すデータの契約だけを検証する。
+vi.mock("@/components/shelf3d/Shelf3DExperience", () => ({
   default: (props: unknown) => {
-    mocks.shelfBookGridProps(props);
+    mocks.shelf3dProps(props);
     return React.createElement("div");
   },
 }));
@@ -37,7 +39,9 @@ describe("/shelf/[shareUuid] page", () => {
     vi.resetModules();
   });
 
-  it("passes storage-resolved coverImagePath into ShelfBookGrid", async () => {
+  // 最初のケースだけページモジュールの初回 import 分を余分に食う。
+  // フルスイートを並列で回すと既定の5秒に触れることがあるので広げる。
+  it("falls back to the first page image when a book has no dedicated cover yet", { timeout: 30_000 }, async () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",
       name: "同期会 2026",
@@ -76,7 +80,7 @@ describe("/shelf/[shareUuid] page", () => {
       })
     );
 
-    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
       expect.objectContaining({
         books: [
           expect.objectContaining({
@@ -88,6 +92,53 @@ describe("/shelf/[shareUuid] page", () => {
         ],
         joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
         shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      })
+    );
+  });
+
+  it("prefers the dedicated cover route once the book has one", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [],
+      books: [
+        {
+          book: {
+            id: "book_1",
+            title: "思い出の絵本",
+            authorName: "山田太郎",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-22T00:00:00.000Z"),
+            coverStorageKey: "books/book_1/cover.png",
+            pages: [
+              {
+                imagePath: "/legacy/books/book_1/page-00.png",
+                imageStorageKey: "books/book_1/pages/page_1.png",
+              },
+            ],
+            shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 4, comments: 2 },
+          },
+        },
+      ],
+    });
+
+    const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
+    renderToStaticMarkup(
+      await ShelfPage({
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        books: [expect.objectContaining({ coverImagePath: "/api/books/book_1/cover" })],
       })
     );
   });
@@ -121,7 +172,7 @@ describe("/shelf/[shareUuid] page", () => {
         follow: false,
       },
     });
-    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
       expect.objectContaining({
         joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
         shareUuid: "660e8400-e29b-41d4-a716-446655440000",
@@ -185,7 +236,7 @@ describe("/shelf/[shareUuid] page", () => {
     expect(markup).toContain("当日までにみんなの絵本を読んでおいてね");
     expect(markup).toContain("3人が参加");
     expect(markup).toContain("1冊完成");
-    expect(mocks.shelfBookGridProps).toHaveBeenCalledWith(
+    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
       expect.objectContaining({
         inProgressAuthors: ["佐藤花子", "鈴木一郎"],
       })

@@ -1,13 +1,19 @@
 import type {
   BookAssetStorage,
   PageImageData,
+  SaveCoverImageInput,
+  SaveCoverImageResult,
   SavePageImageInput,
   SavePageImageResult,
+  SaveInterviewPreviewImageInput,
+  SaveInterviewPreviewImageResult,
 } from "./bookAssetStorage";
 import {
   assertSafePathSegment,
+  buildCoverImageStorageKey,
   buildPageImageStorageKey,
-  parsePageImageStorageKey,
+  buildInterviewPreviewStorageKey,
+  isSupportedAssetStorageKey,
 } from "./storageKey";
 
 type RemoteBookAssetStorageOptions = {
@@ -78,8 +84,53 @@ export function createRemoteBookAssetStorage({
       return { storageKey };
     },
 
+    async saveCoverImage({
+      bookId,
+      bytes,
+      contentType,
+    }: SaveCoverImageInput): Promise<SaveCoverImageResult> {
+      assertSupportedContentType(contentType);
+      const storageKey = buildCoverImageStorageKey(bookId);
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${writeToken}`,
+          "Content-Type": contentType,
+        },
+        body: Buffer.from(bytes),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Book storage upload failed with status ${response.status}`);
+      }
+
+      return { storageKey };
+    },
+
+    async saveInterviewPreviewImage({
+      interviewId,
+      previewId,
+      bytes,
+      contentType,
+    }: SaveInterviewPreviewImageInput): Promise<SaveInterviewPreviewImageResult> {
+      assertSupportedContentType(contentType);
+      const storageKey = buildInterviewPreviewStorageKey(interviewId, previewId);
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${writeToken}`,
+          "Content-Type": contentType,
+        },
+        body: Buffer.from(bytes),
+      });
+      if (!response.ok) {
+        throw new Error(`Book storage upload failed with status ${response.status}`);
+      }
+      return { storageKey };
+    },
+
     async readPageImage(storageKey: string): Promise<PageImageData | null> {
-      if (!parsePageImageStorageKey(storageKey)) {
+      if (!isSupportedAssetStorageKey(storageKey)) {
         return null;
       }
 
@@ -104,6 +155,7 @@ export function createRemoteBookAssetStorage({
 
     async deleteBookAssets(bookId: string): Promise<void> {
       assertSafePathSegment(bookId, "bookId");
+      // books/{bookId} プレフィックスごと削除するため、pages/ と cover.png の両方が消える。
       const response = await fetch(`${normalizedBaseUrl}/books/${bookId}`, {
         method: "DELETE",
         headers: {
@@ -111,6 +163,19 @@ export function createRemoteBookAssetStorage({
         },
       });
 
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`Book storage delete failed with status ${response.status}`);
+      }
+    },
+
+    async deleteInterviewPreviewImage(storageKey: string): Promise<void> {
+      if (!storageKey.startsWith("interviews/") || !isSupportedAssetStorageKey(storageKey)) {
+        throw new Error("Invalid interview preview storage key");
+      }
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${writeToken}` },
+      });
       if (!response.ok && response.status !== 404) {
         throw new Error(`Book storage delete failed with status ${response.status}`);
       }

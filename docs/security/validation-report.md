@@ -1,12 +1,26 @@
 # Security Validation Report
 
-Date: 2026-05-13
+Date: 2026-08-11
+
+## Cloudflare release security gate (2026-08-11)
+
+- Formal Codex Security standard scan `f10bca1a-3f1b-491d-9a67-cb7c3184cfb5` completed with 2 High and 5 Medium findings before remediation.
+- Both High findings were fixed: runtime and migration paths now bind every persisted R2 key to the authorized record IDs, and migration reads reject symlinks/reparse escapes while requiring regular contained files and SHA-256.
+- Four Medium findings were fixed: Gemini uses an atomic D1 daily counter and fails closed; all 12 migrated tables use signed full-row digests; every R2 object requires SHA-256 in migration/backup evidence; and cutover evidence is signed and bound to tier, account, D1 ID/name, and R2 bucket.
+- The remaining Medium ShelfPack identity limitation is explicitly accepted in `accepted-risks.md`, with a user-visible organizer warning, bounded D1 seat totals, rate limiting, an accountable role, and a review deadline.
+- `0002_gemini_daily_quota.sql` passed an isolated local D1 exercise: calls 1 and 2 returned usage 1/2, call 3 returned no row, and stored usage remained 2.
+- Wrangler/D1 file atomicity passed an isolated failure exercise: the second statement violated `AtomicGuard.ok`, the file command failed, and the first statement was absent afterward.
+- A post-remediation Codex Security diff scan is required before this gate is marked closed.
+
+The older Vercel/Supabase history below is retained as historical evidence and is superseded by the Cloudflare/D1/R2 release path for current deployment decisions.
 
 Validated controls:
 - CSRF boundary: unsafe API routes use `assertSameOriginRequest`; helper tests cover same-origin `Origin`, same-origin `Referer`, cross-origin rejection, and missing-header rejection when a public base URL is configured.
 - IDOR boundary: private interview/book routes continue to use owner-token validation and return concealed `404` responses for non-owners.
 - Stripe boundary: checkout uses configured base URL instead of request host; webhook route remains separate from browser CSRF checks and relies on Stripe signature verification.
-- Production startup gate: production rejects non-PostgreSQL database URLs, transaction-pooled `DIRECT_URL` values for Prisma migrations, local storage, missing remote storage credentials, HTTP public URLs, weak owner secrets, missing rate-limit store, missing Gemini, Stripe, and legal disclosure envs.
+- Production startup gate: Cloudflare production requires the D1/R2 deployment selectors, rejects local/non-R2 storage, HTTP public URLs, weak owner secrets, test/malformed Stripe configuration, and missing Gemini, legal, support, or trusted client-IP configuration.
+- Cloudflare persistence: relational data uses the `DB` D1 binding, generated PNGs use the private `BOOK_ASSETS` R2 binding, and preview bytes are never stored inside a D1 row.
+- D1 atomicity: critical multi-row flows use native D1 batches and database triggers because Prisma D1 `$transaction` does not provide ACID semantics. Rate limits use a one-statement D1 UPSERT rather than eventually-consistent Workers KV.
 - Global-readiness surface: English public/legal/privacy pages exist, and the Japanese shelf creation path now discloses external AI processing before data entry.
 - Book experience: cover DOM/CSS includes spine, corners, page block, paper texture, and a local QA route at `/qa/book-viewer` for realistic cover/page-turn smoke testing.
 

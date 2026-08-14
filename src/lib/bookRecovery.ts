@@ -194,7 +194,9 @@ export async function findRecoverableBooks(
 ): Promise<RecoverableBook[]> {
   const payments = await prisma.payment.findMany({
     where: {
-      email: { equals: normalizeRecoveryEmail(email), mode: "insensitive" },
+      // SQLite/D1 does not expose Prisma's PostgreSQL-only `mode: insensitive`.
+      // Every payment write normalizes email, so exact matching is deterministic.
+      email: normalizeRecoveryEmail(email),
       status: "paid",
       bookId: { not: null },
     },

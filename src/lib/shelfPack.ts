@@ -7,11 +7,40 @@ import { MAX_EMAIL_LENGTH } from "./apiSecurity";
 import type { PricingPlan } from "./constants";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import type Stripe from "stripe";
+import { isD1Runtime } from "./d1Atomic";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 楽観ロックの再試行回数。同時に叩かれても updateMany の
 // seatsUsed 条件が外れた側は次の候補パックへ進む。
 const SEAT_CLAIM_MAX_ATTEMPTS = 3;
+const RAPID_SEAT_WINDOW_SECONDS = 60;
+const RAPID_SEAT_ALERT_THRESHOLD = 3;
+
+/**
+ * Emits a stable, no-PII event for Cloudflare Workers Logs alerting. The
+ * accountless product cannot prove that multiple claims are the same human, so
+ * this is deliberately an operational signal rather than an authorization
+ * decision. Alert failures must never consume or deny an otherwise valid seat.
+ */
+export async function alertOnRapidShelfPackConsumption(
+  shelfPackId: string,
+  now = new Date()
+): Promise<void> {
+  const since = new Date(now.getTime() - RAPID_SEAT_WINDOW_SECONDS * 1000);
+  const claims = await prisma.payment.count({
+    where: {
+      shelfPackId,
+      createdAt: { gte: since },
+      status: { in: ["pending", "paid"] },
+    },
+  });
+  if (claims < RAPID_SEAT_ALERT_THRESHOLD) return;
+
+  console.error(
+    `[ALERT][shelf_pack_rapid_consumption] packId=${shelfPackId} claims=${claims} ` +
+      `windowSeconds=${RAPID_SEAT_WINDOW_SECONDS} action=support_review`
+  );
+}
 
 export interface ShelfPackPurchaseRequest {
   plan?: unknown;
@@ -49,7 +78,7 @@ export function validateShelfPackPurchase(
     };
   }
 
-  const email = typeof params.email === "string" ? params.email : "";
+  const email = typeof params.email === "string" ? params.email.trim().toLowerCase() : "";
   if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
     return { valid: false, error: apiErrorText(locale, "checkout.invalidEmail") };
   }
@@ -69,6 +98,84 @@ export interface ClaimedShelfPackSeat {
   plan: PricingPlan;
   pageCount: number;
   email: string;
+}
+
+export interface ClaimedShelfPackPayment {
+  seat: ClaimedShelfPackSeat;
+  paymentId: string;
+}
+
+function isShelfPackUnavailableError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("SHELF_PACK_UNAVAILABLE");
+}
+
+/**
+ * D1 path: the Payment_claim_shelf_pack_seat trigger increments the seat in the
+ * same SQLite statement that inserts the Payment. A full pack aborts the whole
+ * statement; the caller then retries against the next fresh candidate list.
+ */
+export async function claimShelfPackSeatAndCreatePayment(input: {
+  shelfId: string;
+  interviewId: string;
+  illustrationStyle: string;
+  stripeSessionId: string;
+}): Promise<ClaimedShelfPackPayment | null> {
+  if (!isD1Runtime()) {
+    throw new Error("D1 shelf-pack claim called outside Cloudflare");
+  }
+
+  for (let attempt = 0; attempt < SEAT_CLAIM_MAX_ATTEMPTS; attempt += 1) {
+    const candidates = await prisma.shelfPack.findMany({
+      where: { shelfId: input.shelfId, status: "paid" },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        plan: true,
+        seatsTotal: true,
+        seatsUsed: true,
+        email: true,
+      },
+    });
+    const candidate = candidates.find(
+      (pack) => pack.seatsUsed < pack.seatsTotal && isValidPricingPlan(pack.plan)
+    );
+    if (!candidate || !isValidPricingPlan(candidate.plan)) {
+      return null;
+    }
+
+    const seat: ClaimedShelfPackSeat = {
+      packId: candidate.id,
+      plan: candidate.plan,
+      pageCount: PRICING_PLANS[candidate.plan].pages,
+      email: candidate.email,
+    };
+
+    try {
+      const payment = await prisma.payment.create({
+        data: {
+          interviewId: input.interviewId,
+          email: seat.email,
+          type: "initial",
+          illustrationStyle: input.illustrationStyle,
+          plan: seat.plan,
+          pageCount: seat.pageCount,
+          amountYen: 0,
+          stripeSessionId: input.stripeSessionId,
+          status: "pending",
+          shelfPackId: seat.packId,
+        },
+        select: { id: true },
+      });
+      return { seat, paymentId: payment.id };
+    } catch (error) {
+      if (isShelfPackUnavailableError(error)) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  return null;
 }
 
 // 支払い済みパックから1シートを原子的に消費する。

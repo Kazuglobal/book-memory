@@ -56,13 +56,9 @@ export function buildCsp({ nonce, isDev, reportUri }: BuildCspOptions): string {
     "frame-ancestors 'none'",
     "object-src 'none'",
     "form-action 'self' https://checkout.stripe.com",
-    // img-src keeps https: because the supabase storage driver serves page
-    // images by 302-redirecting <img> to a per-request signed URL on the
-    // (env-configured, deploy-specific) storage host. connect-src, however, is
-    // locked to 'self': every browser fetch/sendBeacon in the app is same-origin
-    // (/api/*), so this closes the exfiltration channel a future XSS would need
-    // without breaking anything (S-L4).
-    "img-src 'self' data: blob: https:",
+    // Private R2 objects are never public and are streamed only after the
+    // same-origin route has re-checked ownership/share access.
+    "img-src 'self' data: blob:",
     "connect-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",

@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { assertCloudflareRuntimeConfig } from "@/lib/cloudflareRuntimeConfig";
+
+function env(overrides: Record<string, unknown> = {}): CloudflareEnv {
+  return {
+    DB: {} as D1Database,
+    BOOK_ASSETS: {} as R2Bucket,
+    ASSETS: {} as Fetcher,
+    DEPLOYMENT_PLATFORM: "cloudflare",
+    DEPLOYMENT_TIER: "staging",
+    BOOK_STORAGE_DRIVER: "r2",
+    RATELIMIT_TRUSTED_PROXY: "cloudflare",
+    CSP_MODE: "enforce",
+    GEMINI_API_KEY: "gemini-key",
+    GEMINI_DAILY_CALL_LIMIT: "100",
+    BOOK_OWNER_SECRET: "b".repeat(40),
+    INTERVIEW_OWNER_SECRET: "i".repeat(40),
+    BOOK_ENGAGEMENT_SECRET: "e".repeat(40),
+    BOOK_RECOVERY_SECRET: "r".repeat(40),
+    SHELF_OWNER_SECRET: "s".repeat(40),
+    CRON_SECRET: "c".repeat(40),
+    STRIPE_SECRET_KEY: "sk_test_value",
+    STRIPE_WEBHOOK_SECRET: "whsec_value",
+    STRIPE_PRICE_LIGHT: "price_light",
+    STRIPE_PRICE_STANDARD: "price_standard",
+    STRIPE_PRICE_PREMIUM: "price_premium",
+    NEXT_PUBLIC_BASE_URL: "https://staging.example.com",
+    NEXT_PUBLIC_SITE_URL: "https://staging.example.com",
+    LEGAL_SELLER_NAME: "seller",
+    LEGAL_OPERATOR_NAME: "operator",
+    LEGAL_ADDRESS: "address",
+    LEGAL_CONTACT_EMAIL: "ops@example.com",
+    SUPPORT_MONITORING_OWNER: "ops@example.com",
+    EMAIL_DRIVER: "console",
+    ...overrides,
+  } as unknown as CloudflareEnv;
+}
+
+describe("Cloudflare Worker entry configuration", () => {
+  it("accepts a complete staging environment", () => {
+    expect(() => assertCloudflareRuntimeConfig(env())).not.toThrow();
+  });
+
+  it("fails closed without the D1 or private R2 binding", () => {
+    expect(() => assertCloudflareRuntimeConfig(env({ DB: undefined }))).toThrow("DB");
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ BOOK_ASSETS: undefined }))
+    ).toThrow("BOOK_ASSETS");
+  });
+
+  it("rejects an invalid global Gemini limit", () => {
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ GEMINI_DAILY_CALL_LIMIT: "0" }))
+    ).toThrow("GEMINI_DAILY_CALL_LIMIT");
+  });
+
+  it("rejects Stripe test mode in production and requires Resend", () => {
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ DEPLOYMENT_TIER: "production" }))
+    ).toThrow("Stripe key mode");
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({
+          DEPLOYMENT_TIER: "production",
+          STRIPE_SECRET_KEY: "sk_live_value",
+        })
+      )
+    ).toThrow("EMAIL_DRIVER");
+  });
+});

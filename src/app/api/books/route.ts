@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { internalServerError } from "@/lib/apiSecurity";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       illustrationStyle: b.illustrationStyle,
       status: b.status,
       createdAt: b.createdAt.toISOString(),
-      coverImagePath: b.pages[0] ? resolveImagePath(b.pages[0]) : null,
+      coverImagePath: resolveCoverImagePath(b, b.pages[0] ?? null),
     }));
 
     return NextResponse.json({ success: true, data: { books: data } });

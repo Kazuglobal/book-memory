@@ -4,7 +4,7 @@
 // - locale 省略（ja 既定）: タイトル「生成中の絵本」・3引数呼び出しのまま
 //   （バイト単位で従来と同一の挙動）
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   paymentUpdateMany: vi.fn(),
@@ -23,7 +23,14 @@ const mocks = vi.hoisted(() => ({
   generateBookContent: vi.fn(),
   moderateBookContent: vi.fn(),
   generateBookImages: vi.fn(),
+  // 専用表紙の生成経路（失敗しても本編の生成は止めない）
+  generateBookCoverImage: vi.fn(async () => ({
+    storageKey: "books/book_locale/cover.png",
+  })),
+  readBookAnchorImage: vi.fn(async () => null),
+  generateText: vi.fn(async () => "cover image prompt"),
   handleGenerationFailure: vi.fn(),
+  retryRefundForFailedPayment: vi.fn(),
   after: vi.fn((task: () => unknown) => {
     void task();
   }),
@@ -70,11 +77,33 @@ vi.mock("@/lib/geminiText", () => ({
 
 vi.mock("@/lib/geminiImage", () => ({
   generateBookImages: mocks.generateBookImages,
+  generateBookCoverImage: mocks.generateBookCoverImage,
+  readBookAnchorImage: mocks.readBookAnchorImage,
+}));
+
+vi.mock("@/lib/geminiClient", () => ({
+  generateText: mocks.generateText,
 }));
 
 vi.mock("@/lib/refund", () => ({
   handleGenerationFailure: mocks.handleGenerationFailure,
+  retryRefundForFailedPayment: mocks.retryRefundForFailedPayment,
 }));
+
+beforeEach(() => {
+  mocks.transaction.mockImplementation(async (callback) =>
+    callback({
+      payment: {
+        updateMany: mocks.paymentUpdateMany,
+        findUnique: mocks.paymentFindUnique,
+        update: mocks.paymentUpdate,
+      },
+      book: {
+        create: mocks.bookCreate,
+      },
+    })
+  );
+});
 
 const INTERVIEW_ID = "clxinterviewabcdefghij";
 

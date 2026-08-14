@@ -1,6 +1,6 @@
 # omoide-ehon
 
-`omoide-ehon` is a Next.js application that turns an interview into a generated picture book. The app uses Gemini for content generation and Stripe for checkout.
+`omoide-ehon` is a Next.js application that turns an interview into a generated picture book. Production runs on Cloudflare Workers through OpenNext, with D1 for relational data, private R2 for generated images, Gemini for content generation, and Stripe for checkout.
 
 ## Access Model
 
@@ -16,9 +16,16 @@
 - Reads fall back to legacy `imagePath` values for older records.
 - `BOOK_STORAGE_DRIVER` supports:
   - `local` (dev only) — writes under `storage/books/...` (outside `public/`), with read fallback to legacy `public/books/...` files.
+  - `r2` (Cloudflare staging/production) — stores private objects through the `BOOK_ASSETS` binding. Images remain same-origin and are streamed only after the owner/share gate passes.
   - `remote` — generic HTTP origin (`PUT`/`GET`/`DELETE` with a bearer token); the image route streams bytes through the app.
-  - `supabase` — Supabase Storage private bucket (`BOOK_STORAGE_BUCKET`); the image route 302-redirects to a short-lived (300s) signed URL after the access check passes.
 - Unsupported `BOOK_STORAGE_DRIVER` values fail fast so misconfigured deployments do not silently ship with broken image paths.
+
+## Cloudflare Runtime
+
+- `wrangler.jsonc` declares independent staging/production D1 and private R2 bindings, static assets, cron schedules, and `DEPLOYMENT_TIER` runtime gates.
+- `migrations/0001_cloudflare_d1_baseline.sql` is the authoritative production schema. Critical multi-row payment, shelf-pack, and regeneration flows use D1 atomic batches and database triggers because Prisma's D1 adapter does not provide transactional `$transaction` semantics.
+- Production rate limiting uses an atomic D1 UPSERT. Workers KV is deliberately not used as a security counter because its reads are eventually consistent.
+- See [Cloudflare deployment](./docs/operations/cloudflare-deployment.md), [data migration](./docs/operations/cloudflare-data-migration.md), and [backup/restore](./docs/operations/database-backup-restore-runbook.md).
 
 ## Setup
 
@@ -40,20 +47,31 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+For a production-like local Worker preview, apply the local D1 migration and run:
+
+```bash
+npm run db:migrate:local
+npm run preview
+```
+
 ## Stripe Local Testing
 
 The full Stripe CLI setup and manual verification flow is documented in [docs/stripe-local-testing.md](./docs/stripe-local-testing.md).
 
 ## Verification Commands
 
-Run focused tests:
+Run the complete unit/route suite and type check:
 
 ```bash
-node node_modules/vitest/vitest.mjs run src/__tests__/interview-route.test.ts src/__tests__/shelf-api.test.ts
+npm test
+npm run typecheck
 ```
 
 Run a production build sanity check:
 
 ```bash
 npm run build
+npm run build:worker
+npm run build:worker:staging
+npm run build:worker:production
 ```

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ShareBookView from "@/components/ShareBookView";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isValidUuid } from "@/lib/validation";
 
@@ -29,8 +29,10 @@ export async function generateMetadata({
         expiresAt: true,
         book: {
           select: {
+            id: true,
             title: true,
             authorName: true,
+            coverStorageKey: true,
             pages: {
               where: { pageIndex: 0 },
               select: { imagePath: true, imageStorageKey: true },
@@ -60,7 +62,7 @@ export async function generateMetadata({
     ? t("descriptionWithAuthor", { authorName: book.authorName })
     : t("description");
   const fullTitle = t("fullTitle", { title: book.title });
-  const coverImage = book.pages[0] ? resolveImagePath(book.pages[0]) : null;
+  const coverImage = resolveCoverImagePath(book, book.pages[0] ?? null);
 
   return {
     ...NOINDEX,

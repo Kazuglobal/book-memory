@@ -109,7 +109,7 @@ describe("GET /api/books/[bookId]/pages/[pageId]/image", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("image/png");
-    expect(response.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(
       new Uint8Array([1, 2, 3])
     );
@@ -140,6 +140,21 @@ describe("GET /api/books/[bookId]/pages/[pageId]/image", () => {
     const response = await invokeRoute({ bookId: BOOK_ID, pageId: PAGE_ID });
 
     expect(response.status).toBe(404);
+    expect(mocks.readPageImage).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the stored key belongs to another authorized record", async () => {
+    mocks.pageFindUnique.mockResolvedValue(
+      buildPageRecord({
+        imageStorageKey: `books/clxotherbookidvalid12345/pages/${PAGE_ID}.png`,
+      })
+    );
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const response = await invokeRoute({ bookId: BOOK_ID, pageId: PAGE_ID });
+
+    expect(response.status).toBe(404);
+    expect(mocks.assertCanEditBook).not.toHaveBeenCalled();
     expect(mocks.readPageImage).not.toHaveBeenCalled();
   });
 

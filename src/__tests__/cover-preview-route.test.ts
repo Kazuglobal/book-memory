@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   interviewUpdateMany: vi.fn(),
   generateCoverPreview: vi.fn(),
   checkInterviewPreviewRateLimit: vi.fn(),
+  saveInterviewPreviewImage: vi.fn(),
+  deleteInterviewPreviewImage: vi.fn(),
+  readPageImage: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -18,6 +21,14 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/coverPreview", () => ({
   generateCoverPreview: mocks.generateCoverPreview,
+}));
+
+vi.mock("@/lib/storage", () => ({
+  bookAssetStorage: {
+    saveInterviewPreviewImage: mocks.saveInterviewPreviewImage,
+    deleteInterviewPreviewImage: mocks.deleteInterviewPreviewImage,
+    readPageImage: mocks.readPageImage,
+  },
 }));
 
 vi.mock("@/lib/rateLimit", async (importOriginal) => {
@@ -44,6 +55,7 @@ function completedInterview(overrides: Record<string, unknown> = {}) {
     ownerTokenSalt: SALT,
     previewGeneratedAt: null,
     previewStyle: null,
+    previewStorageKey: null,
     turns: [
       { id: "t1", turnIndex: 0, role: "assistant", content: "最近どう？" },
       { id: "t2", turnIndex: 1, role: "user", content: "福岡でカフェをはじめた" },
@@ -53,6 +65,13 @@ function completedInterview(overrides: Record<string, unknown> = {}) {
 }
 
 describe("POST /api/interviews/[interviewId]/preview", () => {
+  beforeEach(() => {
+    mocks.saveInterviewPreviewImage.mockResolvedValue({
+      storageKey: `interviews/${INTERVIEW_ID}/previews/preview.png`,
+    });
+    mocks.deleteInterviewPreviewImage.mockResolvedValue(undefined);
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
@@ -93,8 +112,13 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
       data: { previewGeneratedAt: expect.any(Date) },
     });
     expect(mocks.interviewUpdateMany.mock.calls[1][0]).toEqual({
-      where: { id: INTERVIEW_ID, previewGeneratedAt: expect.any(Date), previewImage: null },
+      where: {
+        id: INTERVIEW_ID,
+        previewGeneratedAt: expect.any(Date),
+        previewStorageKey: null,
+      },
       data: expect.objectContaining({
+        previewStorageKey: `interviews/${INTERVIEW_ID}/previews/preview.png`,
         previewStyle: "watercolor",
       }),
     });
@@ -106,7 +130,7 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
       completedInterview({
         previewGeneratedAt: new Date("2026-07-01T00:00:00.000Z"),
         previewStyle: "storybook",
-        previewImage: Buffer.from("png-bytes"),
+        previewStorageKey: `interviews/${INTERVIEW_ID}/previews/existing.png`,
       })
     );
 
@@ -217,6 +241,13 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
 });
 
 describe("GET /api/interviews/[interviewId]/preview/image", () => {
+  beforeEach(() => {
+    mocks.readPageImage.mockResolvedValue({
+      bytes: new Uint8Array(Buffer.from("png-bytes")),
+      contentType: "image/png",
+    });
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
@@ -225,7 +256,7 @@ describe("GET /api/interviews/[interviewId]/preview/image", () => {
   it("serves the stored preview image to the owner", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       ownerTokenSalt: SALT,
-      previewImage: Buffer.from("png-bytes"),
+      previewStorageKey: `interviews/${INTERVIEW_ID}/previews/preview.png`,
     });
 
     const { GET } = await import(
@@ -246,7 +277,7 @@ describe("GET /api/interviews/[interviewId]/preview/image", () => {
   it("hides the preview image from non-owners", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       ownerTokenSalt: SALT,
-      previewImage: Buffer.from("png-bytes"),
+      previewStorageKey: `interviews/${INTERVIEW_ID}/previews/preview.png`,
     });
 
     const { GET } = await import(
@@ -263,7 +294,7 @@ describe("GET /api/interviews/[interviewId]/preview/image", () => {
   it("returns 404 when no preview has been generated", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       ownerTokenSalt: SALT,
-      previewImage: null,
+      previewStorageKey: null,
     });
 
     const { GET } = await import(
@@ -277,5 +308,25 @@ describe("GET /api/interviews/[interviewId]/preview/image", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  it("returns 404 when the stored preview key belongs to another interview", async () => {
+    mocks.interviewFindUnique.mockResolvedValue({
+      ownerTokenSalt: SALT,
+      previewStorageKey: "interviews/clxotherinterview123456789/previews/preview.png",
+    });
+
+    const { GET } = await import(
+      "@/app/api/interviews/[interviewId]/preview/image/route"
+    );
+    const response = await GET(
+      new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview/image`, {
+        headers: { cookie: await ownerCookieHeader() },
+      }),
+      { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+    );
+
+    expect(response.status).toBe(404);
+    expect(mocks.readPageImage).not.toHaveBeenCalled();
   });
 });

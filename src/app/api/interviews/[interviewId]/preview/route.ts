@@ -17,6 +17,8 @@ import {
   getClientKey,
 } from "@/lib/rateLimit";
 import type { TurnData } from "@/types";
+import { randomUUID } from "node:crypto";
+import { bookAssetStorage } from "@/lib/storage";
 
 // 施策3: 決済前の表紙無料プレビュー。
 // インタビュー1件につき1回のみ生成できる（DB側の previewGeneratedAt でガード）。
@@ -90,7 +92,7 @@ export async function POST(
       );
     }
 
-    if (interview.previewGeneratedAt && interview.previewImage) {
+    if (interview.previewGeneratedAt && interview.previewStorageKey) {
       return NextResponse.json({
         success: true,
         data: { alreadyGenerated: true, style: interview.previewStyle },
@@ -110,7 +112,7 @@ export async function POST(
         id: interviewId,
         OR: [
           { previewGeneratedAt: null },
-          { previewGeneratedAt: { lt: staleClaimBefore }, previewImage: null },
+          { previewGeneratedAt: { lt: staleClaimBefore }, previewStorageKey: null },
         ],
       },
       data: { previewGeneratedAt: claimAt },
@@ -141,7 +143,7 @@ export async function POST(
     } catch (error) {
       console.error("[api.interviewPreview.POST] generation failed:", error);
       await prisma.interview.updateMany({
-        where: { id: interviewId, previewGeneratedAt: claimAt, previewImage: null },
+        where: { id: interviewId, previewGeneratedAt: claimAt, previewStorageKey: null },
         data: { previewGeneratedAt: null, previewStyle: null },
       });
       return NextResponse.json(
@@ -150,13 +152,34 @@ export async function POST(
       );
     }
 
-    const stored = await prisma.interview.updateMany({
-      where: { id: interviewId, previewGeneratedAt: claimAt, previewImage: null },
-      data: {
-        previewImage: Buffer.from(preview.bytes),
-        previewStyle: style,
-      },
+    const saved = await bookAssetStorage.saveInterviewPreviewImage({
+      interviewId,
+      previewId: randomUUID(),
+      bytes: preview.bytes,
+      contentType: "image/png",
     });
+
+    let stored;
+    try {
+      stored = await prisma.interview.updateMany({
+        where: {
+          id: interviewId,
+          previewGeneratedAt: claimAt,
+          previewStorageKey: null,
+        },
+        data: {
+          previewStorageKey: saved.storageKey,
+          previewStyle: style,
+        },
+      });
+    } catch (error) {
+      await bookAssetStorage.deleteInterviewPreviewImage(saved.storageKey);
+      throw error;
+    }
+
+    if (stored.count === 0) {
+      await bookAssetStorage.deleteInterviewPreviewImage(saved.storageKey);
+    }
 
     return NextResponse.json({
       success: true,

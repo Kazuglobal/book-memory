@@ -23,8 +23,9 @@ type StripePrices = {
 };
 
 export type StripeTaxMode = "manual" | "automatic";
+export type DeploymentTier = "staging" | "production";
 
-const PRISMA_DATASOURCE_PROVIDER: string = "postgresql";
+const PRISMA_DATASOURCE_PROVIDER: string = "sqlite";
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -39,6 +40,25 @@ function requireEnv(name: string): string {
 function optionalEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
+}
+
+export function getDeploymentTier(): DeploymentTier {
+  const configured = optionalEnv("DEPLOYMENT_TIER");
+  if (configured === "staging" || configured === "production") {
+    return configured;
+  }
+
+  if (configured) {
+    throw new Error("DEPLOYMENT_TIER must be staging or production");
+  }
+
+  if (process.env.DEPLOYMENT_PLATFORM === "cloudflare") {
+    throw new Error("Missing required environment variable: DEPLOYMENT_TIER");
+  }
+
+  // Existing non-Cloudflare production installations predate deployment tiers.
+  // Preserve their behavior while requiring an explicit tier on Cloudflare.
+  return "production";
 }
 
 function isProductionLike(): boolean {
@@ -102,46 +122,29 @@ function requireHttpsPublicUrl(name: "NEXT_PUBLIC_BASE_URL" | "NEXT_PUBLIC_SITE_
   }
 }
 
-function isPostgresUrl(value: string): boolean {
-  return value.startsWith("postgres://") || value.startsWith("postgresql://");
-}
-
 function requireProductionDatabaseConfig(): void {
-  if (PRISMA_DATASOURCE_PROVIDER !== "postgresql") {
-    throw new Error(
-      "Production Prisma datasource must be PostgreSQL before release"
-    );
+  if (PRISMA_DATASOURCE_PROVIDER !== "sqlite") {
+    throw new Error("Production Prisma datasource must use SQLite semantics for D1");
   }
 
-  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-  if (!isPostgresUrl(databaseUrl)) {
-    throw new Error("Production DATABASE_URL must use PostgreSQL");
-  }
-
-  const directUrl = process.env.DIRECT_URL?.trim() ?? "";
-  if (!isPostgresUrl(directUrl)) {
-    throw new Error("Production DIRECT_URL must use PostgreSQL for Prisma migrations");
-  }
-
-  let parsedDirectUrl: URL;
-  try {
-    parsedDirectUrl = new URL(directUrl);
-  } catch {
-    throw new Error("Production DIRECT_URL must be a valid PostgreSQL URL");
-  }
-
-  if (
-    parsedDirectUrl.searchParams.get("pgbouncer") === "true" ||
-    parsedDirectUrl.port === "6543"
-  ) {
-    throw new Error(
-      "Production DIRECT_URL must use a direct or Supavisor session connection, not transaction pooling"
-    );
+  if (process.env.DEPLOYMENT_PLATFORM !== "cloudflare") {
+    const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+    if (!databaseUrl.startsWith("file:")) {
+      throw new Error(
+        "Non-Cloudflare production DATABASE_URL must be a local SQLite file URL"
+      );
+    }
   }
 }
 
 function requireStrongSecret(
-  name: "BOOK_OWNER_SECRET" | "INTERVIEW_OWNER_SECRET" | "BOOK_ENGAGEMENT_SECRET"
+  name:
+    | "BOOK_OWNER_SECRET"
+    | "INTERVIEW_OWNER_SECRET"
+    | "BOOK_ENGAGEMENT_SECRET"
+    | "BOOK_RECOVERY_SECRET"
+    | "SHELF_OWNER_SECRET"
+    | "CRON_SECRET"
 ): void {
   const value = requireEnv(name);
   const lower = value.toLowerCase();
@@ -156,7 +159,24 @@ function requireStrongSecret(
   }
 }
 
+function requireHostedEmailConfig(tier: DeploymentTier): void {
+  const driver = requireEnv("EMAIL_DRIVER").toLowerCase();
+  if (tier === "production" && driver !== "resend") {
+    throw new Error("Production EMAIL_DRIVER must be resend");
+  }
+  if (driver !== "console" && driver !== "resend") {
+    throw new Error("Hosted EMAIL_DRIVER must be console or resend");
+  }
+  if (driver === "resend") {
+    requireEnv("RESEND_API_KEY");
+    requireEnv("EMAIL_FROM");
+  }
+}
+
 function requireSharedRateLimitStore(): void {
+  if (process.env.DEPLOYMENT_PLATFORM === "cloudflare") {
+    return;
+  }
   const hasVercelKv = Boolean(process.env.KV_REST_API_URL?.trim() && process.env.KV_REST_API_TOKEN?.trim());
   const hasUpstash = Boolean(
     process.env.UPSTASH_REDIS_REST_URL?.trim() && process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
@@ -187,23 +207,33 @@ function requireSupportMonitoring(): void {
   getSupportConfig();
 }
 
-function requireProductionStripeConfig(): void {
+function requireGeminiDailyCallLimit(): void {
+  const value = Number(requireEnv("GEMINI_DAILY_CALL_LIMIT"));
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
+  }
+}
+
+function requireHostedStripeConfig(tier: DeploymentTier): void {
+  const label = tier === "staging" ? "Staging" : "Production";
   const stripeSecretKey = getStripeSecretKey();
-  if (!/^(sk|rk)_live_/.test(stripeSecretKey)) {
+  const expectedKeyPattern =
+    tier === "staging" ? /^(sk|rk)_test_/ : /^(sk|rk)_live_/;
+  if (!expectedKeyPattern.test(stripeSecretKey)) {
     throw new Error(
-      "Production STRIPE_SECRET_KEY must be a live Stripe secret key or restricted key"
+      `${label} STRIPE_SECRET_KEY must be a ${tier === "staging" ? "test" : "live"} Stripe secret key or restricted key`
     );
   }
 
   const prices = getStripePrices();
   for (const [plan, priceId] of Object.entries(prices)) {
     if (!priceId.startsWith("price_")) {
-      throw new Error(`Production Stripe price for ${plan} must be a Stripe price_ ID`);
+      throw new Error(`${label} Stripe price for ${plan} must be a Stripe price_ ID`);
     }
   }
 
   if (!getStripeWebhookSecret().startsWith("whsec_")) {
-    throw new Error("Production STRIPE_WEBHOOK_SECRET must be a Stripe whsec_ secret");
+    throw new Error(`${label} STRIPE_WEBHOOK_SECRET must be a Stripe whsec_ secret`);
   }
 
   getStripeTaxMode();
@@ -281,36 +311,42 @@ export function assertProductionRuntimeConfig(): void {
     return;
   }
 
+  const deploymentTier = getDeploymentTier();
+
   requireProductionDatabaseConfig();
 
   if ((process.env.BOOK_STORAGE_DRIVER ?? "local") === "local") {
     throw new Error("Production BOOK_STORAGE_DRIVER must use remote storage, not local filesystem storage");
   }
 
-  if (
-    process.env.BOOK_STORAGE_DRIVER !== "remote" &&
-    process.env.BOOK_STORAGE_DRIVER !== "supabase"
-  ) {
-    throw new Error("Production BOOK_STORAGE_DRIVER must be remote or supabase");
+  if (process.env.DEPLOYMENT_PLATFORM === "cloudflare") {
+    if (process.env.BOOK_STORAGE_DRIVER !== "r2") {
+      throw new Error("Cloudflare production BOOK_STORAGE_DRIVER must be r2");
+    }
+  } else if (process.env.BOOK_STORAGE_DRIVER !== "remote") {
+    throw new Error("Production BOOK_STORAGE_DRIVER must be remote");
   }
 
-  requireEnv("BOOK_STORAGE_BASE_URL");
-  requireEnv("BOOK_STORAGE_WRITE_TOKEN");
-
-  if (process.env.BOOK_STORAGE_DRIVER === "supabase") {
-    requireEnv("BOOK_STORAGE_BUCKET");
+  if (process.env.BOOK_STORAGE_DRIVER === "remote") {
+    requireEnv("BOOK_STORAGE_BASE_URL");
+    requireEnv("BOOK_STORAGE_WRITE_TOKEN");
   }
   requireEnv("GEMINI_API_KEY");
+  requireGeminiDailyCallLimit();
   requireHttpsPublicUrl("NEXT_PUBLIC_BASE_URL");
   requireHttpsPublicUrl("NEXT_PUBLIC_SITE_URL");
   requireStrongSecret("BOOK_OWNER_SECRET");
   requireStrongSecret("INTERVIEW_OWNER_SECRET");
   requireStrongSecret("BOOK_ENGAGEMENT_SECRET");
+  requireStrongSecret("BOOK_RECOVERY_SECRET");
+  requireStrongSecret("SHELF_OWNER_SECRET");
+  requireStrongSecret("CRON_SECRET");
   requireSharedRateLimitStore();
   requireTrustedClientKeySource();
   getLegalDisclosure();
   requireSupportMonitoring();
-  requireProductionStripeConfig();
+  requireHostedEmailConfig(deploymentTier);
+  requireHostedStripeConfig(deploymentTier);
 }
 
 /**

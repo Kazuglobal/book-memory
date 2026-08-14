@@ -17,6 +17,7 @@ import {
   readJsonObject,
   sameOriginError,
 } from "@/lib/apiSecurity";
+import { deleteShelfD1, isD1Runtime } from "@/lib/d1Atomic";
 
 // Audit M-6: shelf management for the owner (HMAC cookie issued at creation).
 // PATCH  — rename the shelf and/or rotate the join token (invalidates old join URL)
@@ -251,20 +252,24 @@ export async function DELETE(
       );
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.interview.updateMany({
-        where: { shelfId },
-        data: { shelfId: null },
+    if (isD1Runtime()) {
+      await deleteShelfD1(shelfId, deletablePackIds);
+    } else {
+      await prisma.$transaction(async (tx) => {
+        await tx.interview.updateMany({
+          where: { shelfId },
+          data: { shelfId: null },
+        });
+        await tx.shelfBook.deleteMany({ where: { shelfId } });
+        // Delete only rows whose exact IDs were confirmed safe above. A pack
+        // inserted after that check is deliberately left behind so its foreign
+        // key makes shelf.delete fail and rolls this transaction back.
+        await tx.shelfPack.deleteMany({
+          where: { shelfId, id: { in: deletablePackIds }, status: { not: "paid" } },
+        });
+        await tx.shelf.delete({ where: { id: shelfId } });
       });
-      await tx.shelfBook.deleteMany({ where: { shelfId } });
-      // Delete only rows whose exact IDs were confirmed safe above. A pack
-      // inserted after that check is deliberately left behind so its foreign
-      // key makes shelf.delete fail and rolls this transaction back.
-      await tx.shelfPack.deleteMany({
-        where: { shelfId, id: { in: deletablePackIds }, status: { not: "paid" } },
-      });
-      await tx.shelf.delete({ where: { id: shelfId } });
-    });
+    }
 
     return NextResponse.json({ success: true, data: { deleted: true } });
   } catch (error) {

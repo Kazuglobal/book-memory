@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -105,7 +105,7 @@ export async function GET(
             illustrationStyle: book.illustrationStyle,
             status: book.status,
             createdAt: book.createdAt.toISOString(),
-            coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+            coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
             likeCount: book._count?.likes ?? 0,
             commentCount: book._count?.comments ?? 0,
             publicShareUuid: book.shareLinks[0]?.uuid ?? null,

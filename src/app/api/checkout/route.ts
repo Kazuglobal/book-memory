@@ -102,7 +102,8 @@ export async function POST(request: Request) {
     }
 
     const checkoutType = body.type ?? "initial";
-    const { illustrationStyle, plan, email } = body;
+    const { illustrationStyle, plan } = body;
+    const email = body.email.trim().toLowerCase();
 
     const pageCount = getPageCountForPlan(plan, body.customPageCount);
     if (pageCount === null) {

@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
-import ShelfBookGrid from "@/components/ShelfBookGrid";
+import Shelf3DExperience from "@/components/shelf3d/Shelf3DExperience";
 import ShelfDeleteButton from "@/components/ShelfDeleteButton";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
 import ShelfPackPanel from "@/components/ShelfPackPanel";
 import ShelfReminderCard from "@/components/ShelfReminderCard";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
 import { getEventCountdown, selectInProgressAuthorNames } from "@/lib/shelfView";
@@ -123,6 +123,8 @@ export default async function ShelfPage({
         include: {
           book: {
             include: {
+              // 表紙は Book.coverStorageKey が本命。まだ専用表紙を
+              // 持っていない絵本のために1ページ目もあわせて引く。
               pages: {
                 where: { pageIndex: 0 },
                 select: { imagePath: true, imageStorageKey: true },
@@ -161,7 +163,7 @@ export default async function ShelfPage({
     illustrationStyle: book.illustrationStyle,
     status: book.status as BookSummary["status"],
     createdAt: book.createdAt.toISOString(),
-    coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+    coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
     likeCount: book._count?.likes ?? 0,
     commentCount: book._count?.comments ?? 0,
     publicShareUuid: book.shareLinks[0]?.uuid ?? null,
@@ -306,15 +308,19 @@ export default async function ShelfPage({
         </section>
       )}
 
-      <ShelfBookGrid
-        shelfName={shelf.name}
-        books={books}
-        joinHref={joinHref}
-        shareUuid={shelf.shareUuid}
-        inProgressAuthors={inProgressAuthors}
-        isOwner={canManage}
-        shelfId={shelf.id}
-      />
+      {/* 3D本棚は max-w-3xl の外まで広げる。棚は横に長いほど
+          「まだ先に本がある」ことが伝わる。 */}
+      <div className="relative left-1/2 w-[min(calc(100vw-1rem),1400px)] -translate-x-1/2 px-4 sm:px-6">
+        <Shelf3DExperience
+          shelfName={shelf.name}
+          books={books}
+          joinHref={joinHref}
+          shareUuid={shelf.shareUuid}
+          inProgressAuthors={inProgressAuthors}
+          isOwner={canManage}
+          shelfId={shelf.id}
+        />
+      </div>
 
       <section className="rounded-3xl border border-line bg-gradient-to-b from-paper-card to-paper-deep p-6 py-9 text-center shadow-book">
         <h2 className="app-display text-2xl text-ink">{t("invite.title")}</h2>

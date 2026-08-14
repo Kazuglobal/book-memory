@@ -1,39 +1,35 @@
-# Database Backup and Restore Runbook
+# Cloudflare D1/R2 backup and restore drill
 
-Use this runbook before launch and after any incident that may affect customer data.
+A D1 export without the corresponding R2 generation is not an application backup. Store all generations in encrypted operator-controlled storage outside the repository.
 
-## Backup Requirements
+## Same-generation backup
 
-- Production uses a managed Supabase PostgreSQL database.
-- Prisma runtime uses `DATABASE_URL`; Prisma migrations use `DIRECT_URL`.
-- Automated backups must be enabled before launch.
-- Backup retention must cover the expected support and dispute window.
-- Backup access must be limited to operators who need production data access.
-- Restore tests must never write into production.
+Configure an authenticated rclone R2 remote, then run:
 
-## Restore Test Procedure
+Set the same operator-only `MIGRATION_MANIFEST_SIGNING_KEY` used for cutover evidence before running the command. Do not store this key in the backup generation.
 
-1. Create or select a non-production restore target.
-2. Restore the latest production backup into that target.
-3. Set application environment variables to point only to the restore target.
-4. Run Prisma read checks against the restored database.
-5. Confirm core tables are present: `Shelf`, `Interview`, `Turn`, `Book`, `Page`, `Payment`, and `ShareLink`.
-6. Confirm no production email, webhook, AI generation, or payment side effects are enabled in the restore environment.
-7. Open a restored book record and confirm page/image references are internally consistent.
-8. Record backup timestamp, restore target, operator, duration, and result.
+```bash
+npm run backup:cloudflare -- --tier staging --out <encrypted-path>/staging-20260811T120000Z --r2-remote <rclone-remote>:omoide-ehon-staging-assets
+```
 
-## Recovery Decision Points
+For production, also pass `--allow-production-read`. The command:
 
-- If only generated images are affected, prefer asset-provider restore or book regeneration rather than database rollback.
-- If payment records are affected, preserve Stripe object IDs and reconcile against Stripe before changing payment status.
-- If interview or book ownership data is affected, restore into a staging database first and compare rows before production repair.
-- If secrets may be exposed, rotate affected secrets before restoring application traffic.
+- exports the selected D1 database;
+- copies the matching private R2 bucket with immutable semantics;
+- computes SHA-256 directly over every copied regular R2 object and rejects symlinks;
+- records D1 and inventory SHA-256, object count, bytes, tier, database, and generation ID in an HMAC-signed `generation-manifest.json`.
 
-## Evidence to Capture
+Do not reuse an output directory. Record retention, access control, operator, and evidence location separately; never commit the generation.
 
-- Backup timestamp and retention window.
-- Restore target database name.
-- Restore command or provider job ID.
-- Schema migration version at restore time.
-- Smoke-test result for reading shelves, interviews, books, payments, and share links.
-- Operator and reviewer names.
+## Restore drill
+
+1. Create a new non-production D1 database and private R2 bucket. Never restore over staging or production.
+2. Verify the manifest HMAC and every recorded SHA-256 before using the files.
+3. Import `d1.sql` into the new D1 database and require `PRAGMA foreign_key_check` to return no rows.
+4. Copy the generation's `r2/` directory into the new private bucket with immutable/no-overwrite behavior.
+5. Bind a temporary Worker environment to those resources. Use test Stripe, disable external email/AI side effects, and use separate cron/owner secrets.
+6. Collect signed D1/R2 cutover manifests and compare the expected tier/resource IDs, all-table row digests, payment totals/statuses, ownership/share digests, unique key sets, per-object SHA-256/bytes, and total bytes.
+7. Read representative shelves, interviews, books, pages, payments, previews, covers, owner-only views, and public/private/expired shares.
+8. Record target IDs, Worker version, start/end time, result, discrepancies, operator, and reviewer in `external-release-evidence.md`.
+
+Application rollback uses a prior Worker version. Data recovery restores a validated same-generation D1/R2 pair into new resources, then changes bindings after review.

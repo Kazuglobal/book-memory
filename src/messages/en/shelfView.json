@@ -47,5 +47,27 @@
     "button": "Remove",
     "failed": "Could not remove this book"
   },
+  "shelf3d": {
+    "canvasLabel": "3D bookshelf for {shelfName}. Use the left and right arrow keys to choose a book, then press Enter to open it",
+    "hint": "Drag, scroll or use the arrow keys to move along the shelf",
+    "position": "{index} / {total}",
+    "read": "Read this book",
+    "opening": "Opening…",
+    "close": "Back to the shelf",
+    "retry": "Try again",
+    "nextBook": "Next book",
+    "previousBook": "Previous book",
+    "nextPage": "Next page",
+    "previousPage": "Previous page",
+    "spread": "Spread {current} of {total}",
+    "jumpTo": "Go to book {index}",
+    "listTitle": "Books on this shelf",
+    "listHint": "You can open any book from this list without the 3D view.",
+    "listItem": "{title} by {authorName}",
+    "unsupported": "Your browser cannot show the 3D shelf, so the books are listed instead.",
+    "openSharePage": "Likes & comments",
+    "selectedAnnouncement": "{title} is selected",
+    "readingAnnouncement": "Reading {title}, spread {current} of {total}"
+  },
   "shelfLabel": "Shelf: {shelfName}"
 }

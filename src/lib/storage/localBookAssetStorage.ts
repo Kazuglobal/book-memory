@@ -4,13 +4,19 @@ import path from "node:path";
 import type {
   BookAssetStorage,
   PageImageData,
+  SaveCoverImageInput,
+  SaveCoverImageResult,
   SavePageImageInput,
   SavePageImageResult,
+  SaveInterviewPreviewImageInput,
+  SaveInterviewPreviewImageResult,
 } from "./bookAssetStorage";
 import {
   assertSafePathSegment,
+  buildCoverImageStorageKey,
   buildPageImageStorageKey,
-  parsePageImageStorageKey,
+  buildInterviewPreviewStorageKey,
+  isSupportedAssetStorageKey,
 } from "./storageKey";
 
 function assertSupportedContentType(contentType: "image/png"): void {
@@ -55,8 +61,38 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       return { storageKey };
     },
 
+    async saveCoverImage({
+      bookId,
+      bytes,
+      contentType,
+    }: SaveCoverImageInput): Promise<SaveCoverImageResult> {
+      assertSupportedContentType(contentType);
+
+      const storageKey = buildCoverImageStorageKey(bookId);
+      const absolutePath = path.join(privateRoot, storageKey);
+
+      await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+      await fs.writeFile(absolutePath, bytes);
+
+      return { storageKey };
+    },
+
+    async saveInterviewPreviewImage({
+      interviewId,
+      previewId,
+      bytes,
+      contentType,
+    }: SaveInterviewPreviewImageInput): Promise<SaveInterviewPreviewImageResult> {
+      assertSupportedContentType(contentType);
+      const storageKey = buildInterviewPreviewStorageKey(interviewId, previewId);
+      const absolutePath = path.join(privateRoot, storageKey);
+      await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+      await fs.writeFile(absolutePath, bytes);
+      return { storageKey };
+    },
+
     async readPageImage(storageKey: string): Promise<PageImageData | null> {
-      if (!parsePageImageStorageKey(storageKey)) {
+      if (!isSupportedAssetStorageKey(storageKey)) {
         return null;
       }
 
@@ -74,8 +110,16 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
     async deleteBookAssets(bookId: string): Promise<void> {
       assertSafePathSegment(bookId, "bookId");
 
+      // books/{bookId} 配下をまるごと消すので、pages/ も cover.png も同時に消える。
       await fs.rm(path.join(privateRoot, "books", bookId), { recursive: true, force: true });
       await fs.rm(path.join(legacyPublicRoot, "books", bookId), { recursive: true, force: true });
+    },
+
+    async deleteInterviewPreviewImage(storageKey: string): Promise<void> {
+      if (!storageKey.startsWith("interviews/") || !isSupportedAssetStorageKey(storageKey)) {
+        throw new Error("Invalid interview preview storage key");
+      }
+      await fs.rm(path.join(privateRoot, storageKey), { force: true });
     },
   };
 }

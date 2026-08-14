@@ -1,7 +1,6 @@
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 generator client {
@@ -17,17 +16,19 @@ model Interview {
   authorName         String?
   ownerTokenSalt     String?
   // 施策3: 決済前の表紙無料プレビュー（1インタビューにつき1回のみ生成）。
-  // バイト列はDB保存とし、配信は所有者チェック付きの
-  // GET /api/interviews/[interviewId]/preview/image に限定する（SEC-007と同方針）。
-  previewImage       Bytes?
+  // D1 は1行1 MiB上限のため、画像本体は非公開R2へ保存し、DBにはキーだけを持つ。
+  // 配信は所有者チェック付きのGETルートに限定する（SEC-007と同方針）。
+  previewStorageKey  String?
   previewStyle       String?
   previewGeneratedAt DateTime?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
-  turns          InterviewTurn[]
-  shelf          Shelf?          @relation(fields: [shelfId], references: [id])
-  books          Book[]
-  payments       Payment[]
+  turns              InterviewTurn[]
+  shelf              Shelf?          @relation(fields: [shelfId], references: [id])
+  books              Book[]
+  payments           Payment[]
+
+  @@index([shelfId])
 }
 
 model InterviewTurn {
@@ -43,23 +44,31 @@ model InterviewTurn {
 }
 
 model Book {
-  id                String      @id @default(cuid())
+  id                String        @id @default(cuid())
   interviewId       String
   title             String
   authorName        String?
   ownerTokenSalt    String?
-  isLatest          Boolean     @default(true)
-  illustrationStyle String      @default("watercolor") // watercolor | storybook | showa_retro
-  status            String      @default("generating") // generating | completed | failed
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
-  interview         Interview   @relation(fields: [interviewId], references: [id])
+  isLatest          Boolean       @default(true)
+  illustrationStyle String        @default("watercolor") // watercolor | storybook | showa_retro
+  status            String        @default("generating") // generating | completed | failed
+  // 専用表紙画像。Page.pageIndex 0 は「本文1ページ目」であって表紙ではないため、
+  // 表紙は本文とは別プロンプト・別ストレージキー（books/{bookId}/cover.png）で持つ。
+  // 生成に失敗しても絵本自体は完成扱いにするので、いずれも nullable / 既定値付き。
+  coverStorageKey   String?
+  coverStatus       String        @default("pending") // pending | generating | completed | failed
+  coverPrompt       String? // 生成に使った英語プロンプト（再生成・デバッグ用）
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  interview         Interview     @relation(fields: [interviewId], references: [id])
   pages             Page[]
   shareLinks        ShareLink[]
   payment           Payment?
   shelfBooks        ShelfBook[]
   likes             BookLike[]
   comments          BookComment[]
+
+  @@index([interviewId])
 }
 
 model Page {
@@ -77,28 +86,28 @@ model Page {
 }
 
 model Payment {
-  id                  String    @id @default(cuid())
+  id                  String     @id @default(cuid())
   interviewId         String
-  interview           Interview @relation(fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  interview           Interview  @relation(fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   email               String
-  type                String   @default("initial")
+  type                String     @default("initial")
   illustrationStyle   String
   plan                String // light | standard | premium
   pageCount           Int
   amountYen           Int
-  stripeSessionId     String   @unique
+  stripeSessionId     String     @unique
   stripePaymentIntent String?
   ownerClaimToken     String?
   sourceBookId        String?
-  status              String   @default("pending") // pending | paid | paid_generation_failed | paid_integrity_mismatch | failed | refunded
+  status              String     @default("pending") // pending | paid | paid_generation_failed | paid_integrity_mismatch | failed | refunded
   // 施策5: まとめ払いシート消費で生成された決済（amountYen=0）の紐付け。
   // 生成失敗時は Stripe 返金ではなくシートをパックへ戻す（refund.ts 参照）。
   shelfPackId         String?
   shelfPack           ShelfPack? @relation(fields: [shelfPackId], references: [id])
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  book                Book?    @relation(fields: [bookId], references: [id])
-  bookId              String?  @unique
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  book                Book?      @relation(fields: [bookId], references: [id])
+  bookId              String?    @unique
   // NOTE: Two PARTIAL UNIQUE indexes are defined via raw SQL in
   // prisma/migrations/20260610000000_payment_pending_unique and cannot be
   // expressed in this schema (Prisma has no partial-index syntax):
@@ -106,7 +115,11 @@ model Payment {
   //   - Payment_sourceBookId_pending_regenerate_key UNIQUE(sourceBookId) WHERE status='pending' AND type='regenerate'
   // They guarantee at most one in-flight payment per interview / source book.
   // Do NOT remove them; `prisma migrate dev` may not detect them, so keep using
-  // `prisma migrate deploy` for production.
+  // Wrangler D1 migrations for production.
+
+  @@index([interviewId])
+  @@index([sourceBookId])
+  @@index([shelfPackId])
 }
 
 model RecoveryToken {
@@ -179,6 +192,8 @@ model ShareLink {
   expiresAt DateTime
   createdAt DateTime @default(now())
   book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
 }
 
 model BookLike {
@@ -200,4 +215,15 @@ model BookComment {
   book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@index([bookId, createdAt])
+}
+
+// Fixed-window counters. D1's single-statement UPSERT provides the atomicity
+// that eventually-consistent Workers KV cannot guarantee for abuse controls.
+model RateLimitBucket {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
 }

@@ -47,5 +47,27 @@
     "button": "除名",
     "failed": "除名に失敗しました"
   },
+  "shelf3d": {
+    "canvasLabel": "{shelfName}の3D本棚。左右キーで絵本を選び、Enterで開きます",
+    "hint": "ドラッグ・スクロール・矢印キーで棚を動かせます",
+    "position": "{index} / {total}",
+    "read": "この絵本をよむ",
+    "opening": "ひらいています…",
+    "close": "棚にもどる",
+    "retry": "もう一度ためす",
+    "nextBook": "つぎの絵本",
+    "previousBook": "まえの絵本",
+    "nextPage": "つぎのページ",
+    "previousPage": "まえのページ",
+    "spread": "{current} / {total} 見開き",
+    "jumpTo": "{index}冊目へ移動",
+    "listTitle": "この棚の絵本一覧",
+    "listHint": "3D表示を使わずに、ここから絵本を開けます。",
+    "listItem": "{title}（{authorName}）",
+    "unsupported": "お使いの環境では3D表示が使えないため、一覧で表示しています。",
+    "openSharePage": "いいね・かんそう",
+    "selectedAnnouncement": "{title} を選んでいます",
+    "readingAnnouncement": "{title} を読んでいます。{current} / {total} 見開き"
+  },
   "shelfLabel": "本棚: {shelfName}"
 }

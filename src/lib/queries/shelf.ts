@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 
 /**
@@ -43,7 +43,7 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
     illustrationStyle: book.illustrationStyle,
     status: book.status as BookSummary["status"],
     createdAt: book.createdAt.toISOString(),
-    coverImagePath: book.pages[0] ? resolveImagePath(book.pages[0]) : null,
+    coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
     likeCount: book._count?.likes ?? 0,
     commentCount: book._count?.comments ?? 0,
   }));

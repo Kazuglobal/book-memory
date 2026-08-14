@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>omoide-ehon Cloudflare移行・変更レポート</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#d8dee9;--panel:#f7f9fc;--ok:#16794b;--warn:#a15c00;--stop:#b42318;--blue:#175cd3}*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:var(--ink);font:15px/1.7 system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif}.wrap{max-width:1080px;margin:auto;padding:36px 20px 72px}header,.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #1018280d}header{padding:30px}.eyebrow{color:var(--blue);font-weight:700;letter-spacing:.08em}h1{font-size:clamp(26px,4vw,42px);line-height:1.2;margin:.25em 0}h2{margin:0 0 12px;font-size:22px}h3{margin:0 0 6px;font-size:17px}.sub{color:var(--muted);margin:0}.status{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}.pill{padding:14px;border-radius:12px;background:var(--panel)}.pill b{display:block;font-size:19px}.ok b{color:var(--ok)}.warn b{color:var(--warn)}.stop b{color:var(--stop)}main{display:grid;gap:18px;margin-top:18px}.card{padding:24px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.item{border-left:4px solid var(--blue);background:var(--panel);padding:15px 17px;border-radius:8px}.item p{margin:0;color:var(--muted)}code{background:#eef2f6;border-radius:5px;padding:2px 5px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:11px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}.tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}.done{background:#e9f8f0;color:var(--ok)}.pending{background:#fff4e5;color:var(--warn)}.blocked{background:#feeceb;color:var(--stop)}ul{margin:8px 0 0;padding-left:20px}.note{border-left:5px solid var(--stop);background:#fff5f4;padding:16px;border-radius:8px}.small{font-size:13px;color:var(--muted)}@media(max-width:760px){.status,.grid{grid-template-columns:1fr}table{font-size:13px}.wrap{padding:18px 12px 48px}}
+  </style>
+</head>
+<body><div class="wrap">
+  <header>
+    <div class="eyebrow">CHANGE REPORT · 2026-08-14</div>
+    <h1>Cloudflare移行とセキュリティ改善</h1>
+    <p class="sub">Supabase中心の構成から、Cloudflare Workers・D1・非公開R2を使う段階リリース構成へ移行した作業の要約です。</p>
+    <div class="status">
+      <div class="pill ok"><span>実装基盤</span><b>Cloudflare化済み</b></div>
+      <div class="pill ok"><span>セキュリティ</span><b>既知6件対応済み</b></div>
+      <div class="pill stop"><span>本番判定</span><b>リリース停止中</b></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>主な変更</h2>
+      <div class="grid">
+        <article class="item"><h3>1. SupabaseからCloudflareへ</h3><p>Supabase Storage実装と設定を削除し、WorkersのR2バインディングを使う非公開ストレージへ変更。PostgreSQL向け個別migrationをD1ベースラインへ統合しました。</p></article>
+        <article class="item"><h3>2. staging / production分離</h3><p><code>wrangler.jsonc</code>、OpenNext Workerエントリ、環境別ビルドを追加。<code>DEPLOYMENT_TIER</code>で環境を区別し、ホスト環境では不足設定をfail closedにしました。</p></article>
+        <article class="item"><h3>3. D1の原子処理</h3><p>Gemini日次予算、ShelfPack座席消費・返却、再生成時の最新Book切替などをD1のトリガー／バッチで競合に強い処理へ変更しました。</p></article>
+        <article class="item"><h3>4. 画像を非公開R2へ</h3><p>ページ画像、表紙、インタビュープレビューをレコードIDに結び付いたキーで保存。配信は所有者または有効な公開共有を検査する同一オリジンAPI経由に統一しました。</p></article>
+        <article class="item"><h3>5. 移行・照合・バックアップ</h3><p>旧PostgreSQLエクスポート、D1インポートSQL生成、R2アップロード、全テーブルdigest照合、世代バックアップ用スクリプトと運用文書を追加しました。</p></article>
+        <article class="item"><h3>6. UIと生成機能</h3><p>専用表紙画像・プロンプト、3D本棚体験、表紙フォールバック、日英メッセージと関連E2E／単体テストを追加しました。</p></article>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>セキュリティで改善済みの項目</h2>
+      <table><thead><tr><th>項目</th><th>変更内容</th><th>状態</th></tr></thead><tbody>
+        <tr><td>R2レコード境界</td><td>保存キー内のBook/Page/Interview IDを、認可済みDBレコードと照合。別顧客オブジェクトへの参照を404で拒否。</td><td><span class="tag done">改善済み</span></td></tr>
+        <tr><td>移行データ完全性</td><td>全テーブルの正規化digest、HMAC署名manifest、必須SHA-256、外部パス・シンボリックリンク検査を追加。</td><td><span class="tag done">改善済み</span></td></tr>
+        <tr><td>Gemini利用上限</td><td>プロセス内カウンターからD1のグローバル日次予算へ変更し、ホスト環境で未設定・DB障害時は呼び出しを拒否。</td><td><span class="tag done">改善済み</span></td></tr>
+        <tr><td>Worker設定</td><td>HTTPS、秘密値、D1/R2バインディング、Stripe test/live整合、CSP等を環境別に検証。</td><td><span class="tag done">改善済み</span></td></tr>
+        <tr><td>ShelfPack上限</td><td>D1トリガーで座席数超過を防止し、失敗時の座席返却とPaymentの整合性を強化。</td><td><span class="tag done">改善済み</span></td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="card">
+      <h2>今回修正したMedium 5件</h2>
+      <table><thead><tr><th>問題</th><th>実装した対策</th><th>状態</th></tr></thead><tbody>
+        <tr><td>Payment確定後の停止で<code>paid / bookId=null</code>が残る可能性</td><td>D1ではPayment claim・Book作成・Paymentリンク・最終状態検査を単一<code>batch()</code>へ統合。通常DBでも同じ範囲を対話トランザクションにしました。事前準備失敗は<code>paid_generation_failed</code>へ遷移し、返金再試行対象にします。</td><td><span class="tag done">修正済み</span></td></tr>
+        <tr><td>同一参加者による異なるInterviewの並行redeem</td><td>同じShelfPackで60秒以内に3件以上claimされた場合の安定したアラートを追加。並行ケースを受容リスクと運用ゲートに明記し、将来対策を単回参加トークン化としました。</td><td><span class="tag done">緩和・受容</span></td></tr>
+        <tr><td>外部出力パスの親junctionからリポジトリ内へ書込み可能</td><td>最も近い既存祖先を<code>realpath</code>で正規化し、lexical pathと異なるjunction／symlink／reparse pointを拒否。復元したcanonical targetもリポジトリ境界で再検査します。</td><td><span class="tag done">修正済み</span></td></tr>
+        <tr><td>R2検証と<code>--file</code>再読込み間のTOCTOU</td><td>検証時に読み込んだBufferを保持し、Wranglerの<code>--pipe</code>へstdinでそのまま渡す方式へ変更。検証後のパス再オープンをなくしました。</td><td><span class="tag done">修正済み</span></td></tr>
+        <tr><td>D1 ID・R2 inventoryが自己申告</td><td><code>wrangler whoami --json</code>、<code>d1 info --json</code>、<code>r2 bucket info --json</code>、アカウントendpoint検査済みのlive <code>rclone lsjson</code>からのみ署名証拠を作るよう変更しました。</td><td><span class="tag done">修正済み</span></td></tr>
+      </tbody></table>
+      <p class="small">正式スキャン中に追加で見つかったLow 1件も対応済みです。旧DBの不正なInterview IDがプレビュー画像の出力パスへ使われる前に、レコード結合済みキーの文法を検証するよう順序を変更しました。</p>
+    </section>
+
+    <section class="card">
+      <h2>追加・削除された代表ファイル</h2>
+      <div class="grid">
+        <article><h3>追加</h3><ul><li><code>custom-worker.ts</code></li><li><code>wrangler.jsonc</code></li><li><code>open-next.config.ts</code></li><li><code>migrations/0001_cloudflare_d1_baseline.sql</code></li><li><code>src/lib/d1Atomic.ts</code></li><li><code>src/lib/storage/r2BookAssetStorage.ts</code></li><li><code>scripts/*cloudflare*.mjs</code> と移行・照合スクリプト</li><li>Cloudflare運用文書、R2/D1/3D本棚テスト</li></ul></article>
+        <article><h3>削除・置換</h3><ul><li><code>supabase/config.toml</code></li><li><code>src/lib/storage/supabaseBookAssetStorage.ts</code></li><li>Supabase Storage用テスト</li><li>PostgreSQL用の個別Prisma migration群</li><li>Supabase/PostgreSQL移行手順書</li></ul></article>
+      </div>
+      <p class="small">追跡済み差分の集計: 82ファイル、12,674行追加、5,908行削除。これに未追跡の新規Cloudflare・テスト・3D本棚ファイルが加わります。</p>
+    </section>
+
+    <section class="card">
+      <h2>検証状況</h2>
+      <table><thead><tr><th>ゲート</th><th>状況</th></tr></thead><tbody>
+        <tr><td>全Vitest</td><td><span class="tag done">合格</span> 125ファイル、1,040件。</td></tr>
+        <tr><td>型チェック・依存監査</td><td><span class="tag done">合格</span> TypeScriptエラー0件、<code>npm audit --audit-level=high</code>脆弱性0件。</td></tr>
+        <tr><td>D1原子性</td><td><span class="tag done">合格</span> ローカルmigration成功。意図的なCHECK失敗後に先行INSERTも0件となり、バッチ全体のロールバックを確認。</td></tr>
+        <tr><td>OpenNext Workerビルド</td><td><span class="tag done">合格</span> staging / productionの両環境で生成成功。</td></tr>
+        <tr><td>差分セキュリティスキャン</td><td><span class="tag done">正式完了</span> scan ID <code>e6609d1e-7a57-4857-b1ca-4b9387ea84f6</code>。Critical 0 / High 0 / Medium 0 / Low 1。Lowはスキャン中に修正し、回帰テストと全テストで検証済み。</td></tr>
+        <tr><td>Cloudflare staging</td><td><span class="tag blocked">未実施</span> Wrangler認証、実D1/R2 ID、秘密値、remote migration、workers.dev smoke testが必要。</td></tr>
+        <tr><td>本番データ移行</td><td><span class="tag blocked">停止中</span> 旧PostgreSQLまたは完全exportが取得できるまで切替禁止。</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="card">
+      <div class="note"><strong>現在の結論: コード／ローカルセキュリティゲートはOK。本番リリースは外部ゲート待ちです。</strong><br>Cloudflare stagingの実資源・秘密値・Stripeテストを検証し、旧データ完全照合とD1/R2バックアップ復元演習がすべて成功した後に本番へ昇格します。</div>
+    </section>
+  </main>
+</div></body>
+</html>

@@ -1,0 +1,71 @@
+# Cloudflare staged deployment
+
+OpenNext runs the application on Workers. D1 stores relational rows and the private `BOOK_ASSETS` R2 binding stores every generated PNG. `wrangler.jsonc` defines independent `staging` and `production` environments because Wrangler vars, secrets declarations, D1 bindings, R2 bindings, and assets are not inherited by named environments.
+
+## Release boundary
+
+- Staging is `omoide-ehon-staging` on `workers.dev`, test Stripe, `omoide-ehon-staging-db`, and `omoide-ehon-staging-assets`.
+- Production is `omoide-ehon`, live Stripe, `omoide-ehon-production-db`, and `omoide-ehon-production-assets`.
+- Production has `workers_dev=false`. Add the approved custom-domain `routes` entry to `wrangler.jsonc` only when the domain is known and every production gate has passed.
+- Never promote while the source PostgreSQL database/export is unavailable. An unreachable source is not evidence that it is empty.
+- Next.js 16 Proxy is Node.js-only and the current stable OpenNext adapter does not support Node Middleware. Keep the deprecated Edge `src/middleware.ts` until adapter support lands; converting it to `src/proxy.ts` currently fails the Worker build gate.
+
+## One-time staging provisioning
+
+```bash
+npx wrangler login
+npx wrangler d1 create omoide-ehon-staging-db
+npx wrangler r2 bucket create omoide-ehon-staging-assets
+```
+
+Copy the returned D1 ID into `env.staging.d1_databases[0].database_id`. Keep R2 public access and its public-development/custom domains disabled.
+
+Declare each secret without printing it to the terminal or committing it:
+
+```bash
+npx wrangler secret put GEMINI_API_KEY --env staging
+npx wrangler secret put BOOK_OWNER_SECRET --env staging
+# Repeat for every env.staging.secrets.required entry.
+```
+
+Staging requires a test `sk_test_`/`rk_test_` key. Production requires a live `sk_live_`/`rk_live_` key. Both require HTTPS site URLs, R2, enforced nonce CSP, trusted Cloudflare client identity, independent owner/recovery/shelf/cron secrets, a positive D1-backed `GEMINI_DAILY_CALL_LIMIT`, legal values, and monitoring ownership. `DEPLOYMENT_TIER` is explicit in each environment. The outer Worker entry validates bindings and secrets before serving static or application traffic and returns 503 when configuration is invalid.
+
+`NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_SITE_URL` must also be available to the Next build process because `NEXT_PUBLIC_*` values can be inlined. Use the exact `workers.dev` staging URL while building staging; use the approved custom domain while building production. Do not use a placeholder URL.
+
+## Staging release
+
+```bash
+npm ci
+npm audit --audit-level=high
+npm run typecheck
+npm test
+npm run build:worker:staging
+npm run db:migrate:staging
+npm run deploy:staging
+```
+
+`deploy:staging` passes `--keep-vars`, so an upload cannot delete secrets already stored by Wrangler. The migration and image import procedure in `cloudflare-data-migration.md` must complete before data-bearing smoke tests.
+
+Verify over HTTPS:
+
+1. `/`, `/en`, `/legal`, `/legal/privacy`, and `/support` return the expected status.
+2. CSP, HSTS, `X-Content-Type-Options`, frame, referrer, and permissions headers are present.
+3. Non-owners receive concealed 404s for books, interviews, previews, and page images. Persisted R2 keys must embed the same authorized record IDs. Disabled/expired shares revoke both text and images without retaining a browser-cache copy.
+4. Test Stripe checkout, signed webhook, duplicate replay, generation failure, refund, reconciliation cron, and refund cron all pass.
+5. D1 contains only image keys and every key resolves to one private R2 PNG; raw R2 URLs are unavailable.
+6. Route Workers Logs entries beginning with `[ALERT][shelf_pack_rapid_consumption]` to the configured `SUPPORT_MONITORING_OWNER`. In staging, create three claims against one test pack within 60 seconds and verify the support notification contains only `packId`, `claims`, `windowSeconds`, and `action`. Also alert on `[ALERT][shelf_pack_monitoring_failed]`; either missing notification blocks release.
+7. Record the Worker version, provider IDs, commands, alert delivery evidence, and smoke transcript in `external-release-evidence.md`.
+
+## Production promotion
+
+Provision production D1/R2 only after staging reconciliation passes. Put the old application in read-only mode, capture a final repeatable-read export, and compare it with the staging source manifest. If anything changed, build the production target from that final full snapshot so inserts, updates, and deletions are all represented.
+
+Before `npm run deploy:production`:
+
+1. Replace the production D1 placeholder with the real ID.
+2. Add the exact custom-domain route and keep `workers_dev=false`.
+3. Register live Stripe, Resend, final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
+4. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
+5. Run the production Worker build and final security/diff scans.
+
+Production rollback uses a previously uploaded Worker version. D1/R2 rollback restores one matching generation into new resources and rebinds only after reconciliation; never overwrite the only production database or bucket.

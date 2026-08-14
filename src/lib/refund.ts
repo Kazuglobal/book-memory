@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { getStripe } from "./stripe";
 import { returnShelfPackSeat } from "./shelfPack";
+import { isD1Runtime } from "./d1Atomic";
 
 // Audit H-3: refund failures must be loud and survivable.
 // - "[ALERT][refund_unavailable]" / "[ALERT][refund_failed]" are greppable log
@@ -175,6 +176,16 @@ async function refundShelfPackSeatPayment(
   shelfPackId: string
 ): Promise<SeatRefundOutcome> {
   try {
+    if (isD1Runtime()) {
+      // The D1 Payment_return_shelf_pack_seat trigger decrements the seat in
+      // this exact UPDATE statement and aborts it if the seat cannot be returned.
+      const claimed = await prisma.payment.updateMany({
+        where: { id: paymentId, status: "paid_generation_failed" },
+        data: { status: "refunded" },
+      });
+      return claimed.count === 1 ? "refunded" : "already_resolved";
+    }
+
     let claimedCount = 0;
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.payment.updateMany({

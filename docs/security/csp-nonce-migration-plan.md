@@ -13,7 +13,7 @@ nonce CSP の**仕組みは実装・検証済み**。`CSP_MODE` 環境変数で3
 | `enforce` | nonce CSP を enforcing で発行。`next.config.mjs` 側は静的CSPを外し二重定義回避。 |
 | (未設定) | **本番相当環境(`NODE_ENV`/`VERCEL_ENV`=`production`)は `enforce` を既定値として扱う。** それ以外(ローカル開発等)は `off` のまま。ダッシュボードでの設定忘れに依存しない。 |
 
-実装: `src/lib/csp.ts`(`buildCsp`/`resolveCspMode`、ユニットテスト)、`src/middleware.ts`(リクエスト毎 nonce、edge安全、本番相当判定は `NODE_ENV`/`VERCEL_ENV` で実施)、`next.config.mjs`(同じ既定ロジックを複製し、enforce時に静的CSP除外)。
+実装: `src/lib/csp.ts`(`buildCsp`/`resolveCspMode`、ユニットテスト)、`src/middleware.ts`(リクエスト毎 nonce、edge安全、本番相当判定は `NODE_ENV`/`VERCEL_ENV` で実施)、`next.config.mjs`(同じ既定ロジックを複製し、enforce時に静的CSP除外)。Next.js 16の`proxy.ts`化は一度実施したが、ProxyはNode.js runtime固定で、安定版OpenNext Cloudflare 1.20.2はNode Middleware未対応のためWorkerビルドが失敗した。Next.js公式のEdge継続策に従い、Cloudflare adapterがNode Proxyをサポートするまでは`middleware.ts`を維持する。
 
 実機検証(dev, `next dev`):
 - report-only: enforcing CSP と report-only CSP の**両方**が出力。Next が自前の bootstrap `<script>` 11個すべてに**一致する nonce** を付与することを確認 → enforce 切替後もスクリプトは通る。
