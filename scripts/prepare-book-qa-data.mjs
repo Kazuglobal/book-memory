@@ -2,7 +2,7 @@
 
 import { createHmac } from "node:crypto";
 import nextEnv from "@next/env";
-import { PrismaClient } from "../src/generated/prisma/index.js";
+import { PrismaClient } from "@prisma/client";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());

@@ -1,16 +1,40 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
+type CloudflareContextWithEnv = { env?: CloudflareEnv };
+
+// OpenNext exposes the request context through a global symbol. Reading that
+// symbol first keeps this binding lookup resilient when application code and
+// the generated Worker bundle contain separate copies of the OpenNext module.
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
+
+function getRequestCloudflareEnv(): CloudflareEnv | null {
+  const globalContext = (
+    globalThis as typeof globalThis & {
+      [CLOUDFLARE_CONTEXT_SYMBOL]?: CloudflareContextWithEnv;
+    }
+  )[CLOUDFLARE_CONTEXT_SYMBOL];
+
+  if (globalContext?.env) return globalContext.env;
+
+  try {
+    return getCloudflareContext().env as CloudflareEnv;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Bindings only exist while running inside OpenNext on Cloudflare. Standard
  * `next dev`, tests, and build-time evaluation deliberately return null.
  */
 export function getCloudflareEnv(): CloudflareEnv | null {
-  try {
-    const env = getCloudflareContext().env as CloudflareEnv;
-    return env?.DEPLOYMENT_PLATFORM === "cloudflare" ? env : null;
-  } catch {
-    return null;
-  }
+  const env = getRequestCloudflareEnv();
+  if (!env) return null;
+
+  // The generated Worker validates DEPLOYMENT_PLATFORM before dispatch. Keep
+  // this check request-scoped; process.env is shared across requests and must
+  // not be used to authorize a different binding context.
+  return env.DEPLOYMENT_PLATFORM === "cloudflare" ? env : null;
 }
 
 export function requireD1(): D1Database {

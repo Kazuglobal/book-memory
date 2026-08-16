@@ -111,6 +111,10 @@ export default function nextConfig(phase, _context) {
   );
 
   return withNextIntl({
+    // Prisma's Cloudflare/Workerd export must remain external so OpenNext can
+    // resolve the adapter-aware client instead of bundling the host-native
+    // query engine into the Worker.
+    serverExternalPackages: ["@prisma/client", ".prisma/client"],
     ...(isDev ? { distDir: ".next-dev" } : {}),
     turbopack: {
       root: process.cwd(),

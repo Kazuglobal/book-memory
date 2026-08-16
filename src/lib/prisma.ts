@@ -1,4 +1,6 @@
-import { PrismaClient } from "@/generated/prisma";
+// Use Prisma's WASM/driver-adapter build for workerd; the default Node
+// entrypoint searches for a native OpenSSL query engine unavailable in Workers.
+import { PrismaClient } from "@prisma/client/wasm.js";
 import { PrismaD1 } from "@prisma/adapter-d1";
 import { assertProductionRuntimeConfig } from "@/lib/appConfig";
 import { getCloudflareEnv } from "@/lib/cloudflare";

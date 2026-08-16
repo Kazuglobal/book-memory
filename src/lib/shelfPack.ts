@@ -5,7 +5,7 @@ import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { isValidPricingPlan } from "./validation";
 import { MAX_EMAIL_LENGTH } from "./apiSecurity";
 import type { PricingPlan } from "./constants";
-import type { Prisma, PrismaClient } from "@/generated/prisma";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import type Stripe from "stripe";
 import { isD1Runtime } from "./d1Atomic";
 
