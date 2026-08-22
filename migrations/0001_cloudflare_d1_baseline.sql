@@ -281,8 +281,8 @@ BEGIN
     AND "shelfId" = (
       SELECT "shelfId" FROM "Interview" WHERE "id" = NEW."interviewId"
     );
-  SELECT CASE WHEN changes() <> 1
-    THEN RAISE(ABORT, 'SHELF_PACK_UNAVAILABLE') END;
+  SELECT RAISE(ABORT, 'SHELF_PACK_UNAVAILABLE')
+  WHERE changes() <> 1;
 END;
 
 -- Returning a prepaid seat and recording the refund are likewise inseparable.
@@ -297,6 +297,6 @@ BEGIN
   SET "seatsUsed" = "seatsUsed" - 1,
       "updatedAt" = CURRENT_TIMESTAMP
   WHERE "id" = NEW."shelfPackId" AND "seatsUsed" > 0;
-  SELECT CASE WHEN changes() <> 1
-    THEN RAISE(ABORT, 'SHELF_PACK_SEAT_RETURN_FAILED') END;
+  SELECT RAISE(ABORT, 'SHELF_PACK_SEAT_RETURN_FAILED')
+  WHERE changes() <> 1;
 END;

@@ -16,7 +16,6 @@ export function hashSeed(value: string): number {
   }
   return state >>> 0;
 }
-
 /** mulberry32。0以上1未満を返す関数を作る。 */
 export function createRandom(seed: string | number): () => number {
   let state = (typeof seed === "string" ? hashSeed(seed) : seed >>> 0) || 1;
@@ -28,4 +27,3 @@ export function createRandom(seed: string | number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-

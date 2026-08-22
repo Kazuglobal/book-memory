@@ -15,6 +15,7 @@ declare global {
     DB: D1Database;
     BOOK_ASSETS: R2Bucket;
     ASSETS: Fetcher;
+    BOOK_GENERATION_QUEUE: Queue<unknown>;
     DEPLOYMENT_PLATFORM: "cloudflare";
     DEPLOYMENT_TIER: "staging" | "production";
     BOOK_STORAGE_DRIVER: "r2";

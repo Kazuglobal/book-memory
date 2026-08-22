@@ -7,13 +7,15 @@ import { handleGenerationFailure } from "./refund";
 // killed mid-flight — without ever reaching the try/catch that would mark it
 // failed and trigger a refund. This margin (12 min = 720s) sits above that
 // ceiling so legitimately-running generations are never misclassified as
-// stale. If maxDuration is ever raised again, raise this with it.
+// stale. Queue jobs refresh Book.updatedAt between bounded image chunks, so
+// active deliveries are measured from their latest heartbeat.
 export const STALE_GENERATION_TIMEOUT_MS = 12 * 60 * 1000;
 
 type StaleGenerationCandidate = {
   id: string;
   status: string;
   createdAt: Date;
+  updatedAt?: Date;
 };
 
 /**
@@ -31,7 +33,7 @@ export async function failStaleGenerationIfNeeded(
     return false;
   }
 
-  const elapsedMs = Date.now() - book.createdAt.getTime();
+  const elapsedMs = Date.now() - (book.updatedAt ?? book.createdAt).getTime();
   if (elapsedMs < STALE_GENERATION_TIMEOUT_MS) {
     return false;
   }

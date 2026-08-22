@@ -65,6 +65,9 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   if (env.BOOK_STORAGE_DRIVER !== "r2" || !env.BOOK_ASSETS) {
     throw new Error("Cloudflare Workers require the private BOOK_ASSETS R2 binding");
   }
+  if (!env.BOOK_GENERATION_QUEUE) {
+    throw new Error("Cloudflare Workers require the BOOK_GENERATION_QUEUE binding");
+  }
   if (!env.DB) throw new Error("Cloudflare Workers require the DB D1 binding");
   if (env.RATELIMIT_TRUSTED_PROXY !== "cloudflare") {
     throw new Error("RATELIMIT_TRUSTED_PROXY must be cloudflare");

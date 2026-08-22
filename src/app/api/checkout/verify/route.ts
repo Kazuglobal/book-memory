@@ -202,6 +202,30 @@ export async function GET(request: Request) {
     // Already processed or still linking the generated book
     if (payment.status === "paid") {
       if (payment.bookId) {
+        // Recover a book whose original Worker request died before enqueueing
+        // (or whose queue message was lost during a deployment). The helper is
+        // idempotent and only re-enqueues while Book.status is generating.
+        const existingBook = await prisma.book.findUnique({
+          where: { id: payment.bookId },
+          select: { status: true, updatedAt: true },
+        });
+        const lastHeartbeat = existingBook?.updatedAt
+          ? new Date(existingBook.updatedAt).getTime()
+          : 0;
+        const isStale =
+          !Number.isFinite(lastHeartbeat) || Date.now() - lastHeartbeat > 30_000;
+        if (existingBook?.status === "generating" && isStale) {
+          await processPaymentAndGenerateBook({
+            paymentId: payment.id,
+            stripePaymentIntentId: payment.stripePaymentIntent,
+            interviewId: payment.interviewId,
+            illustrationStyle: payment.illustrationStyle,
+            plan: payment.plan,
+            pageCount: payment.pageCount,
+            type: isValidPaymentType(payment.type) ? payment.type : "initial",
+            sourceBookId: payment.sourceBookId,
+          });
+        }
         return buildPaidResponse(
           payment.bookId,
           payment

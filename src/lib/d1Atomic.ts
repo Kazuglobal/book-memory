@@ -169,6 +169,7 @@ export async function finalizeRegeneratedBookD1(input: {
   shelfId?: string | null;
   publishToShelf: boolean;
   shareExpiresAt: Date;
+  generationStatus?: "completed" | "partial";
 }): Promise<void> {
   const db = getD1();
   if (!db) {
@@ -228,6 +229,17 @@ export async function finalizeRegeneratedBookD1(input: {
     );
   }
 
+  if (input.generationStatus) {
+    statements.push(
+      db
+        .prepare(
+          'UPDATE "Book" SET "status" = ?, "updatedAt" = ? ' +
+            'WHERE "id" = ? AND "status" = \'generating\''
+        )
+        .bind(input.generationStatus, now, input.bookId)
+    );
+  }
+
   statements.push(
     db
       .prepare(
@@ -235,9 +247,80 @@ export async function finalizeRegeneratedBookD1(input: {
           '(SELECT COUNT(*) FROM "Book" WHERE "interviewId" = ? AND "isLatest" = 1) = 1 ' +
           'AND EXISTS (SELECT 1 FROM "Book" WHERE "id" = ? AND "isLatest" = 1) ' +
           'AND EXISTS (SELECT 1 FROM "Book" WHERE "id" = ? AND "isLatest" = 0 AND "updatedAt" = ?) ' +
+          (input.generationStatus
+            ? 'AND EXISTS (SELECT 1 FROM "Book" WHERE "id" = ? AND "status" = ? AND "updatedAt" = ?) '
+            : '') +
           "THEN 1 ELSE 0 END"
       )
-      .bind(guardId, input.interviewId, input.bookId, input.sourceBookId, now),
+      .bind(
+        guardId,
+        input.interviewId,
+        input.bookId,
+        input.sourceBookId,
+        now,
+        ...(input.generationStatus
+          ? [input.bookId, input.generationStatus, now]
+          : [])
+      ),
+    db.prepare('DELETE FROM "AtomicGuard" WHERE "id" = ?').bind(guardId)
+  );
+
+  await db.batch(statements);
+}
+
+/** Atomically finalizes an initial book and its public shelf artifacts. */
+export async function finalizeGeneratedBookD1(input: {
+  bookId: string;
+  shelfId?: string | null;
+  status: "completed" | "partial";
+  publishToShelf: boolean;
+  shareExpiresAt: Date;
+}): Promise<void> {
+  const db = getD1();
+  if (!db) throw new Error("D1 is unavailable");
+
+  const now = new Date().toISOString();
+  const guardId = randomUUID();
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        'UPDATE "Book" SET "status" = ?, "updatedAt" = ? ' +
+          'WHERE "id" = ? AND "status" = \'generating\''
+      )
+      .bind(input.status, now, input.bookId),
+  ];
+
+  if (input.shelfId && input.publishToShelf) {
+    statements.push(
+      db
+        .prepare(
+          'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") VALUES (?, ?, ?, ?)'
+        )
+        .bind(createDatabaseId(), input.shelfId, input.bookId, now),
+      db
+        .prepare(
+          'INSERT OR IGNORE INTO "ShareLink" ' +
+            '("id", "bookId", "uuid", "isPublic", "expiresAt", "createdAt") ' +
+            'VALUES (?, ?, ?, 1, ?, ?)'
+        )
+        .bind(
+          createDatabaseId(),
+          input.bookId,
+          randomUUID(),
+          input.shareExpiresAt.toISOString(),
+          now
+        )
+    );
+  }
+
+  statements.push(
+    db
+      .prepare(
+        'INSERT INTO "AtomicGuard" ("id", "ok") SELECT ?, CASE WHEN ' +
+          'EXISTS (SELECT 1 FROM "Book" WHERE "id" = ? AND "status" = ? AND "updatedAt" = ?) ' +
+          'THEN 1 ELSE 0 END'
+      )
+      .bind(guardId, input.bookId, input.status, now),
     db.prepare('DELETE FROM "AtomicGuard" WHERE "id" = ?').bind(guardId)
   );
 

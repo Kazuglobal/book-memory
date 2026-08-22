@@ -17,8 +17,10 @@ Required evidence:
 Evidence:
 
 - 2026-08-11 local implementation: `wrangler.jsonc` contains isolated staging/production bindings and fail-closed deployment tiers; D1 IDs remain placeholders.
-- 2026-08-11 Codex Security standard scan `f10bca1a-3f1b-491d-9a67-cb7c3184cfb5` sealed successfully (2 High, 5 Medium before remediation). High findings and four Medium findings were fixed locally; the remaining bounded ShelfPack identity risk is documented in `docs/security/accepted-risks.md`. Post-fix diff scan is still required.
-- Pending: Wrangler authentication is required before resources can be created, secrets registered, or the Worker deployed.
+- 2026-08-14 post-fix Codex Security diff scan `e6609d1e-7a57-4857-b1ca-4b9387ea84f6` sealed with Critical 0 / High 0 / Medium 0 / Low 1. The Low snapshot finding was fixed in the working tree and the focused plus full 1,040-test suites passed.
+- 2026-08-14 staging and production Wrangler dry-runs succeeded; upload size was 9,432.12 KiB (1,902.43 KiB gzip) with the expected D1, private R2, assets, and tier vars.
+- 2026-08-14 Cloudflare OAuth callback and device authorization were attempted. The stored token is expired and neither flow received user authorization, so no provider resource was created or changed.
+- Pending: successful Wrangler authentication is required before resources can be created, secrets registered, or the Worker deployed.
 
 ## R2 Delete and Lifecycle
 

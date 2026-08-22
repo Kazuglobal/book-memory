@@ -12,8 +12,9 @@
 - [x] Cookie-authenticated mutations enforce same-origin requests and private IDs return concealed 404s.
 - [x] Stripe signatures, paid status, metadata, amounts, types, and source books are verified before generation.
 - [x] D1/R2 backup, restore, migration, rollback, and deletion procedures are documented.
-- [ ] Dependency audit has no high findings.
-- [ ] TypeScript, full Vitest, OpenNext Worker build, and final security scan pass after the migration changes.
+- [x] Dependency audit has no high findings (`npm audit`: 0 vulnerabilities, 2026-08-14).
+- [x] TypeScript, 1,040 Vitest tests, staging/production OpenNext Worker builds, and final security scan pass after the migration changes.
+- [x] A fail-closed authenticated release preflight rejects placeholder resources, a missing production domain, missing remote secrets, resource identity mismatches, and pending D1 migrations.
 
 ## External evidence required
 

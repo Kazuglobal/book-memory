@@ -2,6 +2,8 @@
 
 OpenNext runs the application on Workers. D1 stores relational rows and the private `BOOK_ASSETS` R2 binding stores every generated PNG. `wrangler.jsonc` defines independent `staging` and `production` environments because Wrangler vars, secrets declarations, D1 bindings, R2 bindings, and assets are not inherited by named environments.
 
+Long-running book generation is delivered through the tier-specific Cloudflare Queue (`omoide-ehon-*-book-generation`) in bounded three-page jobs. The consumer is limited to one concurrent delivery and has a tier-specific DLQ (`*-book-generation-dlq`). Queue events call the authenticated internal `/api/internal/book-generation` bridge; the bridge reuses existing D1/R2 state so retries never regenerate completed images. A paid book remains `generating` until the final chunk, then becomes `completed` or `partial`.
+
 ## Release boundary
 
 - Staging is `omoide-ehon-staging` on `workers.dev`, test Stripe, `omoide-ehon-staging-db`, and `omoide-ehon-staging-assets`.
@@ -16,6 +18,8 @@ OpenNext runs the application on Workers. D1 stores relational rows and the priv
 npx wrangler login
 npx wrangler d1 create omoide-ehon-staging-db
 npx wrangler r2 bucket create omoide-ehon-staging-assets
+npx wrangler queues create omoide-ehon-staging-book-generation
+npx wrangler queues create omoide-ehon-staging-book-generation-dlq
 ```
 
 Copy the returned D1 ID into `env.staging.d1_databases[0].database_id`. Keep R2 public access and its public-development/custom domains disabled.
@@ -53,8 +57,9 @@ Verify over HTTPS:
 3. Non-owners receive concealed 404s for books, interviews, previews, and page images. Persisted R2 keys must embed the same authorized record IDs. Disabled/expired shares revoke both text and images without retaining a browser-cache copy.
 4. Test Stripe checkout, signed webhook, duplicate replay, generation failure, refund, reconciliation cron, and refund cron all pass.
 5. D1 contains only image keys and every key resolves to one private R2 PNG; raw R2 URLs are unavailable.
-6. Route Workers Logs entries beginning with `[ALERT][shelf_pack_rapid_consumption]` to the configured `SUPPORT_MONITORING_OWNER`. In staging, create three claims against one test pack within 60 seconds and verify the support notification contains only `packId`, `claims`, `windowSeconds`, and `action`. Also alert on `[ALERT][shelf_pack_monitoring_failed]`; either missing notification blocks release.
-7. Record the Worker version, provider IDs, commands, alert delivery evidence, and smoke transcript in `external-release-evidence.md`.
+6. The Queue producer/consumer is present, `max_concurrency=1`, and a forced retry reaches the generation DLQ without leaving a paid book untracked. Confirm Queue Worker Logs show only `outcome=ok` for the 30-page smoke run.
+7. Route Workers Logs entries beginning with `[ALERT][shelf_pack_rapid_consumption]` to the configured `SUPPORT_MONITORING_OWNER`. In staging, create three claims against one test pack within 60 seconds and verify the support notification contains only `packId`, `claims`, `windowSeconds`, and `action`. Also alert on `[ALERT][shelf_pack_monitoring_failed]`; either missing notification blocks release.
+8. Record the Worker version, provider IDs, commands, alert delivery evidence, Queue/DLQ evidence, and smoke transcript in `external-release-evidence.md`.
 
 ## Production promotion
 
@@ -67,5 +72,14 @@ Before `npm run deploy:production`:
 3. Register live Stripe, Resend, final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
 4. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
 5. Run the production Worker build and final security/diff scans.
+
+Run the authenticated fail-closed preflight immediately before either deploy:
+
+```bash
+npm run release:preflight:staging -- --account-id <cloudflare-account-id>
+npm run release:preflight:production -- --account-id <cloudflare-account-id> --domain https://<approved-domain>
+```
+
+The preflight rejects placeholder D1 IDs, a missing or mismatched production custom-domain route, wrong tier/resource names, missing private R2/D1 bindings, missing cron or observability configuration, and missing remote Worker secret names. It then binds `whoami`, live `d1 info`, live `r2 bucket info`, and the remote D1 migration list to the configured environment. A passing local build is not a substitute for this authenticated gate.
 
 Production rollback uses a previously uploaded Worker version. D1/R2 rollback restores one matching generation into new resources and rebinds only after reconciliation; never overwrite the only production database or bucket.

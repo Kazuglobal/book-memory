@@ -12,9 +12,10 @@ import {
 } from "./geminiImage";
 import { buildBookCoverPrompt } from "./prompts";
 import { handleGenerationFailure, retryRefundForFailedPayment } from "./refund";
-import { isValidIllustrationStyle } from "./validation";
+import { isValidBookPageCount, isValidIllustrationStyle } from "./validation";
 import {
   DEFAULT_LOCALE,
+  isSupportedLocale,
   pickText,
   type LocalizedText,
   type SupportedLocale,
@@ -22,8 +23,13 @@ import {
 import type { TurnData } from "@/types";
 import type { GenerationStatus } from "./geminiImage";
 import {
+  type BookGenerationQueueJob,
+  enqueueBookGenerationJob,
+} from "./bookGenerationQueue";
+import {
   claimPaymentAndCreateBookD1,
   ensurePublicShareLinkD1,
+  finalizeGeneratedBookD1,
   finalizeRegeneratedBookD1,
   isD1Runtime,
 } from "./d1Atomic";
@@ -65,6 +71,12 @@ function buildPublicShareLinkCreateInput(bookId: string) {
 type BookTextContent = {
   title: string;
   pageTexts: string[];
+};
+
+type GeneratedBookContent = {
+  title: string;
+  characterSheet?: string;
+  pages: Array<{ text: string; imagePrompt: string }>;
 };
 
 // Audit M-5: shelf books are auto-published to everyone holding the shelf URL,
@@ -131,10 +143,55 @@ async function ensurePublicShareLink(bookId: string): Promise<void> {
   });
 }
 
-async function markBookGenerationFailed(
+export async function markBookGenerationFailed(
   paymentId: string,
   bookId: string
 ): Promise<void> {
+  // Claim the failure only while the book is still generating. This prevents
+  // a late duplicate queue delivery from refunding a payment after another
+  // delivery has already finalized the book.
+  const bookUpdateMany = (prisma.book as typeof prisma.book & {
+    updateMany?: (args: unknown) => Promise<{ count: number }>;
+  }).updateMany;
+  if (typeof bookUpdateMany === "function") {
+    const updated = await bookUpdateMany({
+      where: { id: bookId, status: "generating" },
+      data: { status: "failed" },
+    });
+    if (updated.count !== 1) {
+      // A previous terminal-delivery attempt may have marked the book failed
+      // while the payment claim itself was still paid. Re-enter the refund
+      // path instead of acknowledging that queue message with captured funds.
+      const failedBook = await prisma.book.findUnique({
+        where: { id: bookId },
+        select: { status: true },
+      });
+      if (failedBook?.status === "failed") {
+        const payment = await prisma.payment.findUnique({
+          where: { id: paymentId },
+          select: { status: true },
+        });
+        if (payment?.status === "paid") {
+          await handleGenerationFailure(paymentId);
+          const afterFailure = await prisma.payment.findUnique({
+            where: { id: paymentId },
+            select: { status: true },
+          });
+          if (afterFailure?.status === "paid") {
+            throw new Error(`Payment ${paymentId} remained paid after generation failure`);
+          }
+        }
+      }
+      return;
+    }
+    // Do not swallow this error on the production Queue path: the message
+    // must remain retryable until the refund sweep can complete it.
+    await handleGenerationFailure(paymentId);
+    return;
+  }
+
+  // Local test/mocked Prisma clients may not expose updateMany; retain the
+  // historical containment behavior for that non-D1 fallback only.
   const results = await Promise.allSettled([
     handleGenerationFailure(paymentId),
     prisma.book.update({
@@ -142,12 +199,284 @@ async function markBookGenerationFailed(
       data: { status: "failed" },
     }),
   ]);
-
   for (const result of results) {
     if (result.status === "rejected") {
       console.error("[PROCESS_PAYMENT] Failed to mark generation failure:", result.reason);
     }
   }
+}
+
+type BookGenerationInput = {
+  paymentId: string;
+  bookId: string;
+  interviewId: string;
+  shelfId: string | null;
+  sourceBookId: string | null;
+  style: IllustrationStyle;
+  pageCount: number;
+  locale: SupportedLocale;
+  turns: TurnData[];
+  pageStart?: number;
+  pageEnd?: number;
+  precomputedContent?: GeneratedBookContent;
+};
+
+/**
+ * Creates/updates the text pages and runs the image/finalization pipeline.
+ *
+ * The same function is used by local `after()` jobs and by the Cloudflare
+ * Queue consumer. Queue deliveries are at-least-once, so existing completed
+ * page assets are kept and only missing/failed pages are attempted again.
+ */
+async function generateBookFromInput(input: BookGenerationInput): Promise<void> {
+  const {
+    paymentId,
+    bookId,
+    interviewId,
+    shelfId,
+    sourceBookId,
+    style,
+    pageCount,
+    locale,
+    turns,
+    pageStart,
+    pageEnd,
+    precomputedContent,
+  } = input;
+
+  const bookContent = precomputedContent ?? (locale === DEFAULT_LOCALE
+    ? await generateBookContent(turns, style, pageCount)
+    : await generateBookContent(turns, style, pageCount, locale));
+
+  await prisma.book.update({
+    where: { id: bookId },
+    data: { title: bookContent.title },
+  });
+
+  const existingPages =
+    typeof prisma.page.findMany === "function"
+      ? await prisma.page.findMany({
+          where: { bookId },
+          select: { id: true, pageIndex: true, text: true },
+        })
+      : [];
+  const existingByIndex = new Map(
+    existingPages.map((page) => [page.pageIndex, page])
+  );
+  const missingPages = bookContent.pages.filter(
+    (_page, index) => !existingByIndex.has(index)
+  );
+
+  if (missingPages.length > 0) {
+    await prisma.page.createMany({
+      data: missingPages.map((page) => {
+        const pageIndex = bookContent.pages.indexOf(page);
+        return {
+          bookId,
+          pageIndex,
+          text: page.text,
+          imageStatus: "pending",
+        };
+      }),
+    });
+  }
+
+  // A retry may have regenerated text while preserving image status. Keep the
+  // page text in sync without resetting imageStorageKey/imageStatus.
+  for (const [pageIndex, pageRecord] of existingByIndex) {
+    const nextPage = bookContent.pages[pageIndex];
+    if (nextPage && pageRecord.text !== nextPage.text) {
+      await prisma.page.update({
+        where: { id: pageRecord.id },
+        data: { text: nextPage.text },
+      });
+    }
+  }
+
+  const isBoundedQueueChunk =
+    pageStart !== undefined &&
+    pageEnd !== undefined &&
+    pageEnd < bookContent.pages.length;
+  const imagePages = isBoundedQueueChunk
+    ? bookContent.pages.slice(pageStart, pageEnd)
+    : bookContent.pages;
+
+  const status = await generateBookImages(
+    bookId,
+    imagePages.map((page, index) => ({
+      pageIndex: isBoundedQueueChunk ? pageStart + index : index,
+      imagePrompt: page.imagePrompt,
+    })),
+    {
+      characterSheet: bookContent.characterSheet,
+      styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
+      ...(pageStart !== undefined && pageEnd !== undefined
+        ? { persistStatus: false }
+        : {}),
+    }
+  );
+
+  if (status === null) {
+    // The stale-generation watchdog already claimed this book as failed.
+    return;
+  }
+
+  if (isBoundedQueueChunk) {
+    const nextStart = pageEnd;
+    const nextEnd = Math.min(nextStart + 3, bookContent.pages.length);
+    await enqueueBookGenerationJob({
+      type: "generate",
+      paymentId,
+      bookId,
+      interviewId,
+      shelfId,
+      sourceBookId,
+      illustrationStyle: style,
+      pageCount,
+      locale,
+      pageStart: nextStart,
+      pageEnd: nextEnd,
+    });
+    return;
+  }
+
+  await finalizeGeneratedBook({
+    bookId,
+    interviewId,
+    shelfId,
+    status,
+    sourceBookId,
+    content: {
+      title: bookContent.title,
+      pageTexts: bookContent.pages.map((page) => page.text),
+    },
+    ...(locale === DEFAULT_LOCALE ? {} : { locale }),
+    claimGenerationStatus: pageStart !== undefined && pageEnd !== undefined,
+  });
+
+  // Cover generation is best effort and never changes the book result.
+  await generateAndPersistBookCover({
+    bookId,
+    title: bookContent.title,
+    characterSheet: bookContent.characterSheet,
+    style,
+    locale,
+  });
+
+}
+
+/** Runs one Cloudflare Queue delivery. The consumer handles retries. */
+export async function processBookGenerationQueueJob(
+  job: BookGenerationQueueJob
+): Promise<void> {
+  if (
+    job.type !== "generate" ||
+    typeof job.paymentId !== "string" ||
+    typeof job.bookId !== "string" ||
+    typeof job.interviewId !== "string" ||
+    !job.paymentId ||
+    !job.bookId ||
+    !job.interviewId ||
+    !isValidIllustrationStyle(job.illustrationStyle) ||
+    !isSupportedLocale(job.locale) ||
+    !isValidBookPageCount(job.pageCount) ||
+    (job.shelfId !== null && typeof job.shelfId !== "string") ||
+    (job.sourceBookId !== null && typeof job.sourceBookId !== "string")
+  ) {
+    throw new Error("Invalid book generation queue payload");
+  }
+
+  const interview = await prisma.interview.findUnique({
+    where: { id: job.interviewId },
+    include: { turns: { orderBy: { turnIndex: "asc" } } },
+  });
+  if (!interview) {
+    throw new Error(`Interview not found for queued book ${job.bookId}`);
+  }
+
+  const payment = await prisma.payment.findUnique({
+    where: { id: job.paymentId },
+    select: { status: true, bookId: true },
+  });
+  if (!payment || payment.status !== "paid" || payment.bookId !== job.bookId) {
+    // A refund/failed-generation claim wins over a duplicate queue delivery.
+    return;
+  }
+
+  const book = await prisma.book.findUnique({
+    where: { id: job.bookId },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      pages: {
+        orderBy: { pageIndex: "asc" },
+        select: { pageIndex: true, text: true },
+      },
+    },
+  });
+  if (!book || book.status !== "generating") {
+    if (book?.status === "failed" && payment.status === "paid") {
+      throw new Error(`Failed book ${job.bookId} still has a paid payment`);
+    }
+    // Duplicate delivery after finalization/refund is safely acknowledged.
+    return;
+  }
+
+  const turns: TurnData[] = interview.turns.map((turn) => ({
+    id: turn.id,
+    turnIndex: turn.turnIndex,
+    role: turn.role as "assistant" | "user",
+    content: turn.content,
+  }));
+
+  const pageStart =
+    job.pageStart === undefined ? 0 : Number.isInteger(job.pageStart) ? job.pageStart : -1;
+  const pageEnd =
+    job.pageEnd === undefined
+      ? Math.min(3, job.pageCount)
+      : Number.isInteger(job.pageEnd)
+        ? job.pageEnd
+        : -1;
+  if (
+    !Number.isInteger(job.pageCount) ||
+    job.pageCount < 1 ||
+    pageStart < 0 ||
+    pageEnd <= pageStart ||
+    pageEnd > job.pageCount
+  ) {
+    throw new Error("Invalid book generation queue page range");
+  }
+
+  // Once the text rows exist, later chunk deliveries must not call Gemini's
+  // full-book JSON endpoint again (it can exceed the free Worker wall-clock
+  // limit). The stored page text is a safe fallback image prompt; new books
+  // still use the richer generated prompts on their first delivery.
+  const precomputedContent =
+    book.pages.length >= job.pageCount
+      ? {
+          title: book.title,
+          pages: book.pages.slice(0, job.pageCount).map((page) => ({
+            text: page.text,
+            imagePrompt: page.text,
+          })),
+        }
+      : undefined;
+
+  await generateBookFromInput({
+    paymentId: job.paymentId,
+    bookId: job.bookId,
+    interviewId: job.interviewId,
+    shelfId: job.shelfId,
+    sourceBookId: job.sourceBookId,
+    style: job.illustrationStyle,
+    pageCount: job.pageCount,
+    locale: job.locale,
+    turns,
+    pageStart,
+    pageEnd,
+    precomputedContent,
+  });
 }
 
 async function failPaymentPreparation(
@@ -234,6 +563,7 @@ export async function finalizeGeneratedBook(params: {
   sourceBookId?: string | null;
   content?: BookTextContent | null;
   locale?: SupportedLocale;
+  claimGenerationStatus?: boolean;
 }): Promise<void> {
   const {
     bookId,
@@ -243,6 +573,7 @@ export async function finalizeGeneratedBook(params: {
     sourceBookId = null,
     content = null,
     locale = DEFAULT_LOCALE,
+    claimGenerationStatus = false,
   } = params;
 
   if (status !== "completed" && status !== "partial") {
@@ -254,7 +585,50 @@ export async function finalizeGeneratedBook(params: {
     : false;
 
   if (!sourceBookId) {
+    if (isD1Runtime() && claimGenerationStatus) {
+      await finalizeGeneratedBookD1({
+        bookId,
+        shelfId,
+        status,
+        publishToShelf,
+        shareExpiresAt: buildPublicShareLinkCreateInput(bookId).expiresAt,
+      });
+      return;
+    }
+
     if (!shelfId || !publishToShelf) {
+      if (claimGenerationStatus) {
+        await prisma.$transaction(async (tx) => {
+          const claimed = await tx.book.updateMany({
+            where: { id: bookId, status: "generating" },
+            data: { status },
+          });
+          if (claimed.count !== 1) {
+            throw new Error(`Book ${bookId} is no longer generating`);
+          }
+        });
+      }
+      return;
+    }
+
+    if (claimGenerationStatus) {
+      await prisma.$transaction(async (tx) => {
+        const claimed = await tx.book.updateMany({
+          where: { id: bookId, status: "generating" },
+          data: { status },
+        });
+        if (claimed.count !== 1) {
+          throw new Error(`Book ${bookId} is no longer generating`);
+        }
+        await tx.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
+        const existing = await tx.shareLink.findFirst({
+          where: { bookId, isPublic: true },
+          select: { id: true },
+        });
+        if (!existing) {
+          await tx.shareLink.create({ data: buildPublicShareLinkCreateInput(bookId) });
+        }
+      });
       return;
     }
 
@@ -271,11 +645,22 @@ export async function finalizeGeneratedBook(params: {
       shelfId,
       publishToShelf,
       shareExpiresAt: buildPublicShareLinkCreateInput(bookId).expiresAt,
+      ...(claimGenerationStatus ? { generationStatus: status } : {}),
     });
     return;
   }
 
   await prisma.$transaction(async (tx) => {
+    if (claimGenerationStatus) {
+      const claimed = await tx.book.updateMany({
+        where: { id: bookId, status: "generating" },
+        data: { status },
+      });
+      if (claimed.count !== 1) {
+        throw new Error(`Book ${bookId} is no longer generating`);
+      }
+    }
+
     const currentLatest = await tx.book.findFirst({
       where: {
         interviewId,
@@ -478,80 +863,72 @@ export async function processPaymentAndGenerateBook(params: {
       isLatest: type !== "regenerate",
       illustrationStyle,
     });
-    if (!claim.claimed) return claim.bookId;
+    if (!claim.claimed) {
+      // A webhook/verify retry can recover a book whose original Queue
+      // delivery was lost before this deployment. Re-enqueue only while the
+      // linked book is still generating; completed/failed books are idempotent.
+      if (isD1Runtime()) {
+        const existingBook = await prisma.book.findUnique({
+          where: { id: claim.bookId },
+          select: { status: true, updatedAt: true },
+        });
+        const lastHeartbeat = existingBook?.updatedAt
+          ? new Date(existingBook.updatedAt).getTime()
+          : 0;
+        const isStale =
+          !Number.isFinite(lastHeartbeat) || Date.now() - lastHeartbeat > 30_000;
+        if (existingBook?.status === "generating" && isStale) {
+          await enqueueBookGenerationJob({
+            type: "generate",
+            paymentId,
+            bookId: claim.bookId,
+            interviewId: targetInterviewId,
+            shelfId: interview.shelfId ?? null,
+            sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
+            illustrationStyle: style,
+            pageCount,
+            locale,
+            pageStart: 0,
+            pageEnd: Math.min(3, pageCount),
+          });
+        }
+      }
+      return claim.bookId;
+    }
     const bookId = claim.bookId;
     createdBookId = bookId;
 
     const shelfId = interview.shelfId ?? null;
 
+    if (isD1Runtime()) {
+      await enqueueBookGenerationJob({
+        type: "generate",
+        paymentId,
+        bookId,
+        interviewId: targetInterviewId,
+        shelfId,
+        sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
+        illustrationStyle: style,
+        pageCount,
+        locale,
+        pageStart: 0,
+        pageEnd: Math.min(3, pageCount),
+      });
+      return bookId;
+    }
+
     after(async () => {
       try {
-        // ja（既定）は従来どおり 3 引数のまま呼ぶ: locale 省略時の挙動を
-        // バイト単位で従来と同一に保つ（既存テストが 3 引数呼び出しを検証）。
-        const bookContent =
-          locale === DEFAULT_LOCALE
-            ? await generateBookContent(turns, style, pageCount)
-            : await generateBookContent(turns, style, pageCount, locale);
-
-        await prisma.book.update({
-          where: { id: bookId },
-          data: { title: bookContent.title },
-        });
-
-        await prisma.page.createMany({
-          data: bookContent.pages.map((page, index) => ({
-            bookId,
-            pageIndex: index,
-            text: page.text,
-            imageStatus: "pending",
-          })),
-        });
-
-        const status = await generateBookImages(
-          bookId,
-          bookContent.pages.map((p, i) => ({
-            pageIndex: i,
-            imagePrompt: p.imagePrompt,
-          })),
-          {
-            characterSheet: bookContent.characterSheet,
-            styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
-          }
-        );
-
-        if (status === null) {
-          // The stale-generation watchdog already claimed this book as
-          // "failed" (and refunded the payment) while this run was still in
-          // flight. Finalizing now would overwrite that with "completed" and
-          // hand a refunded user a finished book — so stop here.
-          return;
-        }
-
-        await finalizeGeneratedBook({
+        await generateBookFromInput({
+          paymentId,
           bookId,
           interviewId: targetInterviewId,
           shelfId,
-          status,
           sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
-          content: {
-            title: bookContent.title,
-            pageTexts: bookContent.pages.map((page) => page.text),
-          },
-          // ja（既定）はプロパティごと省略し、従来と同一の呼び出し形状を保つ。
-          ...(locale === DEFAULT_LOCALE ? {} : { locale }),
-        });
-
-        // 表紙生成は「絵本を確定して棚に載せたあと」。ここは追加の
-        // Gemini 呼び出しが2回入るので、先に置くと決済済みの絵本が
-        // 棚に出るまでの時間と、途中で落ちて未確定のまま終わる窓が
-        // その分だけ広がる。表紙は無くても coverStatus と1ページ目の
-        // フォールバックで成立する。
-        await generateAndPersistBookCover({
-          bookId,
-          title: bookContent.title,
-          characterSheet: bookContent.characterSheet,
           style,
+          pageCount,
           locale,
+          turns,
         });
       } catch (error) {
         console.error("[PROCESS_PAYMENT] Background book generation failed:", error);

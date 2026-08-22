@@ -4,6 +4,9 @@
   "main": "./custom-worker.ts",
   "compatibility_date": "2026-08-11",
   "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "server-only": "./src/lib/serverOnlyShim.ts"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
@@ -56,6 +59,24 @@
       "bucket_name": "omoide-ehon-assets"
     }
   ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "BOOK_GENERATION_QUEUE",
+        "queue": "omoide-ehon-staging-book-generation"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "omoide-ehon-staging-book-generation",
+        "max_batch_size": 1,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "max_concurrency": 1,
+        "dead_letter_queue": "omoide-ehon-staging-book-generation-dlq"
+      }
+    ]
+  },
   "triggers": {
     "crons": ["0 3 * * *", "0 4 * * 1"]
   },
@@ -109,7 +130,7 @@
         {
           "binding": "DB",
           "database_name": "omoide-ehon-staging-db",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "73778563-4b38-4b61-a9f5-8689a4195b0b",
           "migrations_dir": "migrations"
         }
       ],
@@ -119,6 +140,24 @@
           "bucket_name": "omoide-ehon-staging-assets"
         }
       ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "BOOK_GENERATION_QUEUE",
+            "queue": "omoide-ehon-staging-book-generation"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "omoide-ehon-staging-book-generation",
+            "max_batch_size": 1,
+            "max_batch_timeout": 5,
+            "max_retries": 5,
+            "max_concurrency": 1,
+            "dead_letter_queue": "omoide-ehon-staging-book-generation-dlq"
+          }
+        ]
+      },
       "triggers": {
         "crons": ["0 3 * * *", "0 4 * * 1"]
       },
@@ -176,7 +215,7 @@
         {
           "binding": "DB",
           "database_name": "omoide-ehon-production-db",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "4ebf7ab4-3f72-4e45-a2f7-90ac02f6620b",
           "migrations_dir": "migrations"
         }
       ],
@@ -186,6 +225,24 @@
           "bucket_name": "omoide-ehon-production-assets"
         }
       ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "BOOK_GENERATION_QUEUE",
+            "queue": "omoide-ehon-production-book-generation"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "omoide-ehon-production-book-generation",
+            "max_batch_size": 1,
+            "max_batch_timeout": 5,
+            "max_retries": 5,
+            "max_concurrency": 1,
+            "dead_letter_queue": "omoide-ehon-production-book-generation-dlq"
+          }
+        ]
+      },
       "triggers": {
         "crons": ["0 3 * * *", "0 4 * * 1"]
       },

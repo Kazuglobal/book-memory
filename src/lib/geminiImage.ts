@@ -25,6 +25,8 @@ export type GenerationStatus = "completed" | "partial" | "failed";
 export type ImageConsistencyOptions = {
   characterSheet?: string;
   styleModifier?: string;
+  /** Queue chunk jobs keep Book.status=generating until the final chunk. */
+  persistStatus?: boolean;
 };
 
 const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
@@ -239,6 +241,24 @@ export async function generateBookImages(
 ): Promise<GenerationStatus | null> {
   const anchoredPages = buildAnchoredImagePrompts(pages, options);
 
+  // Queue deliveries may resume a partially generated book. Completed rows
+  // with a storage key are authoritative and must not consume another Gemini
+  // call; pending/failed rows are eligible for another attempt.
+  const existingPages =
+    typeof prisma.page.findMany === "function"
+      ? await prisma.page.findMany({
+          where: { bookId },
+          select: { pageIndex: true, imageStatus: true, imageStorageKey: true },
+        })
+      : [];
+  const completedPageIndices = new Set(
+    existingPages
+      .filter(
+        (page) => page.imageStatus === "completed" && Boolean(page.imageStorageKey)
+      )
+      .map((page) => page.pageIndex)
+  );
+
   let allSuccess = true;
 
   const processPage = async (
@@ -306,17 +326,26 @@ export async function generateBookImages(
   // 1ページ目を先に単独生成し、その画像を後続ページの視覚的参照として渡す。
   // 失敗した場合は参照なし（テキストのみ）で続行する。
   let anchorReference: ReferenceImage | undefined;
-  if (anchorPage) {
+  if (anchorPage && !completedPageIndices.has(anchorPage.pageIndex)) {
     anchorReference = (await processPage(anchorPage)) ?? undefined;
+  } else if (anchorPage) {
+    anchorReference = (await readBookAnchorImage(bookId)) ?? undefined;
   }
 
   const chunks: AnchoredImagePrompt[][] = [];
-  for (let i = 0; i < remainingPages.length; i += concurrency) {
-    chunks.push(remainingPages.slice(i, i + concurrency));
+  const pagesToProcess = remainingPages.filter(
+    (page) => !completedPageIndices.has(page.pageIndex)
+  );
+  for (let i = 0; i < pagesToProcess.length; i += concurrency) {
+    chunks.push(pagesToProcess.slice(i, i + concurrency));
   }
 
   for (const chunk of chunks) {
     await Promise.all(chunk.map((page) => processPage(page, anchorReference)));
+  }
+
+  if (options.persistStatus === false) {
+    return allSuccess ? "completed" : "partial";
   }
 
   return persistBookGenerationStatus(bookId, allSuccess ? "completed" : "partial");

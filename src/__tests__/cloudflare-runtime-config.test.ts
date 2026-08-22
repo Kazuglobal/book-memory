@@ -6,6 +6,7 @@ function env(overrides: Record<string, unknown> = {}): CloudflareEnv {
     DB: {} as D1Database,
     BOOK_ASSETS: {} as R2Bucket,
     ASSETS: {} as Fetcher,
+    BOOK_GENERATION_QUEUE: { send: async () => ({}) },
     DEPLOYMENT_PLATFORM: "cloudflare",
     DEPLOYMENT_TIER: "staging",
     BOOK_STORAGE_DRIVER: "r2",
