@@ -18,6 +18,10 @@ import {
   checkInterviewCreationRateLimit,
   getClientKey,
 } from "@/lib/rateLimit";
+import {
+  createInterviewWithFirstTurnD1,
+  isD1Runtime,
+} from "@/lib/d1Atomic";
 
 export async function POST(request: Request) {
   const locale = getLocaleFromRequest(request);
@@ -95,25 +99,31 @@ export async function POST(request: Request) {
     const firstQuestion = await generateFirstQuestion(locale);
     const ownerTokenSalt = randomUUID();
 
-    const interview = await prisma.$transaction(async (tx) => {
-      const createdInterview = await tx.interview.create({
-        data: {
+    const interview = isD1Runtime()
+      ? await createInterviewWithFirstTurnD1({
           ...interviewData,
           ownerTokenSalt,
-        },
-      });
+          firstQuestion,
+        })
+      : await prisma.$transaction(async (tx) => {
+          const createdInterview = await tx.interview.create({
+            data: {
+              ...interviewData,
+              ownerTokenSalt,
+            },
+          });
 
-      await tx.interviewTurn.create({
-        data: {
-          interviewId: createdInterview.id,
-          turnIndex: 0,
-          role: "assistant",
-          content: firstQuestion,
-        },
-      });
+          await tx.interviewTurn.create({
+            data: {
+              interviewId: createdInterview.id,
+              turnIndex: 0,
+              role: "assistant",
+              content: firstQuestion,
+            },
+          });
 
-      return createdInterview;
-    });
+          return createdInterview;
+        });
 
     const response = NextResponse.json({
       success: true,

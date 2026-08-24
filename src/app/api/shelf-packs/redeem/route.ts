@@ -10,7 +10,12 @@ import {
   verifyInterviewOwnerToken,
 } from "@/lib/interviewOwnership";
 import { createBookOwnerCookie } from "@/lib/bookOwnership";
-import { claimShelfPackSeat, type ClaimedShelfPackSeat } from "@/lib/shelfPack";
+import {
+  alertOnRapidShelfPackConsumption,
+  claimShelfPackSeat,
+  claimShelfPackSeatAndCreatePayment,
+  type ClaimedShelfPackSeat,
+} from "@/lib/shelfPack";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { isValidId, isValidIllustrationStyle } from "@/lib/validation";
 import {
@@ -20,6 +25,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
+import { isD1Runtime } from "@/lib/d1Atomic";
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -190,27 +196,35 @@ export async function POST(request: Request) {
     // transaction back, returning the seat automatically — no explicit revert.
     let claimed: { seat: ClaimedShelfPackSeat; paymentId: string } | null;
     try {
-      claimed = await prisma.$transaction(async (tx) => {
-        const seat = await claimShelfPackSeat(shelfId, tx);
-        if (!seat) {
-          return null;
-        }
-        const payment = await tx.payment.create({
-          data: {
+      const stripeSessionId = `shelfpack_${randomUUID()}`;
+      claimed = isD1Runtime()
+        ? await claimShelfPackSeatAndCreatePayment({
+            shelfId,
             interviewId,
-            email: seat.email,
-            type: "initial",
             illustrationStyle,
-            plan: seat.plan,
-            pageCount: seat.pageCount,
-            amountYen: 0,
-            stripeSessionId: `shelfpack_${randomUUID()}`,
-            status: "pending",
-            shelfPackId: seat.packId,
-          },
-        });
-        return { seat, paymentId: payment.id };
-      });
+            stripeSessionId,
+          })
+        : await prisma.$transaction(async (tx) => {
+            const seat = await claimShelfPackSeat(shelfId, tx);
+            if (!seat) {
+              return null;
+            }
+            const payment = await tx.payment.create({
+              data: {
+                interviewId,
+                email: seat.email,
+                type: "initial",
+                illustrationStyle,
+                plan: seat.plan,
+                pageCount: seat.pageCount,
+                amountYen: 0,
+                stripeSessionId,
+                status: "pending",
+                shelfPackId: seat.packId,
+              },
+            });
+            return { seat, paymentId: payment.id };
+          });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
@@ -229,6 +243,15 @@ export async function POST(request: Request) {
     }
 
     const { seat, paymentId } = claimed;
+
+    try {
+      await alertOnRapidShelfPackConsumption(seat.packId);
+    } catch (error) {
+      console.error(
+        `[ALERT][shelf_pack_monitoring_failed] packId=${seat.packId} action=check_log_pipeline`,
+        error
+      );
+    }
 
     const bookId = await processPaymentAndGenerateBook({
       paymentId,

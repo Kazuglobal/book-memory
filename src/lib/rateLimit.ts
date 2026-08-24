@@ -1,3 +1,5 @@
+import { getCloudflareEnv } from "./cloudflare";
+
 const SHELF_CREATION_LIMIT = 3;
 const SHELF_CREATION_WINDOW_MS = 10 * 60 * 1000;
 const INTERVIEW_CREATION_LIMIT = 10;
@@ -147,6 +149,42 @@ async function checkSharedRateLimit(
   };
 }
 
+async function checkD1RateLimit(
+  database: D1Database,
+  scope: RateLimitScope,
+  clientKey: string,
+  options: RateLimitOptions
+): Promise<RateLimitResult> {
+  const now = Date.now();
+  const windowId = Math.floor(now / options.windowMs);
+  const updatedAt = new Date(now).toISOString();
+  const expiresAt = new Date((windowId + 1) * options.windowMs).toISOString();
+  const key = `rate-limit:${scope}:${clientKey}:${windowId}`;
+
+  const row = await database
+    .prepare(
+      'INSERT INTO "RateLimitBucket" ("key", "attempts", "expiresAt", "updatedAt") ' +
+        "VALUES (?, 1, ?, ?) " +
+        'ON CONFLICT("key") DO UPDATE SET "attempts" = "attempts" + 1, ' +
+        '"updatedAt" = excluded."updatedAt" RETURNING "attempts"'
+    )
+    .bind(key, expiresAt, updatedAt)
+    .first<{ attempts: number }>();
+
+  const attempts = Number(row?.attempts);
+  if (!Number.isFinite(attempts)) {
+    throw new Error("D1 rate limit store returned a non-numeric counter");
+  }
+
+  return {
+    allowed: attempts <= options.limit,
+    retryAfterSeconds:
+      attempts <= options.limit
+        ? 0
+        : getFixedWindowRetryAfterSeconds(now, options.windowMs),
+  };
+}
+
 function checkMemoryRateLimit(
   scope: RateLimitScope,
   clientKey: string,
@@ -178,6 +216,16 @@ export async function checkRateLimit(
   clientKey: string,
   options: RateLimitOptions
 ): Promise<RateLimitResult> {
+  const d1 = getCloudflareEnv()?.DB;
+  if (d1) {
+    try {
+      return await checkD1RateLimit(d1, scope, clientKey, options);
+    } catch (error) {
+      console.error("[rateLimit.d1]", error);
+      return { allowed: false, retryAfterSeconds: 60 };
+    }
+  }
+
   const sharedStore = getSharedRateLimitStore();
 
   if (sharedStore) {

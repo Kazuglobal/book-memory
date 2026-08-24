@@ -2,13 +2,10 @@
 // turn, comment moderation, and book/image generation is a billable call.
 // This guard meters total daily calls behind GEMINI_DAILY_CALL_LIMIT.
 //
-// Design notes:
-// - Unset / 0 disables the guard (default), so nothing changes until ops
-//   chooses a budget.
-// - Uses the same Upstash-compatible REST store as rateLimit.ts when
-//   configured; falls back to a per-process in-memory counter otherwise.
-// - Unlike the security rate limiter, this is metering: store errors FAIL OPEN
-//   (with an alert log) — a Redis hiccup must not take Gemini down.
+// Hosted Cloudflare deployments use one atomic D1 row per UTC day. Local and
+// legacy non-Cloudflare deployments retain the optional Redis/memory fallback.
+
+import { getD1 } from "./cloudflare";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,9 +26,24 @@ export class GeminiQuotaExceededError extends Error {
 
 function getDailyCallLimit(): number {
   const raw = process.env.GEMINI_DAILY_CALL_LIMIT?.trim();
-  if (!raw) return 0;
+  const hostedCloudflare =
+    process.env.DEPLOYMENT_PLATFORM === "cloudflare" ||
+    process.env.DEPLOYMENT_TIER === "staging" ||
+    process.env.DEPLOYMENT_TIER === "production";
+  if (!raw) {
+    if (hostedCloudflare) {
+      throw new Error("Hosted Cloudflare deployments require GEMINI_DAILY_CALL_LIMIT");
+    }
+    return 0;
+  }
   const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    if (hostedCloudflare) {
+      throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
+    }
+    return 0;
+  }
+  return parsed;
 }
 
 function getSharedStore(): { url: string; token: string } | null {
@@ -87,12 +99,55 @@ function incrementMemoryCounter(dayId: number): number {
   return memoryState.used;
 }
 
+async function consumeD1Counter(
+  database: D1Database,
+  dayId: number,
+  limit: number
+): Promise<number | null> {
+  const row = await database
+    .prepare(
+      'INSERT INTO "GeminiDailyQuota" ("dayId", "used", "updatedAt") VALUES (?, 1, ?) ' +
+        'ON CONFLICT("dayId") DO UPDATE SET "used" = "used" + 1, "updatedAt" = excluded."updatedAt" ' +
+        'WHERE "GeminiDailyQuota"."used" < ? RETURNING "used"'
+    )
+    .bind(dayId, new Date().toISOString(), limit)
+    .first<{ used: number }>();
+  return row ? Number(row.used) : null;
+}
+
+function throwQuotaExceeded(dayId: number, limit: number): never {
+  if (alertedDayId !== dayId) {
+    alertedDayId = dayId;
+    console.error(
+      `[ALERT][gemini_quota_exceeded] Daily Gemini call limit reached ` +
+        `(limit=${limit}). Further AI calls are rejected until the next UTC day.`
+    );
+  }
+  throw new GeminiQuotaExceededError();
+}
+
 export async function consumeGeminiQuota(): Promise<void> {
   const limit = getDailyCallLimit();
   if (limit === 0) return;
 
   const dayId = Math.floor(Date.now() / DAY_MS);
   let used: number;
+
+  const d1 = getD1();
+  if (d1) {
+    let d1Used: number | null;
+    try {
+      d1Used = await consumeD1Counter(d1, dayId, limit);
+    } catch (error) {
+      console.error("[ALERT][gemini_quota_store_failed] D1 quota check failed", error);
+      throw new Error("AI quota could not be verified");
+    }
+    if (d1Used === null) throwQuotaExceeded(dayId, limit);
+    return;
+  }
+  if (process.env.DEPLOYMENT_PLATFORM === "cloudflare") {
+    throw new Error("Cloudflare Gemini quota requires the D1 DB binding");
+  }
 
   const store = getSharedStore();
   if (store) {
@@ -108,16 +163,7 @@ export async function consumeGeminiQuota(): Promise<void> {
     used = incrementMemoryCounter(dayId);
   }
 
-  if (used > limit) {
-    if (alertedDayId !== dayId) {
-      alertedDayId = dayId;
-      console.error(
-        `[ALERT][gemini_quota_exceeded] Daily Gemini call limit reached ` +
-          `(limit=${limit}). Further AI calls are rejected until the next UTC day.`
-      );
-    }
-    throw new GeminiQuotaExceededError();
-  }
+  if (used > limit) throwQuotaExceeded(dayId, limit);
 }
 
 export function resetGeminiQuotaForTests(): void {

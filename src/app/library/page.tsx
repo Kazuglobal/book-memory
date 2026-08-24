@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
@@ -127,7 +127,7 @@ export default async function LibraryPage({
     illustrationStyle: b.illustrationStyle as BookSummary["illustrationStyle"],
     status: b.status as BookSummary["status"],
     createdAt: b.createdAt.toISOString(),
-    coverImagePath: b.pages[0] ? resolveImagePath(b.pages[0]) : null,
+    coverImagePath: resolveCoverImagePath(b, b.pages[0] ?? null),
     likeCount: 0,
     commentCount: 0,
   }));

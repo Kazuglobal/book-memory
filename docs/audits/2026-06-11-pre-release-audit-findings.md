@@ -88,7 +88,7 @@ Severity 定義: Critical = リリース停止 / High = リリース前必須ま
 ### M-4: CSP が script-src 'unsafe-inline'
 
 - **Severity**: Medium(セキュリティ)
-- **Status**: done(コード実装 2026-06-14)— `src/lib/csp.ts`・`src/middleware.ts`・`next.config.mjs` に nonce CSP を実装済み(`CSP_MODE` 環境変数で off/report-only/enforce の3段階)。dev 環境での実機検証完了(Next.js bootstrap script 11個すべて nonce 付与確認)。**残タスク(運用): 本番環境で `CSP_MODE=report-only` を設定し1〜2週間違反を収集 → ゼロ確認後 `CSP_MODE=enforce` に切替(詳細: `docs/security/csp-nonce-migration-plan.md`)。**
+- **Status**: done(コード実装 2026-06-14)— `src/lib/csp.ts`・`src/middleware.ts`・`next.config.mjs` に nonce CSP を実装済み(`CSP_MODE` 環境変数で off/report-only/enforce の3段階)。Next.js 16 ProxyはNode.js固定かつ現行OpenNext Cloudflareで未対応のためEdge middlewareを継続。dev 環境での実機検証完了(Next.js bootstrap script 11個すべて nonce 付与確認)。**残タスク(運用): 本番環境で `CSP_MODE=report-only` を設定し1〜2週間違反を収集 → ゼロ確認後 `CSP_MODE=enforce` に切替(詳細: `docs/security/csp-nonce-migration-plan.md`)。**
 - **根拠**: `next.config.mjs` — 本番でも `script-src 'self' 'unsafe-inline'`。ユーザー/AI 生成テキストを描画するアプリとして XSS 最終防壁が弱い。
 - **推奨対応**: nonce ベース CSP へ移行(Next.js の nonce 対応を利用)。
 
@@ -116,7 +116,7 @@ Severity 定義: Critical = リリース停止 / High = リリース前必須ま
 ### M-8: Gemini の SPOF・コスト無制限
 
 - **Severity**: Medium(運用 / コスト)
-- **Status**: done(2026-06-11、コード側)— `src/lib/geminiQuota.ts` で日次呼び出し上限(`GEMINI_DAILY_CALL_LIMIT`、未設定=無効)を実装し、テキスト/JSON/画像生成の全 Gemini 呼び出しに適用。共有ストア INCR(metering のため fail-open)+ 超過時 `[ALERT][gemini_quota_exceeded]`(日次1回)。残タスク: Google Cloud 側の課金アラート設定(インフラ作業)。
+- **Status**: done(2026-08-11 更新)— `src/lib/geminiQuota.ts` で全 Gemini 呼び出しに日次上限を適用。Cloudflare staging/production は正の `GEMINI_DAILY_CALL_LIMIT` を必須とし、D1 の単一 UPSERT で全 Worker isolate 共通の上限を原子的に消費する。D1 検査失敗は fail-closed。非 Cloudflare のローカル互換経路だけが従来の Redis/メモリ動作を維持する。残タスク: Google Cloud 側の課金アラート設定(インフラ作業)。
 - **根拠**: インタビュー1ターンごと + コメント1件ごとに Gemini 呼び出し。予算上限・サーキットブレーカーなし。API キー1本。本番はフォールバック無効(これ自体は正しい設計)。
 - **推奨対応**: 課金アラート + 日次クォータ監視。障害時の静的縮退文言。
 

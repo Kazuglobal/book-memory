@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { isValidId } from "@/lib/validation";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { internalServerError } from "@/lib/apiSecurity";
+import { bookAssetStorage } from "@/lib/storage";
+import { parseInterviewPreviewStorageKey } from "@/lib/storage/storageKey";
 
 // 施策3: 表紙プレビュー画像の配信。所有者クッキーを毎回検証し、
 // 静的配信は行わない（SEC-007 と同方針）。
@@ -50,19 +52,34 @@ export async function GET(
 
     const preview = await prisma.interview.findUnique({
       where: { id: interviewId },
-      select: { previewImage: true },
+      select: { previewStorageKey: true },
     });
 
-    if (!preview?.previewImage) {
+    if (!preview?.previewStorageKey) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "preview.notFound") },
+        { status: 404 }
+      );
+    }
+    const parsedStorageKey = parseInterviewPreviewStorageKey(preview.previewStorageKey);
+    if (!parsedStorageKey || parsedStorageKey.interviewId !== interviewId) {
       return NextResponse.json(
         { success: false, error: apiErrorText(locale, "preview.notFound") },
         { status: 404 }
       );
     }
 
-    return new NextResponse(Buffer.from(preview.previewImage), {
+    const image = await bookAssetStorage.readPageImage(preview.previewStorageKey);
+    if (!image) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "preview.notFound") },
+        { status: 404 }
+      );
+    }
+
+    return new NextResponse(Buffer.from(image.bytes), {
       headers: {
-        "Content-Type": "image/png",
+        "Content-Type": image.contentType,
         "Cache-Control": "private, no-store",
       },
     });

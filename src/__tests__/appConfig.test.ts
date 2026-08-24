@@ -22,23 +22,41 @@ const PRODUCTION_ENV = {
   ...STRIPE_ENV,
   ...LEGAL_ENV,
   NODE_ENV: "production",
-  DATABASE_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:6543/postgres?pgbouncer=true",
-  DIRECT_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:5432/postgres",
+  DEPLOYMENT_PLATFORM: "cloudflare",
+  DEPLOYMENT_TIER: "production",
+  DATABASE_URL: "",
+  DIRECT_URL: "",
   GEMINI_API_KEY: "gemini-production-key",
-  BOOK_STORAGE_DRIVER: "remote",
-  BOOK_STORAGE_BASE_URL: "https://assets.example.com/books",
-  BOOK_STORAGE_WRITE_TOKEN: "remote-write-token",
+  GEMINI_DAILY_CALL_LIMIT: "1000",
+  BOOK_STORAGE_DRIVER: "r2",
+  BOOK_STORAGE_BASE_URL: "",
+  BOOK_STORAGE_WRITE_TOKEN: "",
   BOOK_OWNER_SECRET: "book-owner-token-1234567890abcdef",
   INTERVIEW_OWNER_SECRET: "interview-owner-token-1234567890abcdef",
   BOOK_ENGAGEMENT_SECRET: "engagement-token-1234567890abcdef",
-  KV_REST_API_URL: "https://kv.example.com",
-  KV_REST_API_TOKEN: "kv-token",
-  RATELIMIT_TRUSTED_PROXY: "vercel",
+  BOOK_RECOVERY_SECRET: "recovery-token-1234567890abcdef12",
+  SHELF_OWNER_SECRET: "shelf-owner-token-1234567890abcdef",
+  CRON_SECRET: "cron-token-1234567890abcdef123456",
+  KV_REST_API_URL: "",
+  KV_REST_API_TOKEN: "",
+  RATELIMIT_TRUSTED_PROXY: "cloudflare",
   NEXT_PUBLIC_BASE_URL: "https://app.example.com",
   NEXT_PUBLIC_SITE_URL: "https://app.example.com",
   STRIPE_SECRET_KEY: "rk_live_1234567890abcdef",
   SUPPORT_MONITORING_OWNER: "ops@example.com",
   SUPPORT_RESPONSE_TARGET_HOURS: "24",
+  EMAIL_DRIVER: "resend",
+  RESEND_API_KEY: "re_test_123",
+  EMAIL_FROM: "noreply@example.com",
+};
+
+const STAGING_ENV = {
+  ...PRODUCTION_ENV,
+  DEPLOYMENT_TIER: "staging",
+  STRIPE_SECRET_KEY: "rk_test_1234567890abcdef",
+  EMAIL_DRIVER: "console",
+  RESEND_API_KEY: "",
+  EMAIL_FROM: "",
 };
 
 function stubEnv(entries: Record<string, string>) {
@@ -220,22 +238,16 @@ describe("appConfig", () => {
     );
   });
 
-  it("rejects non-PostgreSQL DATABASE_URL in production runtime config", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DATABASE_URL", "file:./dev.db");
-    vi.stubEnv("DIRECT_URL", "postgresql://user:pass@example.com:5432/ehon");
-    vi.stubEnv("BOOK_STORAGE_DRIVER", "remote");
+  it("accepts Cloudflare D1 without a DATABASE_URL", async () => {
+    stubEnv(PRODUCTION_ENV);
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
-    expect(() => assertProductionRuntimeConfig()).toThrow("Production DATABASE_URL");
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
   });
 
   it("rejects local book storage in production runtime config", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@example.com:5432/ehon");
-    vi.stubEnv("DIRECT_URL", "postgresql://user:pass@example.com:5432/ehon");
-    vi.stubEnv("BOOK_STORAGE_DRIVER", "local");
+    stubEnv({ ...PRODUCTION_ENV, BOOK_STORAGE_DRIVER: "local" });
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
@@ -250,15 +262,90 @@ describe("appConfig", () => {
     expect(() => assertProductionRuntimeConfig()).not.toThrow();
   });
 
-  it("rejects transaction-pooled DIRECT_URL in production runtime config", async () => {
+  it("accepts Stripe test mode in staging", async () => {
+    stubEnv(STAGING_ENV);
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
+  });
+
+  it("rejects live Stripe keys in staging", async () => {
     stubEnv({
-      ...PRODUCTION_ENV,
-      DIRECT_URL: "postgresql://prisma.project-ref:pass@example.pooler.supabase.com:6543/postgres?pgbouncer=true",
+      ...STAGING_ENV,
+      STRIPE_SECRET_KEY: "rk_live_1234567890abcdef",
     });
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
-    expect(() => assertProductionRuntimeConfig()).toThrow("Production DIRECT_URL");
+    expect(() => assertProductionRuntimeConfig()).toThrow("Staging STRIPE_SECRET_KEY");
+  });
+
+  it("requires an explicit deployment tier on Cloudflare", async () => {
+    stubEnv({ ...PRODUCTION_ENV, DEPLOYMENT_TIER: "" });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("DEPLOYMENT_TIER");
+  });
+
+  it("requires independent recovery, shelf, and cron secrets", async () => {
+    for (const key of [
+      "BOOK_RECOVERY_SECRET",
+      "SHELF_OWNER_SECRET",
+      "CRON_SECRET",
+    ] as const) {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+      stubEnv({ ...PRODUCTION_ENV, [key]: "" });
+
+      const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+      expect(() => assertProductionRuntimeConfig(), key).toThrow(key);
+    }
+  });
+
+  it("requires Resend email delivery in production", async () => {
+    stubEnv({ ...PRODUCTION_ENV, EMAIL_DRIVER: "console" });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow(
+      "Production EMAIL_DRIVER must be resend"
+    );
+  });
+
+  it("requires Resend credentials when configured in staging", async () => {
+    stubEnv({ ...STAGING_ENV, EMAIL_DRIVER: "resend", RESEND_API_KEY: "" });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("RESEND_API_KEY");
+  });
+
+  it("rejects an unknown deployment tier", async () => {
+    stubEnv({ ...PRODUCTION_ENV, DEPLOYMENT_TIER: "preview" });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow(
+      "DEPLOYMENT_TIER must be staging or production"
+    );
+  });
+
+  it("rejects non-R2 storage on Cloudflare", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      BOOK_STORAGE_DRIVER: "remote",
+      BOOK_STORAGE_BASE_URL: "https://assets.example.com",
+      BOOK_STORAGE_WRITE_TOKEN: "token",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow(
+      "Cloudflare production BOOK_STORAGE_DRIVER must be r2"
+    );
   });
 
   it("rejects test Stripe keys in production runtime config", async () => {
@@ -305,15 +392,16 @@ describe("appConfig", () => {
     expect(() => assertProductionRuntimeConfig()).toThrow("Production NEXT_PUBLIC_BASE_URL");
   });
 
-  it("requires remote book storage credentials in production runtime config", async () => {
+  it("does not require HTTP storage credentials for the R2 binding", async () => {
     stubEnv({
       ...PRODUCTION_ENV,
       BOOK_STORAGE_BASE_URL: "",
+      BOOK_STORAGE_WRITE_TOKEN: "",
     });
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
-    expect(() => assertProductionRuntimeConfig()).toThrow("BOOK_STORAGE_BASE_URL");
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
   });
 
   it("requires non-placeholder owner secrets in production runtime config", async () => {
@@ -327,7 +415,7 @@ describe("appConfig", () => {
     expect(() => assertProductionRuntimeConfig()).toThrow("Production BOOK_OWNER_SECRET");
   });
 
-  it("requires a shared rate-limit store in production runtime config", async () => {
+  it("uses D1 for shared rate limiting without Redis credentials", async () => {
     stubEnv({
       ...PRODUCTION_ENV,
       KV_REST_API_URL: "",
@@ -336,7 +424,7 @@ describe("appConfig", () => {
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
-    expect(() => assertProductionRuntimeConfig()).toThrow("Production rate limiting");
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
   });
 
   it("requires a trusted client identity source in production runtime config", async () => {
@@ -361,6 +449,14 @@ describe("appConfig", () => {
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
     expect(() => assertProductionRuntimeConfig()).toThrow("SUPPORT_MONITORING_OWNER");
+  });
+
+  it("requires a positive hosted Gemini daily limit", async () => {
+    stubEnv({ ...PRODUCTION_ENV, GEMINI_DAILY_CALL_LIMIT: "0" });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).toThrow("GEMINI_DAILY_CALL_LIMIT");
   });
 
   it("renders the legal page using configured disclosure values", async () => {

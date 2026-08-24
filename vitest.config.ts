@@ -11,6 +11,7 @@ export default defineConfig({
     api: false,
     globals: true,
     environment: "node",
+    testTimeout: 15_000,
     include: ["src/**/*.test.{ts,tsx}"],
   },
   resolve: {

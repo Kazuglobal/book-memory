@@ -1,20 +1,30 @@
 import type { BookAssetStorage } from "./bookAssetStorage";
 import { createLocalBookAssetStorage } from "./localBookAssetStorage";
 import { createRemoteBookAssetStorage } from "./remoteBookAssetStorage";
-import { createSupabaseBookAssetStorage } from "./supabaseBookAssetStorage";
+import { createR2BookAssetStorage } from "./r2BookAssetStorage";
+import { requireBookAssetsBucket } from "@/lib/cloudflare";
 
 export type {
   BookAssetStorage,
   PageImageData,
+  SaveCoverImageInput,
+  SaveCoverImageResult,
   SavePageImageInput,
   SavePageImageResult,
+  SaveInterviewPreviewImageInput,
+  SaveInterviewPreviewImageResult,
 } from "./bookAssetStorage";
 export { createLocalBookAssetStorage } from "./localBookAssetStorage";
 export { createRemoteBookAssetStorage } from "./remoteBookAssetStorage";
-export { createSupabaseBookAssetStorage } from "./supabaseBookAssetStorage";
+export { createR2BookAssetStorage } from "./r2BookAssetStorage";
 export {
+  buildCoverImageStorageKey,
   buildPageImageStorageKey,
+  buildInterviewPreviewStorageKey,
+  isSupportedAssetStorageKey,
+  parseCoverImageStorageKey,
   parsePageImageStorageKey,
+  parseInterviewPreviewStorageKey,
 } from "./storageKey";
 
 let localStorageInstance: BookAssetStorage | null = null;
@@ -38,12 +48,8 @@ function createBookAssetStorage(selectedDriver: string): BookAssetStorage {
         baseUrl: process.env.BOOK_STORAGE_BASE_URL ?? "",
         writeToken: process.env.BOOK_STORAGE_WRITE_TOKEN ?? "",
       });
-    case "supabase":
-      return createSupabaseBookAssetStorage({
-        baseUrl: process.env.BOOK_STORAGE_BASE_URL ?? "",
-        serviceRoleKey: process.env.BOOK_STORAGE_WRITE_TOKEN ?? "",
-        bucket: process.env.BOOK_STORAGE_BUCKET ?? "",
-      });
+    case "r2":
+      return createR2BookAssetStorage(requireBookAssetsBucket());
     default:
       throw new Error(`Unsupported BOOK_STORAGE_DRIVER: ${selectedDriver}`);
   }
@@ -57,11 +63,20 @@ export const bookAssetStorage: BookAssetStorage = {
   savePageImage(input) {
     return getBookAssetStorage().savePageImage(input);
   },
+  saveCoverImage(input) {
+    return getBookAssetStorage().saveCoverImage(input);
+  },
+  saveInterviewPreviewImage(input) {
+    return getBookAssetStorage().saveInterviewPreviewImage(input);
+  },
   readPageImage(storageKey) {
     return getBookAssetStorage().readPageImage(storageKey);
   },
   deleteBookAssets(bookId) {
     return getBookAssetStorage().deleteBookAssets(bookId);
+  },
+  deleteInterviewPreviewImage(storageKey) {
+    return getBookAssetStorage().deleteInterviewPreviewImage(storageKey);
   },
   createSignedReadUrl(storageKey, ttlSeconds) {
     const storage = getBookAssetStorage();

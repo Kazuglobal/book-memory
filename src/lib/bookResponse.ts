@@ -1,4 +1,7 @@
-import { parsePageImageStorageKey } from "@/lib/storage/storageKey";
+import {
+  parseCoverImageStorageKey,
+  parsePageImageStorageKey,
+} from "@/lib/storage/storageKey";
 
 type ImageLike = {
   imagePath: string | null;
@@ -36,6 +39,33 @@ export function resolveImagePath(image: ImageLike): string | null {
   }
 
   return image.imagePath;
+}
+
+/**
+ * 一覧・共有面で使う「表紙画像の URL」を解決する。
+ *
+ * 1. 専用表紙（Book.coverStorageKey）があれば表紙配信ルートを返す
+ * 2. なければ従来どおり本文1ページ目の画像へフォールバックする（既存の絵本用）
+ * 3. どちらも無ければ null
+ */
+/**
+ * coverStorageKey は省略可能にしない。省略可能だと、select に足し忘れた
+ * クエリでも型が通ってしまい、専用表紙があるのに静かに1ページ目へ
+ * フォールバックする（見た目は動くので気づけない）。
+ */
+export function resolveCoverImagePath(
+  book: { id: string; coverStorageKey: string | null },
+  firstPage: ImageLike | null | undefined
+): string | null {
+  if (book.coverStorageKey) {
+    const parsed = parseCoverImageStorageKey(book.coverStorageKey);
+    if (parsed) {
+      // 表紙も本文画像と同じくアクセス検査付きのルート越しにのみ配信する。
+      return `/api/books/${parsed.bookId}/cover`;
+    }
+  }
+
+  return firstPage ? resolveImagePath(firstPage) : null;
 }
 
 export function toPageResponse(page: PageLike) {

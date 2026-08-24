@@ -2,6 +2,7 @@
   "panel": {
     "title": "幹事まとめ払い（人数パック）",
     "description": "人数分をまとめて前払いすると、参加者は決済なしで絵本を作れます。会費に含める運用がおすすめです。",
+    "accessNote": "共有URLは参加資格そのものです。転送されたURLや別ブラウザからも残り枠を利用できるため、対象者だけに配布し、残数を確認してください。",
     "paidPackSummary": "<plan>{planName}プラン</plan> ・ 残り{seatsLeft}枠（{seatsUsed}/{seatsTotal}人が使用済み）",
     "planLabel": "プラン",
     "planOption": "{planName}（{pages}ページ ¥{price, number}）",

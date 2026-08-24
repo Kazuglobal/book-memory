@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildCoverImageStorageKey,
   buildPageImageStorageKey,
+  isSupportedAssetStorageKey,
+  parseCoverImageStorageKey,
   parsePageImageStorageKey,
 } from "@/lib/storage/storageKey";
 
@@ -34,5 +37,41 @@ describe("storageKey", () => {
     expect(parsePageImageStorageKey("books/book_1/pages/page_1.jpg")).toBeNull();
     expect(parsePageImageStorageKey("books/book_1/pages/sub/page_1.png")).toBeNull();
     expect(parsePageImageStorageKey("")).toBeNull();
+  });
+});
+
+describe("storageKey: dedicated cover", () => {
+  it("builds cover keys from bookId alone", () => {
+    expect(buildCoverImageStorageKey("book_1")).toBe("books/book_1/cover.png");
+  });
+
+  it("rejects unsafe segments when building cover keys", () => {
+    expect(() => buildCoverImageStorageKey("../escape")).toThrow(
+      "Invalid bookId: ../escape"
+    );
+    expect(() => buildCoverImageStorageKey("")).toThrow("Invalid bookId: ");
+  });
+
+  it("parses valid cover keys", () => {
+    expect(parseCoverImageStorageKey("books/book_1/cover.png")).toEqual({
+      bookId: "book_1",
+    });
+  });
+
+  it("returns null for malformed cover keys", () => {
+    // 本文ページのキーは表紙として解釈しない（逆も同じ）
+    expect(parseCoverImageStorageKey("books/book_1/pages/page_1.png")).toBeNull();
+    expect(parsePageImageStorageKey("books/book_1/cover.png")).toBeNull();
+    expect(parseCoverImageStorageKey("books/../cover.png")).toBeNull();
+    expect(parseCoverImageStorageKey("books/book_1/cover.jpg")).toBeNull();
+    expect(parseCoverImageStorageKey("books/book_1/sub/cover.png")).toBeNull();
+    expect(parseCoverImageStorageKey("")).toBeNull();
+  });
+
+  it("accepts both page and cover keys as readable assets", () => {
+    expect(isSupportedAssetStorageKey("books/book_1/pages/page_1.png")).toBe(true);
+    expect(isSupportedAssetStorageKey("books/book_1/cover.png")).toBe(true);
+    expect(isSupportedAssetStorageKey("../../etc/passwd")).toBe(false);
+    expect(isSupportedAssetStorageKey("books/book_1/cover.png/../x")).toBe(false);
   });
 });

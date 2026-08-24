@@ -1,5 +1,8 @@
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 import createNextIntlPlugin from "next-intl/plugin";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+initOpenNextCloudflareForDev();
 
 // `createNextIntlPlugin` only accepts a plain NextConfig object — it cannot wrap
 // the phase-function form this file exports. Applying it to the *result* instead
@@ -48,10 +51,9 @@ function buildSecurityHeaders(isDev) {
         "frame-ancestors 'none'",
         "object-src 'none'",
         "form-action 'self' https://checkout.stripe.com",
-        // See src/lib/csp.ts for why img-src keeps https: (supabase signed URLs)
-        // while connect-src is locked to 'self' — all browser fetches are
-        // same-origin, so this closes the XSS-exfiltration channel (S-L4).
-        "img-src 'self' data: blob: https:",
+        // Private R2 objects are streamed through same-origin, access-checked
+        // routes. No cross-origin image host is required in production.
+        "img-src 'self' data: blob:",
         "connect-src 'self'",
         scriptSrc,
         "style-src 'self' 'unsafe-inline'",
@@ -109,6 +111,10 @@ export default function nextConfig(phase, _context) {
   );
 
   return withNextIntl({
+    // Prisma's Cloudflare/Workerd export must remain external so OpenNext can
+    // resolve the adapter-aware client instead of bundling the host-native
+    // query engine into the Worker.
+    serverExternalPackages: ["@prisma/client", ".prisma/client"],
     ...(isDev ? { distDir: ".next-dev" } : {}),
     turbopack: {
       root: process.cwd(),

@@ -1,0 +1,120 @@
+const REQUIRED_TEXT = [
+  "GEMINI_API_KEY",
+  "GEMINI_DAILY_CALL_LIMIT",
+  "BOOK_OWNER_SECRET",
+  "INTERVIEW_OWNER_SECRET",
+  "BOOK_ENGAGEMENT_SECRET",
+  "BOOK_RECOVERY_SECRET",
+  "SHELF_OWNER_SECRET",
+  "CRON_SECRET",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_PRICE_LIGHT",
+  "STRIPE_PRICE_STANDARD",
+  "STRIPE_PRICE_PREMIUM",
+  "NEXT_PUBLIC_BASE_URL",
+  "NEXT_PUBLIC_SITE_URL",
+  "LEGAL_SELLER_NAME",
+  "LEGAL_OPERATOR_NAME",
+  "LEGAL_ADDRESS",
+  "LEGAL_CONTACT_EMAIL",
+  "SUPPORT_MONITORING_OWNER",
+] as const;
+
+const STRONG_SECRETS = [
+  "BOOK_OWNER_SECRET",
+  "INTERVIEW_OWNER_SECRET",
+  "BOOK_ENGAGEMENT_SECRET",
+  "BOOK_RECOVERY_SECRET",
+  "SHELF_OWNER_SECRET",
+  "CRON_SECRET",
+] as const;
+
+function requireText(env: Record<string, unknown>, name: string): string {
+  const value = env[name];
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`Missing Cloudflare Worker binding: ${name}`);
+  }
+  return value.trim();
+}
+
+function requireHttps(env: Record<string, unknown>, name: string): void {
+  const raw = requireText(env, name);
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`${name} must be an absolute HTTPS URL`);
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error(`${name} must be an absolute HTTPS URL without credentials, query, or hash`);
+  }
+}
+
+export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
+  const env = envValue as unknown as Record<string, unknown>;
+  for (const name of REQUIRED_TEXT) requireText(env, name);
+
+  if (env.DEPLOYMENT_PLATFORM !== "cloudflare") {
+    throw new Error("DEPLOYMENT_PLATFORM must be cloudflare");
+  }
+  const tier = requireText(env, "DEPLOYMENT_TIER");
+  if (tier !== "staging" && tier !== "production") {
+    throw new Error("DEPLOYMENT_TIER must be staging or production");
+  }
+  if (env.BOOK_STORAGE_DRIVER !== "r2" || !env.BOOK_ASSETS) {
+    throw new Error("Cloudflare Workers require the private BOOK_ASSETS R2 binding");
+  }
+  if (!env.BOOK_GENERATION_QUEUE) {
+    throw new Error("Cloudflare Workers require the BOOK_GENERATION_QUEUE binding");
+  }
+  if (!env.DB) throw new Error("Cloudflare Workers require the DB D1 binding");
+  if (env.RATELIMIT_TRUSTED_PROXY !== "cloudflare") {
+    throw new Error("RATELIMIT_TRUSTED_PROXY must be cloudflare");
+  }
+  if (env.CSP_MODE !== "enforce") throw new Error("CSP_MODE must be enforce");
+
+  requireHttps(env, "NEXT_PUBLIC_BASE_URL");
+  requireHttps(env, "NEXT_PUBLIC_SITE_URL");
+  for (const name of STRONG_SECRETS) {
+    const value = requireText(env, name).toLowerCase();
+    if (
+      value.length < 32 ||
+      value.includes("replace") ||
+      value.includes("placeholder") ||
+      value.includes("example")
+    ) {
+      throw new Error(`${name} must be a non-placeholder secret with at least 32 characters`);
+    }
+  }
+
+  const dailyLimit = Number(requireText(env, "GEMINI_DAILY_CALL_LIMIT"));
+  if (!Number.isInteger(dailyLimit) || dailyLimit <= 0) {
+    throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
+  }
+  const stripeKey = requireText(env, "STRIPE_SECRET_KEY");
+  const stripePattern = tier === "staging" ? /^(sk|rk)_test_/ : /^(sk|rk)_live_/;
+  if (!stripePattern.test(stripeKey)) {
+    throw new Error(`${tier} uses the wrong Stripe key mode`);
+  }
+  if (!requireText(env, "STRIPE_WEBHOOK_SECRET").startsWith("whsec_")) {
+    throw new Error("STRIPE_WEBHOOK_SECRET must start with whsec_");
+  }
+  for (const name of ["STRIPE_PRICE_LIGHT", "STRIPE_PRICE_STANDARD", "STRIPE_PRICE_PREMIUM"]) {
+    if (!requireText(env, name).startsWith("price_")) {
+      throw new Error(`${name} must start with price_`);
+    }
+  }
+
+  const emailDriver = requireText(env, "EMAIL_DRIVER").toLowerCase();
+  if (tier === "production" && emailDriver !== "resend") {
+    throw new Error("Production EMAIL_DRIVER must be resend");
+  }
+  if (emailDriver !== "console" && emailDriver !== "resend") {
+    throw new Error("EMAIL_DRIVER must be console or resend");
+  }
+  if (emailDriver === "resend") {
+    requireText(env, "RESEND_API_KEY");
+    requireText(env, "EMAIL_FROM");
+  }
+}

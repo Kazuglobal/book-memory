@@ -316,6 +316,75 @@ ${conversation}
 - 次のスタイル指示を必ずプロンプト末尾に含める: ${styleInfo.promptModifier}`;
 }
 
+function buildBookCoverPromptEn(
+  title: string,
+  characterSheet: string | undefined,
+  style: IllustrationStyle
+): string {
+  const styleInfo = ILLUSTRATION_STYLES[style];
+  const characterBlock = characterSheet?.trim()
+    ? `## Character sheet (keep this design exactly)
+${characterSheet.trim()}`
+    : `## Character sheet
+(not available — do not invent new recurring characters; keep any figure generic and seen from behind)`;
+
+  return `You are a picture book art director. Write one English image prompt for the FRONT COVER illustration of the finished picture book below.
+
+## Book title (for mood only — never draw it)
+${JSON.stringify(title)}
+
+${characterBlock}
+
+## Rules
+- This is the front cover of a picture book: one single strong focal composition, not a busy multi-scene collage
+- Portrait 2:3 composition (taller than wide)
+- Leave calm, uncluttered negative space in the UPPER THIRD of the frame, because the title will be overlaid there later
+- DO NOT render any text, letters, numbers, logos, captions or watermarks in the image
+- Keep the exact same character design as the character sheet (hairstyle, hair color, clothing items and colors, body proportions, accessories)
+- Do not draw faces; show people from behind or as silhouettes (no visible facial features)
+- Describe the scene, mood, and color tones concretely in English, within 100 words
+- Output only the English image prompt (no preamble or explanations)
+- Always include the following style instruction at the end of the prompt: ${styleInfo.promptModifier}`;
+}
+
+// 専用表紙: 本文生成後に確定したタイトルとキャラクターシートから、
+// 表紙1枚ぶんの英語画像プロンプトを作らせる（Page.pageIndex 0 とは別物）。
+export function buildBookCoverPrompt(
+  title: string,
+  characterSheet: string | undefined,
+  style: IllustrationStyle,
+  locale: SupportedLocale = DEFAULT_LOCALE
+): string {
+  if (locale === "en") {
+    return buildBookCoverPromptEn(title, characterSheet, style);
+  }
+
+  const styleInfo = ILLUSTRATION_STYLES[style];
+  const characterBlock = characterSheet?.trim()
+    ? `## キャラクターシート（この固定デザインを厳守）
+${characterSheet.trim()}`
+    : `## キャラクターシート
+（未取得 — 新しい登場人物を勝手に増やさず、人物は後ろ姿の一般的な描写にとどめる）`;
+
+  return `あなたは絵本のアートディレクターです。以下の完成した絵本の「表紙」イラスト用の英語画像プロンプトを1つ作ってください。
+
+## 絵本のタイトル（雰囲気の参考のみ・画像には描かない）
+${JSON.stringify(title)}
+
+${characterBlock}
+
+## ルール
+- これは絵本の表紙です。焦点が1つに定まった強い構図にし、複数場面のコラージュにしない
+- 縦長 2:3 の構図（portrait 2:3 composition）にする
+- 画面の上部1/3には、あとからタイトルを重ねるための静かな余白（calm negative space）を残す
+- 画像内に文字・レター・数字・ロゴ・キャプション・透かしを一切描かない（DO NOT render any text）
+- キャラクターシートの固定デザイン（髪型・髪色・服のアイテムと色・体型・小物）をそのまま維持する
+- 人物の顔は描かず、後ろ姿やシルエットで表現する（no visible facial features）
+- 100語以内の英語で、場面・雰囲気・色調を具体的に描写する
+- 出力は英語の画像プロンプトのみ（前置きや説明は不要）
+- 次のスタイル指示を必ずプロンプト末尾に含める: ${styleInfo.promptModifier}`;
+}
+
 // en 版は ja 版と判定基準・出力 JSON スキーマを完全等価に保つこと
 // （公開ゲートの安全性を弱めない — 判定カテゴリの内容を省略しない）。
 function buildBookModerationPromptEn(

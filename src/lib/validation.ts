@@ -38,6 +38,16 @@ export function isValidCustomPageCount(n: unknown): n is number {
   );
 }
 
+/** Accept both fixed-price plans and the extended custom plan. */
+export function isValidBookPageCount(n: unknown): n is number {
+  return (
+    typeof n === "number" &&
+    Number.isInteger(n) &&
+    (Object.values(PRICING_PLANS).some((plan) => plan.pages === n) ||
+      isValidCustomPageCount(n))
+  );
+}
+
 export type PaymentType = "initial" | "regenerate";
 
 export function isValidPaymentType(t: string | null | undefined): t is PaymentType {

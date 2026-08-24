@@ -31,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import nextEnv from "@next/env";
-import { PrismaClient } from "../src/generated/prisma/index.js";
+import { PrismaClient } from "@prisma/client";
 
 const { loadEnvConfig } = nextEnv;
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

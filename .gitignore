@@ -12,6 +12,8 @@
 # next.js
 /.next/
 /.next-dev/
+/.open-next/
+/.wrangler/
 /out/
 
 # production
@@ -35,7 +37,10 @@ yarn-error.log*
 /storage/
 /prisma/dev.db
 /prisma/dev.db-journal
+/backups/
 /src/generated/
+/cloudflare-env.d.ts
+/cloudflare-generated-env.d.ts
 
 # vercel
 .vercel

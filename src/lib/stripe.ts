@@ -15,6 +15,10 @@ export function getStripe(): Stripe {
       apiVersion: STRIPE_API_VERSION,
       maxNetworkRetries: 2,
       typescript: true,
+      // Next/OpenNext can resolve Stripe's Node entrypoint even in a Worker
+      // bundle. Force its platform-neutral Fetch client so checkout requests
+      // use workerd's global fetch instead of the unavailable Node HTTP stack.
+      httpClient: Stripe.createFetchHttpClient(),
     });
   }
 

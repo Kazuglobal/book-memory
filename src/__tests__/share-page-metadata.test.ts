@@ -18,6 +18,11 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/bookResponse", () => ({
   resolveImagePath: () => "/api/books/book_1/pages/page_1/image",
+  // 専用表紙があればそちら、無ければ従来どおり1ページ目へフォールバックする
+  resolveCoverImagePath: (book: { id: string; coverStorageKey?: string | null }) =>
+    book.coverStorageKey
+      ? `/api/books/${book.id}/cover`
+      : "/api/books/book_1/pages/page_1/image",
 }));
 
 vi.mock("@/components/ShareBookView", () => ({
@@ -32,13 +37,15 @@ import {
 
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
 
-function stubShareLink() {
+function stubShareLink(coverStorageKey: string | null = null) {
   mocks.findUnique.mockResolvedValue({
     isPublic: true,
     expiresAt: new Date(Date.now() + 86_400_000),
     book: {
+      id: "book_1",
       title: "なつのぼうけん",
       authorName: "花子",
+      coverStorageKey,
       pages: [{ imagePath: "/x.png", imageStorageKey: null }],
     },
   });
@@ -68,6 +75,16 @@ describe("share page generateMetadata i18n", () => {
         alt: "なつのぼうけんの表紙",
       },
     ]);
+  });
+
+  it("uses the dedicated cover route for OG images when the book has one", async () => {
+    stubShareLink("books/book_1/cover.png");
+    const metadata = await getMetadata();
+
+    expect(metadata.openGraph?.images).toEqual([
+      { url: "/api/books/book_1/cover", alt: "なつのぼうけんの表紙" },
+    ]);
+    expect(metadata.twitter?.images).toEqual(["/api/books/book_1/cover"]);
   });
 
   it("builds English metadata in the en locale", async () => {

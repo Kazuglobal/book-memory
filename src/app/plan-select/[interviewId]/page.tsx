@@ -70,7 +70,7 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
           // それ単独では「生成済み」を意味しない。画像が実在する場合のみ生成済みと
           // 扱う（生成中リロードや失敗残留で壊れた画像を出さない）。
           initiallyGenerated={Boolean(
-            interview.previewGeneratedAt && interview.previewImage
+            interview.previewGeneratedAt && interview.previewStorageKey
           )}
         />
       </div>

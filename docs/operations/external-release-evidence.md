@@ -4,7 +4,25 @@ This file tracks release checks that cannot be proven by local code, tests, or t
 
 Do not mark an item complete until the evidence field includes a provider job ID, dashboard URL, screenshot path, or operator-reviewed ticket.
 
-## Remote Storage Delete and Lifecycle
+## Cloudflare Provisioning and Deployment
+
+Status: pending
+
+Required evidence:
+
+- Cloudflare account ID, D1 database name/ID, private R2 bucket name, Worker version, and deployment URL.
+- Remote D1 migration list and deployed Worker version IDs.
+- HTTPS/header/access-control smoke-test transcript.
+
+Evidence:
+
+- 2026-08-11 local implementation: `wrangler.jsonc` contains isolated staging/production bindings and fail-closed deployment tiers; D1 IDs remain placeholders.
+- 2026-08-14 post-fix Codex Security diff scan `e6609d1e-7a57-4857-b1ca-4b9387ea84f6` sealed with Critical 0 / High 0 / Medium 0 / Low 1. The Low snapshot finding was fixed in the working tree and the focused plus full 1,040-test suites passed.
+- 2026-08-14 staging and production Wrangler dry-runs succeeded; upload size was 9,432.12 KiB (1,902.43 KiB gzip) with the expected D1, private R2, assets, and tier vars.
+- 2026-08-14 Cloudflare OAuth callback and device authorization were attempted. The stored token is expired and neither flow received user authorization, so no provider resource was created or changed.
+- Pending: successful Wrangler authentication is required before resources can be created, secrets registered, or the Worker deployed.
+
+## R2 Delete and Lifecycle
 
 Status: pending
 
@@ -12,17 +30,18 @@ Owner: production infrastructure operator
 
 Required evidence:
 
-- Production `BOOK_STORAGE_DRIVER=remote` environment name.
+- Production `BOOK_STORAGE_DRIVER=r2` binding and private bucket name.
 - A test book ID created in the production or staging provider.
-- A successful `DELETE {BOOK_STORAGE_BASE_URL}/books/{bookId}` result, or application book deletion that invokes the same provider delete behavior.
+- A successful application book deletion that removes the complete `books/{bookId}/` prefix.
 - Confirmation that image URLs for the deleted book no longer expose generated images.
 - Lifecycle/retention policy for generated image objects.
 
 Evidence:
 
-- Pending.
+- 2026-08-11 tooling implemented: repeatable-read PostgreSQL export, signed all-table row digests, record-bound object keys, symlink-safe SHA-256 object handling, tier/resource-bound reconciliation, D1 import generation, private R2 upload, and signed same-generation D1/R2 backup.
+- Pending: the source database is currently unreachable, so no source snapshot ID/counts exist and production cutover remains blocked.
 
-## Database Backup and Restore Drill
+## D1/R2 Data Migration and Restore Drill
 
 Status: pending
 
@@ -30,10 +49,11 @@ Owner: database operator
 
 Required evidence:
 
-- Production database provider backup setting and retention window.
-- Restore target database name.
+- Source export ID plus per-table and object counts.
+- Production D1 export/R2 snapshot retention window.
+- Restore target D1 database and R2 bucket names.
 - Restore job ID or command transcript.
-- Smoke-test result for reading shelves, interviews, books, payments, and share links from the restored database.
+- Reconciliation and smoke-test results for rows, payment totals/statuses, shelves, interviews, books, payments, share links, preview/page images, and R2 manifests.
 - Confirmation the restore target cannot send production email, Stripe calls, AI generation, or webhooks.
 
 Evidence:

@@ -12,7 +12,7 @@
 //   node scripts/list-stuck-refunds.mjs            # list all stuck payments
 //   node scripts/list-stuck-refunds.mjs --json     # machine-readable output
 
-import { PrismaClient } from "../src/generated/prisma/index.js";
+import { PrismaClient } from "@prisma/client";
 
 function parseArgs(argv) {
   const args = { json: false };

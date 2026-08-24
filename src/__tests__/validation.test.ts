@@ -3,6 +3,7 @@ import {
   isValidPricingPlan,
   isValidCheckoutPlan,
   isValidCustomPageCount,
+  isValidBookPageCount,
   isValidPaymentType,
 } from "@/lib/validation";
 import { CUSTOM_PLAN_CONFIG } from "@/lib/constants";
@@ -78,6 +79,21 @@ describe("isValidCustomPageCount", () => {
 
   it("rejects string", () => {
     expect(isValidCustomPageCount("10")).toBe(false);
+  });
+});
+
+describe("isValidBookPageCount", () => {
+  it("accepts fixed-price plan page counts", () => {
+    expect(isValidBookPageCount(4)).toBe(true);
+    expect(isValidBookPageCount(6)).toBe(true);
+    expect(isValidBookPageCount(12)).toBe(true);
+  });
+
+  it("accepts custom page counts and rejects unsupported values", () => {
+    expect(isValidBookPageCount(13)).toBe(true);
+    expect(isValidBookPageCount(30)).toBe(true);
+    expect(isValidBookPageCount(5)).toBe(false);
+    expect(isValidBookPageCount(31)).toBe(false);
   });
 });
 

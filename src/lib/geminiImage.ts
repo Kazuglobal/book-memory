@@ -25,6 +25,8 @@ export type GenerationStatus = "completed" | "partial" | "failed";
 export type ImageConsistencyOptions = {
   characterSheet?: string;
   styleModifier?: string;
+  /** Queue chunk jobs keep Book.status=generating until the final chunk. */
+  persistStatus?: boolean;
 };
 
 const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
@@ -33,9 +35,15 @@ Do not introduce visible facial features — show people from behind, as silhoue
 Do not add any new recurring characters that are not in the character sheet.
 Do not render text, captions, watermarks or speech bubbles.`;
 
+// 専用表紙の構図ルール。本文ページと同じ骨格に、表紙固有の制約だけを足す。
+const COVER_COMPOSITION_RULES = `This image is the front cover of the picture book above, not one of its inner pages.
+Use one single strong focal composition in a portrait 2:3 frame (taller than wide).
+Leave calm, uncluttered negative space in the upper third of the frame for a title that will be overlaid later.
+Do not render any text, letters, numbers, logos, captions or watermarks anywhere in the image.`;
+
 // 参照画像アンカリング: 1ページ目の生成画像を後続ページのリクエストに同梱し、
 // テキスト記述だけでは伝わらない画風・キャラの視覚的特徴を直接引き継がせる。
-type ReferenceImage = { bytes: Uint8Array; contentType: string };
+export type ReferenceImage = { bytes: Uint8Array; contentType: string };
 
 const REFERENCE_IMAGE_INSTRUCTION = `The attached image is an earlier page of the same picture book.
 Reproduce its art style, rendering technique, color palette, lighting and the exact recurring character design (hairstyle, hair color, clothing items and colors, body proportions, accessories) in the new scene described below.
@@ -233,6 +241,24 @@ export async function generateBookImages(
 ): Promise<GenerationStatus | null> {
   const anchoredPages = buildAnchoredImagePrompts(pages, options);
 
+  // Queue deliveries may resume a partially generated book. Completed rows
+  // with a storage key are authoritative and must not consume another Gemini
+  // call; pending/failed rows are eligible for another attempt.
+  const existingPages =
+    typeof prisma.page.findMany === "function"
+      ? await prisma.page.findMany({
+          where: { bookId },
+          select: { pageIndex: true, imageStatus: true, imageStorageKey: true },
+        })
+      : [];
+  const completedPageIndices = new Set(
+    existingPages
+      .filter(
+        (page) => page.imageStatus === "completed" && Boolean(page.imageStorageKey)
+      )
+      .map((page) => page.pageIndex)
+  );
+
   let allSuccess = true;
 
   const processPage = async (
@@ -300,18 +326,126 @@ export async function generateBookImages(
   // 1ページ目を先に単独生成し、その画像を後続ページの視覚的参照として渡す。
   // 失敗した場合は参照なし（テキストのみ）で続行する。
   let anchorReference: ReferenceImage | undefined;
-  if (anchorPage) {
+  if (anchorPage && !completedPageIndices.has(anchorPage.pageIndex)) {
     anchorReference = (await processPage(anchorPage)) ?? undefined;
+  } else if (anchorPage) {
+    anchorReference = (await readBookAnchorImage(bookId)) ?? undefined;
   }
 
   const chunks: AnchoredImagePrompt[][] = [];
-  for (let i = 0; i < remainingPages.length; i += concurrency) {
-    chunks.push(remainingPages.slice(i, i + concurrency));
+  const pagesToProcess = remainingPages.filter(
+    (page) => !completedPageIndices.has(page.pageIndex)
+  );
+  for (let i = 0; i < pagesToProcess.length; i += concurrency) {
+    chunks.push(pagesToProcess.slice(i, i + concurrency));
   }
 
   for (const chunk of chunks) {
     await Promise.all(chunk.map((page) => processPage(page, anchorReference)));
   }
 
+  if (options.persistStatus === false) {
+    return allSuccess ? "completed" : "partial";
+  }
+
   return persistBookGenerationStatus(bookId, allSuccess ? "completed" : "partial");
+}
+
+export type BookCoverImageParams = {
+  bookId: string;
+  coverPrompt: string;
+  styleModifier: string;
+  characterSheet?: string;
+  referenceImage?: ReferenceImage;
+};
+
+/**
+ * 表紙用の最終プロンプトを、本文ページと同じブロック構造で組み立てる。
+ * スタイル → キャラシート → 表紙シーン → 一貫性ルール の順序を揃えることで、
+ * 表紙だけ画風・キャラが浮くのを防ぐ。
+ */
+export function buildBookCoverImagePrompt(
+  params: Pick<BookCoverImageParams, "coverPrompt" | "styleModifier" | "characterSheet">
+): string {
+  const characterSheet = params.characterSheet?.trim();
+  const styleModifier = params.styleModifier?.trim();
+
+  const styleBlock = styleModifier
+    ? `[Art style — apply identically on every page]\n${styleModifier}\n\n`
+    : "";
+  const characterBlock = characterSheet
+    ? `[Recurring characters — same fixed design on every page]\n${characterSheet}\n\n`
+    : "";
+
+  return `${styleBlock}${characterBlock}[Scene — front cover of the same picture book]
+${params.coverPrompt.trim()}
+
+[Cover composition rules]
+${COVER_COMPOSITION_RULES}
+
+[Consistency rules]
+${CONSISTENCY_RULES}`;
+}
+
+/**
+ * 本文1ページ目の生成画像を読み戻し、表紙生成の視覚的な参照として使う。
+ * 取得できない場合は null（表紙はテキストのみで生成する）。
+ */
+export async function readBookAnchorImage(
+  bookId: string
+): Promise<ReferenceImage | null> {
+  try {
+    const page = await prisma.page.findFirst({
+      where: { bookId, pageIndex: 0 },
+      select: { imageStorageKey: true },
+    });
+
+    if (!page?.imageStorageKey) {
+      return null;
+    }
+
+    const image = await bookAssetStorage.readPageImage(page.imageStorageKey);
+    return image ? { bytes: image.bytes, contentType: image.contentType } : null;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error(
+      `[geminiImage] Failed to read anchor image for bookId=${bookId}: ${errorMessage}`
+    );
+    return null;
+  }
+}
+
+/**
+ * 専用表紙画像を1枚生成してストレージへ保存する。
+ * 失敗しても絵本本体の生成は止めないため、例外は投げずに null を返す。
+ */
+export async function generateBookCoverImage(
+  params: BookCoverImageParams
+): Promise<{ storageKey: string } | null> {
+  const finalPrompt = buildBookCoverImagePrompt(params);
+
+  try {
+    const result = await generateSingleImage(finalPrompt, params.referenceImage);
+
+    if (!result.success || !result.imageBytes) {
+      console.error(
+        `[geminiImage] Cover image generation failed for bookId=${params.bookId}: ${result.error ?? "no image bytes"}`
+      );
+      return null;
+    }
+
+    const saved = await bookAssetStorage.saveCoverImage({
+      bookId: params.bookId,
+      bytes: result.imageBytes,
+      contentType: result.contentType ?? "image/png",
+    });
+
+    return { storageKey: saved.storageKey };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error(
+      `[geminiImage] Failed to persist cover asset for bookId=${params.bookId}: ${errorMessage}`
+    );
+    return null;
+  }
 }

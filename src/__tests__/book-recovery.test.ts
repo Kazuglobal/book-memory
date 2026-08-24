@@ -108,7 +108,7 @@ describe("book recovery tokens (audit H-1)", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           status: "paid",
-          email: { equals: "user@example.com", mode: "insensitive" },
+          email: "user@example.com",
         }),
       })
     );

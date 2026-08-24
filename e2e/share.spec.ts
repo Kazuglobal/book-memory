@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
 
+// ロケールを固定する。Playwright の chromium は既定が en-US なので、
+// 指定しないとアプリが英語で描かれ、下の日本語の accessible name が
+// すべて「要素が無い」で落ちる。
+test.use({ locale: "ja-JP" });
+
 // Audit Phase 4 — E2E for the share critical path: an anonymous visitor opens a
 // public share URL and can read the book; an unavailable share fails gracefully.
 //

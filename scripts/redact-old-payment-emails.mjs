@@ -15,7 +15,7 @@
 // recovery flow (/recover). Pick a window longer than the period you want
 // customers to be able to self-recover purchases.
 
-import { PrismaClient } from "../src/generated/prisma/index.js";
+import { PrismaClient } from "@prisma/client";
 
 const REDACTED_EMAIL = "redacted@retention.invalid";
 const DEFAULT_RETENTION_DAYS = 1095; // 3 years

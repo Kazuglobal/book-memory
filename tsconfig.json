@@ -42,6 +42,7 @@
   ],
   "exclude": [
     "node_modules",
+    ".wrangler",
     "tmp-*.spec.ts",
     "e2e"
   ]

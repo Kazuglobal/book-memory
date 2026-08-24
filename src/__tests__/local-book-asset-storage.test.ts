@@ -199,15 +199,14 @@ describe("bookAssetStorage selector", () => {
     expect(supportsSignedReadUrls()).toBe(false);
   });
 
-  it("selects the supabase driver with signed URL support", async () => {
+  it("rejects the removed supabase driver", async () => {
     vi.stubEnv("BOOK_STORAGE_DRIVER", "supabase");
-    vi.stubEnv("BOOK_STORAGE_BASE_URL", "https://project-ref.supabase.co");
-    vi.stubEnv("BOOK_STORAGE_WRITE_TOKEN", "service-role-key");
-    vi.stubEnv("BOOK_STORAGE_BUCKET", "book-assets");
 
-    const { supportsSignedReadUrls } = await import("@/lib/storage");
+    const { getBookAssetStorage } = await import("@/lib/storage");
 
-    expect(supportsSignedReadUrls()).toBe(true);
+    expect(() => getBookAssetStorage()).toThrow(
+      "Unsupported BOOK_STORAGE_DRIVER: supabase"
+    );
   });
 
   it("evaluates BOOK_STORAGE_DRIVER when requested", async () => {

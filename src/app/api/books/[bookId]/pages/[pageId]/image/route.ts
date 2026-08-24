@@ -7,6 +7,8 @@ import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { bookAssetStorage, supportsSignedReadUrls } from "@/lib/storage";
 import { internalServerError } from "@/lib/apiSecurity";
+import { wantsSameOriginStream } from "@/lib/imageDelivery";
+import { parsePageImageStorageKey } from "@/lib/storage/storageKey";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -50,6 +52,14 @@ export async function GET(
     if (!page || page.bookId !== bookId || !page.imageStorageKey) {
       return imageNotFound(locale);
     }
+    const parsedStorageKey = parsePageImageStorageKey(page.imageStorageKey);
+    if (
+      !parsedStorageKey ||
+      parsedStorageKey.bookId !== bookId ||
+      parsedStorageKey.pageId !== pageId
+    ) {
+      return imageNotFound(locale);
+    }
 
     const isOwner = await assertCanEditBook(request, bookId, page.book.ownerTokenSalt);
     const hasLiveShare = page.book.shareLinks.length > 0;
@@ -58,7 +68,13 @@ export async function GET(
       return imageNotFound(locale);
     }
 
-    if (supportsSignedReadUrls()) {
+    // WebGL テクスチャとして読む場合だけリダイレクトを抑止する。
+    // 署名付きURLは別オリジンなので、そのままだと canvas が汚染されて
+    // texImage2D が SecurityError になり、3D本棚でページが真っ黒になる。
+    // 自分のページからの読み込みに限る（判定は imageDelivery 側）。
+    const wantsStream = wantsSameOriginStream(request);
+
+    if (!wantsStream && supportsSignedReadUrls()) {
       const signedUrl = await bookAssetStorage.createSignedReadUrl?.(
         page.imageStorageKey,
         SIGNED_URL_TTL_SECONDS
@@ -83,7 +99,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": image.contentType,
-        "Cache-Control": "private, max-age=300",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });

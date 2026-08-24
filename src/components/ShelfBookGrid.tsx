@@ -6,12 +6,13 @@ import type { BookSummary } from "@/types";
 import { ChatBubbleIcon, HeartIcon, BookOpenIcon } from "@/components/Icons";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import { getReadBookIds } from "@/lib/readBooks";
+import { sortShelfBooks, type ShelfSortKey } from "@/lib/shelfSort";
 
 type ShelfBookCard = BookSummary & {
   publicShareUuid?: string | null;
 };
 
-type SortKey = "newest" | "name";
+type SortKey = ShelfSortKey;
 
 const CARD_ACCENTS = [
   "from-candy to-coral",
@@ -19,20 +20,6 @@ const CARD_ACCENTS = [
   "from-mint to-sky",
   "from-sunshine to-coral",
 ];
-
-function sortBooks(books: ShelfBookCard[], sortKey: SortKey): ShelfBookCard[] {
-  const sorted = [...books];
-  if (sortKey === "name") {
-    sorted.sort((a, b) =>
-      (a.authorName ?? "").localeCompare(b.authorName ?? "", "ja")
-    );
-  } else {
-    sorted.sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-  }
-  return sorted;
-}
 
 function SortToggle({
   sortKey,
@@ -154,7 +141,7 @@ export default function ShelfBookGrid({
     }
   };
 
-  const sortedBooks = useMemo(() => sortBooks(books, sortKey), [books, sortKey]);
+  const sortedBooks = useMemo(() => sortShelfBooks(books, sortKey), [books, sortKey]);
   const readSet = useMemo(() => new Set(readBookIds ?? []), [readBookIds]);
   const unreadCount =
     readBookIds === null

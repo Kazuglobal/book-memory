@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   paymentUpdateMany: vi.fn(),
@@ -23,7 +23,14 @@ const mocks = vi.hoisted(() => ({
   generateBookContent: vi.fn(),
   moderateBookContent: vi.fn(),
   generateBookImages: vi.fn(),
+  // 専用表紙の生成経路（失敗しても本編の生成は止めない）
+  generateBookCoverImage: vi.fn(async () => ({
+    storageKey: "books/book_new/cover.png",
+  })),
+  readBookAnchorImage: vi.fn(async () => null),
+  generateText: vi.fn(async () => "cover image prompt"),
   handleGenerationFailure: vi.fn(),
+  retryRefundForFailedPayment: vi.fn(),
   after: vi.fn((task: () => unknown) => {
     void task();
   }),
@@ -70,11 +77,43 @@ vi.mock("@/lib/geminiText", () => ({
 
 vi.mock("@/lib/geminiImage", () => ({
   generateBookImages: mocks.generateBookImages,
+  generateBookCoverImage: mocks.generateBookCoverImage,
+  readBookAnchorImage: mocks.readBookAnchorImage,
+}));
+
+vi.mock("@/lib/geminiClient", () => ({
+  generateText: mocks.generateText,
 }));
 
 vi.mock("@/lib/refund", () => ({
   handleGenerationFailure: mocks.handleGenerationFailure,
+  retryRefundForFailedPayment: mocks.retryRefundForFailedPayment,
 }));
+
+beforeEach(() => {
+  mocks.transaction.mockImplementation(async (callback) =>
+    callback({
+      payment: {
+        updateMany: mocks.paymentUpdateMany,
+        findUnique: mocks.paymentFindUnique,
+        update: mocks.paymentUpdate,
+      },
+      book: {
+        create: mocks.bookCreate,
+        findFirst: mocks.txBookFindFirst,
+        update: mocks.txBookUpdate,
+      },
+      shelfBook: {
+        deleteMany: mocks.txShelfBookDeleteMany,
+        upsert: mocks.txShelfBookUpsert,
+      },
+      shareLink: {
+        findFirst: mocks.txShareLinkFindFirst,
+        create: mocks.txShareLinkCreate,
+      },
+    })
+  );
+});
 
 describe("processPaymentAndGenerateBook", () => {
   afterEach(() => {
@@ -114,6 +153,11 @@ describe("processPaymentAndGenerateBook", () => {
     });
 
     expect(bookId).toBe("book_new");
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", status: "pending", bookId: null },
+      data: { status: "paid", stripePaymentIntent: "pi_1" },
+    });
     expect(mocks.after).toHaveBeenCalledTimes(1);
     expect(mocks.bookCreate).toHaveBeenCalledWith({
       data: {

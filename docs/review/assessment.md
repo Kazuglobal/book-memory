@@ -85,7 +85,7 @@ Critical: 0件。上記以外に High なし。
 
 ### 発見事項
 - [Medium] Q-1: セキュリティ核 `ownershipSigning.ts`(61行)に直接テストが1件もない。本番フォールバック遮断(:26-35)や長さ不一致ガードが回帰しても無検知 → characterization テスト追加を推奨
-- [Medium] Q-2: 未使用依存 `three` / `@react-three/fiber` / `@react-three/drei` / `@types/three`(src 全体で import 0件。`ShelfScene.tsx` は純 CSS/DOM)→ 削除
+- [Medium] Q-2: ~~未使用依存 `three` / `@react-three/fiber` / `@types/three`(src 全体で import 0件。`ShelfScene.tsx` は純 CSS/DOM)→ 削除~~ **解消(2026-08-02)**: `/shelf/[shareUuid]` の3D本棚(`src/components/shelf3d/`)が `three` と `@react-three/fiber` を実際に使用するようになったため、この3つは**削除してはいけない**。`@react-three/drei` は現在も未使用なので削除候補のまま。
 - [Medium] Q-3: 未テスト lib — `browserStorage.ts`(importer 6)/ `generationStatus.ts` / `readBooks.ts`
 - [Low] Q-4: 400行超コンポーネント3件(ShelfScene 503 / BookViewer 482 / Book 410)。800行超はゼロ
 
@@ -97,7 +97,7 @@ Critical: 0件。上記以外に High なし。
 | TODO/FIXME/HACK | 0 | 優秀 |
 | 空 catch | 0 / 64 catch | 良好 |
 | 800行超ファイル(非生成) | 0 | 良好 |
-| 未使用依存 | three 系4パッケージ | 要削除 |
+| 未使用依存 | `@react-three/drei` のみ(three / @react-three/fiber は3D本棚で使用中) | drei は要削除 |
 
 ## 軸3 — プロダクト完成度
 
@@ -197,4 +197,4 @@ Phase 4 検証結果(実出力ベース):
 - **コード面は Go** — ブロッカーはすべて解消し、検証・敵対的レビューを通過。
 - **リリース実施の条件**: §Live-system の9項目(バックアップ復元演習、Stripe live 検証 `npm run stripe:verify:live`、Sentry/ログドレインの [ALERT] アラートルール、EMAIL_DRIVER・KV ストア・Vercel Pro の本番設定、external-release-evidence.md の4証跡)は**コードでは代替できない運用者タスク**として残存。これらを埋めるまで課金ユーザーの受け入れ開始は推奨しない。
 - **海外市場は No-Go(別トラック)** — EN はLP/法務ページまで(U-2)。海外顧客受け入れには フロー i18n + Stripe Tax 設定 + EN 法務の人間レビューが必要。
-- リリース後推奨(非ブロッカー): D-1(プレビュー画像クリア)、D-3(redact cron 化 or 手動運用の明示受容)、PR-3(コメント削除)、Q-2(three.js 削除)、U-6 残り(delivery-report.md の SQLite/30日記載修正)、PR-4(APPI 文言の法務確認)。
+- リリース後推奨(非ブロッカー): D-1(プレビュー画像クリア)、D-3(redact cron 化 or 手動運用の明示受容)、PR-3(コメント削除)、Q-2(`@react-three/drei` のみ削除。three / @react-three/fiber は3D本棚で使用中なので残す)、U-6 残り(delivery-report.md の SQLite/30日記載修正)、PR-4(APPI 文言の法務確認)。
