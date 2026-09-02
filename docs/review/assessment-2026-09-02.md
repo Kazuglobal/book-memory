@@ -20,6 +20,7 @@
 
 | # | Severity | 軸 | 問題 | リード検証 |
 |---|---|---|---|---|
+| I-3 | High | 決済 | **（敵対的レビューで追加）** キュー待ち中は `Book.updatedAt` が動かず、混雑時に正常な本が 12 分ルールで誤って失敗・返金される。I-1 の修正前提 | 済 |
 | I-1 | High | 決済 | 有料本が `generating` のまま取り残されると、ユーザーが `/generate` を再訪しない限り誰も失敗判定・返金しない。DLQ にも消費者なし | 済 |
 | — | Medium | 決済 | 生成中の再投入判定が 30 秒。チャンク 1 回（画像 3 枚）でこれを超えるため、成功ページのポーリングが重複ジョブを量産する | 済 |
 | — | Medium | 認可 | `/api/internal/book-generation` が公開ホストから到達でき、`CRON_SECRET` 1 本で「任意 paymentId の返金発火」まで可能 | 済 |
@@ -139,11 +140,38 @@
 - Stripe の success / cancel リダイレクト往復、webhook 遅延と verify ポーリングの実挙動
 - 実ブラウザ: 3D 本棚の描画と同一オリジン画像ストリーミング、モバイルの 3D 棚 / QR パネル、LINE / X の OG プレビュー、Web Speech ナレーション
 
+## 敵対的レビューによる訂正（2026-09-02、コミット 981315b に対する反証レビュー後）
+
+4視点の反証レビュー（検証フェーズはセッション上限で一部未完、以下はリードがソースで再検証した分のみ）で、本報告の記述に誤りと重要な見落としが見つかった。上記本文より本節が優先する。
+
+### [High・新規] I-3: キュー待ち中は Book.updatedAt が更新されず、混雑時に正常な本が誤って失敗・返金される（CONFIRMED）
+- Evidence: ハートビートは各配信冒頭の `prisma.book.update({title})`（`src/lib/processPayment.ts:251`）のみで、キューに並んでいる間は一切更新されない。`wrangler.jsonc` は `max_concurrency: 1` / `max_batch_size: 1` で完全直列。`src/lib/staleGeneration.ts:35-38` は `updatedAt` からの経過 12 分で `status=failed` にし `handleGenerationFailure`（返金）を呼ぶ。呼び出し元は `status/route.ts:55`（ユーザーの `/generate` ポーリング）
+- Risk: 同窓会で複数人が同じ夜に生成すると、1 冊あたり複数配信がラウンドロビンで並ぶため、次のチャンク配信までの待ちが 12 分を超えうる。その間に当人が `/generate` を開いているだけで本が failed + 返金され、後から届いた本来の配信は `payment.status!=='paid'` で no-op（`processPayment.ts:399-402`）になる。**正常稼働中に「本なし・返金」が発生する**
+- 本報告の I-1 で提案した「12 分超の generating を cron で走査して失敗・返金」は、この誤判定をユーザーのポーリング有無に関係なく全冊に広げる。**I-1 の Fix をそのまま実装してはならない**
+- Fix: 取り残し判定を「配信中の停滞」と「キュー待ち」で分ける。具体的には (a) enqueue 時にも `updatedAt`（または専用の `lastQueuedAt`）を更新し、待ち行列の存在を経過時間に含めない、または (b) 判定基準を「最終配信終了から N 分」ではなく「最終 enqueue から、待ち行列長 × 配信上限時間 + 余裕」にする。その上で I-1 の cron スイープを載せる。I-1 は依然ブロッカーだが、I-3 の解決が前提
+
+### I-2 の訂正（発生機序と Severity）
+- 誤り: 「成功ページの 2 秒ポーリングが重複ジョブを量産」。実際は `CheckoutSuccessClient.tsx:45-52` が paid + bookId を受けた時点で遷移して停止するため、成功ページ 1 回の表示での再投入は最大 1 件
+- 実際の発火経路: (a) キュー待ち。`max_concurrency: 1` のため他の本が前に並ぶと、着手前でも claim 時点から 30 秒経過し、成功ページ到達だけで確実に再投入される（I-3 と同根）。(b) **verify の再投入は所有権チェック（`buildPaidResponse`、`verify/route.ts:113-150`）より前の `payment.status==='paid'` 分岐（同 205-229）で実行される**ため、cookie を持たない素の `session_id` 保持者（Referer やログ経由の漏えい）がレート制限の範囲で GET を繰り返すだけで、生成中の本に重複チェーンを積める（無認証での増幅）
+- 影響の縮小: 完了ページは `geminiImage.ts:254-259` でスキップされ、`max_concurrency: 1` の直列化により 2 本目の配信は `precomputedContent` を使うのでテキスト生成の二重課金は通常起きない。実コストは「重複チェーン最終チャンクの finalize 失敗 → 5 回リトライ + `[ALERT]`」と待ち行列の占有に限られる。Severity は Medium 据え置き（無認証の増幅経路があるため Low には下げない）
+- Fix の訂正: 「閾値を `STALE_GENERATION_TIMEOUT_MS`（12 分）に揃える」は watchdog と同一閾値になり、復旧（再投入）と失敗・返金が同時刻に競合して結果が確定的でなくなるので不採用。正しくは (1) 再投入判定を所有権確認の後に移す、(2) 30 秒の重複コピー（`verify/route.ts:216` と `processPayment.ts:879`）をヘルパー化して watchdog より十分短い値にし、I-3 の enqueue 時ハートビートと組み合わせる
+
+### A-1 の訂正（悪用範囲）
+- `markBookGenerationFailed`（`processPayment.ts:146-190`）は `bookId` の本が `generating` である場合に `paymentId` の決済を `handleGenerationFailure`（`refund.ts:29-31`、paymentId のみで claim）へ渡し、**Payment.bookId と bookId の対応を検証しない**。よって CRON_SECRET 保持者は「現に生成中の任意の bookId」と「paid 状態の任意の paymentId」の組で、無関係な本を失敗させつつ別の決済を返金できる。完成済みの本や未決済の paymentId では返金は起きないので「任意 paymentId」は不正確だが、範囲は「paid の任意決済」であり Medium 据え置き。内部ルート側で `Payment.bookId === bookId` を検証すべき（`processBookGenerationQueueJob` の 401 行は検証するが、forceFailure 経路は素通り）
+
+### 「問題なしを確認した領域」の訂正
+- 「重複配信は no-op」は誤り。no-op になるのは Payment≠paid / bookId 不一致 / Book≠generating の場合だけで、`generating` 中の重複配信はチャンクを実行し次チャンクを enqueue する（I-2 の本体）。「完成・失敗済みの本への重複配信は no-op」に限定する
+- 「same-origin の例外は bearer 3 本と webhook」は不完全。`src/app/api/books/route.ts:9-17` の POST も same-origin ガードを持たない（無条件 403 で mutation なし、実害なし）。例外は 5 本と記録する
+
+### Go 条件の訂正
+- Go 条件 1 の cron スイープを既存の refund-sweep（毎日 03:00）に相乗りさせると、取り残しの返金まで最長 24 時間かかり、その間 `/library` に「生成中」の本が残る。許容するか、`wrangler.jsonc` の `triggers.crons` と `custom-worker.ts` の `CRON_ROUTES` に短周期（例 15 分）の cron を追加するかを明記して実装する
+- 30 秒判定は `verify/route.ts` と `processPayment.ts` に逐語コピーされており、`staleGeneration.ts` の定数とも別のマジックナンバー。修正時は両方を同時に直しヘルパー化する
+
 ## Go / No-Go
 
-**条件付き Go。** 以下を満たせば Go:
+**条件付き Go（訂正後）。** 以下を満たせば Go:
 
-1. **リリース前（ブロッカー）**: I-1（取り残し有料本のスイープ）を refund-sweep cron に追加する。小規模で安全な変更
+1. **リリース前（ブロッカー）**: **I-3（キュー待ちの誤失敗）を先に直し、その上で** I-1（取り残し有料本の cron スイープ）を追加する。I-3 を直さずに I-1 の cron を入れると金銭事故が増える
 2. **リリース前に強く推奨（半日以内）**: I-2（再投入閾値を 12 分に）、A-1（内部ルートの公開遮断）、F-1（パック購入後の確認）、F-2（Gemini 上限の明示メッセージ）、F-3（再生成失敗の戻り導線）、A-4（`.dev.vars` を gitignore）、A-10（`/qa/shelf-3d` 本番ゲート）
 3. **リリース後 OK**: P-1〜P-4（保持・削除・runbook・ステージングログ）、A-2 / A-3 / A-5〜A-9、PR-3 / PR-4 / PR-6、F-4〜F-8、e2e の空白
 
