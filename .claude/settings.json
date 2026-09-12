@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "skillOverrides": {
+    "algorithmic-art": "off",
+    "book-tweet-creator": "off",
+    "brand-guidelines": "off",
+    "brand-web-design": "off",
+    "canvas-design": "off",
+    "cover-letter-sender": "off",
+    "docx": "off",
+    "editorial-ad-prompt-factory": "off",
+    "fx-chart-analyst": "off",
+    "hagaki-hasso": "off",
+    "hp-studio-director": "off",
+    "import-memory": "off",
+    "internal-comms": "off",
+    "invoice-estimate": "off",
+    "maintenance-estimate": "off",
+    "meibo-hakkoh": "off",
+    "morning": "off",
+    "motion-graphics-director": "off",
+    "page-expansion-director": "off",
+    "pptx": "off",
+    "schedule-table-generator": "off",
+    "storyboard-creator": "off",
+    "video-prompt-adapter": "off",
+    "x-quote-rt-creator": "off",
+    "xlsx": "off",
+
+    "doc-coauthoring": "name-only",
+    "mcp-builder": "name-only",
+    "pdf": "name-only",
+    "theme-factory": "name-only",
+    "ux-research-tickets": "name-only",
+    "web-artifacts-builder": "name-only"
+  }
+}
