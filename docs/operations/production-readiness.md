@@ -5,7 +5,7 @@ Release must not be approved until each external item has an owner, completion d
 ## Runtime
 
 - Cloudflare Worker is built through OpenNext and `wrangler.jsonc` has a real D1 database ID, the private R2 bucket binding, static assets, observability, and both cron schedules.
-- `migrations/0001_cloudflare_d1_baseline.sql` and `0002_gemini_daily_quota.sql` are applied remotely. Partial unique indexes, payment/shelf-pack triggers, and the atomic daily provider counter are present.
+- `migrations/0001_cloudflare_d1_baseline.sql`, `0002_gemini_daily_quota.sql` `0003_generation_liveness.sql` and `0004_generation_requeue_count.sql` (additive: `Book.generationHeartbeatAt` / `generationRequeuedAt` / `generationRequeueCount`, required by the generation watchdog — apply **before** deploying the Worker that reads them) are applied remotely. Partial unique indexes, payment/shelf-pack triggers, and the atomic daily provider counter are present.
 - `DEPLOYMENT_TIER=staging|production`, `BOOK_STORAGE_DRIVER=r2`, `DEPLOYMENT_PLATFORM=cloudflare`, and `RATELIMIT_TRUSTED_PROXY=cloudflare` are enforced. Staging rejects live Stripe keys and production rejects test keys.
 - R2 public access and public custom domains are disabled. Application image routes re-check owner/public-share access on every request.
 - HTTPS `NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_SITE_URL`, live Stripe keys/prices/webhook secret, Gemini, legal, support, email, owner, engagement, recovery, shelf, and cron configuration are stored in Cloudflare secret/variable storage.

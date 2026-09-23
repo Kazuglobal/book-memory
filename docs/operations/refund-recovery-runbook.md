@@ -19,11 +19,27 @@
 
 ---
 
+## 生成の取り残し検知(generation watchdog、review 2026-09-02 I-1/I-3)
+
+- **実装**: `src/lib/generationWatchdog.ts` / `generationRecovery.ts`(判定は `src/lib/generationLiveness.ts`)
+- **配線**: 10 分毎の cron `*/10 * * * *` → `GET /api/cron/generation-watchdog`。所有者の `/generate` ポーリングと verify も同じ判定を使う
+- **心拍**: `Book.generationHeartbeatAt`(生成処理だけが書く。配信中は 1 分毎のキープアライブ + 各ページ・チャンク受け渡し・完了時)。`updatedAt` は使わない
+- **再投入上限**: 1 冊あたり累計 3 回(`generationRequeueCount`)。Worker ごと落ちて DLQ 行きになる本の無限再投入を防ぎ、上限後は 12 分停止で失敗・返金
+- **動作**: `status=generating` のまま本自身の最終シグナル(心拍 or 作成時刻)が 5 分以上古い本について
+  - キュー全体の最新心拍が 5 分以内 → 他の本の処理中(順番待ち)とみなして何もしない(max_concurrency=1 のため)
+  - キュー全体も 5 分以上止まっている → 1 回だけ再投入(`Book.generationRequeuedAt` の CAS で重複防止)
+  - 再投入から 7 分たっても心拍がなく、キュー全体も 7 分止まり、本自身も 12 分以上止まっている → `failed` にして自動返金(まとめ払いは枠を戻す)
+- **ログ**: `[GENERATION_WATCHDOG] scanned= requeued= failed=`、`[GENERATION_RECOVERY]`、`[STALE_GENERATION]`、失敗時 `[ALERT][generation_watchdog]` / `[ALERT][generation_requeue_failed]`。
+  返金が失敗した分は `paid_generation_failed` になり、下の日次スイープが拾う。
+- **前提**: D1 マイグレーション `0003_generation_liveness.sql` / `0004_generation_requeue_count.sql` が適用済みであること。
+
+---
+
 ## 自動再試行(返金リトライキュー)
 
 - **実装**: `src/lib/refundSweep.ts` の `runRefundSweep()`
-- **配線**: 日次 cron `GET /api/cron/refund-sweep`(`vercel.json` の `crons`、毎日 03:00 UTC)
-- **認証**: `CRON_SECRET`。Vercel が cron 実行時に `Authorization: Bearer ${CRON_SECRET}` を付与。**本番で未設定なら 401 で fail-closed**(`[ALERT][cron_misconfigured]`)。
+- **配線**: 日次 cron `GET /api/cron/refund-sweep`(`wrangler.jsonc` の `triggers.crons` → `custom-worker.ts` の `CRON_ROUTES`、毎日 03:00 UTC)
+- **認証**: `CRON_SECRET`。Worker の `scheduled()` が cron 実行時に `Authorization: Bearer ${CRON_SECRET}` を付与。**本番で未設定なら 401 で fail-closed**(`[ALERT][cron_misconfigured]`)。
 - **動作**: `paid_generation_failed` を最大200件スキャンし、各 Payment の返金を再試行(`retryRefundForFailedPayment`)。
   - `stripePaymentIntent` がある → Stripe 返金を最大3回リトライ。成功で `refunded` に更新。
   - `stripePaymentIntent` が無い → 自動返金不可。`[ALERT][refund_unavailable]` を出して**手動対応待ち**。
@@ -83,7 +99,7 @@ node scripts/list-stuck-refunds.mjs --json # 機械可読
 ## Stripe 週次照合ジョブ(Payment 状態 vs Stripe 実態)
 
 - **実装**: `src/lib/stripeReconcile.ts` の `runStripeReconciliation()`
-- **配線**: 週次 cron `GET /api/cron/stripe-reconcile`(`vercel.json`、毎週月曜 04:00 UTC、`CRON_SECRET` で保護)
+- **配線**: 週次 cron `GET /api/cron/stripe-reconcile`(`wrangler.jsonc` → `CRON_ROUTES`、毎週月曜 04:00 UTC、`CRON_SECRET` で保護)
 - **目的**: webhook/verify/返金フローでは捕捉できない「DB と Stripe のズレ」を検出。
   - 直近30日・`stripePaymentIntent` を持つ Payment(`paid` / `paid_generation_failed` / `paid_integrity_mismatch` / `refunded`)を Stripe と突合。
   - **Stripe が全額返金済みなのに DB が未反映** → `refunded` へ**自己修復**(オペレーターが手動返金したケースを自動で整合。上記「手動対応手順」のステップ3 を自動化)。

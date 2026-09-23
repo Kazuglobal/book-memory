@@ -176,3 +176,68 @@
 3. **リリース後 OK**: P-1〜P-4（保持・削除・runbook・ステージングログ）、A-2 / A-3 / A-5〜A-9、PR-3 / PR-4 / PR-6、F-4〜F-8、e2e の空白
 
 ロールバック経路: Worker のバージョンロールバックと同世代 D1 / R2 の復元手順が `docs/operations/cloudflare-deployment.md` と `database-backup-restore-runbook.md` に記載済み。適用済みマイグレーション 2 本はいずれも加算的。
+
+## 修正状況（2026-09-23）
+
+本報告と訂正節の指摘に対する修正。検証ゲートの結果は末尾。
+
+### ブロッカー
+| # | 状態 | 修正内容 |
+|---|---|---|
+| I-3 | Fixed | 生成処理だけが書く専用の心拍列 `Book.generationHeartbeatAt`（D1 マイグレーション 0003/0004、加算的）を追加し、配信中は 1 分毎のキープアライブ、加えて各ページ・チャンク受け渡し・完了時に更新。取り残し判定は「本自身の最終シグナル」と「キュー全体の最新心拍」が両方古い場合だけ（`src/lib/generationLiveness.ts`）。キューが他の本を処理中なら順番待ちとみなす。`updatedAt`（タイトル編集でも動く）と未処理の本はキュー稼働の根拠にしない |
+| I-1 | Fixed | 10 分毎の cron `*/10 * * * *` → `/api/cron/generation-watchdog` を追加。停止 1 回につきまず 1 回だけ再投入（`generationRequeuedAt` の CAS）、再投入から 7 分心拍がなく本自身も 12 分止まっていれば失敗・自動返金。再投入は 1 冊累計 3 回まで（Worker ごと落ちる本の無限再投入を防止）。走査は決済済みの本だけ。`/generate` のステータス確認と verify も同じ単一入口（`recoverStalledGeneration`）を使う |
+
+### 強く推奨
+| # | 状態 | 修正内容 |
+|---|---|---|
+| I-2 | Fixed | 30 秒判定 2 箇所を撤去し、再投入は `generationRecovery.ts` の単一入口に集約（webhook / verify の再送は自動で再投入しない）。verify からの復旧は所有権確認の後だけ（素の session_id 保持者は起動不可）。再投入は停止 1 回につき 1 回の CAS で重複排除し、心拍は触らない（キュー停止時に watchdog の時計を止めないため）。再投入の enqueue 失敗が外側の catch に落ちて返金される既存経路を遮断。再投入時は購入時 locale を Stripe metadata（まとめ払いは生成中タイトル）から復元 |
+| A-1 | Fixed | `custom-worker.ts` が公開リクエストの `/api/internal/*` を 404（大文字・二重スラッシュ・%エンコード含む、`src/lib/internalRoutes.ts`）。forceFailure 経路で `Payment.bookId === bookId` を検証 |
+| F-1 | Fixed | 棚ページが `?pack=success` を読み、最新パックが paid になるまで 3 秒毎に再取得。確認中・遅延中は購入ボタンを無効化。キャンセル時も表示 |
+| F-2 | Fixed | `GeminiQuotaExceededError` を共通 500 ハンドラとプレビューで 503 +「本日のAI利用上限」に変換。決済作成とまとめ払いシート消費の前に残量（ページ数 + 6 呼び出し）を確認し、足りなければ決済させない |
+| F-3 | Fixed | 失敗表示に「マイライブラリへ」を追加。文言を自動返金・シート返却・再生成時は元の本が残る実態に合わせた |
+| A-4 | Fixed | `.gitignore` に `.dev.vars*` |
+| A-10 | Fixed | `/qa/shelf-3d` を本番ビルドで `notFound()` |
+
+### リリース後 OK とされていたが併せて修正
+| # | 状態 | 修正内容 |
+|---|---|---|
+| P-1 | Fixed | Worker 内で動く保持ジョブ（`src/lib/emailRetention.ts`）を日次 cron `30 3 * * *` → `/api/cron/redact-emails` に追加。3 年超の `Payment.email` / `ShelfPack.email` を伏字化し、期限切れ 30 日超の `RecoveryToken` を削除。Node スクリプトは legacy と明記 |
+| P-2 | Fixed | 表紙プレビュー画像を本の完成時・本の削除時に R2 から削除（`previewGeneratedAt` は残し 1 回制限を維持）。ポリシー ja/en に記載 |
+| P-3 | Fixed | データ削除 runbook を D1 / R2 の手順に全面書き換え |
+| P-4 | Fixed | console メールドライバはホスト環境で本文（マジックリンク）を出さず宛先もマスク |
+| PR-6 | Fixed | ポリシー ja/en に保持期間と Cookie（機能目的のみ）を記載 |
+| A-2 | Fixed | join token 解決に `checkShareViewRateLimit` |
+| A-3 | Fixed | engagement ラベルから制御文字を除去 |
+| A-6 | Fixed | Stripe の `charge_already_refunded` を返金成功として記録（冪等キーは 5xx もキャッシュするため不採用） |
+| A-9 | Fixed | 既定（`--env` なし）設定のキュー名を `omoide-ehon-local-*` に分離。`npm run deploy` は環境指定なしでは失敗 |
+
+### 本診断の範囲外で見つけて修正したもの
+- LP の「お客様の声」（実名風の声・「1,284冊」「4.8★」）を非表示に。本番公開前の実績・評価表示は景品表示法（優良誤認）・ステマ規制上のリスク。実データと掲載同意がそろってから戻す
+- LP FAQ の「所有者はコメントを削除できる」（未実装、PR-3）を、実装どおり「通報 → サポートが削除」に修正（ja/en）
+- 再生成・まとめ払いの生成を再投入するとき、英語で購入した本が日本語で生成されうる不具合（locale 未伝播）
+
+### 未対応（意図的に残したもの）
+- A-5（HMAC 鍵ローテーション）、A-7（通貨検証、全価格 JPY で悪用不可）、A-8（PLAUSIBLE）、PR-3（コメント削除 API）、PR-4（APPI 外国第三者提供の開示、法務判断）、F-4〜F-7、F-8（`/terms` 不在。LP フッターの「利用規約」はリンクではなくテキスト）、e2e の空白
+- ライブ環境でしか確認できない項目（前節）は引き続き要確認。新 cron 2 本の追加で Worker の cron トリガーは 4 本になる
+
+### 敵対的レビュー（修正後 2 回）
+- 1 回目: 心拍に `Book.updatedAt` を流用した初版に CONFIRMED 3 件（タイトル編集・未処理の本がキュー稼働扱いになり返金が無期限に延びる、cron が再投入窓を素通り）。専用心拍列と「再投入 → 猶予後に失敗」の段階制に作り直した
+- 2 回目: CONFIRMED 2 件（テキスト生成中の心拍欠落で正常な本を誤返金しうる、Worker ごと落ちる本の無限再投入）と PLAUSIBLE 2 件を修正（キープアライブ、再投入上限、走査対象を決済済みに限定、完了時心拍の失敗を握りつぶし）
+- 既知・未修正（既存挙動）: 5 回目の配信失敗時の forceFailure が生成を 1 回やり直してから失敗処理する（二重作業のみ、金銭影響なし）
+
+### 検証ゲート（2026-09-23）
+| ゲート | 結果 |
+|---|---|
+| `tsc --noEmit` | エラー 0 |
+| `vitest run` | 133 ファイル / 1094 テスト 全緑 |
+| `next build` | 成功 |
+| D1 マイグレーション 0003 / 0004 | ローカル D1 に適用成功。**staging / production は未適用**（デプロイ前に `npm run db:migrate:staging` / `db:migrate:production`） |
+
+### ステージング実地確認（2026-09-23 UTC）
+- デプロイ: `omoide-ehon-staging` バージョン `ddf961db`（ロールバック先 `c67ea62a`）。D1 マイグレーション 0003 / 0004 をステージングに適用済み。cron 4 本（`0 3 * * *` / `0 4 * * 1` / `*/10 * * * *` / `30 3 * * *`）登録
+- スモーク: `/api/internal/book-generation` と `/API//internal/...` は 404、`/api/cron/generation-watchdog` は無認証 401、`/qa/shelf-3d` は 404、LP にお客様の声なし
+- 正常系（Stripe サンドボックス `cs_test_`、4242）: 棚作成 → 参加 → インタビュー 3 問 → 水彩 → 表紙プレビュー → ライト ¥1,280 → 決済 → 約 1 分半で完成（4 ページ、再投入 0 回）。完成時に `Interview.previewStorageKey` が NULL 化、`previewGeneratedAt` は保持（P-2）
+- 異常系（キュー配信を一時停止して作り直しを購入）: 作成 16:12:45 → 16:17:47 に 1 回だけ再投入（`generationRequeueCount=1`、以降のポーリングで重複なし）→ 16:20 の cron は猶予中として何もしない（`scanned=1 requeued=0 failed=0`）→ 16:24:5x に `failed` + 自動返金（`Payment.status=refunded`）。元の本は `isLatest=1` のまま。失敗画面に新文言と「マイライブラリへ」を表示（F-3）
+- 一時停止解除後、滞留していた 2 通は返金済みのため no-op（キュー処理 4 件すべて `ok`、`[ALERT]` なし）
+- ログ: `[GENERATION_WATCHDOG]`・`[GENERATION_RECOVERY]`・`[STALE_GENERATION]`・`[REFUND] ... refunded` を確認
+- 未確認: `[EMAIL_RETENTION]`。日次 03:30 UTC（日本時間 12:30）の初回実行後に Workers Logs で確認する
