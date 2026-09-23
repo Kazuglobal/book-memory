@@ -24,7 +24,9 @@ const EVENT_TYPES = new Set<ShelfEngagementEventType>([
 function parseOptionalLabel(value: unknown): string | null {
   if (typeof value !== "string") return null;
 
-  const trimmed = value.trim();
+  // Review 2026-09-02, A-3: labels are logged, so drop control characters
+  // (CR/LF etc.) that could forge extra log lines.
+  const trimmed = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
   if (!trimmed) return null;
 
   return trimmed.slice(0, 80);

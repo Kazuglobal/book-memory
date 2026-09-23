@@ -65,6 +65,32 @@ async function sendViaResend(message: EmailMessage): Promise<void> {
   }
 }
 
+// Review 2026-09-02, P-4: hosted deployments (staging) keep Workers Logs at
+// 100% sampling, and staging may be seeded with production exports. A recovery
+// email body contains a bearer magic link, so outside local development the
+// console driver logs only that a message was sent — never the link or the
+// full recipient address.
+function isHostedDeployment(): boolean {
+  return (
+    process.env.NODE_ENV === "production" ||
+    process.env.DEPLOYMENT_TIER === "staging" ||
+    process.env.DEPLOYMENT_TIER === "production"
+  );
+}
+
+function maskEmail(address: string): string {
+  const [local, domain] = address.split("@");
+  if (!domain) return "***";
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
+export function formatConsoleEmail(message: EmailMessage): string {
+  if (isHostedDeployment()) {
+    return `[email.console] to=${maskEmail(message.to)} subject=${message.subject} (body redacted)`;
+  }
+  return `[email.console] to=${message.to} subject=${message.subject}\n${message.text}`;
+}
+
 export async function sendEmail(message: EmailMessage): Promise<void> {
   const driver = getEmailDriver();
 
@@ -73,9 +99,7 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
   }
 
   if (driver === "console") {
-    console.info(
-      `[email.console] to=${message.to} subject=${message.subject}\n${message.text}`
-    );
+    console.info(formatConsoleEmail(message));
     return;
   }
 

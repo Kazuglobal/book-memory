@@ -63,22 +63,22 @@
     "producers": [
       {
         "binding": "BOOK_GENERATION_QUEUE",
-        "queue": "omoide-ehon-staging-book-generation"
+        "queue": "omoide-ehon-local-book-generation"
       }
     ],
     "consumers": [
       {
-        "queue": "omoide-ehon-staging-book-generation",
+        "queue": "omoide-ehon-local-book-generation",
         "max_batch_size": 1,
         "max_batch_timeout": 5,
         "max_retries": 5,
         "max_concurrency": 1,
-        "dead_letter_queue": "omoide-ehon-staging-book-generation-dlq"
+        "dead_letter_queue": "omoide-ehon-local-book-generation-dlq"
       }
     ]
   },
   "triggers": {
-    "crons": ["0 3 * * *", "0 4 * * 1"]
+    "crons": ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"]
   },
   "observability": {
     "enabled": true,
@@ -159,7 +159,7 @@
         ]
       },
       "triggers": {
-        "crons": ["0 3 * * *", "0 4 * * 1"]
+        "crons": ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"]
       },
       "observability": {
         "enabled": true,
@@ -244,7 +244,7 @@
         ]
       },
       "triggers": {
-        "crons": ["0 3 * * *", "0 4 * * 1"]
+        "crons": ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"]
       },
       "observability": {
         "enabled": true,

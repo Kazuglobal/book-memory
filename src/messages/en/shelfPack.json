@@ -21,5 +21,11 @@
   "errors": {
     "checkoutStartFailed": "We couldn't start checkout. Please try again.",
     "redeemStartFailed": "We couldn't start creating your book. Please try again."
+  },
+  "purchaseReturn": {
+    "confirming": "Confirming your payment. This can take a few seconds — please wait here (no need to pay again).",
+    "confirmed": "Payment complete. Participants can now create their books for free from the plan selection screen.",
+    "delayed": "Your payment is taking longer than usual to confirm. To avoid paying twice, don't buy again — reload this page in a few minutes. If it still doesn't appear, please contact support.",
+    "cancelled": "Payment was cancelled. You have not been charged."
   }
 }

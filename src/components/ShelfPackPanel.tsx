@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
@@ -21,6 +22,60 @@ type Props = {
 
 const PLAN_KEYS = Object.keys(PRICING_PLANS) as PricingPlan[];
 
+// Review 2026-09-02, F-1: Stripe returns the organizer to ?pack=success before
+// the webhook has necessarily marked the pack paid. Poll the server-rendered
+// pack list until the newest pack is paid, and block a second purchase
+// meanwhile so a slow webhook cannot cause a double payment.
+const PACK_POLL_INTERVAL_MS = 3000;
+const PACK_POLL_MAX_ATTEMPTS = 20;
+
+type ReturnState = "confirming" | "confirmed" | "delayed" | "cancelled" | null;
+
+function readPackReturnParam(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("pack");
+}
+
+function clearPackReturnParam(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("pack");
+  window.history.replaceState(window.history.state, "", url.toString());
+}
+
+function usePackReturnState(packs: ShelfPackSummary[]): ReturnState {
+  const router = useRouter();
+  const [returnParam, setReturnParam] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState(0);
+  const newestPack = packs.length > 0 ? packs[packs.length - 1] : null;
+  const newestPaid = newestPack?.status === "paid";
+
+  useEffect(() => {
+    setReturnParam(readPackReturnParam());
+  }, []);
+
+  const waiting =
+    returnParam === "success" && !newestPaid && attempts < PACK_POLL_MAX_ATTEMPTS;
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => {
+      setAttempts((count) => count + 1);
+      router.refresh();
+    }, PACK_POLL_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, attempts, router]);
+
+  useEffect(() => {
+    if (returnParam === "success" && newestPaid) clearPackReturnParam();
+    if (returnParam === "cancel") clearPackReturnParam();
+  }, [returnParam, newestPaid]);
+
+  if (returnParam === "cancel") return "cancelled";
+  if (returnParam !== "success") return null;
+  if (newestPaid) return "confirmed";
+  return waiting ? "confirming" : "delayed";
+}
+
 // 施策5: 幹事まとめ払い。幹事が人数分のプランを前払いすると、
 // 参加者はプラン選択画面で決済なしに絵本を作れる。
 export default function ShelfPackPanel({ shelfId, packs }: Props) {
@@ -34,6 +89,9 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const returnState = usePackReturnState(packs);
+  const purchaseBlocked =
+    returnState === "confirming" || returnState === "delayed";
   const paidPacks = packs.filter((pack) => pack.status === "paid");
   const totalYen = PRICING_PLANS[plan].priceYen * seats;
 
@@ -74,6 +132,21 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
           {t("panel.accessNote")}
         </p>
       </div>
+
+      {returnState && (
+        <p
+          role="status"
+          className={
+            returnState === "confirmed"
+              ? "rounded-2xl border border-mint/40 bg-mint/10 px-4 py-3 text-sm text-charcoal"
+              : returnState === "cancelled"
+                ? "rounded-2xl border border-charcoal/15 bg-snow px-4 py-3 text-sm text-charcoal"
+                : "rounded-2xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          }
+        >
+          {t(`purchaseReturn.${returnState}`)}
+        </p>
+      )}
 
       {paidPacks.length > 0 && (
         <ul className="space-y-2">
@@ -153,7 +226,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
 
         <button
           type="submit"
-          disabled={loading || !email.trim()}
+          disabled={loading || purchaseBlocked || !email.trim()}
           className="btn-primary self-start text-sm disabled:opacity-50"
         >
           {loading

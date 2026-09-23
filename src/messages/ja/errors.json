@@ -7,7 +7,8 @@
     "tooManyAttempts": "試行回数が多すぎます。少し待ってから再度お試しください",
     "tooManyAccesses": "アクセスが集中しています。少し待ってから再度お試しください",
     "invalidInput": "入力内容が正しくありません",
-    "invalidIllustrationStyle": "無効なイラストスタイルです"
+    "invalidIllustrationStyle": "無効なイラストスタイルです",
+    "aiQuotaExceeded": "本日のAI利用上限に達しました。明日（日本時間の午前9時以降）に再度お試しください。お支払いは発生していません。"
   },
   "interview": {
     "notFound": "インタビューが見つかりません",

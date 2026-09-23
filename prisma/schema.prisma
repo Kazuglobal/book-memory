@@ -58,6 +58,13 @@ model Book {
   coverStorageKey   String?
   coverStatus       String        @default("pending") // pending | generating | completed | failed
   coverPrompt       String? // 生成に使った英語プロンプト（再生成・デバッグ用）
+  // 生成キューの生存確認（review 2026-09-02 I-3）。生成処理だけが書く専用の心拍。
+  // updatedAt はタイトル編集などでも動くため、取り残し判定には使わない。
+  generationHeartbeatAt DateTime?
+  // 取り残し復旧で最後に再投入した時刻。1 回の停止につき再投入は 1 回だけ。
+  generationRequeuedAt  DateTime?
+  // 再投入の累計回数。Worker ごと落ちる本の無限再投入を防ぐ（上限後は失敗・返金）。
+  generationRequeueCount Int       @default(0)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   interview         Interview     @relation(fields: [interviewId], references: [id])
@@ -69,6 +76,8 @@ model Book {
   comments          BookComment[]
 
   @@index([interviewId])
+  @@index([status, generationHeartbeatAt])
+  @@index([generationHeartbeatAt])
 }
 
 model Page {

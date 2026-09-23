@@ -135,9 +135,12 @@ export default function GenerationProgress({ bookId }: Props) {
             {t("failedNotice")}
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <Link href="/library" className="btn-primary">
+              {t("goLibrary")}
+            </Link>
             <button
               onClick={() => window.location.reload()}
-              className="btn-primary"
+              className="btn-secondary"
             >
               {t("checkAgain")}
             </button>

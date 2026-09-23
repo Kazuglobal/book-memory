@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Shelf3DExperience, {
   type Shelf3DCard,
 } from "@/components/shelf3d/Shelf3DExperience";
@@ -57,6 +58,11 @@ const QA_BOOKS: Shelf3DCard[] = [
 ];
 
 export default function QaShelf3DPage() {
+  // /qa/book-viewer と同じく本番ビルドでは存在しない扱いにする(監査 A-10)
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
+
   return (
     <div className="flex flex-col gap-6 py-4">
       <h1 className="app-display text-2xl text-ink">QA: 3D bookshelf</h1>

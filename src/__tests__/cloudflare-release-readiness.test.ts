@@ -31,7 +31,7 @@ function validConfig() {
       RATELIMIT_TRUSTED_PROXY: "cloudflare",
       CSP_MODE: "enforce",
     },
-    triggers: { crons: ["0 3 * * *", "0 4 * * 1"] },
+    triggers: { crons: ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"] },
     observability: { enabled: true },
   };
   return {

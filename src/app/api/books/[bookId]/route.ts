@@ -13,6 +13,7 @@ import {
   readJsonObject,
   sameOriginError,
 } from "@/lib/apiSecurity";
+import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
 
 export async function GET(
   request: Request,
@@ -176,6 +177,7 @@ export async function DELETE(
 
     await bookAssetStorage.deleteBookAssets(bookId);
     await prisma.book.delete({ where: { id: bookId } });
+    await purgeInterviewPreview(book.interviewId);
 
     return NextResponse.json({ success: true, data: { deleted: true } });
   } catch (error) {

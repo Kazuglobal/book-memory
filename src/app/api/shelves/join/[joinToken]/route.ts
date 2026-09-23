@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
+import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
 
 export async function GET(
   request: Request,
@@ -11,6 +12,19 @@ export async function GET(
 ) {
   const locale = getLocaleFromRequest(request);
   try {
+    // Review 2026-09-02, A-2: join tokens are bearer credentials; cap lookups
+    // per client like the other public share/shelf reads.
+    const rateLimit = await checkShareViewRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const { joinToken } = await params;
     if (!isValidUuid(joinToken)) {
       return NextResponse.json(

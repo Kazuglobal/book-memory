@@ -10,7 +10,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   return [
   {
     heading: "1. 取得する情報",
-    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、および「いいね」の匿名識別子（ハッシュ化された値のみ保存します）を取得します。",
+    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）、および決済前に無料で作成できる表紙プレビュー画像（入力内容から生成され、ご本人に似た人物が描かれる場合があります）を取得します。",
   },
   {
     heading: "2. 利用目的",
@@ -22,7 +22,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "4. 保存と削除",
-    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。",
+    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
   },
   {
     heading: "5. 第三者提供",
@@ -88,7 +88,8 @@ function PrivacyEn() {
         <h1 className="text-3xl font-black text-[#111111]">Privacy Policy</h1>
         <p className="text-sm leading-7 text-[#52616d]">
           Omoide Ehon processes interview answers, generated book content,
-          generated images, contact information (including the email address used
+          generated images (including the free cover preview created before
+          payment, which may depict someone resembling you), contact information (including the email address used
           for purchased-book recovery and group payments), public comments posted
           on share pages (display name and body), hashed anonymous identifiers for
           likes, and payment-related identifiers only to provide the picture book
@@ -105,6 +106,19 @@ function PrivacyEn() {
           illustrations. Comments posted on share pages are also sent for
           pre-publication content moderation. Do not submit secrets or information
           you do not want processed for book generation.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-black text-[#111111]">Retention and cookies</h2>
+        <p className="leading-8 text-[#3f4a52]">
+          You can delete your books from My library at any time. Cover previews
+          are deleted when the book is completed or deleted. Email addresses used
+          for payments and group payments are kept for three years for
+          bookkeeping and then erased automatically. Cookies are used only for
+          functions needed to provide the service, such as confirming book
+          ownership and remembering your language; they are not used for
+          advertising or behavioral analytics.
         </p>
       </section>
 

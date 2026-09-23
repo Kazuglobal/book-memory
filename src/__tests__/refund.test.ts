@@ -67,6 +67,24 @@ describe("handleGenerationFailure", () => {
     });
   });
 
+  it("records a payment Stripe already refunded as refunded (review A-6)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.refundsCreate.mockRejectedValue(
+      Object.assign(new Error("Charge ch_1 has already been refunded."), {
+        code: "charge_already_refunded",
+      })
+    );
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_1");
+
+    expect(mocks.refundsCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
+      where: { id: "pay_1" },
+      data: { status: "refunded" },
+    });
+  });
+
   it("skips the refund entirely when another caller already claimed the payment", async () => {
     mocks.paymentUpdateMany.mockResolvedValue({ count: 0 });
     const { handleGenerationFailure } = await import("@/lib/refund");

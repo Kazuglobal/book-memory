@@ -7,7 +7,8 @@
     "tooManyAttempts": "Too many attempts. Please wait a moment and try again.",
     "tooManyAccesses": "We're experiencing heavy traffic. Please wait a moment and try again.",
     "invalidInput": "The submitted information is not valid.",
-    "invalidIllustrationStyle": "Invalid illustration style."
+    "invalidIllustrationStyle": "Invalid illustration style.",
+    "aiQuotaExceeded": "We've reached today's AI usage limit. Please try again tomorrow (after 00:00 UTC). You have not been charged."
   },
   "interview": {
     "notFound": "Interview not found.",
