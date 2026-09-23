@@ -6,11 +6,14 @@ import handler from "./.open-next/worker.js";
 // @ts-ignore generated at build time and absent in a clean checkout before the first Worker build
 import { runWithCloudflareRequestContext } from "./.open-next/cloudflare/init.js";
 import { assertCloudflareRuntimeConfig } from "./src/lib/cloudflareRuntimeConfig";
+import { isInternalOnlyPath } from "./src/lib/internalRoutes";
 import type { BookGenerationQueueJob } from "./src/lib/bookGenerationQueue";
 
 const CRON_ROUTES: Record<string, string> = {
   "0 3 * * *": "/api/cron/refund-sweep",
   "0 4 * * 1": "/api/cron/stripe-reconcile",
+  "*/10 * * * *": "/api/cron/generation-watchdog",
+  "30 3 * * *": "/api/cron/redact-emails",
 };
 
 const validatedEnvironments = new WeakSet<object>();
@@ -29,6 +32,15 @@ export default {
       console.error("[ALERT][worker_config_invalid]", error);
       return new Response("Service unavailable", {
         status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    // Review 2026-09-02, A-1: the queue bridge is only ever invoked in-process
+    // by queue() below via handler.fetch. Public traffic must never reach it,
+    // so a leaked CRON_SECRET alone cannot fail books or trigger refunds.
+    if (isInternalOnlyPath(request.url)) {
+      return new Response("Not found", {
+        status: 404,
         headers: { "Cache-Control": "no-store" },
       });
     }

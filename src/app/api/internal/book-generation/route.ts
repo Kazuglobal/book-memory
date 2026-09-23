@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readJsonObject } from "@/lib/apiSecurity";
+import { prisma } from "@/lib/prisma";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import {
   markBookGenerationFailed,
@@ -12,8 +13,9 @@ export const maxDuration = 600;
 
 /**
  * Internal bridge from the Cloudflare Queue event to the OpenNext server
- * bundle. It is not public API: the same constant-time CRON_SECRET gate used
- * by scheduled money-path routes is required.
+ * bundle. It is not public API: custom-worker.ts returns 404 for every public
+ * /api/internal/* request, and the constant-time CRON_SECRET gate remains as
+ * defence in depth (and for local `next dev`).
  */
 export async function POST(request: Request): Promise<Response> {
   if (!isCronAuthorized(request, "book generation queue")) {
@@ -35,6 +37,18 @@ export async function POST(request: Request): Promise<Response> {
         typeof job?.paymentId === "string" &&
         typeof job?.bookId === "string"
       ) {
+        // Review 2026-09-02, A-1: never let a job pair an unrelated book with
+        // someone else's payment — that would fail one book and refund another.
+        const payment = await prisma.payment.findUnique({
+          where: { id: job.paymentId },
+          select: { bookId: true },
+        });
+        if (payment?.bookId !== job.bookId) {
+          console.error(
+            `[ALERT][book_generation_force_failure_mismatch] paymentId=${job.paymentId} bookId=${job.bookId}`
+          );
+          return new Response(null, { status: 204 });
+        }
         await markBookGenerationFailed(job.paymentId, job.bookId);
       }
       return new Response(null, { status: 204 });

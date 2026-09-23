@@ -26,6 +26,11 @@ import {
   type BookGenerationQueueJob,
   enqueueBookGenerationJob,
 } from "./bookGenerationQueue";
+import { purgeInterviewPreview } from "./interviewPreviewCleanup";
+import {
+  startGenerationKeepalive,
+  touchGenerationHeartbeat,
+} from "./generationLiveness";
 import {
   claimPaymentAndCreateBookD1,
   ensurePublicShareLinkD1,
@@ -36,7 +41,7 @@ import {
 
 // 生成完了までの間 Book.title としてユーザーに見えるプレースホルダ。
 // 単一文言なのでメッセージカタログではなくインラインで locale 分岐する。
-const GENERATING_BOOK_TITLE: LocalizedText = {
+export const GENERATING_BOOK_TITLE: LocalizedText = {
   ja: "生成中の絵本",
   en: "Your book in progress",
 };
@@ -229,6 +234,17 @@ type BookGenerationInput = {
  * page assets are kept and only missing/failed pages are attempted again.
  */
 async function generateBookFromInput(input: BookGenerationInput): Promise<void> {
+  // Keep the book visibly alive for the whole delivery (text generation alone
+  // can take minutes), so the watchdog never mistakes it for a lost chain.
+  const stopKeepalive = await startGenerationKeepalive(input.bookId);
+  try {
+    await runBookGeneration(input);
+  } finally {
+    stopKeepalive();
+  }
+}
+
+async function runBookGeneration(input: BookGenerationInput): Promise<void> {
   const {
     paymentId,
     bookId,
@@ -310,6 +326,7 @@ async function generateBookFromInput(input: BookGenerationInput): Promise<void> 
     {
       characterSheet: bookContent.characterSheet,
       styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
+      onPageSettled: () => touchGenerationHeartbeat(bookId),
       ...(pageStart !== undefined && pageEnd !== undefined
         ? { persistStatus: false }
         : {}),
@@ -322,6 +339,9 @@ async function generateBookFromInput(input: BookGenerationInput): Promise<void> 
   }
 
   if (isBoundedQueueChunk) {
+    // The hand-off to the next chunk is itself a heartbeat, so the book's own
+    // clock restarts even if the next delivery waits behind other books.
+    await touchGenerationHeartbeat(bookId);
     const nextStart = pageEnd;
     const nextEnd = Math.min(nextStart + 3, bookContent.pages.length);
     await enqueueBookGenerationJob({
@@ -353,6 +373,16 @@ async function generateBookFromInput(input: BookGenerationInput): Promise<void> 
     ...(locale === DEFAULT_LOCALE ? {} : { locale }),
     claimGenerationStatus: pageStart !== undefined && pageEnd !== undefined,
   });
+
+  // Stamp the finish so the next queued book's wait never looks like an
+  // idle queue (generationLiveness.ts).
+  await touchGenerationHeartbeat(bookId, { finished: true }).catch((error: unknown) => {
+    console.error(`[PROCESS_PAYMENT] finish heartbeat failed for bookId=${bookId}`, error);
+  });
+
+  // The free pre-payment preview is no longer needed once the book exists
+  // (review 2026-09-02, P-2). Best effort, like the cover below.
+  await purgeInterviewPreview(interviewId);
 
   // Cover generation is best effort and never changes the book result.
   await generateAndPersistBookCover({
@@ -791,6 +821,8 @@ export async function processPaymentAndGenerateBook(params: {
   type?: "initial" | "regenerate";
   sourceBookId?: string | null;
   locale?: SupportedLocale;
+  /** Only generationRecovery.ts sets this, after claiming the re-enqueue. */
+  requeueExisting?: boolean;
 }): Promise<string | null> {
   const {
     paymentId,
@@ -802,6 +834,7 @@ export async function processPaymentAndGenerateBook(params: {
     type = "initial",
     sourceBookId,
     locale = DEFAULT_LOCALE,
+    requeueExisting = false,
   } = params;
 
   let createdBookId: string | null = null;
@@ -864,20 +897,15 @@ export async function processPaymentAndGenerateBook(params: {
       illustrationStyle,
     });
     if (!claim.claimed) {
-      // A webhook/verify retry can recover a book whose original Queue
-      // delivery was lost before this deployment. Re-enqueue only while the
-      // linked book is still generating; completed/failed books are idempotent.
-      if (isD1Runtime()) {
-        const existingBook = await prisma.book.findUnique({
-          where: { id: claim.bookId },
-          select: { status: true, updatedAt: true },
-        });
-        const lastHeartbeat = existingBook?.updatedAt
-          ? new Date(existingBook.updatedAt).getTime()
-          : 0;
-        const isStale =
-          !Number.isFinite(lastHeartbeat) || Date.now() - lastHeartbeat > 30_000;
-        if (existingBook?.status === "generating" && isStale) {
+      // Webhook/verify retries are idempotent and never re-enqueue on their
+      // own. Recovery of a lost queue chain is decided centrally by
+      // generationRecovery.ts, which claims the single re-enqueue per stall
+      // episode and then calls us with requeueExisting.
+      if (requeueExisting && isD1Runtime()) {
+        // A failed recovery enqueue must not fall through to the outer catch:
+        // that path refunds the payment while the book is still generating.
+        // The watchdog fails + refunds cleanly if recovery never progresses.
+        try {
           await enqueueBookGenerationJob({
             type: "generate",
             paymentId,
@@ -891,6 +919,14 @@ export async function processPaymentAndGenerateBook(params: {
             pageStart: 0,
             pageEnd: Math.min(3, pageCount),
           });
+          console.error(
+            `[GENERATION_RECOVERY] bookId=${claim.bookId} re-enqueued after the queue went idle`
+          );
+        } catch (error) {
+          console.error(
+            `[ALERT][generation_requeue_failed] bookId=${claim.bookId}`,
+            error
+          );
         }
       }
       return claim.bookId;

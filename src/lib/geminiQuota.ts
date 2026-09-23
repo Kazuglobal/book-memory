@@ -166,6 +166,53 @@ export async function consumeGeminiQuota(): Promise<void> {
   if (used > limit) throwQuotaExceeded(dayId, limit);
 }
 
+/**
+ * Gemini calls one paid book needs beyond one image per page: book JSON,
+ * moderation, cover prompt, cover image, plus slack for a retried page.
+ */
+const GEMINI_CALLS_PER_BOOK_OVERHEAD = 6;
+
+async function readD1Used(database: D1Database, dayId: number): Promise<number> {
+  const row = await database
+    .prepare('SELECT "used" FROM "GeminiDailyQuota" WHERE "dayId" = ?')
+    .bind(dayId)
+    .first<{ used: number }>();
+  return row ? Number(row.used) : 0;
+}
+
+/**
+ * Review 2026-09-02, F-2: check *before taking payment* that today's Gemini
+ * budget can still produce a whole book, so the quota never turns into a
+ * "charged → generation failed → refund" round trip. Metering, not security:
+ * an unreadable counter allows the purchase (the per-call guard still applies).
+ */
+export async function hasGeminiQuotaForBook(pageCount: number): Promise<boolean> {
+  const limit = getDailyCallLimit();
+  if (limit === 0) return true;
+  const needed = pageCount + GEMINI_CALLS_PER_BOOK_OVERHEAD;
+  const dayId = Math.floor(Date.now() / DAY_MS);
+
+  const d1 = getD1();
+  if (d1) {
+    try {
+      return (await readD1Used(d1, dayId)) + needed <= limit;
+    } catch (error) {
+      console.error("[geminiQuota] Could not read D1 quota; allowing purchase", error);
+      return true;
+    }
+  }
+  if (getSharedStore()) return true;
+  const used = memoryState.dayId === dayId ? memoryState.used : 0;
+  return used + needed <= limit;
+}
+
+export function isGeminiQuotaExceededError(error: unknown): boolean {
+  return (
+    error instanceof GeminiQuotaExceededError ||
+    (error instanceof Error && error.name === "GeminiQuotaExceededError")
+  );
+}
+
 export function resetGeminiQuotaForTests(): void {
   memoryState = { dayId: -1, used: 0 };
   alertedDayId = -1;

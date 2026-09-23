@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isGeminiQuotaExceededError } from "@/lib/geminiQuota";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { prisma } from "@/lib/prisma";
@@ -146,6 +147,12 @@ export async function POST(
         where: { id: interviewId, previewGeneratedAt: claimAt, previewStorageKey: null },
         data: { previewGeneratedAt: null, previewStyle: null },
       });
+      if (isGeminiQuotaExceededError(error)) {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "common.aiQuotaExceeded") },
+          { status: 503, headers: { "Retry-After": "3600" } }
+        );
+      }
       return NextResponse.json(
         { success: false, error: apiErrorText(locale, "preview.generationFailed") },
         { status: 502 }

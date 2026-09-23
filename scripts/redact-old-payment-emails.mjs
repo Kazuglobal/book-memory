@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+// LEGACY (review 2026-09-02, P-1): on the Cloudflare stack the retention job
+// runs inside the Worker as the daily /api/cron/redact-emails cron
+// (src/lib/emailRetention.ts). This Node script only reaches a DATABASE_URL
+// database and cannot touch D1; keep it for non-Cloudflare/local databases.
 // Audit M-2: Payment.email had no retention limit — purchase emails lived
 // forever even after books were deleted. This script redacts the email column
 // on payments older than the retention window while keeping the payment row

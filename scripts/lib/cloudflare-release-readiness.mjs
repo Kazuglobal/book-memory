@@ -40,7 +40,7 @@ const BASE_REQUIRED_SECRETS = [
 ];
 
 const PRODUCTION_ONLY_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
-const EXPECTED_CRONS = ["0 3 * * *", "0 4 * * 1"];
+const EXPECTED_CRONS = ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"];
 const STAGING_GENERATED_SECRETS = [
   "BOOK_OWNER_SECRET",
   "INTERVIEW_OWNER_SECRET",

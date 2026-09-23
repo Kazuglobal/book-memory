@@ -13,7 +13,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy -- --keep-vars",
+    "deploy": "node -e \"console.error('Refusing to deploy without an environment. Use npm run deploy:staging or npm run deploy:production.'); process.exit(1)\"",
     "deploy:staging": "opennextjs-cloudflare build --env=staging && opennextjs-cloudflare deploy --env=staging -- --keep-vars",
     "deploy:production": "opennextjs-cloudflare build --env=production && opennextjs-cloudflare deploy --env=production -- --keep-vars",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload -- --keep-vars",

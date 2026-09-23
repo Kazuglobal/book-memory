@@ -234,6 +234,8 @@ describe("processPaymentAndGenerateBook", () => {
         {
           characterSheet: "MAIN: short black hair. PALETTE: mustard yellow",
           styleModifier: expect.stringContaining("watercolor"),
+          // per-page generation heartbeat (generationLiveness.ts)
+          onPageSettled: expect.any(Function),
         }
       );
     });

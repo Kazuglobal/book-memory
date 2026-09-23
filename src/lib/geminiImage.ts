@@ -27,6 +27,11 @@ export type ImageConsistencyOptions = {
   styleModifier?: string;
   /** Queue chunk jobs keep Book.status=generating until the final chunk. */
   persistStatus?: boolean;
+  /**
+   * Called after each page settles (success or failure). The queue uses it as
+   * a generation heartbeat (generationLiveness.ts). Errors are swallowed.
+   */
+  onPageSettled?: () => Promise<void>;
 };
 
 const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
@@ -320,6 +325,19 @@ export async function generateBookImages(
     return null;
   };
 
+  const settlePage = async (
+    page: AnchoredImagePrompt,
+    referenceImage?: ReferenceImage
+  ): Promise<ReferenceImage | null> => {
+    try {
+      return await processPage(page, referenceImage);
+    } finally {
+      await options.onPageSettled?.().catch((error: unknown) => {
+        console.error(`[geminiImage] heartbeat failed for bookId=${bookId}`, error);
+      });
+    }
+  };
+
   const [anchorPage, ...remainingPages] = anchoredPages;
   const concurrency = getGeminiImageConcurrency();
 
@@ -327,7 +345,7 @@ export async function generateBookImages(
   // 失敗した場合は参照なし（テキストのみ）で続行する。
   let anchorReference: ReferenceImage | undefined;
   if (anchorPage && !completedPageIndices.has(anchorPage.pageIndex)) {
-    anchorReference = (await processPage(anchorPage)) ?? undefined;
+    anchorReference = (await settlePage(anchorPage)) ?? undefined;
   } else if (anchorPage) {
     anchorReference = (await readBookAnchorImage(bookId)) ?? undefined;
   }
@@ -341,7 +359,7 @@ export async function generateBookImages(
   }
 
   for (const chunk of chunks) {
-    await Promise.all(chunk.map((page) => processPage(page, anchorReference)));
+    await Promise.all(chunk.map((page) => settlePage(page, anchorReference)));
   }
 
   if (options.persistStatus === false) {

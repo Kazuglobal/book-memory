@@ -39,7 +39,10 @@ describe("home page", () => {
     expect(markup).toContain("AIインタビュー");
     expect(markup).toContain("みんなの絵本"); // shared shelf scene
     expect(markup).toContain("料金プラン");
-    expect(markup).toContain("お客様の声");
+    // Placeholder testimonials/stats must not ship (景品表示法 risk)
+    expect(markup).not.toContain("お客様の声");
+    expect(markup).not.toContain("1,284");
+    expect(markup).not.toContain("4.8★");
     expect(markup).toContain("よくある質問");
 
     // full-bleed root marker hides the global app chrome

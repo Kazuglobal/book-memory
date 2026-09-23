@@ -26,6 +26,8 @@ import {
 } from "@/lib/apiSecurity";
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { isD1Runtime } from "@/lib/d1Atomic";
+import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
+import { PRICING_PLANS } from "@/lib/constants";
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -187,6 +189,16 @@ export async function POST(request: Request) {
           error: apiErrorText(locale, "shelfPack.seatAlreadyUsed"),
         },
         { status: 409 }
+      );
+    }
+
+    // Review 2026-09-02, F-2: don't consume a prepaid seat for a book today's
+    // AI budget cannot finish. The seat's plan is only known after the claim,
+    // so budget for the largest pack plan (premium).
+    if (!(await hasGeminiQuotaForBook(PRICING_PLANS.premium.pages))) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.aiQuotaExceeded") },
+        { status: 503, headers: { "Retry-After": "3600" } }
       );
     }
 

@@ -220,6 +220,16 @@ async function refundWithRetry(
       await stripe.refunds.create({ payment_intent: paymentIntent });
       return true;
     } catch (error) {
+      // Review 2026-09-02, A-6: a timed-out attempt may have refunded on
+      // Stripe's side. The retry then fails with charge_already_refunded —
+      // the customer *is* refunded, so record it instead of stranding the
+      // payment in paid_generation_failed forever.
+      if (isAlreadyRefundedError(error)) {
+        console.error(
+          `[REFUND] Payment ${paymentId} was already refunded on Stripe; recording as refunded`
+        );
+        return true;
+      }
       if (attempt === REFUND_MAX_ATTEMPTS) {
         console.error(
           `[ALERT][refund_failed] Payment ${paymentId} refund failed after ` +
@@ -240,6 +250,14 @@ async function refundWithRetry(
   }
 
   return false;
+}
+
+function isAlreadyRefundedError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "charge_already_refunded"
+  );
 }
 
 function sleep(ms: number): Promise<void> {

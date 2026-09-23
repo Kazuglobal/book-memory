@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   clearCheckoutClaimCookie: vi.fn(),
   assertCanEditBook: vi.fn(),
   assertCanEditInterview: vi.fn(),
+  recoverStalledGeneration: vi.fn(),
+}));
+
+vi.mock("@/lib/generationRecovery", () => ({
+  recoverStalledGeneration: mocks.recoverStalledGeneration,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -425,5 +430,66 @@ describe("checkout verify route: integrity check in fallback path", () => {
       where: { id: "pay_1", status: "pending" },
       data: { status: "paid_integrity_mismatch" },
     });
+  });
+});
+
+describe("checkout verify route: stalled-generation recovery (review 2026-09-02, I-2)", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  const PAID_WITH_BOOK = {
+    ...BASE_PAYMENT,
+    status: "paid",
+    bookId: "clxbookabcdefghijklmn",
+    ownerClaimToken: null,
+  };
+
+  it("does not let a bare session_id holder trigger a requeue", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({ ...PAID_WITH_BOOK });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "salt" });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_test")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid" });
+    expect(mocks.recoverStalledGeneration).not.toHaveBeenCalled();
+    expect(mocks.processPaymentAndGenerateBook).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner trigger the (idempotent, liveness-checked) requeue", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({ ...PAID_WITH_BOOK });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "salt" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.recoverStalledGeneration.mockResolvedValue("none");
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_test")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid", bookId: "clxbookabcdefghijklmn" });
+    expect(mocks.recoverStalledGeneration).toHaveBeenCalledWith("clxbookabcdefghijklmn");
+  });
+
+  it("still returns the bookId when the recovery attempt throws", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({ ...PAID_WITH_BOOK });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "salt" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.recoverStalledGeneration.mockRejectedValue(new Error("queue down"));
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_test")
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.bookId).toBe("clxbookabcdefghijklmn");
   });
 });

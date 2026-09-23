@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiErrorText } from "./apiErrors";
 import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
+import { isGeminiQuotaExceededError } from "./geminiQuota";
 
 export const MAX_AUTHOR_NAME_LENGTH = 60;
 export const MAX_SHELF_NAME_LENGTH = 80;
@@ -163,6 +164,15 @@ export function internalServerError(
   context: string,
   locale: SupportedLocale = DEFAULT_LOCALE
 ) {
+  if (isGeminiQuotaExceededError(error)) {
+    // Review 2026-09-02, F-2: the daily AI budget is a known, temporary state —
+    // tell the user plainly instead of a generic "contact support" 500.
+    console.error(`[${context}] Gemini daily quota exceeded`);
+    return NextResponse.json(
+      { success: false, error: apiErrorText(locale, "common.aiQuotaExceeded") },
+      { status: 503, headers: { "Retry-After": "3600" } }
+    );
+  }
   console.error(`[${context}]`, error);
   return NextResponse.json(
     {

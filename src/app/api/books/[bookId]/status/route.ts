@@ -6,7 +6,10 @@ import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidId } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { buildGenerationStatusPayload } from "@/lib/generationStatus";
-import { failStaleGenerationIfNeeded } from "@/lib/staleGeneration";
+import {
+  recoverStalledGeneration,
+  type RecoveryOutcome,
+} from "@/lib/generationRecovery";
 
 export async function GET(
   request: Request,
@@ -52,7 +55,17 @@ export async function GET(
       );
     }
 
-    const markedStale = await failStaleGenerationIfNeeded(book);
+    // Lost queue chain: re-enqueued once, and failed + refunded only if that
+    // recovery makes no progress (generationLiveness.ts). One action per poll.
+    let recovery: RecoveryOutcome = "none";
+    if (book.status === "generating") {
+      try {
+        recovery = await recoverStalledGeneration(book.id);
+      } catch (error) {
+        console.error("[ALERT][generation_recovery_failed] status", error);
+      }
+    }
+    const markedStale = recovery === "failed";
     const effectiveStatus = markedStale ? "failed" : book.status;
 
     return NextResponse.json({

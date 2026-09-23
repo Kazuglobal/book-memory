@@ -15,6 +15,7 @@ import {
 } from "@/lib/checkout";
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
+import { recoverStalledGeneration } from "@/lib/generationRecovery";
 import { internalServerError } from "@/lib/apiSecurity";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
@@ -113,7 +114,8 @@ export async function GET(request: Request) {
 
     const buildPaidResponse = async (
       bookId: string,
-      paymentForClaim: PaymentForClaim | null
+      paymentForClaim: PaymentForClaim | null,
+      onAuthorized?: () => Promise<void>
     ) => {
       // Only disclose the generated bookId to a caller that can prove ownership:
       // already holds this book's owner cookie, a matching checkout claim cookie,
@@ -140,6 +142,7 @@ export async function GET(request: Request) {
       // already owns the book, so re-disclose bookId to let the page navigate to
       // /generate. No cookie re-issue or token mutation needed.
       if (await assertCanEditBook(request, bookId, book.ownerTokenSalt)) {
+        await onAuthorized?.();
         return authorizedResponse();
       }
 
@@ -164,6 +167,7 @@ export async function GET(request: Request) {
         return unauthorizedResponse();
       }
 
+      await onAuthorized?.();
       const response = authorizedResponse();
 
       const ownerCookie = createBookOwnerCookie(bookId, book.ownerTokenSalt);
@@ -202,34 +206,21 @@ export async function GET(request: Request) {
     // Already processed or still linking the generated book
     if (payment.status === "paid") {
       if (payment.bookId) {
-        // Recover a book whose original Worker request died before enqueueing
-        // (or whose queue message was lost during a deployment). The helper is
-        // idempotent and only re-enqueues while Book.status is generating.
-        const existingBook = await prisma.book.findUnique({
-          where: { id: payment.bookId },
-          select: { status: true, updatedAt: true },
-        });
-        const lastHeartbeat = existingBook?.updatedAt
-          ? new Date(existingBook.updatedAt).getTime()
-          : 0;
-        const isStale =
-          !Number.isFinite(lastHeartbeat) || Date.now() - lastHeartbeat > 30_000;
-        if (existingBook?.status === "generating" && isStale) {
-          await processPaymentAndGenerateBook({
-            paymentId: payment.id,
-            stripePaymentIntentId: payment.stripePaymentIntent,
-            interviewId: payment.interviewId,
-            illustrationStyle: payment.illustrationStyle,
-            plan: payment.plan,
-            pageCount: payment.pageCount,
-            type: isValidPaymentType(payment.type) ? payment.type : "initial",
-            sourceBookId: payment.sourceBookId,
-          });
-        }
-        return buildPaidResponse(
-          payment.bookId,
-          payment
-        );
+        const paidBookId = payment.bookId;
+        // Recover a book whose queue chain was lost (dead-lettered delivery,
+        // deployment mid-flight). Only an owner may trigger this — a bare
+        // session_id holder must not be able to stack duplicate chains — and
+        // only once the queue has been idle long enough that the book is not
+        // merely waiting behind other books (generationLiveness.ts).
+        const requeueIfStalled = async () => {
+          try {
+            await recoverStalledGeneration(paidBookId);
+          } catch (error) {
+            // Recovery is best effort; the owner still needs the bookId.
+            console.error("[ALERT][generation_requeue_failed] verify", error);
+          }
+        };
+        return buildPaidResponse(paidBookId, payment, requeueIfStalled);
       }
 
       return NextResponse.json({

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { type Locale, OMOIDE_COPY } from "./copy";
 import { LPNav, SHELF_NEW_HREF } from "./Nav";
 import { Bookshelf } from "./Bookshelf";
-import { HowItWorks, StylesSection, Testimonials, CtaBand, Footer } from "./Sections";
+import { HowItWorks, StylesSection, CtaBand, Footer } from "./Sections";
 import { InterviewDemo } from "./InterviewDemo";
 import { ShelfSection } from "./ShelfScene";
 import { PlanPicker } from "./Pricing";
@@ -65,7 +65,10 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
       <StylesSection copy={copy} />
       <PlanPicker copy={copy} ctaHref={SHELF_NEW_HREF} />
       <ShareSection copy={copy} />
-      <Testimonials copy={copy} />
+      {/* Testimonials are withheld until real, consented customer quotes and
+          measured stats exist (review 2026-09-23). The placeholder copy (named
+          quotes, "1,284 books", "4.8★") must not ship: unverifiable reviews and
+          numbers risk 景品表示法 (優良誤認) / stealth-marketing violations. */}
       <Faq copy={copy} />
       <CtaBand copy={copy} variant="warm" primaryHref={SHELF_NEW_HREF} />
       <Footer copy={copy} />

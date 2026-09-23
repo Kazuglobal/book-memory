@@ -20,6 +20,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
+import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
@@ -124,6 +125,15 @@ export async function POST(request: Request) {
           error: apiErrorText(locale, "checkout.priceCalculationFailed"),
         },
         { status: 400 }
+      );
+    }
+
+    // Review 2026-09-02, F-2: never take money for a book today's AI budget
+    // cannot finish (that would only end in an automatic refund).
+    if (!(await hasGeminiQuotaForBook(pageCount))) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.aiQuotaExceeded") },
+        { status: 503, headers: { "Retry-After": "3600" } }
       );
     }
 
