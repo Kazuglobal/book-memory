@@ -46,7 +46,7 @@ export async function handleGenerationFailure(
       payment.shelfPackId
     );
     if (outcome === "refunded") {
-      console.error(
+      console.info(
         `[REFUND] Payment ${paymentId} was shelf-pack funded; seat returned to pack ${payment.shelfPackId}`
       );
     }
@@ -74,10 +74,16 @@ export async function handleGenerationFailure(
     });
   }
 
-  console.error(
+  const line =
     `[REFUND] Payment ${paymentId} marked as generation_failed` +
-      (refunded ? " and refunded" : "")
-  );
+    (refunded ? " and refunded" : "");
+  // Refunded automatically = handled (warn); otherwise an [ALERT] was already
+  // logged by the refund path and this line stays at error level.
+  if (refunded) {
+    console.warn(line);
+  } else {
+    console.error(line);
+  }
 }
 
 // Outcome of retrying a refund for a payment that is ALREADY stuck in
@@ -130,7 +136,7 @@ export async function retryRefundForFailedPayment(
       payment.shelfPackId
     );
     if (outcome === "refunded") {
-      console.error(
+      console.info(
         `[REFUND] Payment ${paymentId} shelf-pack seat returned by retry sweep`
       );
       return "refunded";
@@ -161,7 +167,7 @@ export async function retryRefundForFailedPayment(
     data: { status: "refunded" },
   });
 
-  console.error(`[REFUND] Payment ${paymentId} refunded by retry sweep`);
+  console.info(`[REFUND] Payment ${paymentId} refunded by retry sweep`);
   return "refunded";
 }
 
@@ -225,7 +231,7 @@ async function refundWithRetry(
       // the customer *is* refunded, so record it instead of stranding the
       // payment in paid_generation_failed forever.
       if (isAlreadyRefundedError(error)) {
-        console.error(
+        console.info(
           `[REFUND] Payment ${paymentId} was already refunded on Stripe; recording as refunded`
         );
         return true;

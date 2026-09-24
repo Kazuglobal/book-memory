@@ -71,7 +71,7 @@ export async function runRefundSweep(
         `Run scripts/list-stuck-refunds.mjs and follow docs/operations/refund-recovery-runbook.md.`
     );
   } else {
-    console.error(
+    console.info(
       `[REFUND_SWEEP] scanned=${result.scanned} refunded=${result.refunded} — backlog clear`
     );
   }

@@ -919,7 +919,7 @@ export async function processPaymentAndGenerateBook(params: {
             pageStart: 0,
             pageEnd: Math.min(3, pageCount),
           });
-          console.error(
+          console.warn(
             `[GENERATION_RECOVERY] bookId=${claim.bookId} re-enqueued after the queue went idle`
           );
         } catch (error) {

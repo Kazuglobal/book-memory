@@ -58,8 +58,12 @@ export async function runGenerationWatchdog(
     }
   }
 
-  console.error(
-    `[GENERATION_WATCHDOG] scanned=${result.scanned} requeued=${result.requeued} failed=${result.failed}`
-  );
+  const line = `[GENERATION_WATCHDOG] scanned=${result.scanned} requeued=${result.requeued} failed=${result.failed}`;
+  // Routine summary: info when nothing happened, warn when books were acted on.
+  if (result.requeued > 0 || result.failed > 0) {
+    console.warn(line);
+  } else {
+    console.info(line);
+  }
   return result;
 }

@@ -50,7 +50,7 @@ export async function redactExpiredEmails(
     shelfPacks: shelfPacks.count,
     recoveryTokens: recoveryTokens.count,
   };
-  console.error(
+  console.info(
     `[EMAIL_RETENTION] cutoff=${result.cutoff} payments=${result.payments} ` +
       `shelfPacks=${result.shelfPacks} recoveryTokens=${result.recoveryTokens}`
   );
