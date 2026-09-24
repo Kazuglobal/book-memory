@@ -39,6 +39,7 @@ test.describe("shelf organizer moderates share comments (local D1)", () => {
 
     await page.goto("/shelf/new");
     await page.locator("#shelf-name").fill(shelfName);
+    await page.locator("#shelf-terms-consent").check();
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/shelves") &&

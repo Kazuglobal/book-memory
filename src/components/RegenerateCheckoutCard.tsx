@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
+import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
+import {
+  PRICING_PLANS,
+  CUSTOM_PLAN_CONFIG,
+  calculateCustomPriceYen,
+} from "@/lib/constants";
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
 
 const PLAN_COLORS: Record<PricingPlan, string> = {
-  light:    "border-mint bg-mint/10",
+  light: "border-mint bg-mint/10",
   standard: "border-sky bg-sky/10",
-  premium:  "border-lavender bg-lavender/10",
+  premium: "border-lavender bg-lavender/10",
 };
 
 export default function RegenerateCheckoutCard({
@@ -24,7 +29,9 @@ export default function RegenerateCheckoutCard({
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const [selected, setSelected] = useState<CheckoutPlan>("standard");
-  const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
+  const [customPageCount, setCustomPageCount] = useState<number>(
+    CUSTOM_PLAN_CONFIG.minPages,
+  );
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,29 +81,38 @@ export default function RegenerateCheckoutCard({
       <div className="space-y-1">
         <p className="text-sm font-bold text-candy-dark">{t("teaser")}</p>
         <h3 className="text-xl font-bold text-charcoal">{t("heading")}</h3>
-        <p className="text-sm text-charcoal-light">
-          {t("description")}
-        </p>
+        <p className="text-sm text-charcoal-light">{t("description")}</p>
       </div>
 
       {/* 固定プラン */}
       <div className="grid grid-cols-3 gap-2">
-        {(Object.entries(PRICING_PLANS) as [PricingPlan, (typeof PRICING_PLANS)[PricingPlan]][]).map(
-          ([key, plan]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setSelected(key)}
-              className={`rounded-2xl border px-3 py-3 text-left transition-all ${
-                selected === key ? `${PLAN_COLORS[key]} shadow-sm` : "border-charcoal/10 bg-white"
-              }`}
-            >
-              <p className="text-sm font-bold text-charcoal">{pickText(plan.label, locale)}</p>
-              <p className="text-lg font-bold text-charcoal mt-0.5">¥{plan.priceYen.toLocaleString()}</p>
-              <p className="text-xs text-charcoal-light mt-0.5">{t("pagesCount", { count: plan.pages })}</p>
-            </button>
-          )
-        )}
+        {(
+          Object.entries(PRICING_PLANS) as [
+            PricingPlan,
+            (typeof PRICING_PLANS)[PricingPlan],
+          ][]
+        ).map(([key, plan]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSelected(key)}
+            className={`rounded-2xl border px-3 py-3 text-left transition-all ${
+              selected === key
+                ? `${PLAN_COLORS[key]} shadow-sm`
+                : "border-charcoal/10 bg-white"
+            }`}
+          >
+            <p className="text-sm font-bold text-charcoal">
+              {pickText(plan.label, locale)}
+            </p>
+            <p className="text-lg font-bold text-charcoal mt-0.5">
+              ¥{plan.priceYen.toLocaleString()}
+            </p>
+            <p className="text-xs text-charcoal-light mt-0.5">
+              {t("pagesCount", { count: plan.pages })}
+            </p>
+          </button>
+        ))}
       </div>
 
       {/* カスタムプラン */}
@@ -109,16 +125,24 @@ export default function RegenerateCheckoutCard({
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-sm font-bold text-charcoal">
-              {t("customPlanName", { label: pickText(CUSTOM_PLAN_CONFIG.label, locale) })}
+              {t("customPlanName", {
+                label: pickText(CUSTOM_PLAN_CONFIG.label, locale),
+              })}
             </p>
             <p className="text-xs text-charcoal-light mt-0.5">
-              {t("pageRange", { min: CUSTOM_PLAN_CONFIG.minPages, max: CUSTOM_PLAN_CONFIG.maxPages })}
+              {t("pageRange", {
+                min: CUSTOM_PLAN_CONFIG.minPages,
+                max: CUSTOM_PLAN_CONFIG.maxPages,
+              })}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-lg font-bold text-charcoal">¥{customPrice.toLocaleString()}</p>
+            <p className="text-lg font-bold text-charcoal">
+              ¥{customPrice.toLocaleString()}
+            </p>
             <p className="text-xs text-charcoal-light mt-0.5">
-              ¥{CUSTOM_PLAN_CONFIG.basePriceYen} + ¥{CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}p
+              ¥{CUSTOM_PLAN_CONFIG.basePriceYen} + ¥
+              {CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}p
             </p>
           </div>
         </div>
@@ -140,14 +164,19 @@ export default function RegenerateCheckoutCard({
           />
           <div className="flex justify-between text-xs text-charcoal-light">
             <span>{CUSTOM_PLAN_CONFIG.minPages}p</span>
-            <span className="font-bold text-candy-dark">{t("pagesSelected", { count: customPageCount })}</span>
+            <span className="font-bold text-candy-dark">
+              {t("pagesSelected", { count: customPageCount })}
+            </span>
             <span>{CUSTOM_PLAN_CONFIG.maxPages}p</span>
           </div>
         </div>
       </button>
 
       <div className="space-y-2">
-        <label htmlFor="regen-email" className="text-sm font-bold text-charcoal">
+        <label
+          htmlFor="regen-email"
+          className="text-sm font-bold text-charcoal"
+        >
           {t("emailLabel")}
         </label>
         <input
@@ -158,9 +187,7 @@ export default function RegenerateCheckoutCard({
           placeholder="your@email.com"
           className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-white focus:outline-none focus:border-lavender"
         />
-        <p className="text-xs text-charcoal-light/80">
-          {t("emailNote")}
-        </p>
+        <p className="text-xs text-charcoal-light/80">{t("emailNote")}</p>
       </div>
 
       {error && (
@@ -177,6 +204,7 @@ export default function RegenerateCheckoutCard({
       >
         {loading ? tCommon("checkoutRedirecting") : t("proceed")}
       </button>
+      <PurchaseLegalNotice align="left" />
     </div>
   );
 }

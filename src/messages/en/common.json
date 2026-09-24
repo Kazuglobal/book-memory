@@ -7,5 +7,10 @@
   "errors": {
     "network": "A network error occurred",
     "networkRetry": "A network error occurred. Please try again."
+  },
+  "legal": {
+    "purchaseAgreement": "By continuing to payment, you agree to the <termsLink>Terms of Service</termsLink> and <privacyLink>Privacy Policy</privacyLink>.",
+    "tokusho": "Legal Disclosure",
+    "termsAgeConsent": "I agree to the <termsLink>Terms of Service</termsLink> and confirm that I am 18 or older"
   }
 }

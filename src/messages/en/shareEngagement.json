@@ -33,5 +33,6 @@
   "deleteComment": "Delete",
   "deletingComment": "Deleting",
   "deleteCommentAria": "Delete comment from {name}",
-  "deleteCommentConfirm": "Delete this comment? This cannot be undone."
+  "deleteCommentConfirm": "Delete this comment? This cannot be undone.",
+  "termsNote": "By posting, you agree to the <termsLink>Terms of Service</termsLink>."
 }

@@ -35,7 +35,7 @@ describe("ShelfCreateForm", () => {
             },
           },
         }),
-      })
+      }),
     );
   }
 
@@ -47,7 +47,7 @@ describe("ShelfCreateForm", () => {
           success: false,
           error: "本棚を作成できませんでした。時間をおいて再度お試しください。",
         }),
-      })
+      }),
     );
   }
 
@@ -57,6 +57,7 @@ describe("ShelfCreateForm", () => {
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
     fireEvent.click(screen.getByRole("button", { name: "無料で本棚をつくる" }));
 
     await screen.findByText("本棚ができました");
@@ -99,7 +100,9 @@ describe("ShelfCreateForm", () => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
-        writeText: vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")),
+        writeText: vi
+          .fn()
+          .mockRejectedValue(new DOMException("denied", "NotAllowedError")),
       },
     });
     const execCommand = mockExecCommand(true);
@@ -107,7 +110,9 @@ describe("ShelfCreateForm", () => {
     await createShelf();
 
     fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
-    fireEvent.click(screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }),
+    );
 
     await waitFor(() => {
       expect(screen.getByText("コピー済み")).toBeTruthy();
@@ -120,7 +125,9 @@ describe("ShelfCreateForm", () => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
-        writeText: vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")),
+        writeText: vi
+          .fn()
+          .mockRejectedValue(new DOMException("denied", "NotAllowedError")),
       },
     });
     mockExecCommand(false);
@@ -128,9 +135,13 @@ describe("ShelfCreateForm", () => {
     await createShelf();
 
     fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
-    fireEvent.click(screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "参加URL（仲間に配る）をコピー" }),
+    );
 
-    await screen.findByText("コピーできませんでした。URL欄から手動でコピーしてください。");
+    await screen.findByText(
+      "コピーできませんでした。URL欄から手動でコピーしてください。",
+    );
   });
 
   it("shows QR codes for generated shelf URLs", async () => {
@@ -139,30 +150,40 @@ describe("ShelfCreateForm", () => {
     await createShelf();
 
     fireEvent.click(screen.getByRole("button", { name: /QRコードを表示/ }));
-    expect(await screen.findByAltText("参加URL（仲間に配る）のQRコード")).toBeTruthy();
+    expect(
+      await screen.findByAltText("参加URL（仲間に配る）のQRコード"),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", {
         name: "参加URL（仲間に配る）のQRコードをPNGでダウンロード",
-      })
+      }),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "本棚を見る" }));
-    expect(await screen.findByAltText("閲覧URL（読む専用）のQRコード")).toBeTruthy();
+    expect(
+      await screen.findByAltText("閲覧URL（読む専用）のQRコード"),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", {
         name: "閲覧URL（読む専用）のQRコードをPNGでダウンロード",
-      })
+      }),
     ).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "閲覧URL（読む専用）のURL" })).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "閲覧URL（読む専用）のURL" }),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "仲間を招待" }));
     fireEvent.click(screen.getByRole("button", { name: /参加URLをコピー/ }));
-    expect(screen.getByRole("textbox", { name: "参加URL（仲間に配る）のURL" })).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "参加URL（仲間に配る）のURL" }),
+    ).toBeTruthy();
   });
 
   it("downloads the generated QR code image", async () => {
     mockShelfCreation();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
 
     await createShelf();
     fireEvent.click(screen.getByRole("button", { name: /QRコードを表示/ }));
@@ -171,7 +192,7 @@ describe("ShelfCreateForm", () => {
     fireEvent.click(
       screen.getByRole("button", {
         name: "参加URL（仲間に配る）のQRコードをPNGでダウンロード",
-      })
+      }),
     );
 
     expect(click).toHaveBeenCalled();
@@ -184,6 +205,7 @@ describe("ShelfCreateForm", () => {
     fireEvent.change(screen.getByLabelText("本棚名"), {
       target: { value: "同期会 2026" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
     fireEvent.click(screen.getByRole("button", { name: "無料で本棚をつくる" }));
 
     const alert = await screen.findByRole("alert");
@@ -201,9 +223,33 @@ describe("ShelfCreateForm", () => {
     fireEvent.change(screen.getByLabelText("Shelf name"), {
       target: { value: "Class of 2026" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create a shelf for free" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /18 or older/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create a shelf for free" }),
+    );
 
     await screen.findByText("Your shelf is ready");
     expect(screen.getByRole("tab", { name: "Invite friends" })).toBeTruthy();
+  });
+
+  it("requires agreeing to the terms (18+) before creating a shelf", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithIntl(React.createElement(ShelfCreateForm));
+
+    fireEvent.change(screen.getByLabelText("本棚名"), {
+      target: { value: "同期会 2026" },
+    });
+    const submit = screen.getByRole("button", {
+      name: "無料で本棚をつくる",
+    }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    const termsLink = screen.getByRole("link", { name: "利用規約" });
+    expect(termsLink.getAttribute("href")).toBe("/legal/terms");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
+    expect(submit.disabled).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

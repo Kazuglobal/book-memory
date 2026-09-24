@@ -7,5 +7,10 @@
   "errors": {
     "network": "通信エラーが発生しました",
     "networkRetry": "通信エラーが発生しました。もう一度お試しください。"
+  },
+  "legal": {
+    "purchaseAgreement": "お支払いに進むと、<termsLink>利用規約</termsLink>と<privacyLink>プライバシーポリシー</privacyLink>に同意したものとみなします。",
+    "tokusho": "特定商取引法に基づく表記",
+    "termsAgeConsent": "<termsLink>利用規約</termsLink>に同意し、18歳以上であることを確認しました"
   }
 }

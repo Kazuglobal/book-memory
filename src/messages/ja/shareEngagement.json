@@ -33,5 +33,6 @@
   "deleteComment": "削除",
   "deletingComment": "削除中",
   "deleteCommentAria": "{name}さんのコメントを削除",
-  "deleteCommentConfirm": "このコメントを削除しますか？元に戻せません。"
+  "deleteCommentConfirm": "このコメントを削除しますか？元に戻せません。",
+  "termsNote": "投稿すると<termsLink>利用規約</termsLink>に同意したものとみなします。"
 }

@@ -22,9 +22,6 @@
   "cta": "Continue to payment",
   "secureNote": "You'll be taken to Stripe's secure checkout page",
   "refundNote": "If your book can't be generated, you'll be refunded automatically.",
-  "legalTokusho": "Legal Disclosure",
-  "legalPrivacy": "Privacy Policy",
-  "legalSeparator": " · ",
   "errors": {
     "checkoutStartFailed": "We couldn't start the checkout",
     "checkoutUrlMissing": "We couldn't get the checkout link"

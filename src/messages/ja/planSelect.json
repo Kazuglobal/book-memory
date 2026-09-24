@@ -22,9 +22,6 @@
   "cta": "お支払いへ進む",
   "secureNote": "Stripeの安全な決済ページに移動します",
   "refundNote": "生成に失敗した場合は自動的に返金されます。",
-  "legalTokusho": "特定商取引法に基づく表記",
-  "legalPrivacy": "プライバシーポリシー",
-  "legalSeparator": " ・ ",
   "errors": {
     "checkoutStartFailed": "決済開始に失敗しました",
     "checkoutUrlMissing": "決済URLの取得に失敗しました"

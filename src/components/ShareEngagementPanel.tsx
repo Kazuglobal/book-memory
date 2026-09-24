@@ -7,7 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   ChatBubbleIcon,
   HeartIcon,
@@ -18,6 +18,8 @@ import {
   MAX_COMMENT_BODY_LENGTH,
   MAX_COMMENT_DISPLAY_NAME_LENGTH,
 } from "@/lib/validation";
+import type { SupportedLocale } from "@/lib/i18n";
+import { localizedPathname } from "@/lib/localeResolution";
 import { safeGetLocalStorage, safeSetLocalStorage } from "@/lib/browserStorage";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import type { BookCommentData, BookEngagementData } from "@/types";
@@ -53,6 +55,7 @@ export default function ShareEngagementPanel({
   const t = useTranslations("shareEngagement");
   const tCommon = useTranslations("common");
   const format = useFormatter();
+  const locale = useLocale() as SupportedLocale;
   const [visitorId, setVisitorId] = useState<string | null>(null);
   const [engagement, setEngagement] = useState<BookEngagementData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -453,6 +456,20 @@ export default function ShareEngagementPanel({
           </span>
           <span className="share-comment-form__note">
             {t("moderationNote")}
+          </span>
+          <span className="share-comment-form__note">
+            {t.rich("termsNote", {
+              termsLink: (chunks) => (
+                <a
+                  href={localizedPathname("/legal/terms", locale)}
+                  className="underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
           </span>
         </form>
       </section>

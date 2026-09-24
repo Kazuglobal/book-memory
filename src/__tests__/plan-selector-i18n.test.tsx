@@ -27,18 +27,43 @@ describe("PlanSelector i18n", () => {
     expect(screen.getByLabelText("メールアドレス（購入確認用）")).toBeTruthy();
     expect(screen.getByLabelText("カスタムプランのページ数")).toBeTruthy();
     expect(screen.getByText("13ページ選択中")).toBeTruthy();
-    expect(screen.getByText("Stripeの安全な決済ページに移動します")).toBeTruthy();
+    expect(
+      screen.getByText("Stripeの安全な決済ページに移動します"),
+    ).toBeTruthy();
   });
 
   it("renders the English copy under the en locale", () => {
     renderWithIntl(<PlanSelector {...baseProps} />, { locale: "en" });
 
-    expect(screen.getByRole("button", { name: /Continue to payment/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Continue to payment/ }),
+    ).toBeTruthy();
     expect(screen.getByText("Recommended for your answers")).toBeTruthy();
-    expect(screen.getByLabelText("Email address (for order confirmation)")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Email address (for order confirmation)"),
+    ).toBeTruthy();
     expect(screen.getByText("13 pages selected")).toBeTruthy();
     // Plan names come from the shared constants via pickText.
     expect(screen.getByText("Standard")).toBeTruthy();
+  });
+
+  it("presents the terms, privacy policy and tokusho before payment", () => {
+    renderWithIntl(<PlanSelector {...baseProps} />);
+
+    expect(screen.getByText(/お支払いに進むと/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "利用規約" }).getAttribute("href"),
+    ).toBe("/legal/terms");
+    expect(
+      screen
+        .getByRole("link", { name: "プライバシーポリシー" })
+        .getAttribute("href"),
+    ).toBe("/legal/privacy");
+    expect(
+      screen
+        .getByRole("link", { name: "特定商取引法に基づく表記" })
+        .getAttribute("href"),
+    ).toBe("/legal/tokusho");
   });
 });
 
@@ -48,22 +73,27 @@ describe("CoverPreviewCard i18n", () => {
   });
 
   it("renders the shipped Japanese copy by default", () => {
-    renderWithIntl(<CoverPreviewCard {...baseProps} initiallyGenerated={false} />);
+    renderWithIntl(
+      <CoverPreviewCard {...baseProps} initiallyGenerated={false} />,
+    );
 
     expect(screen.getByText("無料プレビュー")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "表紙プレビューを無料で見る" })
+      screen.getByRole("button", { name: "表紙プレビューを無料で見る" }),
     ).toBeTruthy();
   });
 
   it("renders the English copy under the en locale", () => {
-    renderWithIntl(<CoverPreviewCard {...baseProps} initiallyGenerated={false} />, {
-      locale: "en",
-    });
+    renderWithIntl(
+      <CoverPreviewCard {...baseProps} initiallyGenerated={false} />,
+      {
+        locale: "en",
+      },
+    );
 
     expect(screen.getByText("Free preview")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "See a free cover preview" })
+      screen.getByRole("button", { name: "See a free cover preview" }),
     ).toBeTruthy();
   });
 });
