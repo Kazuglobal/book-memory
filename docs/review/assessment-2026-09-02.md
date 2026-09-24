@@ -253,5 +253,5 @@
 
 - 残り: `generation.spec.ts` / `share.spec.ts` の seeded DB 層 4 件は、旧 Postgres 向けの `npm run qa:book-data` に依存していてスキップされる。`localD1.ts` での投入に移せば動く。決済前ファネル・まとめ払い・再生成・マジックリンクの e2e も未着手
 - 敵対的レビュー: CONFIRMED MEDIUM 1 件（幹事権限を `Interview.shelfId` で判定していたため、棚から外した本のコメントも消せた）→ `ShelfBook` 必須に修正。LOW のうち UI の 404 同期と、e2e を localhost 以外で走らせない skip を修正。未修正の LOW: 所有 cookie の値に不正な `%` があると engagement GET がその利用者だけ 500（既存の cookie 解析と同じ挙動）、DELETE は非公開・期限切れリンクでも所有者なら可（意図どおり）
-- PR-4 は法務判断のため未変更（Gemini API は有料枠を利用）
+- PR-4: Fixed（文言）。プライバシーポリシー「3. 生成AIへの入力」（ja/en）に、提供先（米国 Google LLC）・有料プラン利用・製品改善に使わないこと・違反検知目的の限定的な記録・データ処理補遺（DPA）に基づくデータ処理者としての処理・請求に応じた情報提供を明記。「5. 第三者提供」に業務委託の一文を追加。根拠は Gemini API Additional Terms（2026-04-28 更新版、2026-09-24 確認）。「個人情報保護法第28条の基準に適合する体制」とする整理は事業者としての法的判断で、専門家の確認が望ましい
 - 検証: `tsc --noEmit` エラー 0 / `vitest run` 1108 テスト全緑（1 回目の全体実行で 1 件失敗、再実行 2 回で再現せず、テスト名は未特定）/ `next build` 成功 / Playwright は `--workers=1` で 5 passed・4 skipped（並列実行ではコールドな dev サーバーのコンパイル待ちで `page.goto` が 3 件タイムアウト）

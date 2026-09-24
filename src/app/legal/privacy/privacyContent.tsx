@@ -18,7 +18,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "3. 生成AIへの入力",
-    body: "絵本の文章・イラスト生成にあたり、入力いただいた思い出テキストを Google Gemini API に送信します。また、共有ページに投稿されたコメントは、公開前の内容チェックのために同APIに送信されます。送信されたデータは Google のポリシーに従い処理されます。",
+    body: "絵本の文章・イラスト生成にあたり、入力いただいた思い出テキストを Google Gemini API に送信します。また、共有ページに投稿されたコメントは、公開前の内容チェックのために同APIに送信されます。Gemini API は米国の Google LLC が提供するサービスで、当社は有料プランを利用しています。同プランの規約により、Google は送信内容を同社の製品改善に利用せず、利用ルール違反の検知・防止のためにのみ一定期間記録します。また Google は、データ処理者として同社のデータ処理補遺（Data Processing Addendum）に従って処理します。当社はこの契約に基づき、同社を個人情報保護法第28条の基準に適合する体制を整備している外国の事業者として取り扱っています。同社が講じる措置と米国の個人情報保護制度に関する情報は、ご請求に応じてお知らせします。",
   },
   {
     heading: "4. 保存と削除",
@@ -26,7 +26,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "5. 第三者提供",
-    body: "法令に基づく開示請求があった場合を除き、本人の同意なく第三者に個人情報を提供することはありません。",
+    body: "法令に基づく開示請求があった場合を除き、本人の同意なく第三者に個人情報を提供することはありません。なお、絵本の生成や決済などサービスの提供に必要な範囲で、業務を外部の事業者（生成AIについては「3. 生成AIへの入力」のとおり）に委託することがあります。",
   },
   {
     heading: "6. お問合せ",
@@ -104,8 +104,15 @@ function PrivacyEn() {
           Interview answers and generation prompts may be sent to external AI
           providers (Google Gemini) to create questions, stories, and
           illustrations. Comments posted on share pages are also sent for
-          pre-publication content moderation. Do not submit secrets or information
-          you do not want processed for book generation.
+          pre-publication content moderation. The Gemini API is provided by
+          Google LLC in the United States, and we use its paid tier. Under those
+          terms, Google does not use submitted content to improve its products,
+          logs it for a limited period solely to detect and prevent policy
+          violations, and processes it as a data processor under its Data
+          Processing Addendum. On request, we will provide information about the
+          measures Google takes and about the personal information protection
+          system in the United States. Do not submit secrets or information you
+          do not want processed for book generation.
         </p>
       </section>
 
