@@ -1,8 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChatBubbleIcon, HeartIcon, ShareIcon, SpinnerIcon } from "@/components/Icons";
+import {
+  ChatBubbleIcon,
+  HeartIcon,
+  ShareIcon,
+  SpinnerIcon,
+} from "@/components/Icons";
 import {
   MAX_COMMENT_BODY_LENGTH,
   MAX_COMMENT_DISPLAY_NAME_LENGTH,
@@ -34,7 +45,11 @@ function getCommentAvatarLabel(displayName: string, fallback: string): string {
   return displayName.trim().slice(0, 1).toUpperCase() || fallback;
 }
 
-export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string }) {
+export default function ShareEngagementPanel({
+  shareUuid,
+}: {
+  shareUuid: string;
+}) {
   const t = useTranslations("shareEngagement");
   const tCommon = useTranslations("common");
   const format = useFormatter();
@@ -54,7 +69,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
     if (storedName) {
       setDisplayName(
         (current) =>
-          current || storedName.slice(0, MAX_COMMENT_DISPLAY_NAME_LENGTH)
+          current || storedName.slice(0, MAX_COMMENT_DISPLAY_NAME_LENGTH),
       );
     }
   }, []);
@@ -66,7 +81,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
     setMessage(null);
     try {
       const res = await fetch(
-        `/api/share/${shareUuid}/engagement?visitorId=${encodeURIComponent(visitorId)}`
+        `/api/share/${shareUuid}/engagement?visitorId=${encodeURIComponent(visitorId)}`,
       );
       const json = await res.json();
       if (!json.success) {
@@ -87,7 +102,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
 
   const comments = useMemo<BookCommentData[]>(
     () => engagement?.comments ?? [],
-    [engagement]
+    [engagement],
   );
 
   const toggleLike = async () => {
@@ -122,7 +137,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
               likeCount: json.data.likeCount,
               viewerLiked: json.data.viewerLiked,
             }
-          : current
+          : current,
       );
     } catch {
       setEngagement(previous);
@@ -170,7 +185,7 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
               commentCount: json.data.commentCount,
               comments: [json.data.comment, ...current.comments].slice(0, 20),
             }
-          : current
+          : current,
       );
       storeDisplayName(submittedDisplayName);
       setCommentBody("");
@@ -180,6 +195,48 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       setMessage(tCommon("errors.network"));
     } finally {
       setCommentSaving(false);
+    }
+  };
+
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
+    null,
+  );
+  const deleteComment = async (commentId: string) => {
+    if (deletingCommentId) return;
+    if (!window.confirm(t("deleteCommentConfirm"))) return;
+
+    setDeletingCommentId(commentId);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/share/${shareUuid}/comments/${commentId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!json.success) {
+        // 404: already deleted elsewhere (another tab or moderator). Resync
+        // instead of leaving the stale comment in the list; fetchEngagement
+        // clears the message, so it runs first.
+        if (res.status === 404) await fetchEngagement();
+        setMessage(json.error ?? t("messages.commentDeleteFailed"));
+        return;
+      }
+
+      setEngagement((current) =>
+        current
+          ? {
+              ...current,
+              commentCount: json.data.commentCount,
+              comments: current.comments.filter(
+                (comment) => comment.id !== commentId,
+              ),
+            }
+          : current,
+      );
+      setMessage(t("messages.commentDeleted"));
+    } catch {
+      setMessage(tCommon("errors.network"));
+    } finally {
+      setDeletingCommentId(null);
     }
   };
 
@@ -217,8 +274,8 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
       const json = await res.json();
       setMessage(
         json.success
-          ? json.data?.message ?? t("reportThanks")
-          : json.error ?? t("messages.reportFailed")
+          ? (json.data?.message ?? t("reportThanks"))
+          : (json.error ?? t("messages.reportFailed")),
       );
     } catch {
       setMessage(tCommon("errors.network"));
@@ -254,7 +311,9 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
           <span className="share-engagement-action__icon">
             <ChatBubbleIcon className="h-7 w-7" />
           </span>
-          <span className="share-engagement-action__label">{t("commentsLabel")}</span>
+          <span className="share-engagement-action__label">
+            {t("commentsLabel")}
+          </span>
           <span>{commentCount}</span>
         </button>
         <button
@@ -324,7 +383,10 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
             comments.map((comment) => (
               <article key={comment.id} className="share-comment">
                 <span className="share-comment__avatar" aria-hidden="true">
-                  {getCommentAvatarLabel(comment.displayName, t("anonymousInitial"))}
+                  {getCommentAvatarLabel(
+                    comment.displayName,
+                    t("anonymousInitial"),
+                  )}
                 </span>
                 <div className="share-comment__content">
                   <div className="share-comment__heading">
@@ -337,6 +399,21 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
                     </time>
                   </div>
                   <p>{comment.body}</p>
+                  {engagement?.canModerate && (
+                    <button
+                      type="button"
+                      className="share-comment__delete"
+                      onClick={() => deleteComment(comment.id)}
+                      disabled={deletingCommentId !== null}
+                      aria-label={t("deleteCommentAria", {
+                        name: comment.displayName,
+                      })}
+                    >
+                      {deletingCommentId === comment.id
+                        ? t("deletingComment")
+                        : t("deleteComment")}
+                    </button>
+                  )}
                   <div className="share-comment__meta" aria-hidden="true">
                     <span>♡</span>
                     <span>Reply</span>
@@ -364,14 +441,19 @@ export default function ShareEngagementPanel({ shareUuid }: { shareUuid: string 
               placeholder={t("commentPlaceholder")}
               aria-label={t("commentInputLabel")}
             />
-            <button type="submit" disabled={commentSaving || !commentBody.trim()}>
+            <button
+              type="submit"
+              disabled={commentSaving || !commentBody.trim()}
+            >
               {commentSaving ? t("submitting") : t("submit")}
             </button>
           </div>
           <span className="share-comment-form__counter">
             {commentBody.length} / {MAX_COMMENT_BODY_LENGTH}
           </span>
-          <span className="share-comment-form__note">{t("moderationNote")}</span>
+          <span className="share-comment-form__note">
+            {t("moderationNote")}
+          </span>
         </form>
       </section>
 

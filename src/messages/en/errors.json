@@ -77,6 +77,7 @@
     "tooManyComments": "Too many comments submitted. Please wait a moment and try again.",
     "commentModerationFailed": "We couldn't review your comment. Please wait a moment and try again.",
     "commentRejected": "Please rephrase your comment with kinder words and send it again.",
+    "commentNotFound": "Comment not found.",
     "tooManyReports": "Too many reports submitted. Please wait a moment and try again.",
     "reportReceived": "Thank you for your report. Our team will review it.",
     "invalidVisibility": "The visibility setting is not valid."

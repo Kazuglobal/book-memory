@@ -1250,6 +1250,23 @@ button.share-engagement-action:focus-visible .share-engagement-action__icon {
   overflow-wrap: anywhere;
 }
 
+.share-comment__delete {
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.share-comment__delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .share-comment__meta {
   display: flex;
   align-items: center;

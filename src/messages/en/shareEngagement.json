@@ -26,6 +26,12 @@
     "commentAdded": "Your comment was added",
     "shareCopied": "Share link copied",
     "shareCopyFailed": "Couldn't copy the share link",
-    "reportFailed": "Couldn't send the report"
-  }
+    "reportFailed": "Couldn't send the report",
+    "commentDeleted": "Comment deleted",
+    "commentDeleteFailed": "Could not delete the comment"
+  },
+  "deleteComment": "Delete",
+  "deletingComment": "Deleting",
+  "deleteCommentAria": "Delete comment from {name}",
+  "deleteCommentConfirm": "Delete this comment? This cannot be undone."
 }

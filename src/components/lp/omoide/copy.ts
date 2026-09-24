@@ -87,7 +87,7 @@ export interface Copy {
     input: string;
   };
   faq: { eyebrow: string; title: string; items: FaqItem[] };
-  foot: { tag: string; legal: string };
+  foot: { tag: string };
   testimonials: {
     eyebrow: string;
     title: string;
@@ -180,7 +180,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       items: [
         { q: "アカウント登録は必要ですか？", a: "いりません。所有者の証はブラウザのCookieで保持されます。" },
         { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
-        { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。不適切なコメントは共有ページから通報でき、サポートで削除します。" },
+        { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。絵本の持ち主と本棚の幹事は、共有ページからコメントを削除できます。通報を受けたコメントはサポートでも削除します。" },
         { q: "支払い方法は？", a: "Stripeでカード決済。メールアドレスのみで完結します。" },
         { q: "料金はいくらですか？", a: "本棚づくりとインタビューは無料です。絵本の完成には有料プランが必要で、ライト¥1,280（4ページ）〜プレミアム¥3,980（12ページ）、カスタムは13〜30ページで選べます。" },
         { q: "生成に失敗したら返金されますか？", a: "はい。絵本の生成に失敗した場合は自動的に全額返金されます。安心してお試しください。" },
@@ -189,7 +189,6 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     foot: {
       tag: "思い出を、一冊に。",
-      legal: "プライバシー · 特定商取引法 · 利用規約 · サポート",
     },
     testimonials: {
       eyebrow: "お客様の声",
@@ -288,7 +287,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       items: [
         { q: "Do I need an account?", a: "No. Your book is tied to your browser — no sign-up, no login, ever." },
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
-        { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. You can report an inappropriate comment from the share page, and our support team will remove it." },
+        { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. The book's owner and the shelf organizer can delete comments from the share page, and our support team also removes reported comments." },
         { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
         { q: "How much does it cost?", a: "Creating a shelf and the interview are free. Completing a book needs a paid plan: Light ¥1,280 (4 pages) to Premium ¥3,980 (12 pages), or Custom at 13–30 pages." },
         { q: "Do I get a refund if generation fails?", a: "Yes. If your book fails to generate, you're automatically refunded in full — there's no risk in trying." },
@@ -297,7 +296,6 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     foot: {
       tag: "Memories, bound together.",
-      legal: "Privacy · Terms · Commerce law · Support",
     },
     testimonials: {
       eyebrow: "What people say",

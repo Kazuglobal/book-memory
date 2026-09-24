@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   bookCommentCount: vi.fn(),
   bookCommentFindMany: vi.fn(),
   bookCommentCreate: vi.fn(),
+  bookFindUnique: vi.fn(),
   moderateShareComment: vi.fn(),
   getClientKey: vi.fn(),
   checkShareCommentRateLimit: vi.fn(),
@@ -29,6 +30,9 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: mocks.bookLikeFindUnique,
       upsert: mocks.bookLikeUpsert,
       deleteMany: mocks.bookLikeDeleteMany,
+    },
+    book: {
+      findUnique: mocks.bookFindUnique,
     },
     bookComment: {
       count: mocks.bookCommentCount,
@@ -58,7 +62,7 @@ function mockShareLink(
     isPublic: boolean;
     expiresAt: Date;
     book: { id: string };
-  }> = {}
+  }> = {},
 ) {
   mocks.shareLinkFindUnique.mockResolvedValue({
     isPublic: true,
@@ -107,9 +111,9 @@ describe("share engagement APIs", () => {
     const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
     const response = await GET(
       new Request(
-        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`
+        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`,
       ),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -141,8 +145,41 @@ describe("share engagement APIs", () => {
             createdAt: "2026-05-16T00:00:00.000Z",
           },
         ],
+        // No ownership cookie: anonymous visitors never get delete controls.
+        canModerate: false,
       },
     });
+    // Anonymous visitors carry no ownership cookie: no moderation lookup.
+    expect(mocks.bookFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("reports canModerate for the book owner's cookie", async () => {
+    vi.stubEnv("BOOK_OWNER_SECRET", "book-owner-token-1234567890abcdef");
+    mockShareLink();
+    mocks.bookLikeCount.mockResolvedValue(0);
+    mocks.bookCommentCount.mockResolvedValue(0);
+    mocks.bookLikeFindUnique.mockResolvedValue(null);
+    mocks.bookCommentFindMany.mockResolvedValue([]);
+    mocks.bookFindUnique.mockResolvedValue({
+      ownerTokenSalt: "book_salt",
+      shelfBooks: [],
+    });
+    const { createBookOwnerCookie } = await import("@/lib/bookOwnership");
+    const cookie = createBookOwnerCookie("book_1", "book_salt");
+
+    const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
+    const response = await GET(
+      new Request(
+        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`,
+        { headers: { cookie: `${cookie.name}=${cookie.value}` } },
+      ),
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.canModerate).toBe(true);
+    vi.unstubAllEnvs();
   });
 
   it("returns 429 with Retry-After when engagement reads are rate limited", async () => {
@@ -154,9 +191,9 @@ describe("share engagement APIs", () => {
     const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
     const response = await GET(
       new Request(
-        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`
+        `http://localhost/api/share/${VALID_UUID}/engagement?visitorId=${VISITOR_ID}`,
       ),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
 
     expect(response.status).toBe(429);
@@ -167,8 +204,10 @@ describe("share engagement APIs", () => {
   it("rejects invalid engagement UUIDs before querying", async () => {
     const { GET } = await import("@/app/api/share/[uuid]/engagement/route");
     const response = await GET(
-      new Request("http://localhost/api/share/not-a-uuid/engagement?visitorId=visitor_12345"),
-      { params: Promise.resolve({ uuid: "not-a-uuid" }) }
+      new Request(
+        "http://localhost/api/share/not-a-uuid/engagement?visitorId=visitor_12345",
+      ),
+      { params: Promise.resolve({ uuid: "not-a-uuid" }) },
     );
     const json = await response.json();
 
@@ -191,7 +230,7 @@ describe("share engagement APIs", () => {
         method: "PUT",
         body: JSON.stringify({ visitorId: VISITOR_ID, liked: true }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -229,7 +268,7 @@ describe("share engagement APIs", () => {
         method: "PUT",
         body: JSON.stringify({ visitorId: VISITOR_ID, liked: false }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -253,7 +292,7 @@ describe("share engagement APIs", () => {
         method: "PUT",
         body: JSON.stringify({ visitorId: VISITOR_ID, liked: true }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -277,7 +316,7 @@ describe("share engagement APIs", () => {
         method: "PUT",
         body: JSON.stringify({ visitorId: VISITOR_ID, liked: true }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -309,12 +348,14 @@ describe("share engagement APIs", () => {
           body: "とても懐かしいです",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.moderateShareComment).toHaveBeenCalledWith("とても懐かしいです");
+    expect(mocks.moderateShareComment).toHaveBeenCalledWith(
+      "とても懐かしいです",
+    );
     expect(mocks.bookCommentCreate).toHaveBeenCalledWith({
       data: {
         bookId: "book_1",
@@ -348,7 +389,7 @@ describe("share engagement APIs", () => {
           body: "とても懐かしいです",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -373,7 +414,7 @@ describe("share engagement APIs", () => {
           body: "ひどい絵本ですね",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -388,7 +429,9 @@ describe("share engagement APIs", () => {
   it("fails closed when moderation fails", async () => {
     mockShareLink();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.moderateShareComment.mockRejectedValue(new Error("Gemini unavailable"));
+    mocks.moderateShareComment.mockRejectedValue(
+      new Error("Gemini unavailable"),
+    );
 
     const { POST } = await import("@/app/api/share/[uuid]/comments/route");
     const response = await POST(
@@ -399,13 +442,16 @@ describe("share engagement APIs", () => {
           body: "すてきでした",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
     expect(response.status).toBe(503);
     expect(mocks.bookCommentCreate).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith("[commentModeration]", expect.any(Error));
+    expect(errorSpy).toHaveBeenCalledWith(
+      "[commentModeration]",
+      expect.any(Error),
+    );
     expect(json.success).toBe(false);
   });
 
@@ -421,7 +467,7 @@ describe("share engagement APIs", () => {
           body: "すてきでした",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -438,9 +484,9 @@ describe("share engagement APIs", () => {
     const response = await GET(
       new Request(
         "http://localhost/api/share/not-a-uuid/engagement?visitorId=visitor_12345",
-        { headers: { cookie: "NEXT_LOCALE=en" } }
+        { headers: { cookie: "NEXT_LOCALE=en" } },
       ),
-      { params: Promise.resolve({ uuid: "not-a-uuid" }) }
+      { params: Promise.resolve({ uuid: "not-a-uuid" }) },
     );
     const json = await response.json();
 
@@ -461,7 +507,7 @@ describe("share engagement APIs", () => {
         headers: { "x-locale": "en" },
         body: JSON.stringify({ visitorId: VISITOR_ID, liked: true }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 
@@ -482,7 +528,7 @@ describe("share engagement APIs", () => {
           body: "",
         }),
       }),
-      { params: Promise.resolve({ uuid: VALID_UUID }) }
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
     );
     const json = await response.json();
 

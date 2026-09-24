@@ -242,3 +242,16 @@
 - ログ: `[GENERATION_WATCHDOG]`・`[GENERATION_RECOVERY]`・`[STALE_GENERATION]`・`[REFUND] ... refunded` を確認
 - 日次メール伏字化: 2026-09-24 03:30:44 UTC の初回実行で `[EMAIL_RETENTION] cutoff=2023-09-25T03:30:44.511Z payments=0 shelfPacks=0 recoveryTokens=0` を Workers Logs で確認（3 年超のデータなしのため 0 件が正常）
 - ログレベル: 正常時の記録行が `console.error` のため Workers Logs で error に数えられていた問題を修正（コミット ba25bbc）。正常な集計は info、自動で処理された異常は warn、`[ALERT]` と実際の失敗だけ error。ステージング（バージョン `5769f17b`）で `[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0` が info で出ることを確認
+
+## 修正状況（2026-09-24）
+
+| # | 状態 | 内容 |
+|---|---|---|
+| PR-3 | Fixed | `DELETE /api/share/[uuid]/comments/[commentId]`。絵本の持ち主（book owner cookie）と、その本を棚に表示している幹事（shelf owner cookie + `ShelfBook` 行あり。棚から外した本・棚に出していない本は対象外）だけが削除可。非権限者・他の本のコメント ID はどちらも 404（存在を漏らさない）。削除は `{ id, bookId }` で絞る。engagement GET が `canModerate` を返し、共有ページのコメント欄に削除ボタンを出す（別タブで削除済みの 404 は再取得して一覧を同期）。LP FAQ（ja/en）とデータ削除 runbook を実装どおりに更新 |
+| F-8 | 一部 | LP フッターは元々「利用規約」を描画しておらず、未使用のコピー `foot.legal` にだけ残っていたので削除。`/terms` ページ自体は未作成（内容は事業者判断） |
+| e2e の空白 | 一部 | `next dev` で Prisma が動かない問題の根因: `@prisma/client/wasm.js` は Node で `import('./query_engine_bg.wasm')` が undefined になる。dev サーバーのサーバーバンドルに限り `@prisma/client`（Node 版、同じ D1 アダプタ）へ差し替え（`next.config.mjs`）。本番ビルドは `wasm.js` のまま（`.next/server` で確認）。ローカル D1 に `--local` 固定で投入する `e2e/support/localD1.ts` と、棚作成 → 参加 URL → 共有ページで幹事がコメント削除・匿名には削除ボタンなし、の `e2e/shelf-comments.spec.ts` を追加 |
+
+- 残り: `generation.spec.ts` / `share.spec.ts` の seeded DB 層 4 件は、旧 Postgres 向けの `npm run qa:book-data` に依存していてスキップされる。`localD1.ts` での投入に移せば動く。決済前ファネル・まとめ払い・再生成・マジックリンクの e2e も未着手
+- 敵対的レビュー: CONFIRMED MEDIUM 1 件（幹事権限を `Interview.shelfId` で判定していたため、棚から外した本のコメントも消せた）→ `ShelfBook` 必須に修正。LOW のうち UI の 404 同期と、e2e を localhost 以外で走らせない skip を修正。未修正の LOW: 所有 cookie の値に不正な `%` があると engagement GET がその利用者だけ 500（既存の cookie 解析と同じ挙動）、DELETE は非公開・期限切れリンクでも所有者なら可（意図どおり）
+- PR-4 は法務判断のため未変更（Gemini API は有料枠を利用）
+- 検証: `tsc --noEmit` エラー 0 / `vitest run` 1108 テスト全緑（1 回目の全体実行で 1 件失敗、再実行 2 回で再現せず、テスト名は未特定）/ `next build` 成功 / Playwright は `--workers=1` で 5 passed・4 skipped（並列実行ではコールドな dev サーバーのコンパイル待ちで `page.goto` が 3 件タイムアウト）

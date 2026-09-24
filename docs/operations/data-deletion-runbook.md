@@ -76,7 +76,8 @@ Keep `previewGeneratedAt` so the one-preview-per-interview rule still holds.
   according to the confirmed request scope.
 - Shelf deletion (`DELETE /api/shelves/[shelfId]`) detaches interviews and removes shelf listings; it does
   not delete books. Delete books separately if requested.
-- Share-page comments: the API has no delete endpoint yet (review PR-3). Delete manually:
+- Share-page comments: the book owner and the shelf organizer can delete them from the share page
+  (`DELETE /api/share/[uuid]/comments/[commentId]`, review PR-3). For support requests, delete manually:
   `DELETE FROM BookComment WHERE id = '<commentId>'`.
 
 ## Email retention (audit M-2 / D-2, review 2026-09-02 P-1)

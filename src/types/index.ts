@@ -119,6 +119,8 @@ export interface BookEngagementData {
   commentCount: number;
   viewerLiked: boolean;
   comments: BookCommentData[];
+  /** Book owner or shelf organizer: may delete comments (review PR-3). */
+  canModerate: boolean;
 }
 
 // --- Generation ---

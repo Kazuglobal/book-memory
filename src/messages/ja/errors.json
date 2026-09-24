@@ -77,6 +77,7 @@
     "tooManyComments": "コメントの送信回数が多すぎます。少し待ってから再度お試しください",
     "commentModerationFailed": "コメントの確認に失敗しました。少し待ってから再度お試しください",
     "commentRejected": "あたたかい言葉に直してもう一度送ってください",
+    "commentNotFound": "コメントが見つかりません",
     "tooManyReports": "通報の送信回数が多すぎます。少し待ってから再度お試しください",
     "reportReceived": "ご報告ありがとうございます。運営が内容を確認します。",
     "invalidVisibility": "公開設定が正しくありません"

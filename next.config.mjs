@@ -116,6 +116,27 @@ export default function nextConfig(phase, _context) {
     // query engine into the Worker.
     serverExternalPackages: ["@prisma/client", ".prisma/client"],
     ...(isDev ? { distDir: ".next-dev" } : {}),
+    // `next dev` runs server code in Node, where `@prisma/client/wasm.js` cannot
+    // load its engine (`import('./query_engine_bg.wasm')` resolves to undefined
+    // and every query throws PrismaClientInitializationError). Serve the Node
+    // entry there instead; it accepts the same D1 adapter via the local binding
+    // from initOpenNextCloudflareForDev. Production (workerd) keeps the WASM build.
+    ...(isDev
+      ? {
+          webpack(config, { isServer }) {
+            if (isServer) {
+              config.externals = [
+                ({ request }, callback) =>
+                  request === "@prisma/client/wasm.js"
+                    ? callback(null, "commonjs @prisma/client")
+                    : callback(),
+                ...[config.externals ?? []].flat(),
+              ];
+            }
+            return config;
+          },
+        }
+      : {}),
     turbopack: {
       root: process.cwd(),
     },

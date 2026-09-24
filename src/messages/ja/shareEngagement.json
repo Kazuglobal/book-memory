@@ -26,6 +26,12 @@
     "commentAdded": "コメントを追加しました",
     "shareCopied": "共有URLをコピーしました",
     "shareCopyFailed": "共有URLをコピーできませんでした",
-    "reportFailed": "通報を送信できませんでした"
-  }
+    "reportFailed": "通報を送信できませんでした",
+    "commentDeleted": "コメントを削除しました",
+    "commentDeleteFailed": "コメントを削除できませんでした"
+  },
+  "deleteComment": "削除",
+  "deletingComment": "削除中",
+  "deleteCommentAria": "{name}さんのコメントを削除",
+  "deleteCommentConfirm": "このコメントを削除しますか？元に戻せません。"
 }
