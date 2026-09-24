@@ -241,4 +241,4 @@
 - 一時停止解除後、滞留していた 2 通は返金済みのため no-op（キュー処理 4 件すべて `ok`、`[ALERT]` なし）
 - ログ: `[GENERATION_WATCHDOG]`・`[GENERATION_RECOVERY]`・`[STALE_GENERATION]`・`[REFUND] ... refunded` を確認
 - 日次メール伏字化: 2026-09-24 03:30:44 UTC の初回実行で `[EMAIL_RETENTION] cutoff=2023-09-25T03:30:44.511Z payments=0 shelfPacks=0 recoveryTokens=0` を Workers Logs で確認（3 年超のデータなしのため 0 件が正常）
-- 既知の改善点: 正常時の記録行（`[GENERATION_WATCHDOG]`・`[EMAIL_RETENTION]` 等）を `console.error` で出しているため、Workers Logs で error レベルに数えられる。エラー数でアラートを組む前に、`[ALERT]` 以外を info に変える
+- ログレベル: 正常時の記録行が `console.error` のため Workers Logs で error に数えられていた問題を修正（コミット ba25bbc）。正常な集計は info、自動で処理された異常は warn、`[ALERT]` と実際の失敗だけ error。ステージング（バージョン `5769f17b`）で `[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0` が info で出ることを確認
