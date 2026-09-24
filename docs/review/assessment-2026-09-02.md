@@ -240,4 +240,5 @@
 - 異常系（キュー配信を一時停止して作り直しを購入）: 作成 16:12:45 → 16:17:47 に 1 回だけ再投入（`generationRequeueCount=1`、以降のポーリングで重複なし）→ 16:20 の cron は猶予中として何もしない（`scanned=1 requeued=0 failed=0`）→ 16:24:5x に `failed` + 自動返金（`Payment.status=refunded`）。元の本は `isLatest=1` のまま。失敗画面に新文言と「マイライブラリへ」を表示（F-3）
 - 一時停止解除後、滞留していた 2 通は返金済みのため no-op（キュー処理 4 件すべて `ok`、`[ALERT]` なし）
 - ログ: `[GENERATION_WATCHDOG]`・`[GENERATION_RECOVERY]`・`[STALE_GENERATION]`・`[REFUND] ... refunded` を確認
-- 未確認: `[EMAIL_RETENTION]`。日次 03:30 UTC（日本時間 12:30）の初回実行後に Workers Logs で確認する
+- 日次メール伏字化: 2026-09-24 03:30:44 UTC の初回実行で `[EMAIL_RETENTION] cutoff=2023-09-25T03:30:44.511Z payments=0 shelfPacks=0 recoveryTokens=0` を Workers Logs で確認（3 年超のデータなしのため 0 件が正常）
+- 既知の改善点: 正常時の記録行（`[GENERATION_WATCHDOG]`・`[EMAIL_RETENTION]` 等）を `console.error` で出しているため、Workers Logs で error レベルに数えられる。エラー数でアラートを組む前に、`[ALERT]` 以外を info に変える
