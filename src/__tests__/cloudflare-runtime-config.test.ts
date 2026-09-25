@@ -68,4 +68,24 @@ describe("Cloudflare Worker entry configuration", () => {
       )
     ).toThrow("EMAIL_DRIVER");
   });
+
+  it("refuses to start a production Worker that has the staging fault-injection variable", () => {
+    const production = {
+      DEPLOYMENT_TIER: "production",
+      STRIPE_SECRET_KEY: "sk_live_value",
+      EMAIL_DRIVER: "resend",
+      RESEND_API_KEY: "re_key",
+      EMAIL_FROM: "ehon@example.com",
+    };
+    expect(() => assertCloudflareRuntimeConfig(env(production))).not.toThrow();
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({ ...production, STAGING_FORCE_IMAGE_FAILURE_PAGES: "1" })
+      )
+    ).toThrow("STAGING_FORCE_IMAGE_FAILURE_PAGES");
+    // Staging may use it.
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ STAGING_FORCE_IMAGE_FAILURE_PAGES: "1" }))
+    ).not.toThrow();
+  });
 });

@@ -4,14 +4,22 @@ const mocks = vi.hoisted(() => ({
   paymentFindMany: vi.fn(),
   retryRefundForFailedPayment: vi.fn(),
   handleGenerationFailure: vi.fn(),
+  isPartialRefundWithinLimit: vi.fn(async (_paymentId: string) => true),
+  paymentCount: vi.fn(async () => 0),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     payment: {
       findMany: mocks.paymentFindMany,
+      count: mocks.paymentCount,
     },
   },
+}));
+
+vi.mock("@/lib/partialRefundPolicy", () => ({
+  isPartialRefundWithinLimit: mocks.isPartialRefundWithinLimit,
+  PARTIAL_REFUND_SPIKE_THRESHOLD: 10,
 }));
 
 vi.mock("@/lib/refund", () => ({
@@ -55,6 +63,46 @@ describe("runRefundSweep", () => {
     expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_partial", {
       retryDelayMs: 0,
     });
+  });
+
+  it("does not refund payments held by the per-payer limit", async () => {
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid" ? [{ id: "held" }, { id: "ok" }] : []
+    );
+    mocks.isPartialRefundWithinLimit.mockImplementation(async (id: string) => id !== "held");
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("ok", { retryDelayMs: 0 });
+    expect(result.partialRefundsIssued).toBe(1);
+  });
+
+  it("raises [ALERT][partial_refund_spike] when a day has too many partial refunds", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.paymentCount.mockResolvedValue(10);
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][partial_refund_spike] 10 partial refunds")
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("stays quiet below the spike threshold", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.paymentCount.mockResolvedValue(9);
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(errorSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining("partial_refund_spike")
+    );
+    errorSpy.mockRestore();
   });
 
   it("keeps sweeping when one partial refund throws, and counts the ones issued", async () => {

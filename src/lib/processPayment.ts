@@ -12,6 +12,7 @@ import {
 } from "./geminiImage";
 import { buildBookCoverPrompt } from "./prompts";
 import { handleGenerationFailure, retryRefundForFailedPayment } from "./refund";
+import { isPartialRefundWithinLimit } from "./partialRefundPolicy";
 import { isValidBookPageCount, isValidIllustrationStyle } from "./validation";
 import {
   DEFAULT_LOCALE,
@@ -446,6 +447,7 @@ async function abandonPartialRegeneration(paymentId: string, bookId: string): Pr
 
 async function refundPartialBook(paymentId: string, bookId: string): Promise<void> {
   try {
+    if (!(await isPartialRefundWithinLimit(paymentId))) return;
     await handleGenerationFailure(paymentId);
     console.warn(`[PARTIAL_REFUND] bookId=${bookId} paymentId=${paymentId} refund requested`);
   } catch (error) {

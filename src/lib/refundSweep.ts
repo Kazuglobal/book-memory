@@ -1,5 +1,9 @@
 import { prisma } from "./prisma";
 import {
+  isPartialRefundWithinLimit,
+  PARTIAL_REFUND_SPIKE_THRESHOLD,
+} from "./partialRefundPolicy";
+import {
   handleGenerationFailure,
   retryRefundForFailedPayment,
   type RefundRetryOutcome,
@@ -60,12 +64,30 @@ export async function runRefundSweep(
   let partialRefundsIssued = 0;
   for (const payment of unrefundedPartial) {
     try {
+      // Held payments stay "paid" for a person to review (partialRefundPolicy).
+      if (!(await isPartialRefundWithinLimit(payment.id))) continue;
       await handleGenerationFailure(payment.id, { retryDelayMs: options.retryDelayMs });
       partialRefundsIssued += 1;
     } catch (error) {
       // One bad payment must not stop the rest of the sweep.
       console.error(`[ALERT][partial_refund_failed] sweep paymentId=${payment.id}`, error);
     }
+  }
+
+  // Monitoring: an unusual number of partial refunds in a day is worth a look
+  // (outage of the image model, or someone farming refunds).
+  const partialRefundsLast24h = await prisma.payment.count({
+    where: {
+      status: { in: ["refunded", "paid_generation_failed"] },
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      book: { is: { status: "partial" } },
+    },
+  });
+  if (partialRefundsLast24h >= PARTIAL_REFUND_SPIKE_THRESHOLD) {
+    console.error(
+      `[ALERT][partial_refund_spike] ${partialRefundsLast24h} partial refunds in the last 24h ` +
+        `(threshold ${PARTIAL_REFUND_SPIKE_THRESHOLD}); check the image model and repeat payers`
+    );
   }
 
   const stuck = await prisma.payment.findMany({

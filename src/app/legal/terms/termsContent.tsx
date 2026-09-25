@@ -46,7 +46,7 @@ function buildJaClauses(sellerName: string): Clause[] {
     {
       heading: "第5条（料金と支払い）",
       paragraphs: [
-        "料金、支払方法、提供時期、返金の条件は、特定商取引法に基づく表記に定めるとおりとします。絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）は、全額を返金します。この場合も、生成済みの絵本はそのままお読みいただけます。支払いは決済代行会社（Stripe）を通じて行います。",
+        "料金、支払方法、提供時期、返金の条件は、特定商取引法に基づく表記に定めるとおりとします。絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）は、全額を返金します。この場合も、生成済みの絵本はそのままお読みいただけます。なお、同じお支払い元で短期間に一部の挿絵の未生成が繰り返された場合など、自動での返金を保留し、内容を確認したうえで対応することがあります。支払いは決済代行会社（Stripe）を通じて行います。",
       ],
     },
     {
@@ -149,7 +149,7 @@ function buildEnClauses(sellerName: string): Clause[] {
     {
       heading: "5. Fees and payment",
       paragraphs: [
-        "Prices, payment methods, delivery timing, and refund conditions are as stated in our Legal Disclosure. If generation is not completed (including when the illustration for any page could not be generated), we refund the full amount, and the book that was generated remains readable. Payments are processed by Stripe.",
+        "Prices, payment methods, delivery timing, and refund conditions are as stated in our Legal Disclosure. If generation is not completed (including when the illustration for any page could not be generated), we refund the full amount, and the book that was generated remains readable. If illustrations repeatedly fail to generate for the same payer in a short period, we may hold the automatic refund and respond after reviewing the case. Payments are processed by Stripe.",
       ],
     },
     {

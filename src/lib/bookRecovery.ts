@@ -200,6 +200,10 @@ export async function findRecoverableBooks(
       // "refunded" only matters for partial books, which are refunded but still
       // delivered (tokusho: incomplete illustrations are refunded in full).
       status: { in: ["paid", "refunded", "paid_generation_failed"] },
+      // Shelf-pack payments carry the organizer's email, not the participant's:
+      // recovering by that email would hand every participant's book to the
+      // organizer. Participants get their book back through their own browser.
+      shelfPackId: null,
       bookId: { not: null },
     },
     select: {

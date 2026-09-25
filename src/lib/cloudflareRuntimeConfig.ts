@@ -88,6 +88,10 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
     }
   }
 
+  if (tier === "production" && typeof env.STAGING_FORCE_IMAGE_FAILURE_PAGES === "string" && env.STAGING_FORCE_IMAGE_FAILURE_PAGES.trim()) {
+    throw new Error("STAGING_FORCE_IMAGE_FAILURE_PAGES must not be set in production");
+  }
+
   const dailyLimit = Number(requireText(env, "GEMINI_DAILY_CALL_LIMIT"));
   if (!Number.isInteger(dailyLimit) || dailyLimit <= 0) {
     throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");

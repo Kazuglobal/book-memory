@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   readBookAnchorImage: vi.fn(async () => null),
   generateText: vi.fn(async () => "cover image prompt"),
   handleGenerationFailure: vi.fn(),
+  partialRefundAllowed: vi.fn(async () => true),
   retryRefundForFailedPayment: vi.fn(),
   after: vi.fn((task: () => unknown) => {
     void task();
@@ -86,6 +87,10 @@ vi.mock("@/lib/geminiImage", () => ({
 
 vi.mock("@/lib/geminiClient", () => ({
   generateText: mocks.generateText,
+}));
+
+vi.mock("@/lib/partialRefundPolicy", () => ({
+  isPartialRefundWithinLimit: mocks.partialRefundAllowed,
 }));
 
 vi.mock("@/lib/refund", () => ({
@@ -318,6 +323,19 @@ describe("processPaymentAndGenerateBook", () => {
       expect(mocks.txBookUpdate).not.toHaveBeenCalled();
       expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
       expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    });
+
+    it("holds the refund (book delivered, payment stays paid) when the payer is over the limit", async () => {
+      mocks.partialRefundAllowed.mockResolvedValueOnce(false);
+      await runInitialGeneration("partial");
+
+      await vi.waitFor(() => {
+        expect(mocks.partialRefundAllowed).toHaveBeenCalledWith("pay_1");
+      });
+      await vi.waitFor(() => {
+        expect(mocks.generateBookCoverImage).toHaveBeenCalled();
+      });
+      expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
     });
 
     it("does not refund a fully illustrated book", async () => {

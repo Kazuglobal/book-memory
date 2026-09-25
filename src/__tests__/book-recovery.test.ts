@@ -110,6 +110,8 @@ describe("book recovery tokens (audit H-1)", () => {
         where: expect.objectContaining({
           status: { in: ["paid", "refunded", "paid_generation_failed"] },
           email: "user@example.com",
+          // Pack seats carry the organizer's email: never recover them by email.
+          shelfPackId: null,
         }),
       })
     );
