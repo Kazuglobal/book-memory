@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   interviewFindMany: vi.fn(),
   bookFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   stripeSessionCreate: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
 }));
@@ -38,7 +39,7 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: mocks.interviewFindUnique,
       findMany: mocks.interviewFindMany,
     },
-    book: { findUnique: mocks.bookFindUnique },
+    book: { findUnique: mocks.bookFindUnique, findFirst: mocks.bookFindFirst },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         payment: {
@@ -378,6 +379,29 @@ describe("POST /api/shelf-packs/redeem", () => {
       processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
     }));
   }
+
+  it("sends the reader to their partial book instead of consuming another seat", async () => {
+    mockRedeemHappyPath();
+    mocks.bookFindFirst.mockResolvedValueOnce({ id: "book_partial" });
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.bookId).toBe("book_partial");
+    expect(mocks.bookFindFirst).toHaveBeenCalledWith({
+      where: { interviewId: INTERVIEW_ID, isLatest: true, status: "partial" },
+      select: { id: true },
+    });
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
 
   it("consumes a seat and starts generation with a zero-amount payment", async () => {
     mockRedeemHappyPath();

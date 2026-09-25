@@ -26,6 +26,7 @@ vi.mock("@/lib/email", () => ({
 }));
 
 const PAID_BOOK = {
+  status: "paid",
   book: {
     id: "clxbookidvalidabcde12345",
     ownerTokenSalt: "salt-1",
@@ -93,9 +94,9 @@ describe("book recovery tokens (audit H-1)", () => {
     mocks.paymentFindMany.mockResolvedValue([
       PAID_BOOK,
       PAID_BOOK,
-      { book: { id: "book_failed", ownerTokenSalt: "salt-2", status: "failed" } },
-      { book: { id: "book_no_salt", ownerTokenSalt: null, status: "completed" } },
-      { book: null },
+      { status: "paid", book: { id: "book_failed", ownerTokenSalt: "salt-2", status: "failed" } },
+      { status: "paid", book: { id: "book_no_salt", ownerTokenSalt: null, status: "completed" } },
+      { status: "paid", book: null },
     ]);
 
     const { findRecoverableBooks } = await import("@/lib/bookRecovery");
@@ -107,11 +108,26 @@ describe("book recovery tokens (audit H-1)", () => {
     expect(mocks.paymentFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          status: "paid",
+          status: { in: ["paid", "refunded", "paid_generation_failed"] },
           email: "user@example.com",
         }),
       })
     );
+  });
+
+  it("recovers a refunded partial book but not other refunded books", async () => {
+    mocks.paymentFindMany.mockResolvedValue([
+      // Partial book: refunded automatically, still the reader's to keep.
+      { status: "refunded", book: { id: "book_partial", ownerTokenSalt: "salt-p", status: "partial" } },
+      // Refunded for another reason (duplicate charge, dispute): no access.
+      { status: "refunded", book: { id: "book_done", ownerTokenSalt: "salt-d", status: "completed" } },
+      { status: "paid_generation_failed", book: { id: "book_stuck", ownerTokenSalt: "salt-s", status: "completed" } },
+    ]);
+
+    const { findRecoverableBooks } = await import("@/lib/bookRecovery");
+    const books = await findRecoverableBooks("user@example.com");
+
+    expect(books).toEqual([{ id: "book_partial", ownerTokenSalt: "salt-p" }]);
   });
 });
 

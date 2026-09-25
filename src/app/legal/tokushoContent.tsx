@@ -75,7 +75,7 @@ function TokushoJa() {
           <h2 className="font-bold text-lg mb-2">返品・キャンセル</h2>
           <p>
             デジタルコンテンツの性質上、生成完了後の返品はお受けできません。
-            ただし、決済後に絵本生成が完了しなかった場合、または当社の責に帰すべき重複請求が確認された場合は、全額返金いたします。
+            ただし、決済後に絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）、または当社の責に帰すべき重複請求が確認された場合は、全額返金いたします。挿絵の一部が生成できなかった場合も、生成済みの絵本はそのままお読みいただけます。
             返金の反映時期はカード会社・決済事業者の処理により数日かかる場合があります。
           </p>
         </section>
@@ -159,7 +159,7 @@ function TokushoEn() {
             <h3 className="text-sm font-bold text-[#707072]">Refunds and Cancellations</h3>
             <p className="text-sm leading-7 text-[#111111]">
               Because this service provides generated digital content, refunds are not available after generation is completed.
-              A full refund will be issued if paid book generation fails or if we confirm a duplicate charge caused by our service.
+              A full refund will be issued if paid book generation is not completed (including when the illustration for any page could not be generated; the book that was generated remains readable) or if we confirm a duplicate charge caused by our service.
               Refund posting time depends on the card issuer and payment provider.
             </p>
           </div>

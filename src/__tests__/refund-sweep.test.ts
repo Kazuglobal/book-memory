@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   paymentFindMany: vi.fn(),
   retryRefundForFailedPayment: vi.fn(),
+  handleGenerationFailure: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/refund", () => ({
   retryRefundForFailedPayment: mocks.retryRefundForFailedPayment,
+  handleGenerationFailure: mocks.handleGenerationFailure,
 }));
 
 describe("runRefundSweep", () => {
@@ -30,6 +32,52 @@ describe("runRefundSweep", () => {
     vi.resetModules();
   });
 
+  it("refunds still-paid payments whose book ended partial (tokusho: incomplete = refund)", async () => {
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid" ? [{ id: "pay_partial" }] : []
+    );
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    await runRefundSweep({ retryDelayMs: 0 });
+
+    // Recent payments only, and only books with a page that really failed.
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: "paid",
+          createdAt: { gte: expect.any(Date) },
+          book: {
+            is: { status: "partial", pages: { some: { imageStatus: "failed" } } },
+          },
+        },
+      })
+    );
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_partial", {
+      retryDelayMs: 0,
+    });
+  });
+
+  it("keeps sweeping when one partial refund throws, and counts the ones issued", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid" ? [{ id: "p1" }, { id: "p2" }] : []
+    );
+    mocks.handleGenerationFailure
+      .mockRejectedValueOnce(new Error("stripe down"))
+      .mockResolvedValueOnce(undefined);
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(2);
+    expect(result.partialRefundsIssued).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][partial_refund_failed]"),
+      expect.any(Error)
+    );
+    errorSpy.mockRestore();
+  });
+
   it("only scans payments stuck in paid_generation_failed", async () => {
     const { runRefundSweep } = await import("@/lib/refundSweep");
 
@@ -43,12 +91,11 @@ describe("runRefundSweep", () => {
   });
 
   it("tallies outcomes across all stuck payments", async () => {
-    mocks.paymentFindMany.mockResolvedValue([
-      { id: "p1" },
-      { id: "p2" },
-      { id: "p3" },
-      { id: "p4" },
-    ]);
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid_generation_failed"
+        ? [{ id: "p1" }, { id: "p2" }, { id: "p3" }, { id: "p4" }]
+        : []
+    );
     mocks.retryRefundForFailedPayment
       .mockResolvedValueOnce("refunded")
       .mockResolvedValueOnce("still_failed")
@@ -59,6 +106,7 @@ describe("runRefundSweep", () => {
     const result = await runRefundSweep({ retryDelayMs: 0 });
 
     expect(result).toEqual({
+      partialRefundsIssued: 0,
       scanned: 4,
       refunded: 1,
       stillFailed: 1,

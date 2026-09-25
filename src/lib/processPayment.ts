@@ -360,11 +360,25 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     return;
   }
 
+  // Tokusho / Terms: a book whose illustrations are not all generated is
+  // "not completed" and is refunded in full. In bounded queue chunks `status`
+  // only reflects the last chunk, so the page rows are the source of truth.
+  const finalStatus: GenerationStatus =
+    status === "completed" && (await hasIncompleteImages(bookId)) ? "partial" : status;
+
+  if (finalStatus === "partial" && sourceBookId) {
+    // A regenerate that did not fully illustrate is a failed regenerate: the
+    // original book stays the latest one (finalize would swap it out for a
+    // worse book) and the payment is refunded, like any other failure.
+    await abandonPartialRegeneration(paymentId, bookId);
+    return;
+  }
+
   await finalizeGeneratedBook({
     bookId,
     interviewId,
     shelfId,
-    status,
+    status: finalStatus,
     sourceBookId,
     content: {
       title: bookContent.title,
@@ -373,6 +387,21 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     ...(locale === DEFAULT_LOCALE ? {} : { locale }),
     claimGenerationStatus: pageStart !== undefined && pageEnd !== undefined,
   });
+
+  if (finalStatus !== status && pageStart === undefined) {
+    // Outside the queue path finalize does not write the status (generateBookImages
+    // already did), so record the downgrade before the refund refers to it.
+    await prisma.book.updateMany({
+      where: { id: bookId, status },
+      data: { status: finalStatus },
+    });
+  }
+
+  // Refund before the slow, best-effort cover step: a Worker that dies in between
+  // would otherwise leave the payment "paid" until the daily sweep.
+  if (finalStatus === "partial") {
+    await refundPartialBook(paymentId, bookId);
+  }
 
   // Stamp the finish so the next queued book's wait never looks like an
   // idle queue (generationLiveness.ts).
@@ -392,7 +421,39 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     style,
     locale,
   });
+}
 
+// Only pages that ended without an image count. A "generating" row can belong
+// to an overlapping queue delivery that is about to complete it, and refunding
+// a fully illustrated book because of that race would be wrong.
+async function hasIncompleteImages(bookId: string): Promise<boolean> {
+  const incomplete = await prisma.page.count({
+    where: { bookId, imageStatus: { in: ["failed", "pending"] } },
+  });
+  return incomplete > 0;
+}
+
+/**
+ * The reader keeps the (partial) book; only the payment is refunded — to
+ * Stripe, or as a returned seat for shelf-pack payments. A failure here must
+ * not fail the delivery (the book is already final): the payment stays "paid"
+ * next to a partial book, which the daily refund sweep picks up.
+ */
+async function abandonPartialRegeneration(paymentId: string, bookId: string): Promise<void> {
+  await prisma.book.updateMany({ where: { id: bookId }, data: { status: "failed" } });
+  await refundPartialBook(paymentId, bookId);
+}
+
+async function refundPartialBook(paymentId: string, bookId: string): Promise<void> {
+  try {
+    await handleGenerationFailure(paymentId);
+    console.warn(`[PARTIAL_REFUND] bookId=${bookId} paymentId=${paymentId} refund requested`);
+  } catch (error) {
+    console.error(
+      `[ALERT][partial_refund_failed] bookId=${bookId} paymentId=${paymentId}; the refund sweep will retry`,
+      error
+    );
+  }
 }
 
 /** Runs one Cloudflare Queue delivery. The consumer handles retries. */

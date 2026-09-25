@@ -383,6 +383,71 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
+  it("sends the owner of a refunded PARTIAL book to the book, not the refunded screen", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      ...BASE_PAYMENT,
+      status: "refunded",
+      bookId: "book_partial",
+    });
+    // 1st lookup: the partial-refund branch; 2nd: buildPaidResponse's owner check.
+    mocks.bookFindUnique
+      .mockResolvedValueOnce({ status: "partial" })
+      .mockResolvedValueOnce({ ownerTokenSalt: "book_salt" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_partial")
+    );
+    const json = await response.json();
+
+    expect(json).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_partial" },
+    });
+  });
+
+  it("keeps the refunded response for a refunded payment whose book is not partial", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      ...BASE_PAYMENT,
+      status: "refunded",
+      bookId: "book_failed",
+    });
+    mocks.bookFindUnique.mockResolvedValueOnce({ status: "failed" });
+    // Earlier tests leave this returning true; a refunded payment must not be reprocessed.
+    mocks.shouldProcessWebhook.mockReturnValue(false);
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("http://localhost/api/checkout/verify?session_id=cs_refunded")
+    );
+    const json = await response.json();
+
+    expect(json).toEqual({ success: true, data: { status: "refunded" } });
+  });
+
+  it("does not disclose a partial book's id to a bare session_id holder", async () => {
+    mocks.paymentFindUnique.mockResolvedValue({
+      ...BASE_PAYMENT,
+      status: "refunded",
+      bookId: "book_partial",
+    });
+    mocks.bookFindUnique
+      .mockResolvedValueOnce({ status: "partial" })
+      .mockResolvedValueOnce({ ownerTokenSalt: "book_salt" });
+    mocks.assertCanEditBook.mockResolvedValue(false);
+    mocks.readCheckoutClaimCookie.mockReturnValue(null);
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    // Not loopback: localhost callbacks are trusted as local development.
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_partial")
+    );
+    const json = await response.json();
+
+    expect(json.data).toEqual({ status: "paid" });
+  });
+
   it("payment.status stays pending on mismatch within the grace window (Webhook can still process)", async () => {
     mocks.paymentFindUnique.mockResolvedValue({ ...BASE_PAYMENT });
     mocks.shouldProcessWebhook.mockReturnValue(true);
