@@ -26,7 +26,7 @@ vi.mock("@/lib/readBooks", () => ({
 
 import ShareBookView from "@/components/ShareBookView";
 
-function stubShareFetch() {
+function stubShareFetch(shelf: { shareUuid: string; name: string } | null = null) {
   const fetchMock = vi.fn(async () => ({
     json: async () => ({
       success: true,
@@ -42,6 +42,7 @@ function stubShareFetch() {
           next: { uuid: "uuid-next", title: "ふゆのおはなし" },
           position: { current: 1, total: 3 },
         },
+        shelf,
       },
     }),
   }));
@@ -85,5 +86,21 @@ describe("ShareBookView i18n", () => {
     await waitFor(() => {
       expect(screen.queryByText("おもいでえほんとは")).toBeNull();
     });
+  });
+
+  it("links back to the shelf the book is displayed on (F-4+)", async () => {
+    stubShareFetch({ shareUuid: "660e8400-e29b-41d4-a716-446655440000", name: "3年B組" });
+    renderWithIntl(<ShareBookView />);
+
+    const link = await screen.findByText("『3年B組』の本棚でみんなの本を見る →");
+    expect(link.getAttribute("href")).toBe("/shelf/660e8400-e29b-41d4-a716-446655440000");
+  });
+
+  it("shows no shelf link for a book that is not on a shelf", async () => {
+    stubShareFetch(null);
+    renderWithIntl(<ShareBookView />);
+
+    await screen.findByText("花子さんのおもいでが、一冊の絵本になりました");
+    expect(screen.queryByText(/の本棚でみんなの本を見る/)).toBeNull();
   });
 });

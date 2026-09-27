@@ -26,6 +26,7 @@
     "eyebrow": "参加ページ",
     "title": "この本棚に、<nowrap>あなたの一冊を</nowrap>",
     "lead": "名前を入れてインタビューに答えると、完成した絵本がみんなの本棚に並びます。基本5問・約3分です。",
-    "deadline": "回答締切: {deadline}"
+    "deadline": "回答締切: {deadline}",
+    "shelfLink": "『{name}』のみんなの本棚をのぞく →"
   }
 }

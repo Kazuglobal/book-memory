@@ -28,6 +28,7 @@ export default async function JoinShelfPage({
       id: true,
       name: true,
       joinToken: true,
+      shareUuid: true,
       answerDeadline: true,
     },
   });
@@ -67,6 +68,13 @@ export default async function JoinShelfPage({
       </section>
 
       <ShelfJoinForm shelfName={shelf.name} joinToken={shelf.joinToken} />
+
+      {/* F-4+: 作る前でも、作ったあとでも、みんなの本棚をのぞける。 */}
+      <p className="text-center text-sm">
+        <a href={`/shelf/${shelf.shareUuid}`} className="font-bold text-ink-2 underline">
+          {t("shelfLink", { name: shelf.name })}
+        </a>
+      </p>
     </div>
   );
 }

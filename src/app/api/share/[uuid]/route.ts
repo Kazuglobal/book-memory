@@ -6,7 +6,7 @@ import { toBookResponse } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
-import type { ShareNavigation } from "@/types";
+import type { ShareNavigation, ShelfLink } from "@/types";
 
 async function getShareNavigation(params: {
   bookId: string;
@@ -115,7 +115,10 @@ export async function GET(
             pages: { orderBy: { pageIndex: "asc" } },
             shelfBooks: {
               orderBy: { createdAt: "asc" },
-              select: { shelfId: true },
+              select: {
+                shelfId: true,
+                shelf: { select: { shareUuid: true, name: true } },
+              },
             },
           },
         },
@@ -143,17 +146,26 @@ export async function GET(
       );
     }
 
+    const firstShelfBook = shareLink.book.shelfBooks?.[0];
     const navigation = await getShareNavigation({
       bookId: shareLink.book.id,
-      shelfId: shareLink.book.shelfBooks?.[0]?.shelfId,
+      shelfId: firstShelfBook?.shelfId,
       now,
     });
+    // 棚に並んでいる本だけ、その棚（公開ページ）へ戻る導線を返す。
+    const shelf: ShelfLink | null = firstShelfBook?.shelf
+      ? {
+          shareUuid: firstShelfBook.shelf.shareUuid,
+          name: firstShelfBook.shelf.name,
+        }
+      : null;
 
     return NextResponse.json({
       success: true,
       data: {
         book: toBookResponse(shareLink.book),
         navigation,
+        shelf,
       },
     });
   } catch (error) {

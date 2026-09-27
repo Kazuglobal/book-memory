@@ -690,6 +690,7 @@ describe("shelf APIs", () => {
           ],
         },
         navigation: null,
+        shelf: null,
       },
     });
     expect(json.data.book.pages[0]).not.toHaveProperty("narration");
@@ -708,7 +709,15 @@ describe("shelf APIs", () => {
         illustrationStyle: "watercolor",
         status: "completed",
         createdAt: new Date("2026-04-10T01:00:00.000Z"),
-        shelfBooks: [{ shelfId: "shelf_1" }],
+        shelfBooks: [
+          {
+            shelfId: "shelf_1",
+            shelf: {
+              shareUuid: "990e8400-e29b-41d4-a716-446655440000",
+              name: "3年B組 同窓会",
+            },
+          },
+        ],
         pages: [],
       },
     });
@@ -760,6 +769,11 @@ describe("shelf APIs", () => {
         title: "次の絵本",
       },
       position: { current: 2, total: 3 },
+    });
+    // F-4+: 棚に並んでいる本の共有ページは、その棚へ戻る導線を持つ。
+    expect(json.data.shelf).toEqual({
+      shareUuid: "990e8400-e29b-41d4-a716-446655440000",
+      name: "3年B組 同窓会",
     });
   });
 });

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
 import { resolveCoverImagePath } from "@/lib/bookResponse";
-import type { BookSummary } from "@/types";
+import type { BookSummary, ShelfLink } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
 async function EmptyLibraryState() {
@@ -35,6 +35,26 @@ async function EmptyLibraryState() {
         {t("empty.cta")}
       </a>
     </section>
+  );
+}
+
+// F-4+: 自分の本がある本棚へ、ライブラリから戻れるように（重複は 1 つに）。
+async function MyShelvesLinks({ shelves }: { shelves: ShelfLink[] }) {
+  if (shelves.length === 0) return null;
+  const t = await getTranslations("library");
+  return (
+    <nav className="shelf-return mb-6" aria-label={t("shelves.aria")}>
+      <p className="shelf-return__note">{t("shelves.title")}</p>
+      <ul className="flex flex-wrap gap-3">
+        {shelves.map((shelf) => (
+          <li key={shelf.shareUuid}>
+            <a href={`/shelf/${shelf.shareUuid}`} className="shelf-return__link">
+              {t("shelves.link", { name: shelf.name })}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -116,8 +136,21 @@ export default async function LibraryPage({
         where: { pageIndex: 0 },
         select: { imagePath: true, imageStorageKey: true },
       },
+      interview: {
+        select: { shelf: { select: { shareUuid: true, name: true } } },
+      },
     },
   });
+
+  const shelves: ShelfLink[] = [
+    ...new Map(
+      books.flatMap(({ interview }) =>
+        interview?.shelf
+          ? [[interview.shelf.shareUuid, { shareUuid: interview.shelf.shareUuid, name: interview.shelf.name }] as const]
+          : []
+      )
+    ).values(),
+  ];
 
   const bookSummaries: BookSummary[] = books.map((b) => ({
     id: b.id,
@@ -155,6 +188,8 @@ export default async function LibraryPage({
           </a>
         </div>
       </div>
+
+      <MyShelvesLinks shelves={shelves} />
 
       {bookSummaries.length === 0 ? (
         <EmptyLibraryState />

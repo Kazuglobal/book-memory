@@ -56,7 +56,13 @@ describe("/join/[joinToken] page", () => {
     expect(markup).toContain("あなたの一冊を");
     expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
       where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
-      select: { id: true, name: true, joinToken: true, answerDeadline: true },
+      select: {
+        id: true,
+        name: true,
+        joinToken: true,
+        shareUuid: true,
+        answerDeadline: true,
+      },
     });
     expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
       shelfName: "同期会 2026",
@@ -68,5 +74,24 @@ describe("/join/[joinToken] page", () => {
         follow: false,
       },
     });
+  });
+
+  it("links to the public shelf so participants can see everyone's books (F-4+)", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const pageModule = await import("@/app/join/[joinToken]/page");
+    const markup = renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(markup).toContain('href="/shelf/660e8400-e29b-41d4-a716-446655440000"');
+    expect(markup).toContain("『同期会 2026』のみんなの本棚をのぞく");
   });
 });
