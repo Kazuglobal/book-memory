@@ -14,7 +14,38 @@ const WRANGLER = path.join(
 );
 const DATABASE = "omoide-ehon-db";
 
+// The dev server's workerd and this helper's `wrangler d1 execute` are two
+// processes sharing one local SQLite file. When they collide (e.g. the shelf
+// page polling every 3s while a test flips a row), wrangler reports the lock
+// as an opaque "internal error; reference = …" instead of SQLITE_BUSY. Only
+// that local-harness error is retried, a bounded number of times; any other
+// failure (bad SQL, constraint violation) throws immediately.
+const LOCAL_LOCK_RETRIES = 4;
+const LOCAL_LOCK_BACKOFF_MS = 500;
+
+function isLocalLockContention(output: string): boolean {
+  return /"text":\s*"internal error; reference = /.test(output);
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 export function executeLocalD1<T = Record<string, unknown>>(sql: string): T[] {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return executeLocalD1Once<T>(sql);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= LOCAL_LOCK_RETRIES || !isLocalLockContention(message)) {
+        throw error;
+      }
+      sleepSync(LOCAL_LOCK_BACKOFF_MS * (attempt + 1));
+    }
+  }
+}
+
+function executeLocalD1Once<T>(sql: string): T[] {
   const result = spawnSync(
     process.execPath,
     [

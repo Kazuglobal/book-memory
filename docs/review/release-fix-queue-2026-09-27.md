@@ -22,8 +22,9 @@
 | 6 | F-7 | `/checkout/cancel` を安全網として記録する | ✅ | 56fce0c |
 | 7 | PF | プリフライトの cron エラー文言 | ✅ | 56fce0c |
 | 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | 31b7436 |
-| 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | (本コミット) |
-| 10 | G | 全ゲートと敵対的レビュー | ⬜ | |
+| 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | 34b3c24 |
+| 10a | SEC | **（G で発見）** next の Critical RCE 勧告ほか依存の脆弱性 | ✅ | (本コミット) |
+| 10 | G | 全ゲートと敵対的レビュー | 🔄 | |
 | 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
 | 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
 | 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
@@ -157,6 +158,24 @@
   - 全 vitest は 140 ファイル / 1173 passed。tsc エラー 0。
   - 初回の全体実行では 3 件が失敗した。原因は本番どおりの per-IP 制限（棚作成は 10 分に 3 回、復旧は 10 分に 5 回）をテストが使い切ったことで、アプリの不具合ではない。棚は seed と claim に切り替え、制限の予算はテストごとにリセットするようにした。
 
+## 10a. SEC 依存の脆弱性（G のゲートで発見、2026-09-27）
+- 発見: `npm audit --omit=dev` は 10 件（critical 1 / high 6 / moderate 3）。2026-09-02 時点は high 3 件（prisma CLI の推移依存）だけだった。
+  - **Critical**: `next` <16.3.3 の「Unauthenticated Remote Code Execution」ほかの勧告。`next` は Worker に載る実行時依存なので、リリースを阻害する。
+  - High: `sharp` <0.35.4（libheif）と、それに依存する `miniflare` / `wrangler`。
+  - Moderate: `qs`、`fflate`、`baseline-browser-mapping`。
+- 対応:
+  - `npm audit fix` は npm 自体のエラー（`Cannot read properties of null (reading 'edgesOut')`）で動かなかった。そのため範囲内で個別に上げた: `next` 16.3.0 → **16.3.6**、`wrangler` 4.120.1 → **4.141.0**（miniflare 5.20260925 / sharp 0.35.4）、`npm update qs fflate baseline-browser-mapping`。
+  - `@opennextjs/cloudflare` 1.20.2 の peer（next >=16.2.11、wrangler ^4.86.0）を満たす。`prisma` と `@prisma/client` は 6.19.3 のまま揃っている。
+- 残り: high 3 件（`prisma` CLI → `@prisma/config` → `deepmerge-ts`）。2026-09-02 に受容したビルド時ツールの推移依存で、Worker バンドルには載らない。修正は prisma のメジャー変更を伴うため、据え置く。
+- 検証結果:
+  - `prisma generate` 成功。tsc エラー 0。全 vitest は 140 ファイル / 1173 passed。
+  - `build:worker:staging` / `build:worker:production` ともに `OpenNext build complete.`。
+  - 本番ビルドの dev ルート（`simulate-payment/route.js`）には 404 分岐だけが残る。claim と決済の文字列は 0 件で、DCE を確認した。
+  - 全 Playwright は Next 16.3.6 上で **15 passed / 0 skipped** を 2 回連続。
+- e2e ハーネスの修正: Next 更新後の全体実行で 1 件だけ `wrangler d1 execute` が `internal error; reference = …` で落ちた。単独では 3/3 で通る。
+  - 原因（PLAUSIBLE）: dev サーバーの workerd とテストの wrangler が同じローカル SQLite を同時に使ったことによるロック競合。wrangler は SQLITE_BUSY を不透明な internal error として返すため、コードまでは確認できない。
+  - 対処: `executeLocalD1` で、その文言の場合だけ最大 4 回まで待って再試行する。他のエラー（SQL 誤り・制約違反）は即座に失敗させる。アプリのコードには触れていない。
+
 ## 10. G 全ゲートと敵対的レビュー
 - 対象: typecheck / vitest / build:worker:staging / build:worker:production / npm audit / playwright。変更全体に対して `adversarial-review` を実行する。
 - 完了条件: 全ゲートが緑。CONFIRMED の指摘は追番で修正済み。
@@ -193,6 +212,8 @@
 - 利用規約の法務確認を受ける。
 
 ## Deviations
+- 2026-09-27 #10a: キューの予定になかった依存更新を行った（next / wrangler ほか）。G の `npm audit` で Critical を発見したため。セキュリティ対応として、G より先に処理した。
+- 2026-09-27 #10a: e2e ハーネスに、ローカル SQLite のロック競合に限った再試行を入れた（上記）。テストの skip やアサーションの緩和はしていない。
 - 2026-09-27 #9: マジックリンクの e2e は dev サーバーのログからリンクを読む（`E2E_DEV_LOG` 未指定なら skip）。
   - 理由: ローカルの console メールドライバは本文をログに出す。一方、トークンの署名鍵はテストから読めない（`.env*` は読まない規則）。
 - 2026-09-27 #2: 棚で自分の本を示す「あなたの本」バッジは見送った。
