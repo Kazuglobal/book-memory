@@ -92,8 +92,17 @@ test.describe("release flows (local D1)", () => {
         page.getByRole("button", { name: /人分をまとめて支払う/ }),
       ).toBeDisabled();
 
+      // The webhook marks the pack paid. Leave the page first: its 3s polling
+      // and this helper's `wrangler d1 execute` are two local processes on one
+      // SQLite file, and a collision surfaces as a server error in the page.
+      // (Production D1 is one managed store; the polling itself is covered by
+      // src/__tests__/shelf-pack-return.test.tsx.)
+      await page.goto("about:blank");
       setShelfPackStatus(packId, "paid");
+      await page.goto(`/shelf/${seeded.shelfShareUuid}?pack=success`);
       await slowExpect(page.getByText(/お支払いが完了しました/)).toBeVisible();
+      // The return parameter is cleared once confirmed.
+      await slowExpect(page).toHaveURL(new RegExp(`/shelf/${seeded.shelfShareUuid}$`));
     });
 
     test("shows 'cancelled' after returning from a cancelled Checkout", async ({ page }) => {

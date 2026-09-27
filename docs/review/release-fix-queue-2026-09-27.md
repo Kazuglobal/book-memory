@@ -24,7 +24,7 @@
 | 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | 31b7436 |
 | 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | 34b3c24 |
 | 10a | SEC | **（G で発見）** next の Critical RCE 勧告ほか依存の脆弱性 | ✅ | (本コミット) |
-| 10 | G | 全ゲートと敵対的レビュー | 🔄 | |
+| 10 | G | 全ゲートと敵対的レビュー | ✅ | (本コミット) |
 | 10b-1 | R-SEC | 共有 API が匿名閲覧者に棚 URL を返し、参加リンク経由でまとめ払いシートに届く（AR-001 の拡大） | ✅（共有 API 側の isLatest/status も同時修正） | d6a32a6 |
 | 10b-2 | R-SHELF | 本棚の判定を棚ページ（isLatest・status）にそろえる／「あなただけが見られます」の誤り | ✅ | 99e6e28 |
 | 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ✅ | 3002582 |
@@ -209,7 +209,11 @@
   - `build:worker:staging` / `build:worker:production` ともに成功。
   - `npm audit --omit=dev`: critical 0 / high 3（受容済みの prisma CLI のみ）。
   - 敵対的レビュー: 27 エージェント。CONFIRMED 7 / PLAUSIBLE 8 → 10b-1〜5 で対応（対応しない 2 件は 10b に理由を記載）。
-  - **Playwright は 10b 修正後に未再実行。** dev サーバーがシステムのメモリ不足で停止されたため。share spec は 10b-1 に合わせて「匿名には棚リンクなし／持ち主にはあり」に更新済み。
+  - Playwright（ユーザーの許可を得て dev サーバーを再起動）: share spec を 10b-1 に合わせて「匿名には棚リンクなし／持ち主にはあり」に更新し、**16 passed / 0 skipped を 2 回連続**。
+  - 途中で 1 件、まとめ払いの e2e で棚ページが server error になった。dev ログに miniflare の `D1_ERROR ... internal error` があり、10a で PLAUSIBLE とした「2 プロセスが同じローカル SQLite を使う競合」の証拠がアプリ側からも得られた。
+    - 対処: テストはページを離れてから paid に更新し、戻って「完了」を確認する。
+    - 3 秒ごとのポーリングそのものは、単体テスト `shelf-pack-return.test.tsx` で固定した（新規。refresh の回数、paid で完了表示、パラメータ消去、以後のポーリング停止）。
+  - 全 vitest は 141 ファイル / 1178 passed。
 
 ## 11. S-1 staging デプロイと partial 返金 【外部操作・要確認】
 - 手順: `release:preflight:staging` → `deploy:staging` → `docs/operations/partial-refund-staging-check.md` の §1〜§7。
