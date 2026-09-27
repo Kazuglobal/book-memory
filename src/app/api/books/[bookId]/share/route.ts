@@ -12,6 +12,30 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 
+// A-8: D1 の部分ユニーク index `ShareLink_bookId_public_key` は 1 冊につき公開
+// リンクを 1 つまでに制限する。棚への自動公開は非公開リンクを残したまま公開
+// リンクを追加しうるので、「全行を公開に」する更新は index 違反（500）になる。
+// 公開にするときは、既存の公開リンクがあればそれを使い（配布済み URL を保つ）、
+// なければ最新の 1 行だけを公開にする。
+async function publishCanonicalShareLink(bookId: string) {
+  const alreadyPublic = await prisma.shareLink.findFirst({
+    where: { bookId, isPublic: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (alreadyPublic) return alreadyPublic;
+
+  const latest = await prisma.shareLink.findFirst({
+    where: { bookId },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!latest) return null;
+
+  return prisma.shareLink.update({
+    where: { id: latest.id },
+    data: { isPublic: true },
+  });
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ bookId: string }> }
@@ -50,18 +74,9 @@ export async function POST(
 
     // Reuse any existing share link (re-publish if it was set private)
     // instead of accumulating duplicate links per book.
-    const existing = await prisma.shareLink.findFirst({
-      where: { bookId },
-      orderBy: { createdAt: "desc" },
-    });
+    const existing = await publishCanonicalShareLink(bookId);
 
     if (existing) {
-      if (!existing.isPublic) {
-        await prisma.shareLink.update({
-          where: { id: existing.id },
-          data: { isPublic: true },
-        });
-      }
       return NextResponse.json({
         success: true,
         data: {
@@ -141,10 +156,14 @@ export async function PATCH(
       );
     }
 
-    await prisma.shareLink.updateMany({
-      where: { bookId },
-      data: { isPublic },
-    });
+    if (isPublic) {
+      await publishCanonicalShareLink(bookId);
+    } else {
+      await prisma.shareLink.updateMany({
+        where: { bookId },
+        data: { isPublic: false },
+      });
+    }
 
     return NextResponse.json({ success: true, data: { updated: true } });
   } catch (error) {

@@ -18,7 +18,11 @@ export default async function BookPage({ params }: Props) {
     where: { id: bookId },
     include: {
       pages: { orderBy: { pageIndex: "asc" } },
-      shareLinks: { orderBy: { createdAt: "desc" }, take: 1 },
+      // 公開リンクがあればそれを優先（1 冊に公開は 1 つまで。A-8）。共有 API と同じ選び方。
+      shareLinks: {
+        orderBy: [{ isPublic: "desc" }, { createdAt: "desc" }],
+        take: 1,
+      },
       // F-4+: 本棚から来た本なら、完成後すぐ「みんなの本棚」へ行けるように。
       interview: {
         select: { shelf: { select: { id: true, shareUuid: true, name: true } } },
