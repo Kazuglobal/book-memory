@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import {
   executeLocalD1,
   isLocalD1Available,
+  resetLocalRateLimits,
   sqlText,
   testCuid,
 } from "./support/localD1";
@@ -35,6 +36,9 @@ test.describe("shelf organizer moderates share comments (local D1)", () => {
     // `next dev` compiles each route on first visit (shelf/new, join, share),
     // which alone can take longer than the 30s default on a cold server.
     test.setTimeout(180_000);
+    // The shelf is created through the UI, which spends the real per-IP
+    // shelf-creation budget (3 per 10 minutes); start each run from zero.
+    resetLocalRateLimits(["shelf:create", "share:comment"]);
     const shelfName = `E2E本棚 ${Date.now()}`;
 
     await page.goto("/shelf/new");

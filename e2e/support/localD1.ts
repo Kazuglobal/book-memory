@@ -92,6 +92,12 @@ export interface SeedShelfBookOptions {
   publicShare?: boolean;
   /** YYYY-MM-DD, stored as a date-only UTC DateTime like the app does. */
   answerDeadline?: string | null;
+  /** false: only the completed interview (the pre-checkout funnel state). */
+  includeBook?: boolean;
+  /** Number of answered interview questions (assistant + user turn pairs). */
+  answeredTurns?: number;
+  /** Adds a paid, non-pack Payment for the book with this email (recovery). */
+  paymentEmail?: string | null;
 }
 
 /**
@@ -110,6 +116,9 @@ export function seedShelfWithBook(
     onShelf = true,
     publicShare = true,
     answerDeadline = null,
+    includeBook = true,
+    answeredTurns = 3,
+    paymentEmail = null,
   } = options;
   const now = new Date().toISOString();
   const shelfId = testCuid();
@@ -118,7 +127,33 @@ export function seedShelfWithBook(
   const joinToken = randomUUID();
   const interviewId = testCuid();
   const bookId = testCuid();
-  const shareUuid = publicShare ? randomUUID() : null;
+  const shareUuid = includeBook && publicShare ? randomUUID() : null;
+  const turnRows = Array.from({ length: answeredTurns }, (_, index) => [
+    `INSERT INTO InterviewTurn (id, interviewId, turnIndex, role, content) VALUES (${sqlText(testCuid())}, ${sqlText(interviewId)}, ${index * 2}, 'assistant', ${sqlText(`質問${index + 1}`)})`,
+    `INSERT INTO InterviewTurn (id, interviewId, turnIndex, role, content) VALUES (${sqlText(testCuid())}, ${sqlText(interviewId)}, ${index * 2 + 1}, 'user', ${sqlText(`回答${index + 1}：体育館でみんなと笑った日のこと。`)})`,
+  ]).flat();
+  const bookRows = includeBook
+    ? [
+        `INSERT INTO Book (id, interviewId, title, authorName, ownerTokenSalt, status, updatedAt) VALUES (${sqlText(bookId)}, ${sqlText(interviewId)}, ${sqlText(title)}, ${sqlText(authorName)}, ${sqlText(randomUUID())}, ${sqlText(status)}, ${sqlText(now)})`,
+        `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 0, '夕暮れの体育館に、なつかしい声がひびきました。', 'failed')`,
+        `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 1, '古いアルバムを開くと、忘れていた約束が光りました。', 'failed')`,
+        ...(onShelf
+          ? [
+              `INSERT INTO ShelfBook (id, shelfId, bookId) VALUES (${sqlText(testCuid())}, ${sqlText(shelfId)}, ${sqlText(bookId)})`,
+            ]
+          : []),
+        ...(shareUuid
+          ? [
+              `INSERT INTO ShareLink (id, bookId, uuid, isPublic, expiresAt) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, ${sqlText(shareUuid)}, 1, '2099-12-31T00:00:00.000+00:00')`,
+            ]
+          : []),
+        ...(paymentEmail
+          ? [
+              `INSERT INTO Payment (id, interviewId, email, illustrationStyle, plan, pageCount, amountYen, stripeSessionId, status, updatedAt, bookId) VALUES (${sqlText(testCuid())}, ${sqlText(interviewId)}, ${sqlText(paymentEmail)}, 'watercolor', 'light', 4, 1280, ${sqlText(`cs_test_e2e_${testCuid()}`)}, 'paid', ${sqlText(now)}, ${sqlText(bookId)})`,
+            ]
+          : []),
+      ]
+    : [];
   const deadlineSql = answerDeadline
     ? sqlText(`${answerDeadline}T00:00:00.000+00:00`)
     : "NULL";
@@ -127,19 +162,8 @@ export function seedShelfWithBook(
     [
       `INSERT INTO Shelf (id, name, answerDeadline, joinToken, shareUuid, ownerTokenSalt) VALUES (${sqlText(shelfId)}, ${sqlText(shelfName)}, ${deadlineSql}, ${sqlText(joinToken)}, ${sqlText(shelfShareUuid)}, ${sqlText(randomUUID())})`,
       `INSERT INTO Interview (id, status, shelfId, authorName, ownerTokenSalt, updatedAt) VALUES (${sqlText(interviewId)}, 'completed', ${sqlText(shelfId)}, ${sqlText(authorName)}, ${sqlText(randomUUID())}, ${sqlText(now)})`,
-      `INSERT INTO Book (id, interviewId, title, authorName, ownerTokenSalt, status, updatedAt) VALUES (${sqlText(bookId)}, ${sqlText(interviewId)}, ${sqlText(title)}, ${sqlText(authorName)}, ${sqlText(randomUUID())}, ${sqlText(status)}, ${sqlText(now)})`,
-      `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 0, '夕暮れの体育館に、なつかしい声がひびきました。', 'failed')`,
-      `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 1, '古いアルバムを開くと、忘れていた約束が光りました。', 'failed')`,
-      ...(onShelf
-        ? [
-            `INSERT INTO ShelfBook (id, shelfId, bookId) VALUES (${sqlText(testCuid())}, ${sqlText(shelfId)}, ${sqlText(bookId)})`,
-          ]
-        : []),
-      ...(shareUuid
-        ? [
-            `INSERT INTO ShareLink (id, bookId, uuid, isPublic, expiresAt) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, ${sqlText(shareUuid)}, 1, '2099-12-31T00:00:00.000+00:00')`,
-          ]
-        : []),
+      ...turnRows,
+      ...bookRows,
     ].join("; "),
   );
 
@@ -165,4 +189,37 @@ export function seedShelfWithBook(
         ].join("; "),
       ),
   };
+}
+
+/** Inserts a shelf pack (幹事まとめ払い) row for an existing shelf. */
+export function insertShelfPack(
+  shelfId: string,
+  status: "pending" | "paid",
+  seatsTotal = 2,
+): string {
+  const id = testCuid();
+  executeLocalD1(
+    `INSERT INTO ShelfPack (id, shelfId, plan, seatsTotal, amountYen, email, stripeSessionId, status, updatedAt) VALUES (${sqlText(id)}, ${sqlText(shelfId)}, 'light', ${seatsTotal}, ${1280 * seatsTotal}, 'organizer@example.com', ${sqlText(`cs_test_e2e_pack_${id}`)}, ${sqlText(status)}, ${sqlText(new Date().toISOString())})`,
+  );
+  return id;
+}
+
+export function setShelfPackStatus(packId: string, status: "pending" | "paid"): void {
+  executeLocalD1(
+    `UPDATE ShelfPack SET status = ${sqlText(status)}, updatedAt = ${sqlText(new Date().toISOString())} WHERE id = ${sqlText(packId)}`,
+  );
+}
+
+/**
+ * Clears this machine's *local* D1 rate-limit counters for the given scopes
+ * (e.g. "shelf:create", "book:recover"). The production limits are real and
+ * tight (3 shelves / 5 recoveries per 10 minutes per IP), so repeated local
+ * runs would otherwise fail on the budget rather than on behavior.
+ */
+export function resetLocalRateLimits(scopes: string[]): void {
+  executeLocalD1(
+    scopes
+      .map((scope) => `DELETE FROM RateLimitBucket WHERE "key" LIKE ${sqlText(`rate-limit:${scope}:%`)}`)
+      .join("; "),
+  );
 }

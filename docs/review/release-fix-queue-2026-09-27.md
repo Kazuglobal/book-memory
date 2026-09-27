@@ -21,8 +21,8 @@
 | 5 | F-6 | LP の見本をイメージだと明示する | ✅ | 1383b1c |
 | 6 | F-7 | `/checkout/cancel` を安全網として記録する | ✅ | 56fce0c |
 | 7 | PF | プリフライトの cron エラー文言 | ✅ | 56fce0c |
-| 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | (本コミット) |
-| 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ⬜ | |
+| 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | 31b7436 |
+| 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | (本コミット) |
 | 10 | G | 全ゲートと敵対的レビュー | ⬜ | |
 | 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
 | 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
@@ -141,7 +141,21 @@
 ## 9. E-2 追加の e2e
 - 対象: 決済前ファネル（Checkout 作成はモック）、まとめ払いの `?pack=success`、再生成失敗の戻り導線、マジックリンク redeem、本棚導線（F-4+）、期限後の注記（F-5）。
 - 完了条件: 新しい spec が pass する。
-- 検証結果:
+- 実装（`e2e/release-flows.spec.ts`）:
+  - 決済前ファネル: 絵柄 → プラン → `/api/checkout` のリクエスト内容。Stripe はモックし、`/checkout/cancel` に着く。
+  - まとめ払い: `?pack=success` で「確認中」と購入ボタンの無効化を確認し、paid にすると「完了」に変わる。`?pack=cancel` も確認。
+  - 生成失敗: 返金の文言と「マイライブラリへ」。
+  - マジックリンク: `/recover` → dev ログのリンク → 確認 → `/library?recovered=1` → 本棚リンク（F-4+）。
+  - join: 期限後の注記が出てフォームは有効なまま（F-5）、本棚リンク（F-4+）。
+- 支えるコード:
+  - dev 専用の claim ルートに `?interview=` と `?shelf=` を追加した。loopback の開発環境だけで動き、単体テストで本番は 404 を確認している。
+  - `seedShelfWithBook` の拡張: 本なしのインタビュー、回答数、決済メール。
+  - `insertShelfPack` と `setShelfPackStatus`。
+  - `resetLocalRateLimits`: ローカル D1 の `RateLimitBucket` だけを消す。
+- 検証結果（2026-09-27）:
+  - 全 Playwright（`--workers=1`、`E2E_BASE_URL=http://localhost:3100`、`E2E_DEV_LOG=<dev ログ>`）は **15 passed / 0 skipped** で、2 回連続で緑。
+  - 全 vitest は 140 ファイル / 1173 passed。tsc エラー 0。
+  - 初回の全体実行では 3 件が失敗した。原因は本番どおりの per-IP 制限（棚作成は 10 分に 3 回、復旧は 10 分に 5 回）をテストが使い切ったことで、アプリの不具合ではない。棚は seed と claim に切り替え、制限の予算はテストごとにリセットするようにした。
 
 ## 10. G 全ゲートと敵対的レビュー
 - 対象: typecheck / vitest / build:worker:staging / build:worker:production / npm audit / playwright。変更全体に対して `adversarial-review` を実行する。
@@ -179,6 +193,8 @@
 - 利用規約の法務確認を受ける。
 
 ## Deviations
+- 2026-09-27 #9: マジックリンクの e2e は dev サーバーのログからリンクを読む（`E2E_DEV_LOG` 未指定なら skip）。
+  - 理由: ローカルの console メールドライバは本文をログに出す。一方、トークンの署名鍵はテストから読めない（`.env*` は読まない規則）。
 - 2026-09-27 #2: 棚で自分の本を示す「あなたの本」バッジは見送った。
   - 理由: 3D 棚（HUD・レーン配置）とフォールバック一覧の両方に owner cookie 判定を通す必要があり、公開ページに所有判定を持ち込むのは影響範囲が大きい。
   - 導線（本 → 棚）は揃ったので、リリース後の改善とする。
