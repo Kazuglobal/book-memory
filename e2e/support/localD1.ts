@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 
 // Seeds the *local* D1 database that `next dev` binds through
@@ -57,4 +57,112 @@ export function testCuid(): string {
 /** Only for fixed, test-generated values; never pass user input. */
 export function sqlText(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
+}
+
+export const LOCAL_APP_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/** True when the app under test is the local dev server bound to local D1. */
+export function isLocalApp(): boolean {
+  return LOCAL_APP_PATTERN.test(
+    process.env.E2E_BASE_URL ?? "http://localhost:3000",
+  );
+}
+
+export interface SeededShelfBook {
+  shelfId: string;
+  shelfName: string;
+  shelfShareUuid: string;
+  joinToken: string;
+  interviewId: string;
+  bookId: string;
+  bookTitle: string;
+  authorName: string;
+  /** Public share UUID, or null when the book has no public link. */
+  shareUuid: string | null;
+  cleanup: () => void;
+}
+
+export interface SeedShelfBookOptions {
+  title?: string;
+  authorName?: string;
+  status?: "completed" | "partial" | "failed" | "generating";
+  /** Adds the ShelfBook row (the book is displayed on the shelf). */
+  onShelf?: boolean;
+  /** Adds a public, far-future ShareLink. */
+  publicShare?: boolean;
+  /** YYYY-MM-DD, stored as a date-only UTC DateTime like the app does. */
+  answerDeadline?: string | null;
+}
+
+/**
+ * Seeds a shelf with one participant's book into *local* D1 — the same rows
+ * processPayment leaves behind after a successful generation — without
+ * Gemini or Stripe. Share links expire in 2099 so the fixture never goes
+ * stale (the old `qa:book-data` seed expired on 2026-12-31).
+ */
+export function seedShelfWithBook(
+  options: SeedShelfBookOptions = {},
+): SeededShelfBook {
+  const {
+    title = `E2Eのおもいで ${Date.now()}`,
+    authorName = "E2E Reader",
+    status = "completed",
+    onShelf = true,
+    publicShare = true,
+    answerDeadline = null,
+  } = options;
+  const now = new Date().toISOString();
+  const shelfId = testCuid();
+  const shelfName = `E2E本棚 ${Date.now()}`;
+  const shelfShareUuid = randomUUID();
+  const joinToken = randomUUID();
+  const interviewId = testCuid();
+  const bookId = testCuid();
+  const shareUuid = publicShare ? randomUUID() : null;
+  const deadlineSql = answerDeadline
+    ? sqlText(`${answerDeadline}T00:00:00.000+00:00`)
+    : "NULL";
+
+  executeLocalD1(
+    [
+      `INSERT INTO Shelf (id, name, answerDeadline, joinToken, shareUuid, ownerTokenSalt) VALUES (${sqlText(shelfId)}, ${sqlText(shelfName)}, ${deadlineSql}, ${sqlText(joinToken)}, ${sqlText(shelfShareUuid)}, ${sqlText(randomUUID())})`,
+      `INSERT INTO Interview (id, status, shelfId, authorName, ownerTokenSalt, updatedAt) VALUES (${sqlText(interviewId)}, 'completed', ${sqlText(shelfId)}, ${sqlText(authorName)}, ${sqlText(randomUUID())}, ${sqlText(now)})`,
+      `INSERT INTO Book (id, interviewId, title, authorName, ownerTokenSalt, status, updatedAt) VALUES (${sqlText(bookId)}, ${sqlText(interviewId)}, ${sqlText(title)}, ${sqlText(authorName)}, ${sqlText(randomUUID())}, ${sqlText(status)}, ${sqlText(now)})`,
+      `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 0, '夕暮れの体育館に、なつかしい声がひびきました。', 'failed')`,
+      `INSERT INTO Page (id, bookId, pageIndex, text, imageStatus) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, 1, '古いアルバムを開くと、忘れていた約束が光りました。', 'failed')`,
+      ...(onShelf
+        ? [
+            `INSERT INTO ShelfBook (id, shelfId, bookId) VALUES (${sqlText(testCuid())}, ${sqlText(shelfId)}, ${sqlText(bookId)})`,
+          ]
+        : []),
+      ...(shareUuid
+        ? [
+            `INSERT INTO ShareLink (id, bookId, uuid, isPublic, expiresAt) VALUES (${sqlText(testCuid())}, ${sqlText(bookId)}, ${sqlText(shareUuid)}, 1, '2099-12-31T00:00:00.000+00:00')`,
+          ]
+        : []),
+    ].join("; "),
+  );
+
+  return {
+    shelfId,
+    shelfName,
+    shelfShareUuid,
+    joinToken,
+    interviewId,
+    bookId,
+    bookTitle: title,
+    authorName,
+    shareUuid,
+    cleanup: () =>
+      executeLocalD1(
+        [
+          `DELETE FROM Payment WHERE interviewId = ${sqlText(interviewId)}`,
+          `DELETE FROM ShelfBook WHERE shelfId = ${sqlText(shelfId)}`,
+          `DELETE FROM Book WHERE interviewId = ${sqlText(interviewId)}`,
+          `DELETE FROM Interview WHERE id = ${sqlText(interviewId)}`,
+          `DELETE FROM ShelfPack WHERE shelfId = ${sqlText(shelfId)}`,
+          `DELETE FROM Shelf WHERE id = ${sqlText(shelfId)}`,
+        ].join("; "),
+      ),
+  };
 }

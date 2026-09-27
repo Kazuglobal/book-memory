@@ -5,8 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 // is occupied, start the app on another port and point the run at it:
 //   npx next dev --webpack -p 3100
 //   E2E_BASE_URL=http://localhost:3100 npm run test:e2e
-// The DB-backed test seeds via `npm run qa:book-data` and skips itself when no
-// database is reachable.
+// DB-backed specs seed rows into local D1 (e2e/support/localD1.ts) and skip
+// themselves only when the app is not a local dev server or local D1 is
+// unavailable. Run them serially: --workers=1 (a cold dev server compiles each
+// route on first visit and parallel workers time out waiting for it).
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({

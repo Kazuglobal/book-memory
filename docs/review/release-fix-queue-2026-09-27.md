@@ -19,9 +19,9 @@
 | 3 | A-8 | ShareLink の公開切り替えで 500 | ✅ | be013de |
 | 4 | F-5 | 回答期限後の参加者へのやわらかい注記（ブロックしない） | ✅ | a5965f0 |
 | 5 | F-6 | LP の見本をイメージだと明示する | ✅ | 1383b1c |
-| 6 | F-7 | `/checkout/cancel` を安全網として記録する | ✅ | (本コミット) |
-| 7 | PF | プリフライトの cron エラー文言 | ✅ | (本コミット) |
-| 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ⬜ | |
+| 6 | F-7 | `/checkout/cancel` を安全網として記録する | ✅ | 56fce0c |
+| 7 | PF | プリフライトの cron エラー文言 | ✅ | 56fce0c |
+| 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | (本コミット) |
 | 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ⬜ | |
 | 10 | G | 全ゲートと敵対的レビュー | ⬜ | |
 | 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
@@ -129,7 +129,14 @@
 - 目的: 今の e2e は `qa:book-data`（旧 Prisma DATABASE_URL 前提、共有リンクの期限 2026-12-31）に依存しており、常にスキップされている。
 - 対象: `e2e/support/localD1.ts`、`e2e/generation.spec.ts`、`e2e/share.spec.ts`。
 - 完了条件: `--workers=1` で、この 4 件が skip ではなく pass になる。
-- 検証結果:
+- 実装:
+  - `localD1.ts` に `seedShelfWithBook` と `isLocalApp` を追加した。棚・インタビュー・本・ページ・ShelfBook・公開 ShareLink（期限 2099）を投入し、`cleanup` で削除する。
+  - owner cookie は dev 専用の `GET /api/dev/simulate-payment?claim=` で取得する。テスト側では owner secret を知らなくてよい。
+  - generation spec は「/generate → /book → 本棚 CTA → 棚に自分の本」までを通す（F-4+ の e2e を兼ねる）。
+  - share spec は「公開本の閲覧 + 棚リンク」と「存在しない UUID」を確認する。
+- 検証結果（2026-09-27）:
+  - `E2E_BASE_URL=http://localhost:3100 npx playwright test e2e/generation.spec.ts e2e/share.spec.ts --workers=1` → **6 passed**（以前は 4 件が常に skip）。
+  - 注意: ローカルの 3000 番は別プロジェクトの静的サーバーが使っていた。そのため omoide-ehon の dev は 3100 で起動した。
 
 ## 9. E-2 追加の e2e
 - 対象: 決済前ファネル（Checkout 作成はモック）、まとめ払いの `?pack=success`、再生成失敗の戻り導線、マジックリンク redeem、本棚導線（F-4+）、期限後の注記（F-5）。
