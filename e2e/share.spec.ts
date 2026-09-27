@@ -114,7 +114,20 @@ test.describe("share critical path (local D1)", () => {
     await slowExpect(page.getByRole("heading", { name: seeded.bookTitle })).toBeVisible();
     await slowExpect(page.getByRole("button", { name: "つぎ" })).toBeVisible();
 
-    // F-4+: a book displayed on a shelf links back to everyone's shelf.
+    // 10b-1: the shelf URL leads to the join link (and prepaid pack seats), so
+    // an anonymous visitor of one book's share URL never gets it.
+    await expect(
+      page.getByRole("link", { name: /の本棚でみんなの本を見る/ }),
+    ).toHaveCount(0);
+  });
+
+  test("the book's owner gets the way back to everyone's shelf (F-4+)", async ({ page }) => {
+    test.setTimeout(120_000);
+    // Owner cookie via the dev-only claim route (mirrors /checkout/success).
+    await page.goto(`/api/dev/simulate-payment?claim=${seeded.bookId}`);
+    await slowExpect(page).toHaveURL(new RegExp(`/book/${seeded.bookId}$`));
+
+    await page.goto(`/share/${seeded.shareUuid}`);
     await slowExpect(
       page.getByRole("link", { name: `『${seeded.shelfName}』の本棚でみんなの本を見る →` }),
     ).toHaveAttribute("href", `/shelf/${seeded.shelfShareUuid}`);

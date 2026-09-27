@@ -29,7 +29,7 @@
 | 10b-2 | R-SHELF | 本棚の判定を棚ページ（isLatest・status）にそろえる／「あなただけが見られます」の誤り | ✅ | 99e6e28 |
 | 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ✅ | 3002582 |
 | 10b-4 | R-A8 | 公開切り替えと自動公開の同時実行で index 違反 → 1 回だけ読み直す | ✅ | 1aab4b1 |
-| 10b-5 | R-SIMP | library の重複排除式、不要な `?? []` | ✅（`?? []` は 10b-2 で削除済み） | (本コミット) |
+| 10b-5 | R-SIMP | library の重複排除式、不要な `?? []` | ✅（`?? []` は 10b-2 で削除済み） | 928fc02 |
 | 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
 | 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
 | 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
@@ -204,7 +204,12 @@
 ## 10. G 全ゲートと敵対的レビュー
 - 対象: typecheck / vitest / build:worker:staging / build:worker:production / npm audit / playwright。変更全体に対して `adversarial-review` を実行する。
 - 完了条件: 全ゲートが緑。CONFIRMED の指摘は追番で修正済み。
-- 検証結果:
+- 検証結果（10b 修正後、2026-09-27）:
+  - tsc エラー 0。全 vitest は 140 ファイル / 1177 passed。
+  - `build:worker:staging` / `build:worker:production` ともに成功。
+  - `npm audit --omit=dev`: critical 0 / high 3（受容済みの prisma CLI のみ）。
+  - 敵対的レビュー: 27 エージェント。CONFIRMED 7 / PLAUSIBLE 8 → 10b-1〜5 で対応（対応しない 2 件は 10b に理由を記載）。
+  - **Playwright は 10b 修正後に未再実行。** dev サーバーがシステムのメモリ不足で停止されたため。share spec は 10b-1 に合わせて「匿名には棚リンクなし／持ち主にはあり」に更新済み。
 
 ## 11. S-1 staging デプロイと partial 返金 【外部操作・要確認】
 - 手順: `release:preflight:staging` → `deploy:staging` → `docs/operations/partial-refund-staging-check.md` の §1〜§7。
