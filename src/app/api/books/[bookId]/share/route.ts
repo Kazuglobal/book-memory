@@ -17,11 +17,15 @@ import {
 // リンクを追加しうるので、「全行を公開に」する更新は index 違反（500）になる。
 // 公開にするときは、既存の公開リンクがあればそれを使い（配布済み URL を保つ）、
 // なければ最新の 1 行だけを公開にする。
-async function publishCanonicalShareLink(bookId: string) {
-  const alreadyPublic = await prisma.shareLink.findFirst({
+function findPublicShareLink(bookId: string) {
+  return prisma.shareLink.findFirst({
     where: { bookId, isPublic: true },
     orderBy: { createdAt: "desc" },
   });
+}
+
+async function publishCanonicalShareLink(bookId: string) {
+  const alreadyPublic = await findPublicShareLink(bookId);
   if (alreadyPublic) return alreadyPublic;
 
   const latest = await prisma.shareLink.findFirst({
@@ -30,10 +34,19 @@ async function publishCanonicalShareLink(bookId: string) {
   });
   if (!latest) return null;
 
-  return prisma.shareLink.update({
-    where: { id: latest.id },
-    data: { isPublic: true },
-  });
+  try {
+    return await prisma.shareLink.update({
+      where: { id: latest.id },
+      data: { isPublic: true },
+    });
+  } catch (error) {
+    // 読んでから書くまでの間に、棚への自動公開（INSERT OR IGNORE）が別の公開
+    // リンクを入れていれば index 違反になる。そのリンクが勝ったので、それを使う。
+    // 公開リンクが見つからない失敗は本物のエラーとして投げ直す（10b-4）。
+    const winner = await findPublicShareLink(bookId);
+    if (winner) return winner;
+    throw error;
+  }
 }
 
 export async function POST(

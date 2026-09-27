@@ -228,6 +228,33 @@ describe("/api/books/[bookId]/share", () => {
       expect(mocks.shareLinkCreate).not.toHaveBeenCalled();
     });
 
+    it("uses the link that won when a concurrent shelf publish inserted one first (10b-4)", async () => {
+      installStore([row("link_a", false, 0)]);
+      // 読んだ直後に、棚への自動公開が公開リンク B を入れる。
+      mocks.shareLinkUpdate.mockImplementationOnce(async () => {
+        rows = [...rows, row("link_b", true, 1)];
+        throw new Error("UNIQUE constraint failed: ShareLink.bookId (ShareLink_bookId_public_key)");
+      });
+
+      const { POST } = await import("@/app/api/books/[bookId]/share/route");
+      const response = await POST(new Request("http://localhost", { method: "POST" }), {
+        params: Promise.resolve({ bookId: BOOK_ID }),
+      });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.data.uuid).toBe("link_b-uuid");
+    });
+
+    it("still fails when the update fails and no public link exists", async () => {
+      installStore([row("link_a", false, 0)]);
+      mocks.shareLinkUpdate.mockRejectedValueOnce(new Error("D1 unavailable"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect((await patch(true)).status).toBe(500);
+      errorSpy.mockRestore();
+    });
+
     it("POST re-publishes only the newest link when all are private", async () => {
       installStore([row("link_a", false, 0), row("link_b", false, 1)]);
 
