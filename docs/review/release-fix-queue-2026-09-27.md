@@ -24,7 +24,7 @@
 | 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ✅ | 31b7436 |
 | 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | 34b3c24 |
 | 10a | SEC | **（G で発見）** next の Critical RCE 勧告ほか依存の脆弱性 | ✅ | (本コミット) |
-| 10 | G | 全ゲートと敵対的レビュー | ✅ | (本コミット) |
+| 10 | G | 全ゲートと敵対的レビュー | ✅ | 62ba6cb |
 | 10b-1 | R-SEC | 共有 API が匿名閲覧者に棚 URL を返し、参加リンク経由でまとめ払いシートに届く（AR-001 の拡大） | ✅（共有 API 側の isLatest/status も同時修正） | d6a32a6 |
 | 10b-2 | R-SHELF | 本棚の判定を棚ページ（isLatest・status）にそろえる／「あなただけが見られます」の誤り | ✅ | 99e6e28 |
 | 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ✅ | 3002582 |
@@ -213,7 +213,13 @@
   - 途中で 1 件、まとめ払いの e2e で棚ページが server error になった。dev ログに miniflare の `D1_ERROR ... internal error` があり、10a で PLAUSIBLE とした「2 プロセスが同じローカル SQLite を使う競合」の証拠がアプリ側からも得られた。
     - 対処: テストはページを離れてから paid に更新し、戻って「完了」を確認する。
     - 3 秒ごとのポーリングそのものは、単体テスト `shelf-pack-return.test.tsx` で固定した（新規。refresh の回数、paid で完了表示、パラメータ消去、以後のポーリング停止）。
-  - 全 vitest は 141 ファイル / 1178 passed。
+  - 全 vitest は 141 ファイル / 1178 passed（2 回連続）。
+  - 注意（検証の記録）: Playwright 直後の全体実行で `book-generation-access.test.ts` の 1 件が 15 秒のタイムアウトで失敗した（今回は触っていないファイル）。
+    - 単独実行では 1.5 秒で通る。これはファイル内で最初の `await import(status/route)`（生成の復旧・決済・Stripe・Gemini までの重い依存を初回に読み込む）で、他のテストは約 20ms。
+    - 失敗時は dev サーバーが稼働中で、空きメモリは 0.9 GB だった。
+    - dev サーバーを止めた全体実行では 2 回とも緑。2026-09-24 に記録した「名前を特定できない 1 回だけの失敗」も同じ原因の可能性が高い。
+    - テストコードは変えていない（タイムアウト延長もしていない）。
+    - 教訓: 全 vitest は dev サーバーや Playwright と同時に走らせない。
 
 ## 11. S-1 staging デプロイと partial 返金 【外部操作・要確認】
 - 手順: `release:preflight:staging` → `deploy:staging` → `docs/operations/partial-refund-staging-check.md` の §1〜§7。
