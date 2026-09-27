@@ -25,6 +25,11 @@
 | 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ✅ | 34b3c24 |
 | 10a | SEC | **（G で発見）** next の Critical RCE 勧告ほか依存の脆弱性 | ✅ | (本コミット) |
 | 10 | G | 全ゲートと敵対的レビュー | 🔄 | |
+| 10b-1 | R-SEC | 共有 API が匿名閲覧者に棚 URL を返し、参加リンク経由でまとめ払いシートに届く（AR-001 の拡大） | ✅（共有 API 側の isLatest/status も同時修正） | (本コミット) |
+| 10b-2 | R-SHELF | 本棚の判定を棚ページ（isLatest・status）にそろえる／「あなただけが見られます」の誤り | ⬜ | |
+| 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ⬜ | |
+| 10b-4 | R-A8 | 公開切り替えと自動公開の同時実行で index 違反 → 1 回だけ読み直す | ⬜ | |
+| 10b-5 | R-SIMP | library の重複排除式、不要な `?? []` | ⬜ | |
 | 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
 | 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
 | 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
@@ -175,6 +180,26 @@
 - e2e ハーネスの修正: Next 更新後の全体実行で 1 件だけ `wrangler d1 execute` が `internal error; reference = …` で落ちた。単独では 3/3 で通る。
   - 原因（PLAUSIBLE）: dev サーバーの workerd とテストの wrangler が同じローカル SQLite を同時に使ったことによるロック競合。wrangler は SQLITE_BUSY を不透明な internal error として返すため、コードまでは確認できない。
   - 対処: `executeLocalD1` で、その文言の場合だけ最大 4 回まで待って再試行する。他のエラー（SQL 誤り・制約違反）は即座に失敗させる。アプリのコードには触れていない。
+
+## 10b. 敵対的レビューの指摘（2026-09-27、`db4c044..HEAD`、27 エージェント）
+- 結果: CONFIRMED 7 件 / PLAUSIBLE 8 件。以下にまとめて追番した。
+- 10b-1 R-SEC（PLAUSIBLE → 採用・Medium）:
+  - 問題: F-4+ で、認証なしの `GET /api/share/[uuid]` が棚の `shareUuid` を返すようになった。公開の棚ページは参加リンク（joinToken）を表示するので、本 1 冊の共有 URL から参加 → まとめ払いシートの消費へ届く。
+  - AR-001 は「幹事が棚 URL の配布を絞る」前提で受容したリスクで、本の共有 URL は棚 URL より広く配られる。
+  - 修正: 棚リンクは、本の持ち主か棚の幹事の cookie を持つ要求にだけ返す。
+- 10b-2 R-SHELF（CONFIRMED 3 件）:
+  - 問題 1: 再生成で審査落ちした旧版（isLatest=false）は ShelfBook が残る。そのため、本ページは「並んでいる」と判定し、共有 API は棚リンクを返すが、棚には並んでいない。
+  - 問題 2: 棚から外された本や、共有だけ公開した本に「あなただけが見られます」と出るが、事実と異なる。
+  - 修正: 判定に isLatest と status を加え、注記から誤った括弧書きを削除する。
+- 10b-3 R-MOD:
+  - CONFIRMED: 表示名が原因の拒否でも「コメントが拒否」としか伝わらない。
+  - CONFIRMED（簡潔さ）: 呼び出しが三項演算子のネストになっている。
+  - PLAUSIBLE: 本名の表示名が「個人情報の暴露」扱いで拒否されうる。
+- 10b-4 R-A8（PLAUSIBLE）: `publishCanonicalShareLink` が読んでから書くため、自動公開と同時に走ると index 違反になりうる。
+- 10b-5 R-SIMP（PLAUSIBLE）: library の 1 行に詰め込んだ式、不要なフォールバック。
+- 対応しないもの:
+  - CONFIRMED「表示名が空のとき、en でも『匿名』が保存される」: 既存の挙動で、今回の変更は同じ値の書き換えだけ。表示側でのロケール化はリリース後の改善とする。
+  - PLAUSIBLE「dev claim ルートが Host ヘッダだけでローカルと判定する」: 既存の `?claim=` と同じ判定。本番ビルドでは DCE で消えることを確認済み（10a）。影響は開発機のローカル D1 に限られる。
 
 ## 10. G 全ゲートと敵対的レビュー
 - 対象: typecheck / vitest / build:worker:staging / build:worker:production / npm audit / playwright。変更全体に対して `adversarial-review` を実行する。

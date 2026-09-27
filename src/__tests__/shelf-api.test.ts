@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  canModerateBookComments: vi.fn(),
   shelfCreate: vi.fn(),
   shelfFindUnique: vi.fn(),
   shareLinkFindUnique: vi.fn(),
   shelfBookFindMany: vi.fn(),
+}));
+
+vi.mock("@/lib/shareCommentModeration", () => ({
+  canModerateBookComments: mocks.canModerateBookComments,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -770,10 +775,49 @@ describe("shelf APIs", () => {
       },
       position: { current: 2, total: 3 },
     });
-    // F-4+: 棚に並んでいる本の共有ページは、その棚へ戻る導線を持つ。
-    expect(json.data.shelf).toEqual({
+    // 10b-1: 匿名の閲覧者には棚 URL（＝参加リンクへの入口）を返さない。
+    expect(json.data.shelf).toBeNull();
+  });
+
+  it("returns the shelf link only to the book owner or shelf organizer, and only for the latest book (10b)", async () => {
+    const shelfBooks = [
+      {
+        shelfId: "shelf_1",
+        shelf: { shareUuid: "990e8400-e29b-41d4-a716-446655440000", name: "3年B組 同窓会" },
+      },
+    ];
+    const book = {
+      id: "book_current",
+      title: "現在の絵本",
+      authorName: "山田太郎",
+      isLatest: true,
+      illustrationStyle: "watercolor",
+      status: "completed",
+      createdAt: new Date("2026-04-10T01:00:00.000Z"),
+      shelfBooks,
+      pages: [],
+    };
+    mocks.shelfBookFindMany.mockResolvedValue([]);
+    mocks.canModerateBookComments.mockResolvedValue(true);
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const call = async (bookOverride: Record<string, unknown>) => {
+      mocks.shareLinkFindUnique.mockResolvedValue({
+        uuid: "770e8400-e29b-41d4-a716-446655440000",
+        isPublic: true,
+        expiresAt: new Date("2099-05-10T00:00:00.000Z"),
+        book: { ...book, ...bookOverride },
+      });
+      const response = await GET(new Request("http://localhost"), {
+        params: Promise.resolve({ uuid: "770e8400-e29b-41d4-a716-446655440000" }),
+      });
+      return (await response.json()).data.shelf;
+    };
+
+    expect(await call({})).toEqual({
       shareUuid: "990e8400-e29b-41d4-a716-446655440000",
       name: "3年B組 同窓会",
     });
+    expect(await call({ isLatest: false })).toBeNull();
+    expect(await call({ shelfBooks: [] })).toBeNull();
   });
 });

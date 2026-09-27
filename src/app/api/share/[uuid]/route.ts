@@ -6,6 +6,7 @@ import { toBookResponse } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
+import { canModerateBookComments } from "@/lib/shareCommentModeration";
 import type { ShareNavigation, ShelfLink } from "@/types";
 
 async function getShareNavigation(params: {
@@ -81,6 +82,23 @@ async function getShareNavigation(params: {
   };
 }
 
+// F-4+ / 10b: 棚へ戻る導線を返す条件。
+// - 棚ページと同じく「最新版で、完成（partial 含む）した本」だけ。再生成で審査に
+//   落ちた旧版は ShelfBook が残っても棚には並ばない。
+// - 棚 URL の公開ページは参加リンク（joinToken）を載せており、まとめ払いシートへ
+//   つながる参加資格そのもの（AR-001）。本の共有 URL は棚 URL より広く配られるので、
+//   匿名の閲覧者には返さない。本の持ち主と、その本を棚に出している幹事だけ。
+async function resolveShelfLink(
+  request: Request,
+  book: { id: string; isLatest: boolean; status: string },
+  shelf: { shareUuid: string; name: string } | undefined
+): Promise<ShelfLink | null> {
+  if (!shelf || !book.isLatest) return null;
+  if (book.status !== "completed" && book.status !== "partial") return null;
+  if (!(await canModerateBookComments(request, book.id))) return null;
+  return { shareUuid: shelf.shareUuid, name: shelf.name };
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ uuid: string }> }
@@ -152,13 +170,7 @@ export async function GET(
       shelfId: firstShelfBook?.shelfId,
       now,
     });
-    // 棚に並んでいる本だけ、その棚（公開ページ）へ戻る導線を返す。
-    const shelf: ShelfLink | null = firstShelfBook?.shelf
-      ? {
-          shareUuid: firstShelfBook.shelf.shareUuid,
-          name: firstShelfBook.shelf.name,
-        }
-      : null;
+    const shelf = await resolveShelfLink(request, shareLink.book, firstShelfBook?.shelf);
 
     return NextResponse.json({
       success: true,
