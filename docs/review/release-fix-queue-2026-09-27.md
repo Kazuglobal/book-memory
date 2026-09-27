@@ -30,8 +30,9 @@
 | 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ✅ | 3002582 |
 | 10b-4 | R-A8 | 公開切り替えと自動公開の同時実行で index 違反 → 1 回だけ読み直す | ✅ | 1aab4b1 |
 | 10b-5 | R-SIMP | library の重複排除式、不要な `?? []` | ✅（`?? []` は 10b-2 で削除済み） | 928fc02 |
-| 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
-| 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
+| 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ✅ | (本コミット) |
+| 11a | S-WH | **（S-1 で発見）** staging の Stripe に webhook エンドポイントが未登録 | ✅（staging 登録済み・本番は P に追加） | — |
+| 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ✅ | (本コミット) |
 | 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
 | 14 | P | 本番（ドメイン確定待ち） | ⏸ | |
 
@@ -223,7 +224,38 @@
 
 ## 11. S-1 staging デプロイと partial 返金 【外部操作・要確認】
 - 手順: `release:preflight:staging` → `deploy:staging` → `docs/operations/partial-refund-staging-check.md` の §1〜§7。
-- 検証結果:
+- 実施（2026-09-27、ユーザー承認済み）:
+  - preflight: `RELEASE PREFLIGHT OK tier=staging`（D1 / R2 の実体、secret の名前、D1 マイグレーションの残りなし）。
+  - デプロイ: `omoide-ehon-staging` をバージョン **`1f775bf4`** にした。戻す先は `5769f17b`。cron は 4 本。
+  - HTTP スモーク:
+    - `/` `/en` `/legal` `/legal/privacy` `/legal/terms` `/support` は 200。
+    - `/api/internal/*` と `/API//internal/*` は 404、cron は無認証 401、`/qa/shelf-3d` と `/api/dev/simulate-payment` は 404。
+    - CSP / HSTS / nosniff / frame / referrer / permissions ヘッダーあり。
+  - 購入はすべて Stripe サンドボックス（4242）。Playwright の運転スクリプトで実行した（リポジトリ外）。
+- 結果（partial 手順）:
+| 手順 | 結果 |
+|---|---|
+| 基準（故障注入なし） | ライト購入 → `completed` / `paid`、ShelfBook と公開 ShareLink あり |
+| §1 ライト（故障注入 `1`） | `partial` / **`refunded`**、`isLatest=1`、page 1 だけ `failed` |
+| §2 スタンダード 6 ページ | 最初のチャンクで失敗、最後のチャンクは成功 → `partial` / **`refunded`** |
+| §3 まとめ払い（2 席） | シート消費 → `partial`、¥0 決済は `refunded`、**`seatsUsed` は 0 に戻る**。同じインタビューで再び押すと既存の本 `/generate/<同じ bookId>` へ案内され、席と本は増えない |
+| §4 作り直し | 新しい本は `failed` / `refunded`、元の本は `completed`・`isLatest=1` のまま |
+| §5 返金上限 | 同じメールで 1〜3 件目は `refunded`、4 件目は **`paid` のまま保留**。ログに `[ALERT][partial_refund_limit] ... earlierPartialRefunds=3 limit=3 scope=payer` |
+| §6 復旧メール | 返金済みの partial のメールで RecoveryToken が 0 → 1 件。未登録のメールも同じ応答。staging は本文を伏せるため、リンクの踏み込みはローカル e2e で確認済み |
+| §7 後片付け | `STAGING_FORCE_IMAGE_FAILURE_PAGES` を削除（`secret list` で 0 件）→ 対照の購入は `completed` / `paid`、未完成ページ 0 |
+- ログ: `[FAULT_INJECTION] forced image failure for pageIndex=1`、`[PARTIAL_REFUND] ... refund requested`、上の `[ALERT]` を Workers Logs（tail）で確認した。
+
+## 11a. S-WH staging に Stripe webhook が未登録（S-1 で発見）
+- 症状: まとめ払いが決済後も `pending` のままだった。tail では決済後 5 分間に `POST /api/webhooks/stripe` が 0 件。
+- 根拠: Stripe CLI（test モード、同じアカウント globalbunny.jp）で `webhook_endpoints list` は空。`checkout.session.completed` のイベントはすべて `pending_webhooks=0`。
+- 影響:
+  - 絵本の決済は `/checkout/verify` の確認処理で完了するので動いていた。ただし、決済直後に購入者がブラウザを閉じると、生成は照合 cron（`0 4 * * 1`、週 1）まで始まらない可能性がある。
+  - まとめ払いは webhook だけで反映されるので、永久に `pending` になる。
+- 対応（ユーザー承認済み）:
+  - test モードに `we_1UKG9kC4XG5f5gwPQqGKTUK7`（`…/api/webhooks/stripe`、`checkout.session.completed`）を作成した。
+  - 署名シークレットは画面に出さずパイプで staging の `STRIPE_WEBHOOK_SECRET` に登録した。
+  - 登録前のまとめ払いイベント 3 件を `stripe events resend` で再送 → 3 パックとも `paid`（署名検証 OK）。
+- **本番**: 同じ登録が必要（live のエンドポイントと、その署名シークレットを本番の secret に）。14 番 P に追加する。
 
 ## 12. S-2 staging スモーク
 - 対象: https://omoide-ehon-staging.globalbunny.workers.dev/ で次を確認する。
@@ -231,7 +263,23 @@
   - F-4+ の導線。
   - A-8。
   - F-5。
-- 検証結果:
+- 検証結果（2026-09-27）:
+  - C-1（staging）:
+    - 悪口の表示名と無害な本文 → 400「コメントかお名前に…」。
+    - 実名「佐藤花子」とあたたかい本文 → 200 で保存（10b-3）。
+    - 残りの 2 ケースは、staging の Gemini 日次上限（`GEMINI_DAILY_CALL_LIMIT=100`）を当日の確認で使い切ったため 503（fail-closed で投稿されない。期待どおり）。
+  - C-1（ローカル、同じモデルとプロンプト、4 ケース）:
+    - 否定的な本文 → 400。
+    - 悪口の表示名 → 400（名前を含む文言）。
+    - 実名 → 200、ニックネーム → 200。
+  - 注意（検証方法の誤り）: 最初の staging 投稿では、あたたかいコメントまで拒否された。
+    - 原因は Git Bash から Windows の curl に日本語を引数で直接渡したことで、UTF-8 で届かず文字化けしていた（判定理由「文字化けしており…」を一時ログで確認。ログは戻し済み）。
+    - UTF-8 ファイル（`--data-binary @file`）で送り直して正常を確認した。アプリの不具合ではない。
+  - F-4+:
+    - 持ち主の本ページに `/shelf/<棚>` の CTA（「並んでいません」の注記なし）。ライブラリに本棚へのリンク。
+    - 共有 API は持ち主には `shelf` を返し、匿名には `null` を返す（10b-1）。
+  - A-8: PATCH false → 共有は 403 → PATCH true は **200**（以前は 500 になりえた）→ 共有は 200。
+  - F-5: staging の棚に期限を設定していないため、実機では確認していない。単体テストとローカル e2e（期限 2020-01-10 の棚）で確認済み。
 
 ## 13. D 文書更新
 - 対象:
