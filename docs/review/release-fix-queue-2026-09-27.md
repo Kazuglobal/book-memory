@@ -1,0 +1,137 @@
+# リリース前 修正キュー（2026-09-27）
+
+元の所見は [assessment-2026-09-02.md](./assessment-2026-09-02.md) の未対応分と、2026-09-27 にユーザーから受けた指摘（本棚への導線、コメント表示名の AI 判定、回答期限の扱い）。
+
+前提（ユーザー判断 2026-09-27）:
+- 本番ドメインは未定。ステージングまで仕上げ、本番は保留にする。
+- 旧 DB データはない（新規ローンチ）。
+- 回答期限は目安として扱い、ブロックしない。
+
+進め方: 上から順に 1 件ずつ「修正 → `/verify-change` で検証 → 緑ならコミット → この表を更新 → 次へ」。赤なら根因を直して再検証し、緑になるまで次へ進まない。
+外部操作（staging デプロイ、secret、push、PR）の直前はユーザーに確認する。
+
+状態: ⬜ 未着手 / 🔄 作業中 / ✅ 完了 / ⏸ 保留
+
+| # | ID | 内容 | 状態 | コミット |
+|---|---|---|---|---|
+| 1 | C-1 | コメントの表示名も AI 判定する | ✅ | (本コミット) |
+| 2 | F-4+ | 完成した本・library・共有・join から「みんなの本棚」へ行ける | ⬜ | |
+| 3 | A-8 | ShareLink の公開切り替えで 500 | ⬜ | |
+| 4 | F-5 | 回答期限後の参加者へのやわらかい注記（ブロックしない） | ⬜ | |
+| 5 | F-6 | LP の見本をイメージだと明示する | ⬜ | |
+| 6 | F-7 | `/checkout/cancel` を安全網として記録する | ⬜ | |
+| 7 | PF | プリフライトの cron エラー文言 | ⬜ | |
+| 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ⬜ | |
+| 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ⬜ | |
+| 10 | G | 全ゲートと敵対的レビュー | ⬜ | |
+| 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ⬜ | |
+| 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ⬜ | |
+| 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
+| 14 | P | 本番（ドメイン確定待ち） | ⏸ | |
+
+---
+
+## 1. C-1 コメントの表示名も AI 判定する
+- 目的: 本文が無害でも、表示名に悪口を入れれば公開コメントに載ってしまう（`schemas.ts` は表示名の長さしか見ていない）。
+- 対象: `src/app/api/share/[uuid]/comments/route.ts`、`src/lib/geminiText.ts`（`moderateShareComment`）、`src/lib/prompts.ts`（`buildCommentModerationPrompt`、ja/en は等価に保つ）、関連テスト。
+- 完了条件:
+  - 表示名と本文を 1 回の Gemini 呼び出しで判定する。
+  - 表示名が否定的なら 400 `commentRejected`。
+  - 表示名が空なら従来どおり「匿名」。
+  - 追加した回帰テストを含め、全 vitest が緑。
+- 検証結果（2026-09-27）:
+  - tsc エラー 0。
+  - 関連 2 ファイルは 46 passed。全 vitest は 137 ファイル / 1144 passed。
+  - 表示名がないときのプロンプトは従来とバイト単位で同一（テストで固定）。
+  - 表示名があるときは同じ 1 回の Gemini 呼び出しに「## 表示名」節を足す（ja/en は等価）。
+
+## 2. F-4+ 「みんなの本棚」への導線
+- 目的: 参加者が本を作ったあと、どの画面からも棚へ行けない。
+- 対象: `src/app/book/[bookId]/page.tsx`、`src/app/library/page.tsx`、`src/app/api/share/[uuid]/route.ts`、`src/components/ShareBookView.tsx`、`src/app/join/[joinToken]/page.tsx`、型、messages（ja/en）。
+- 完了条件:
+  - 棚に並んでいる本のページに「みんなの本を見る」CTA が出る。
+  - 棚に並んでいない本（審査落ち・非公開）には注記と棚リンクが出る。
+  - 棚と関係ない本には何も出ない。
+  - library・共有ページ・join ページに棚へのリンクが出る。
+  - 単体テストが緑。
+- 任意: 棚で「あなたの本」を示すバッジ。
+- 検証結果:
+
+## 3. A-8 ShareLink の公開切り替えで 500
+- 目的: 非公開リンクが残ったまま公開リンクが追加された本で PATCH を true にすると、部分ユニーク index に違反して 500 になる。
+- 対象: `src/app/api/books/[bookId]/share/route.ts`（POST / PATCH）。
+- 完了条件:
+  - 公開にするときは最新 1 行だけを公開し、他の行は非公開にする。
+  - 次の順序の回帰テストが 200 になる: A 非公開 → B 公開 → false → true。
+- 検証結果:
+
+## 4. F-5 回答期限後の注記
+- 目的: 期限は目安として扱い、当日の追加参加を妨げない。
+- 対象: `src/app/join/[joinToken]/page.tsx`、messages。
+- 完了条件:
+  - 期限を過ぎていれば「今からでも参加できます」という注記が出る。
+  - フォームは有効なまま。
+  - API は変更しない。
+- 検証結果:
+
+## 5. F-6 LP の見本
+- 目的: 「見本を読む」のリンク先は実データではないモック。誤認を避ける。
+- 対象: `src/components/lp/omoide/copy.ts`、`Share.tsx`。
+- 完了条件: CTA とナビの文言を「見本イメージ」にし、セクションに「イメージです」の注記を付ける（ja/en）。
+- 検証結果:
+
+## 6. F-7 `/checkout/cancel`
+- 判断: 各 Checkout の `cancel_url` は文脈ごとの戻り先（プラン選択 / 元の本 / 棚）を指しており、その方が UX がよい。ページは安全網として残す。コード変更はしない。
+- 検証結果:
+
+## 7. PF プリフライト文言
+- 対象: `scripts/lib/cloudflare-release-readiness.mjs`。エラー文が「two approved schedules」のままだが、実際は 4 本。
+- 検証結果:
+
+## 8. E-1 スキップ中の e2e をローカル D1 に移す
+- 目的: 今の e2e は `qa:book-data`（旧 Prisma DATABASE_URL 前提、共有リンクの期限 2026-12-31）に依存しており、常にスキップされている。
+- 対象: `e2e/support/localD1.ts`、`e2e/generation.spec.ts`、`e2e/share.spec.ts`。
+- 完了条件: `--workers=1` で、この 4 件が skip ではなく pass になる。
+- 検証結果:
+
+## 9. E-2 追加の e2e
+- 対象: 決済前ファネル（Checkout 作成はモック）、まとめ払いの `?pack=success`、再生成失敗の戻り導線、マジックリンク redeem、本棚導線（F-4+）、期限後の注記（F-5）。
+- 完了条件: 新しい spec が pass する。
+- 検証結果:
+
+## 10. G 全ゲートと敵対的レビュー
+- 対象: typecheck / vitest / build:worker:staging / build:worker:production / npm audit / playwright。変更全体に対して `adversarial-review` を実行する。
+- 完了条件: 全ゲートが緑。CONFIRMED の指摘は追番で修正済み。
+- 検証結果:
+
+## 11. S-1 staging デプロイと partial 返金 【外部操作・要確認】
+- 手順: `release:preflight:staging` → `deploy:staging` → `docs/operations/partial-refund-staging-check.md` の §1〜§7。
+- 検証結果:
+
+## 12. S-2 staging スモーク
+- 対象: https://omoide-ehon-staging.globalbunny.workers.dev/ で次を確認する。
+  - C-1: 否定的な本文や表示名が拒否され、あたたかいコメントは表示される。
+  - F-4+ の導線。
+  - A-8。
+  - F-5。
+- 検証結果:
+
+## 13. D 文書更新
+- 対象:
+  - `assessment-2026-09-02.md`: 修正状況の節を追加する。
+  - `external-release-evidence.md`: 09-23 以降のステージングを反映し、旧 DB なしのため移行の項目を N/A にする。
+  - `cloudflare-data-migration.md`: 注記を追加する。
+  - CLAUDE.md: 古い記述を直す。
+- 検証結果:
+
+## 14. P 本番 ⏸
+ドメインが確定したら次を行う。
+- `env.production.routes` にドメインを設定する。
+- 本番の secret を登録する。
+- `db:migrate:production` を実行する。
+- D1/R2 のバックアップと復元の演習を行う。
+- `release:preflight:production --domain` を通す。
+- Stripe の本番 webhook を設定し、replay を確認する。
+- 利用規約の法務確認を受ける。
+
+## Deviations

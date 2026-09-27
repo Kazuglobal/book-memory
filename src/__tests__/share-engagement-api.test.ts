@@ -426,6 +426,74 @@ describe("share engagement APIs", () => {
     });
   });
 
+  it("moderates the display name together with the body (C-1)", async () => {
+    mockShareLink();
+    mocks.moderateShareComment.mockResolvedValue({ allowed: true });
+    mocks.bookCommentCreate.mockResolvedValue({
+      id: "comment_2",
+      displayName: "たろう",
+      body: "とても懐かしいです",
+      createdAt: new Date("2026-05-16T00:00:00.000Z"),
+    });
+    mocks.bookCommentCount.mockResolvedValue(1);
+
+    const { POST } = await import("@/app/api/share/[uuid]/comments/route");
+    const response = await POST(
+      new Request(`http://localhost/api/share/${VALID_UUID}/comments`, {
+        method: "POST",
+        body: JSON.stringify({
+          visitorId: VISITOR_ID,
+          displayName: "  たろう  ",
+          body: "とても懐かしいです",
+        }),
+      }),
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.moderateShareComment).toHaveBeenCalledTimes(1);
+    expect(mocks.moderateShareComment).toHaveBeenCalledWith(
+      "とても懐かしいです",
+      "ja",
+      "たろう",
+    );
+    expect(mocks.bookCommentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ displayName: "たろう" }),
+      }),
+    );
+  });
+
+  it("rejects a harmless body posted under an abusive display name (C-1)", async () => {
+    mockShareLink();
+    mocks.moderateShareComment.mockImplementation(
+      async (_body: string, _locale?: string, displayName?: string) => ({
+        allowed: displayName !== "山田はバカ",
+      }),
+    );
+
+    const { POST } = await import("@/app/api/share/[uuid]/comments/route");
+    const response = await POST(
+      new Request(`http://localhost/api/share/${VALID_UUID}/comments`, {
+        method: "POST",
+        body: JSON.stringify({
+          visitorId: VISITOR_ID,
+          displayName: "山田はバカ",
+          body: "とても懐かしいです",
+        }),
+      }),
+      { params: Promise.resolve({ uuid: VALID_UUID }) },
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(mocks.bookCommentCreate).not.toHaveBeenCalled();
+    expect(json).toEqual({
+      success: false,
+      error: "あたたかい言葉に直してもう一度送ってください",
+    });
+  });
+
   it("fails closed when moderation fails", async () => {
     mockShareLink();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
