@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
 import ShelfJoinForm from "@/components/ShelfJoinForm";
 import { prisma } from "@/lib/prisma";
+import { isAnswerDeadlinePassed } from "@/lib/shelfDeadline";
 import { isValidUuid } from "@/lib/validation";
 
 export const metadata: Metadata = {
@@ -63,6 +64,12 @@ export default async function JoinShelfPage({
         {deadlineLabel && (
           <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
             {t("deadline", { deadline: deadlineLabel })}
+          </p>
+        )}
+        {/* F-5: 期限は目安。過ぎても参加はできる（当日の追加参加を妨げない）。 */}
+        {deadlineLabel && isAnswerDeadlinePassed(shelf.answerDeadline) && (
+          <p role="note" className="text-sm text-ink-2 max-w-2xl leading-relaxed">
+            {t("deadlinePassed", { deadline: deadlineLabel })}
           </p>
         )}
       </section>
