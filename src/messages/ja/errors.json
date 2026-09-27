@@ -80,7 +80,8 @@
     "commentNotFound": "コメントが見つかりません",
     "tooManyReports": "通報の送信回数が多すぎます。少し待ってから再度お試しください",
     "reportReceived": "ご報告ありがとうございます。運営が内容を確認します。",
-    "invalidVisibility": "公開設定が正しくありません"
+    "invalidVisibility": "公開設定が正しくありません",
+    "commentOrNameRejected": "コメントかお名前に、公開できない言葉が含まれています。あたたかい言葉に直してもう一度送ってください"
   },
   "preview": {
     "notFound": "プレビューが見つかりません",

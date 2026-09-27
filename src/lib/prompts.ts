@@ -494,7 +494,7 @@ ${
   displayName
     ? `
 ## Display name
-The commenter chose the display name below; it is shown next to the comment. Judge it by the same criteria. If either the comment or the display name falls under "Reject", reject the whole post.
+The commenter chose the display name below; it is shown next to the comment. It is normally the commenter's own name or nickname, so being a real name is not a problem by itself. Judge it by the same criteria. If either the comment or the display name falls under "Reject", reject the whole post.
 ${JSON.stringify(displayName)}
 `
     : ""
@@ -542,7 +542,7 @@ ${
   displayName
     ? `
 ## 表示名
-投稿者が付けた表示名で、コメントと一緒に公開されます。表示名も同じ基準で判定し、コメントと表示名のどちらか一方でも「拒否する」に当たれば投稿全体を拒否してください。
+投稿者が付けた表示名で、コメントと一緒に公開されます。ふつうは投稿者自身の名前やニックネームなので、実名であること自体は問題にしません。表示名も同じ基準で判定し、コメントと表示名のどちらか一方でも「拒否する」に当たれば投稿全体を拒否してください。
 ${JSON.stringify(displayName)}
 `
     : ""

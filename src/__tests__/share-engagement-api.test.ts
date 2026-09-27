@@ -355,6 +355,8 @@ describe("share engagement APIs", () => {
     expect(response.status).toBe(200);
     expect(mocks.moderateShareComment).toHaveBeenCalledWith(
       "とても懐かしいです",
+      "ja",
+      undefined,
     );
     expect(mocks.bookCommentCreate).toHaveBeenCalledWith({
       data: {
@@ -488,9 +490,10 @@ describe("share engagement APIs", () => {
 
     expect(response.status).toBe(400);
     expect(mocks.bookCommentCreate).not.toHaveBeenCalled();
+    // 10b-3: 名前が原因のこともあると伝える。
     expect(json).toEqual({
       success: false,
-      error: "あたたかい言葉に直してもう一度送ってください",
+      error: "コメントかお名前に、公開できない言葉が含まれています。あたたかい言葉に直してもう一度送ってください",
     });
   });
 
