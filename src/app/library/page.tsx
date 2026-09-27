@@ -38,6 +38,16 @@ async function EmptyLibraryState() {
   );
 }
 
+// 同じ棚の本が複数あっても、棚へのリンクは 1 つにする（先に出た順を保つ）。
+function uniqueShelves(shelves: (ShelfLink | null)[]): ShelfLink[] {
+  const seen = new Set<string>();
+  return shelves.filter((shelf): shelf is ShelfLink => {
+    if (!shelf || seen.has(shelf.shareUuid)) return false;
+    seen.add(shelf.shareUuid);
+    return true;
+  }).map(({ shareUuid, name }) => ({ shareUuid, name }));
+}
+
 // F-4+: 自分の本がある本棚へ、ライブラリから戻れるように（重複は 1 つに）。
 async function MyShelvesLinks({ shelves }: { shelves: ShelfLink[] }) {
   if (shelves.length === 0) return null;
@@ -142,15 +152,9 @@ export default async function LibraryPage({
     },
   });
 
-  const shelves: ShelfLink[] = [
-    ...new Map(
-      books.flatMap(({ interview }) =>
-        interview?.shelf
-          ? [[interview.shelf.shareUuid, { shareUuid: interview.shelf.shareUuid, name: interview.shelf.name }] as const]
-          : []
-      )
-    ).values(),
-  ];
+  const shelves = uniqueShelves(
+    books.map(({ interview }) => interview?.shelf ?? null)
+  );
 
   const bookSummaries: BookSummary[] = books.map((b) => ({
     id: b.id,
