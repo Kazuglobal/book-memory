@@ -21,6 +21,9 @@ Evidence:
 - 2026-08-14 staging and production Wrangler dry-runs succeeded; upload size was 9,432.12 KiB (1,902.43 KiB gzip) with the expected D1, private R2, assets, and tier vars.
 - 2026-08-14 Cloudflare OAuth callback and device authorization were attempted. The stored token is expired and neither flow received user authorization, so no provider resource was created or changed.
 - Pending: successful Wrangler authentication is required before resources can be created, secrets registered, or the Worker deployed.
+- 2026-09-23 staging: Wrangler authenticated; staging D1 `omoide-ehon-staging-db` (`73778563-4b38-4b61-a9f5-8689a4195b0b`), private R2 `omoide-ehon-staging-assets`, queues + DLQ provisioned; migrations 0001–0004 applied; Worker deployed.
+- 2026-09-27 staging: `release:preflight:staging` passed (account `64a7afb6120cc316b618480f4a17cc21`). Deployed `omoide-ehon-staging` version `1f775bf4-84e9-4638-8205-ba8410d0d7b2` (rollback: `5769f17b`). HTTPS/header/access smoke passed (internal/dev/QA routes 404, cron 401). Transcript: `docs/review/release-fix-queue-2026-09-27.md` §11–§12.
+- Production: pending the approved custom domain (`env.production.routes`). Production D1 ID is set; production migrations not yet applied.
 
 ## R2 Delete and Lifecycle
 
@@ -58,7 +61,7 @@ Required evidence:
 
 Evidence:
 
-- Pending.
+- 2026-09-27: **Not applicable.** There is no legacy PostgreSQL production data (new launch, business decision 2026-09-27), so no source export, migration, or reconciliation is required. The same-generation D1/R2 backup and restore drill on the production resources is still required before cutover.
 
 ## Refund and Data Deletion Human Review
 
@@ -96,6 +99,7 @@ Evidence:
 
 - Connected account and Price/Product evidence: `docs/operations/stripe-account-audit.md`.
 - Pending for tax, receipts, branding, support, refund policy, and payment method settings.
+- 2026-09-27 finding: the test-mode account had **no webhook endpoint**, so `checkout.session.completed` was never delivered (`pending_webhooks=0`). Book purchases still completed through `/api/checkout/verify`, but shelf packs stayed `pending`. Test-mode endpoint `we_1UKG9kC4XG5f5gwPQqGKTUK7` (staging URL, `checkout.session.completed`) was created and its signing secret stored as staging `STRIPE_WEBHOOK_SECRET`; pending pack events were resent and processed. **A live-mode endpoint for the production URL must be created the same way before launch.**
 
 ## Stripe Production Checkout and Webhook Replay
 
@@ -116,4 +120,4 @@ Required evidence:
 
 Evidence:
 
-- Pending.
+- 2026-09-27 staging (test mode): webhook delivery verified end-to-end for shelf packs (3 resent events → packs `paid`, signature verified). Production checkout and replay remain pending the production domain and live endpoint.

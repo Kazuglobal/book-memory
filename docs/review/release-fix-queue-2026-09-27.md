@@ -30,10 +30,10 @@
 | 10b-3 | R-MOD | 表示名で拒否されたときの文言／本名の表示名を拒否しない／呼び出しの三項ネストを解消 | ✅ | 3002582 |
 | 10b-4 | R-A8 | 公開切り替えと自動公開の同時実行で index 違反 → 1 回だけ読み直す | ✅ | 1aab4b1 |
 | 10b-5 | R-SIMP | library の重複排除式、不要な `?? []` | ✅（`?? []` は 10b-2 で削除済み） | 928fc02 |
-| 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ✅ | (本コミット) |
+| 11 | S-1 | staging デプロイと partial 返金の実地確認 **【外部操作・要確認】** | ✅ | 66a646f |
 | 11a | S-WH | **（S-1 で発見）** staging の Stripe に webhook エンドポイントが未登録 | ✅（staging 登録済み・本番は P に追加） | — |
-| 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ✅ | (本コミット) |
-| 13 | D | 診断報告・リリース証跡・運用文書の更新 | ⬜ | |
+| 12 | S-2 | staging スモーク（C-1 / F-4+ / A-8 / F-5） | ✅ | 66a646f |
+| 13 | D | 診断報告・リリース証跡・運用文書の更新 | ✅ | (本コミット) |
 | 14 | P | 本番（ドメイン確定待ち） | ⏸ | |
 
 ---
@@ -287,10 +287,19 @@
   - `external-release-evidence.md`: 09-23 以降のステージングを反映し、旧 DB なしのため移行の項目を N/A にする。
   - `cloudflare-data-migration.md`: 注記を追加する。
   - CLAUDE.md: 古い記述を直す。
-- 検証結果:
+- 実施（2026-09-27）:
+  - `assessment-2026-09-02.md`: 「修正状況（2026-09-27）」の節を追加した（残りの所見の状態、今回見つけて直したもの、本番前の残り）。
+  - `external-release-evidence.md`:
+    - Cloudflare に staging の実績（09-23 / 09-27 のバージョン、preflight）を追記した。
+    - データ移行は N/A（旧 DB なし）とした。
+    - Stripe に webhook 未登録の発見と staging の登録を記録し、本番 live の登録を必須として明記した。
+  - `cloudflare-data-migration.md`: 「今回は旧データなしで実施しない」の注記を追加した。
+  - `partial-refund-staging-check.md`: 実施記録を追加した（webhook が前提、§6 の確認方法、Gemini 上限の注意）。
+  - `CLAUDE.md`（リポジトリ外の親ディレクトリ）: Known Limitations に webhook は環境ごとに手動登録／旧データなし／この修正キューを追記した。マイグレーション 0003/0004 の適用状況を更新した。
 
 ## 14. P 本番 ⏸
 ドメインが確定したら次を行う。
+- **本番（live）の Stripe webhook エンドポイントを作成**し、署名シークレットを本番の `STRIPE_WEBHOOK_SECRET` に登録する（11a）。`stripe webhook_endpoints list --live` で確認し、まとめ払いを 1 件買って paid になるまで見る。
 - `env.production.routes` にドメインを設定する。
 - 本番の secret を登録する。
 - `db:migrate:production` を実行する。

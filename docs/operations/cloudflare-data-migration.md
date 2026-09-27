@@ -1,5 +1,7 @@
 # PostgreSQL to Cloudflare D1/R2 migration
 
+> 2026-09-27: 本番には移行すべき旧 PostgreSQL のデータがない（新規ローンチ、事業者判断）。このため、以下の移行・照合の手順は今回のリリースでは実施しない。本番の D1/R2 は空の状態から始め、同世代のバックアップと復元の演習（`database-backup-restore-runbook.md`）だけを行う。旧データが見つかった場合は、この手順に戻ること。
+
 The migration is fail-closed. Do not switch traffic until the source database is reachable and an immutable export proves its contents. Customer bundles, SQL exports, and images must live in encrypted operator-controlled storage outside this repository.
 
 ## Capture one consistent source generation

@@ -71,3 +71,10 @@
 ## 結果の記録
 
 `docs/review/assessment-2026-09-02.md` の「partial の自動返金」節に、実施日・ステージングのバージョン・各手順の結果を追記する。
+
+### 実施記録
+- 2026-09-27: staging バージョン `1f775bf4` で §1〜§7 を実施し、すべて期待どおり。結果の表は `docs/review/release-fix-queue-2026-09-27.md` の §11 にある。
+- §3 の前提: Stripe の webhook エンドポイントが登録済みであること（まとめ払いは webhook だけで paid になる）。2026-09-27 時点では staging に未登録だったので、登録してから実施した。
+- §6: staging では console メールドライバが本文を伏せるため、リンクは取り出せない。RecoveryToken 行ができることで確認し、リンクの踏み込みはローカル e2e（`e2e/release-flows.spec.ts`）で確認する。
+- Gemini の日次上限（staging は 100）に注意する。購入を約 10 回確認すると上限に届き、コメント判定などが 503 になる。
+
