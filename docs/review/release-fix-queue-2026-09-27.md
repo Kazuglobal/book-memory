@@ -18,9 +18,9 @@
 | 2 | F-4+ | 完成した本・library・共有・join から「みんなの本棚」へ行ける | ✅ | 001cfba |
 | 3 | A-8 | ShareLink の公開切り替えで 500 | ✅ | be013de |
 | 4 | F-5 | 回答期限後の参加者へのやわらかい注記（ブロックしない） | ✅ | a5965f0 |
-| 5 | F-6 | LP の見本をイメージだと明示する | ✅ | (本コミット) |
-| 6 | F-7 | `/checkout/cancel` を安全網として記録する | ⬜ | |
-| 7 | PF | プリフライトの cron エラー文言 | ⬜ | |
+| 5 | F-6 | LP の見本をイメージだと明示する | ✅ | 1383b1c |
+| 6 | F-7 | `/checkout/cancel` を安全網として記録する | ✅ | (本コミット) |
+| 7 | PF | プリフライトの cron エラー文言 | ✅ | (本コミット) |
 | 8 | E-1 | generation / share の e2e をローカル D1 のシードに移す | ⬜ | |
 | 9 | E-2 | 決済前ファネル・まとめ払い・再生成失敗・マジックリンク・本棚導線の e2e | ⬜ | |
 | 10 | G | 全ゲートと敵対的レビュー | ⬜ | |
@@ -109,11 +109,21 @@
 
 ## 6. F-7 `/checkout/cancel`
 - 判断: 各 Checkout の `cancel_url` は文脈ごとの戻り先（プラン選択 / 元の本 / 棚）を指しており、その方が UX がよい。ページは安全網として残す。コード変更はしない。
-- 検証結果:
+- 根拠:
+  - `api/checkout/route.ts:190`: 再生成は `/book/{sourceBookId}` に戻る。
+  - `api/checkout/route.ts:232`: 初回は `/plan-select/{interviewId}` に戻る。
+  - `api/shelves/[shelfId]/pack/route.ts:91`: まとめ払いは `/shelf/{shareUuid}?pack=cancel` に戻る。
+  - `/checkout/cancel` は `/library` と `/` へのリンクだけを持つ静的ページで、既存テスト `checkout-cancel-page.test.ts` がある。
+- 検証結果: 仕様どおりのため Closed（2026-09-27）。
 
 ## 7. PF プリフライト文言
 - 対象: `scripts/lib/cloudflare-release-readiness.mjs`。エラー文が「two approved schedules」のままだが、実際は 4 本。
-- 検証結果:
+- 実装: 期待する本数と各スケジュールを `EXPECTED_CRONS` から組み立てて表示する。
+- 検証結果（2026-09-27）:
+  - テストを追加した（cron が欠けたときの文言）。
+  - `node scripts/check-cloudflare-release-readiness.mjs --tier staging --local-only` → `OK local-only release preflight passed`。
+  - tsc エラー 0。
+  - 全 vitest は 140 ファイル / 1168 passed。
 
 ## 8. E-1 スキップ中の e2e をローカル D1 に移す
 - 目的: 今の e2e は `qa:book-data`（旧 Prisma DATABASE_URL 前提、共有リンクの期限 2026-12-31）に依存しており、常にスキップされている。
