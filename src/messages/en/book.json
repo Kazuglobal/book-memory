@@ -50,6 +50,6 @@
   "shelfReturn": {
     "aria": "Go to the shelf",
     "link": "See everyone's books on the “{name}” shelf →",
-    "notOnShelf": "This book isn't displayed on the shelf (only you can see it)."
+    "notOnShelf": "This book isn't displayed on the shelf."
   }
 }

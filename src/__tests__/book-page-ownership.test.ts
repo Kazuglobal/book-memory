@@ -189,6 +189,19 @@ describe("/book/[bookId] ownership gating", () => {
       );
     });
 
+    it("treats an older version kept after regeneration as not displayed (10b-2)", async () => {
+      await render({
+        isLatest: false,
+        interview: { shelf },
+        shelfBooks: [{ shelfId: shelf.id }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true }],
+      });
+
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
+        expect.objectContaining({ onShelf: false })
+      );
+    });
+
     it("renders nothing for a book that did not come from a shelf", async () => {
       await render({ interview: { shelf: null }, shelfBooks: [] });
       expect(mocks.shelfReturnProps).not.toHaveBeenCalled();

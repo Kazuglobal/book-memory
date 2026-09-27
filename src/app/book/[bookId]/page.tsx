@@ -69,10 +69,14 @@ export default async function BookPage({ params }: Props) {
   const shelf: ShelfLink | null = interviewShelf
     ? { shareUuid: interviewShelf.shareUuid, name: interviewShelf.name }
     : null;
-  // 棚の公開ページは ShelfBook 行と公開 ShareLink の両方が揃った本だけを並べる。
+  // 棚の公開ページ（shelf/[shareUuid]）と同じ条件: 最新版で、ShelfBook 行と公開
+  // ShareLink が揃った本だけが並ぶ。生成中・失敗の本はこのページに来ない（上で
+  // redirect / notFound 済み）。再生成で審査に落ちた旧版は ShelfBook が残っても
+  // isLatest=false なので棚には出ない（10b-2）。
   const onShelf =
     interviewShelf !== null &&
-    (book.shelfBooks ?? []).some(({ shelfId }) => shelfId === interviewShelf.id) &&
+    book.isLatest &&
+    book.shelfBooks.some(({ shelfId }) => shelfId === interviewShelf.id) &&
     existingShareLink?.isPublic === true;
 
   return (

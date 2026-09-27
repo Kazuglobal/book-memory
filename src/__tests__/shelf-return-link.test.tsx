@@ -27,6 +27,8 @@ describe("ShelfReturnLink (F-4+)", () => {
   it("explains that the book itself is not on the shelf", async () => {
     const markup = await render(false);
     expect(markup).toContain("この本は本棚には並んでいません");
+    // 共有リンクで公開中のこともあるので「あなただけが見られます」とは言わない（10b-2）。
+    expect(markup).not.toContain("あなただけ");
     expect(markup).toContain(`href="/shelf/${shelf.shareUuid}"`);
   });
 
