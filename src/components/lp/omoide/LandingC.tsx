@@ -66,7 +66,8 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
             books={heroBooks(lang)}
             locale={lang}
             shelfName={ja ? "見本の本棚" : "Sample shelf"}
-            autoAdvanceMs={3500}
+            // 引き出して表紙を見せる動き（約 3 秒）が終わり、少し眺められる間隔。
+            autoAdvanceMs={5500}
             stageClassName="h-[400px] sm:h-[440px]"
           />
         </div>
