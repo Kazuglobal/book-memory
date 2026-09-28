@@ -570,6 +570,9 @@ body:has(.omoide-root) > main {
    kept (invisible) after the switch so the height never changes (no CLS). */
 .omoide .lp-shelf3d__layer { grid-area: 1 / 1; min-width: 0; align-self: center; }
 .omoide .lp-shelf3d__fallback[data-hidden="true"] { visibility: hidden; }
+/* The 3D stage sits at the top of the reserved cell: when the kept CSS layer is
+   taller (the class section on phones), the spare room goes below, not above. */
+.omoide .lp-shelf3d__stage { align-self: start; }
 .omoide .lp-shelf3d__stage { opacity: 0; transition: opacity 0.6s ease; }
 .omoide .lp-shelf3d__stage[data-ready="true"] { opacity: 1; }
 .omoide .lp-shelf3d__stage[data-ready="false"] { pointer-events: none; }
