@@ -23,5 +23,10 @@
     "delete": "Delete",
     "deleting": "Deleting...",
     "deleteConfirm": "Delete this book?"
+  },
+  "shelves": {
+    "aria": "Shelves you joined",
+    "title": "Shelves you joined",
+    "link": "Go to the “{name}” shelf →"
   }
 }

@@ -182,6 +182,19 @@ export async function POST(request: Request) {
       );
     }
 
+    // A partial book is refunded (the seat comes back) but is still the reader's
+    // book: send them to it instead of letting the same interview burn seats.
+    const partialBook = await prisma.book.findFirst({
+      where: { interviewId, isLatest: true, status: "partial" },
+      select: { id: true },
+    });
+    if (partialBook) {
+      return NextResponse.json({
+        success: true,
+        data: { bookId: partialBook.id },
+      });
+    }
+
     if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
       return NextResponse.json(
         {

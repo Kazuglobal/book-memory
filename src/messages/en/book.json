@@ -46,5 +46,10 @@
     "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
     "proceed": "Continue to regeneration checkout",
     "startFailed": "Could not start the regeneration checkout"
+  },
+  "shelfReturn": {
+    "aria": "Go to the shelf",
+    "link": "See everyone's books on the “{name}” shelf →",
+    "notOnShelf": "This book isn't displayed on the shelf."
   }
 }

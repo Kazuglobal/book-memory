@@ -8,7 +8,7 @@ import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import ShareOnboarding from "@/components/ShareOnboarding";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
-import type { PageData, BookWithPages, ShareNavigation } from "@/types";
+import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
 
 export default function ShareBookView() {
   const t = useTranslations("share");
@@ -18,6 +18,7 @@ export default function ShareBookView() {
   const uuid = params.uuid as string;
   const [book, setBook] = useState<BookWithPages | null>(null);
   const [navigation, setNavigation] = useState<ShareNavigation | null>(null);
+  const [shelf, setShelf] = useState<ShelfLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -29,6 +30,7 @@ export default function ShareBookView() {
       setError(null);
       setBook(null);
       setNavigation(null);
+      setShelf(null);
       try {
         const res = await fetch(`/api/share/${uuid}`);
         const json = await res.json();
@@ -37,6 +39,7 @@ export default function ShareBookView() {
         } else {
           setBook(json.data.book);
           setNavigation(json.data.navigation ?? null);
+          setShelf(json.data.shelf ?? null);
         }
       } catch {
         setError(tCommon("errors.network"));
@@ -183,6 +186,13 @@ export default function ShareBookView() {
               current: navigation.position.current,
               total: navigation.position.total,
             })}
+          </p>
+        )}
+        {shelf && (
+          <p className="shelf-return">
+            <a href={`/shelf/${shelf.shareUuid}`} className="shelf-return__link">
+              {t("hero.shelfLink", { name: shelf.name })}
+            </a>
           </p>
         )}
       </header>

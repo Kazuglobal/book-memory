@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { PRICING_PLANS, CUSTOM_PLAN_CONFIG, calculateCustomPriceYen } from "@/lib/constants";
+import {
+  PRICING_PLANS,
+  CUSTOM_PLAN_CONFIG,
+  calculateCustomPriceYen,
+} from "@/lib/constants";
 import { getCheckoutRedirectTarget, recommendPlan } from "@/lib/checkout";
 import { safeSetLocalStorage } from "@/lib/browserStorage";
 import { pickText } from "@/lib/i18n";
-import { localizedPathname } from "@/lib/localeResolution";
+import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
 interface Props {
@@ -15,13 +19,19 @@ interface Props {
   answerCount: number;
 }
 
-export default function PlanSelector({ interviewId, illustrationStyle, answerCount }: Props) {
+export default function PlanSelector({
+  interviewId,
+  illustrationStyle,
+  answerCount,
+}: Props) {
   const t = useTranslations("planSelect");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const recommended = recommendPlan(answerCount);
   const [selected, setSelected] = useState<CheckoutPlan>(recommended);
-  const [customPageCount, setCustomPageCount] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
+  const [customPageCount, setCustomPageCount] = useState<number>(
+    CUSTOM_PLAN_CONFIG.minPages,
+  );
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +77,12 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
 
       safeSetLocalStorage(
         `ehon_checkout_${interviewId}`,
-        JSON.stringify({ interviewId, plan: selected, email: email.trim(), ts: Date.now() })
+        JSON.stringify({
+          interviewId,
+          plan: selected,
+          email: email.trim(),
+          ts: Date.now(),
+        }),
       );
 
       setError(t("errors.checkoutUrlMissing"));
@@ -81,37 +96,55 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
   return (
     <div className="plan-selector">
       <div className="plan-selector__grid">
-        {(Object.entries(PRICING_PLANS) as [PricingPlan, (typeof PRICING_PLANS)[PricingPlan]][]).map(
-          ([key, plan]) => {
-            const isSelected = selected === key;
-            const isRecommended = key === recommended;
+        {(
+          Object.entries(PRICING_PLANS) as [
+            PricingPlan,
+            (typeof PRICING_PLANS)[PricingPlan],
+          ][]
+        ).map(([key, plan]) => {
+          const isSelected = selected === key;
+          const isRecommended = key === recommended;
 
-            return (
-              <button
-                type="button"
-                key={key}
-                onClick={() => setSelected(key)}
-                aria-pressed={isSelected}
-                className={`plan-card ${isSelected ? "plan-card--selected" : ""}`}
-              >
-                {isRecommended && (
-                  <span className="plan-card__badge">{t("recommendedBadge")}</span>
-                )}
-                <span className="plan-card__check" aria-hidden>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+          return (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setSelected(key)}
+              aria-pressed={isSelected}
+              className={`plan-card ${isSelected ? "plan-card--selected" : ""}`}
+            >
+              {isRecommended && (
+                <span className="plan-card__badge">
+                  {t("recommendedBadge")}
                 </span>
-                <span className="plan-card__name">{pickText(plan.label, locale)}</span>
-                <span className="plan-card__price app-display">
-                  ¥{plan.priceYen.toLocaleString()}
-                </span>
-                <span className="plan-card__pages">{t("pagesBook", { pages: plan.pages })}</span>
-                <span className="plan-card__note">{t(`notes.${key}`)}</span>
-              </button>
-            );
-          }
-        )}
+              )}
+              <span className="plan-card__check" aria-hidden>
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span className="plan-card__name">
+                {pickText(plan.label, locale)}
+              </span>
+              <span className="plan-card__price app-display">
+                ¥{plan.priceYen.toLocaleString()}
+              </span>
+              <span className="plan-card__pages">
+                {t("pagesBook", { pages: plan.pages })}
+              </span>
+              <span className="plan-card__note">{t(`notes.${key}`)}</span>
+            </button>
+          );
+        })}
       </div>
 
       <button
@@ -121,14 +154,25 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
         className={`plan-card plan-card--custom ${selected === "custom" ? "plan-card--selected" : ""}`}
       >
         <span className="plan-card__check" aria-hidden>
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </span>
         <span className="plan-card__custom-head">
           <span>
             <span className="plan-card__name">
-              {t("customPlanName", { label: pickText(CUSTOM_PLAN_CONFIG.label, locale) })}
+              {t("customPlanName", {
+                label: pickText(CUSTOM_PLAN_CONFIG.label, locale),
+              })}
             </span>
             <span className="plan-card__pages">
               {t("customPagesRange", {
@@ -138,7 +182,9 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
             </span>
           </span>
           <span className="plan-card__custom-price">
-            <span className="plan-card__price app-display">¥{customPrice.toLocaleString()}</span>
+            <span className="plan-card__price app-display">
+              ¥{customPrice.toLocaleString()}
+            </span>
             <span className="plan-card__formula">
               {t("customFormula", {
                 base: CUSTOM_PLAN_CONFIG.basePriceYen,
@@ -149,7 +195,10 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           </span>
         </span>
 
-        <span className="plan-card__slider" onClick={(e) => e.stopPropagation()}>
+        <span
+          className="plan-card__slider"
+          onClick={(e) => e.stopPropagation()}
+        >
           <input
             type="range"
             aria-label={t("customPagesAria")}
@@ -162,9 +211,13 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
             }}
           />
           <span className="plan-card__slider-scale">
-            <span>{t("pageCount", { count: CUSTOM_PLAN_CONFIG.minPages })}</span>
+            <span>
+              {t("pageCount", { count: CUSTOM_PLAN_CONFIG.minPages })}
+            </span>
             <strong>{t("pagesSelected", { count: customPageCount })}</strong>
-            <span>{t("pageCount", { count: CUSTOM_PLAN_CONFIG.maxPages })}</span>
+            <span>
+              {t("pageCount", { count: CUSTOM_PLAN_CONFIG.maxPages })}
+            </span>
           </span>
         </span>
       </button>
@@ -195,31 +248,24 @@ export default function PlanSelector({ interviewId, illustrationStyle, answerCou
           {loading ? tCommon("checkoutRedirecting") : t("cta")}
         </button>
         <p className="plan-checkout__secure">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
           {t("secureNote")}
         </p>
         <p className="mt-2 text-center text-xs text-ink-3">{t("refundNote")}</p>
-        <p className="mt-1 text-center text-xs text-ink-3">
-          <a
-            href={localizedPathname("/legal/tokusho", locale)}
-            className="underline"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("legalTokusho")}
-          </a>
-          {t("legalSeparator")}
-          <a
-            href={localizedPathname("/legal/privacy", locale)}
-            className="underline"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("legalPrivacy")}
-          </a>
-        </p>
+        <PurchaseLegalNotice className="mt-1" />
       </div>
     </div>
   );

@@ -149,6 +149,16 @@ describe("Cloudflare release readiness", () => {
     );
   });
 
+  it("names all four approved cron schedules when one is missing", () => {
+    const config = validConfig();
+    config.env.staging.triggers.crons = ["0 3 * * *", "0 4 * * 1"];
+
+    expect(readiness.validateReleaseConfig(config, "staging")).toEqual([
+      "env.staging.triggers.crons must be exactly the 4 approved schedules in order: " +
+        "0 3 * * *, 0 4 * * 1, */10 * * * *, 30 3 * * *",
+    ]);
+  });
+
   it("compares every required secret name against the remote list", () => {
     const config = validConfig();
     const present = config.env.production.secrets.required.map((name: string) => ({ name }));

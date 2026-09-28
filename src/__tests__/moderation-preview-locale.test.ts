@@ -191,6 +191,40 @@ describe("buildCommentModerationPrompt (en)", () => {
   });
 });
 
+describe("buildCommentModerationPrompt display name (C-1)", () => {
+  it("leaves the prompt unchanged when there is no display name", () => {
+    const ja = buildCommentModerationPrompt("懐かしいです", "ja");
+    expect(buildCommentModerationPrompt("懐かしいです", "ja", undefined)).toBe(ja);
+    expect(buildCommentModerationPrompt("懐かしいです", "ja", "")).toBe(ja);
+    expect(ja).toContain('## コメント\n"懐かしいです"\n\n## 出力形式');
+    expect(ja).not.toContain("## 表示名");
+
+    const en = buildCommentModerationPrompt("So nostalgic!", "en");
+    expect(buildCommentModerationPrompt("So nostalgic!", "en", "")).toBe(en);
+    expect(en).toContain('## Comment\n"So nostalgic!"\n\n## Output format');
+  });
+
+  it("asks the moderator to judge the display name by the same criteria (ja)", () => {
+    const prompt = buildCommentModerationPrompt("懐かしいです", "ja", "山田はバカ");
+    expect(prompt).toContain("## 表示名");
+    expect(prompt).toContain(JSON.stringify("山田はバカ"));
+    expect(prompt).toContain("どちらか一方でも「拒否する」に当たれば投稿全体を拒否");
+    // 10b-3: 実名の表示名そのものは拒否理由にしない。
+    expect(prompt).toContain("実名であること自体は問題にしません");
+    expect(prompt.indexOf("## 表示名")).toBeLessThan(prompt.indexOf("## 出力形式"));
+  });
+
+  it("asks the moderator to judge the display name by the same criteria (en)", () => {
+    const prompt = buildCommentModerationPrompt("So nostalgic!", "en", "Bob is an idiot");
+    expect(prompt).not.toMatch(JAPANESE_CHARS);
+    expect(prompt).toContain("## Display name");
+    expect(prompt).toContain(JSON.stringify("Bob is an idiot"));
+    expect(prompt).toContain("reject the whole post");
+    expect(prompt).toContain("being a real name is not a problem by itself");
+    expect(prompt.indexOf("## Display name")).toBeLessThan(prompt.indexOf("## Output format"));
+  });
+});
+
 describe("buildCoverPreviewPrompt (en)", () => {
   const prompt = buildCoverPreviewPrompt(enTurns, "watercolor", "en");
 

@@ -109,6 +109,7 @@ const EN_MIRRORED_PATHS = new Set([
   "/",
   "/legal",
   "/legal/privacy",
+  "/legal/terms",
   "/legal/tokusho",
   "/support",
 ]);

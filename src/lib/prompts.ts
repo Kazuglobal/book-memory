@@ -472,7 +472,10 @@ JSONのみを出力してください。`;
 }
 
 // en 版は ja 版と判定基準・出力 JSON スキーマを完全等価に保つこと。
-function buildCommentModerationPromptEn(comment: string): string {
+function buildCommentModerationPromptEn(
+  comment: string,
+  displayName?: string
+): string {
   return `You are the moderator of a public picture book comment section. Decide whether the comment below may be displayed as a public comment on a reunion or memory picture book.
 
 ## Allow
@@ -487,7 +490,15 @@ function buildCommentModerationPromptEn(comment: string): string {
 
 ## Comment
 ${JSON.stringify(comment)}
-
+${
+  displayName
+    ? `
+## Display name
+The commenter chose the display name below; it is shown next to the comment. It is normally the commenter's own name or nickname, so being a real name is not a problem by itself. Judge it by the same criteria. If either the comment or the display name falls under "Reject", reject the whole post.
+${JSON.stringify(displayName)}
+`
+    : ""
+}
 ## Output format
 {
   "allowed": true
@@ -503,12 +514,15 @@ or
 Output JSON only.`;
 }
 
+// displayName は任意。空のときはプロンプトを従来とバイト単位で同一に保つ
+// （表示名なしの投稿で判定が変わらないように）。
 export function buildCommentModerationPrompt(
   comment: string,
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  displayName?: string
 ): string {
   if (locale === "en") {
-    return buildCommentModerationPromptEn(comment);
+    return buildCommentModerationPromptEn(comment, displayName);
   }
   return `あなたは公開絵本コメント欄のモデレーターです。以下のコメントが、同窓会や思い出の絵本に添える公開コメントとして表示してよいか判定してください。
 
@@ -524,7 +538,15 @@ export function buildCommentModerationPrompt(
 
 ## コメント
 ${JSON.stringify(comment)}
-
+${
+  displayName
+    ? `
+## 表示名
+投稿者が付けた表示名で、コメントと一緒に公開されます。ふつうは投稿者自身の名前やニックネームなので、実名であること自体は問題にしません。表示名も同じ基準で判定し、コメントと表示名のどちらか一方でも「拒否する」に当たれば投稿全体を拒否してください。
+${JSON.stringify(displayName)}
+`
+    : ""
+}
 ## 出力形式
 {
   "allowed": true

@@ -9,6 +9,7 @@ import {
   toCommentResponse,
 } from "@/lib/bookEngagement";
 import { EngagementQuerySchema } from "@/lib/schemas";
+import { canModerateBookComments } from "@/lib/shareCommentModeration";
 import { isValidUuid } from "@/lib/validation";
 import { checkShareEngagementRateLimit, getClientKey } from "@/lib/rateLimit";
 
@@ -57,7 +58,7 @@ export async function GET(
     }
 
     const visitorIdHash = hashEngagementVisitorId(parsed.data.visitorId);
-    const [likeCount, commentCount, viewerLike, comments] = await Promise.all([
+    const [likeCount, commentCount, viewerLike, comments, canModerate] = await Promise.all([
       prisma.bookLike.count({ where: { bookId: publicShare.bookId } }),
       prisma.bookComment.count({ where: { bookId: publicShare.bookId } }),
       prisma.bookLike.findUnique({
@@ -80,6 +81,7 @@ export async function GET(
           createdAt: true,
         },
       }),
+      canModerateBookComments(request, publicShare.bookId),
     ]);
 
     return NextResponse.json({
@@ -89,6 +91,7 @@ export async function GET(
         commentCount,
         viewerLiked: Boolean(viewerLike),
         comments: comments.map(toCommentResponse),
+        canModerate,
       },
     });
   } catch (error) {

@@ -1250,6 +1250,23 @@ button.share-engagement-action:focus-visible .share-engagement-action__icon {
   overflow-wrap: anywhere;
 }
 
+.share-comment__delete {
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.share-comment__delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .share-comment__meta {
   display: flex;
   align-items: center;
@@ -11456,4 +11473,33 @@ body:has(.booklp) {
   .picture-book-sheet {
     min-height: 420px;
   }
+}
+
+/* F-4+: 本・共有ページ・ライブラリ・参加ページから「みんなの本棚」へ戻る導線 */
+.shelf-return {
+  margin: 12px 0 0;
+}
+
+.shelf-return__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--app-accent);
+  color: var(--app-paper);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--app-shadow-1);
+}
+
+.shelf-return__link:hover,
+.shelf-return__link:focus-visible {
+  background: var(--app-accent-2);
+}
+
+.shelf-return__note {
+  margin: 0 0 8px;
+  color: var(--app-ink-2);
+  font-size: 0.9rem;
 }

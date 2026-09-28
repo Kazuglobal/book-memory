@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
@@ -54,7 +55,9 @@ function usePackReturnState(packs: ShelfPackSummary[]): ReturnState {
   }, []);
 
   const waiting =
-    returnParam === "success" && !newestPaid && attempts < PACK_POLL_MAX_ATTEMPTS;
+    returnParam === "success" &&
+    !newestPaid &&
+    attempts < PACK_POLL_MAX_ATTEMPTS;
 
   useEffect(() => {
     if (!waiting) return;
@@ -165,9 +168,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
                   seatsLeft: pack.seatsTotal - pack.seatsUsed,
                   seatsUsed: pack.seatsUsed,
                   seatsTotal: pack.seatsTotal,
-                  plan: (chunks) => (
-                    <span className="font-bold">{chunks}</span>
-                  ),
+                  plan: (chunks) => <span className="font-bold">{chunks}</span>,
                 })}
               </li>
             );
@@ -233,6 +234,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
             ? tCommon("checkoutRedirecting")
             : t("panel.submit", { seats, total: totalYen })}
         </button>
+        <PurchaseLegalNotice align="left" />
       </form>
     </div>
   );

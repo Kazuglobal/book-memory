@@ -85,9 +85,11 @@ export interface Copy {
     reactions: { like: string; comment: string };
     comments: ShareComment[];
     input: string;
+    // F-6: 見本の絵本・いいね・コメントはデモ。実データと誤認させない。
+    sampleNote: string;
   };
   faq: { eyebrow: string; title: string; items: FaqItem[] };
-  foot: { tag: string; legal: string };
+  foot: { tag: string };
   testimonials: {
     eyebrow: string;
     title: string;
@@ -107,7 +109,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1C: ["みんなの人生を、", "一冊の絵本にする。"],
       sub: "久しぶりの再会前に、あの日の仲間の今を知る。この夏の帰省・同窓会にも。",
       ctaPrimary: "本棚をつくる（無料）",
-      ctaSecondary: "見本を読む",
+      ctaSecondary: "見本イメージを見る",
       microcopy: "幹事は本棚を、参加者は自分の絵本を。アカウント登録なし。",
     },
     how: {
@@ -173,6 +175,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "ミカ", when: "1時間前", txt: "文化祭のジャージ姿でだいたい合ってる気がする🐕" },
       ],
       input: "コメントを書く…",
+      sampleNote: "※ 見本はイメージです。いいね・コメントは操作を試せるデモで、実際には保存・公開されません。",
     },
     faq: {
       eyebrow: "よくある質問",
@@ -180,16 +183,15 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       items: [
         { q: "アカウント登録は必要ですか？", a: "いりません。所有者の証はブラウザのCookieで保持されます。" },
         { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
-        { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。不適切なコメントは共有ページから通報でき、サポートで削除します。" },
+        { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。絵本の持ち主と本棚の幹事は、共有ページからコメントを削除できます。通報を受けたコメントはサポートでも削除します。" },
         { q: "支払い方法は？", a: "Stripeでカード決済。メールアドレスのみで完結します。" },
         { q: "料金はいくらですか？", a: "本棚づくりとインタビューは無料です。絵本の完成には有料プランが必要で、ライト¥1,280（4ページ）〜プレミアム¥3,980（12ページ）、カスタムは13〜30ページで選べます。" },
-        { q: "生成に失敗したら返金されますか？", a: "はい。絵本の生成に失敗した場合は自動的に全額返金されます。安心してお試しください。" },
+        { q: "生成に失敗したら返金されますか？", a: "はい。絵本の生成に失敗した場合や、一部のページの挿絵が作れなかった場合は、自動的に全額返金されます。安心してお試しください。" },
         { q: "絵本ができるまでどのくらいかかりますか？", a: "決済後、およそ2〜5分で読める状態になります。生成中に画面を閉じても大丈夫。あとでマイライブラリからいつでも開けます。" },
       ],
     },
     foot: {
       tag: "思い出を、一冊に。",
-      legal: "プライバシー · 特定商取引法 · 利用規約 · サポート",
     },
     testimonials: {
       eyebrow: "お客様の声",
@@ -215,7 +217,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1C: ["Every life story,", "beautifully illustrated."],
       sub: "Answer five quick questions about your life right now. AI turns your update into an illustrated book — yours to keep, shareable with one link.",
       ctaPrimary: "Start your shelf — free",
-      ctaSecondary: "See a sample",
+      ctaSecondary: "See a sample preview",
       microcopy: "The organizer creates the shelf. Each guest makes their own book. No account needed.",
     },
     how: {
@@ -281,6 +283,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "Mika", when: "1h ago", txt: "Pretty sure we were all wearing that ugly track jacket 🐕" },
       ],
       input: "Leave a comment…",
+      sampleNote: "* This is a sample for illustration. The likes and comments here are a demo you can try; nothing is saved or published.",
     },
     faq: {
       eyebrow: "FAQ",
@@ -288,7 +291,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       items: [
         { q: "Do I need an account?", a: "No. Your book is tied to your browser — no sign-up, no login, ever." },
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
-        { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. You can report an inappropriate comment from the share page, and our support team will remove it." },
+        { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. The book's owner and the shelf organizer can delete comments from the share page, and our support team also removes reported comments." },
         { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
         { q: "How much does it cost?", a: "Creating a shelf and the interview are free. Completing a book needs a paid plan: Light ¥1,280 (4 pages) to Premium ¥3,980 (12 pages), or Custom at 13–30 pages." },
         { q: "Do I get a refund if generation fails?", a: "Yes. If your book fails to generate, you're automatically refunded in full — there's no risk in trying." },
@@ -297,7 +300,6 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     foot: {
       tag: "Memories, bound together.",
-      legal: "Privacy · Terms · Commerce law · Support",
     },
     testimonials: {
       eyebrow: "What people say",

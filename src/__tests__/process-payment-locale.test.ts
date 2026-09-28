@@ -58,6 +58,8 @@ vi.mock("@/lib/prisma", () => ({
     },
     page: {
       createMany: mocks.pageCreateMany,
+      // All illustrations generated: no incomplete page rows.
+      count: vi.fn(async () => 0),
     },
     shelfBook: {
       upsert: mocks.shelfBookUpsert,

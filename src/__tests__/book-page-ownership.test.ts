@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   bookViewerProps: vi.fn(),
   shareDialogProps: vi.fn(),
   regenerateCardProps: vi.fn(),
+  shelfReturnProps: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -42,6 +43,16 @@ vi.mock("@/components/ShareDialog", () => ({
   default: (props: unknown) => {
     mocks.shareDialogProps(props);
     return null;
+  },
+}));
+
+vi.mock("@/components/ShelfReturnLink", () => ({
+  default: (props: { shelf: { shareUuid: string; name: string }; onShelf: boolean }) => {
+    mocks.shelfReturnProps(props);
+    return React.createElement("nav", {
+      "data-shelf": props.shelf.shareUuid,
+      "data-on-shelf": String(props.onShelf),
+    });
   },
 }));
 
@@ -119,6 +130,81 @@ describe("/book/[bookId] ownership gating", () => {
     expect(mocks.regenerateCardProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       illustrationStyle: completedBook.illustrationStyle,
+    });
+    // 棚と関係ない本には本棚への導線を出さない。
+    expect(mocks.shelfReturnProps).not.toHaveBeenCalled();
+  });
+
+  describe("shelf return link (F-4+)", () => {
+    const shelf = {
+      id: "clxshelfidvalidabcde1234",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      name: "3年B組 同窓会",
+    };
+
+    async function render(book: Record<string, unknown>) {
+      mocks.bookFindUnique.mockResolvedValue({ ...completedBook, ...book });
+      mocks.canEditBookById.mockResolvedValue(true);
+      const BookPage = (await import("@/app/book/[bookId]/page")).default;
+      return renderToStaticMarkup(
+        await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
+      );
+    }
+
+    it("shows the shelf CTA for a book displayed on its shelf", async () => {
+      const markup = await render({
+        interview: { shelf },
+        shelfBooks: [{ shelfId: shelf.id }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true }],
+      });
+
+      expect(markup).toContain(`data-shelf="${shelf.shareUuid}"`);
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith({
+        shelf: { shareUuid: shelf.shareUuid, name: shelf.name },
+        onShelf: true,
+      });
+    });
+
+    it("still links to the shelf but says the book is not displayed when moderation kept it off", async () => {
+      await render({
+        interview: { shelf },
+        shelfBooks: [],
+        shareLinks: [],
+      });
+
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
+        expect.objectContaining({ onShelf: false })
+      );
+    });
+
+    it("treats a book whose share link was made private as not displayed", async () => {
+      await render({
+        interview: { shelf },
+        shelfBooks: [{ shelfId: shelf.id }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: false }],
+      });
+
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
+        expect.objectContaining({ onShelf: false })
+      );
+    });
+
+    it("treats an older version kept after regeneration as not displayed (10b-2)", async () => {
+      await render({
+        isLatest: false,
+        interview: { shelf },
+        shelfBooks: [{ shelfId: shelf.id }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true }],
+      });
+
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
+        expect.objectContaining({ onShelf: false })
+      );
+    });
+
+    it("renders nothing for a book that did not come from a shelf", async () => {
+      await render({ interview: { shelf: null }, shelfBooks: [] });
+      expect(mocks.shelfReturnProps).not.toHaveBeenCalled();
     });
   });
 });

@@ -4,8 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   paymentFindFirst: vi.fn(),
   bookFindUnique: vi.fn(),
+  interviewFindUnique: vi.fn(),
+  shelfFindUnique: vi.fn(),
+  createShelfOwnerCookie: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
   createBookOwnerCookie: vi.fn(),
+  createInterviewOwnerCookie: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -16,7 +20,21 @@ vi.mock("@/lib/prisma", () => ({
     book: {
       findUnique: mocks.bookFindUnique,
     },
+    interview: {
+      findUnique: mocks.interviewFindUnique,
+    },
+    shelf: {
+      findUnique: mocks.shelfFindUnique,
+    },
   },
+}));
+
+vi.mock("@/lib/shelfOwnership", () => ({
+  createShelfOwnerCookie: mocks.createShelfOwnerCookie,
+}));
+
+vi.mock("@/lib/interviewOwnership", () => ({
+  createInterviewOwnerCookie: mocks.createInterviewOwnerCookie,
 }));
 
 vi.mock("@/lib/processPayment", () => ({
@@ -138,5 +156,93 @@ describe("dev simulate payment route", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(`http://localhost:3000/generate/${BOOK_ID}`);
     expect(response.headers.get("set-cookie")).toContain("ehon_owner=owner-cookie");
+  });
+
+  it("claims an interview and enters the funnel on loopback development requests", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    mocks.interviewFindUnique.mockResolvedValue({
+      id: INTERVIEW_ID,
+      ownerTokenSalt: "interview_salt",
+    });
+    mocks.createInterviewOwnerCookie.mockReturnValue({
+      name: "ehon_interview",
+      value: "interview-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    const { GET } = await import("@/app/api/dev/simulate-payment/route");
+
+    const response = await GET(
+      nextRequest(`http://localhost:3100/api/dev/simulate-payment?interview=${INTERVIEW_ID}`)
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      `http://localhost:3100/style-select/${INTERVIEW_ID}`
+    );
+    expect(response.headers.get("set-cookie")).toContain("ehon_interview=interview-cookie");
+    expect(mocks.createInterviewOwnerCookie).toHaveBeenCalledWith(INTERVIEW_ID, "interview_salt");
+  });
+
+  it("never claims an interview outside local development", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { GET } = await import("@/app/api/dev/simulate-payment/route");
+
+    const response = await GET(
+      nextRequest(`https://app.example.com/api/dev/simulate-payment?interview=${INTERVIEW_ID}`)
+    );
+
+    expect(response.status).toBe(404);
+    expect(mocks.interviewFindUnique).not.toHaveBeenCalled();
+    expect(mocks.createInterviewOwnerCookie).not.toHaveBeenCalled();
+  });
+
+  it("claims a shelf as its organizer on loopback development requests", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const SHELF_ID = "cshelfowner12345678901";
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: SHELF_ID,
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      ownerTokenSalt: "shelf_salt",
+    });
+    mocks.createShelfOwnerCookie.mockReturnValue({
+      name: "ehon_shelf",
+      value: "shelf-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    const { GET } = await import("@/app/api/dev/simulate-payment/route");
+
+    const response = await GET(
+      nextRequest(`http://localhost:3100/api/dev/simulate-payment?shelf=${SHELF_ID}`)
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3100/shelf/660e8400-e29b-41d4-a716-446655440000"
+    );
+    expect(response.headers.get("set-cookie")).toContain("ehon_shelf=shelf-cookie");
+  });
+
+  it("never claims a shelf outside local development", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { GET } = await import("@/app/api/dev/simulate-payment/route");
+
+    const response = await GET(
+      nextRequest("https://app.example.com/api/dev/simulate-payment?shelf=cshelfowner12345678901")
+    );
+
+    expect(response.status).toBe(404);
+    expect(mocks.shelfFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed interview id", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { GET } = await import("@/app/api/dev/simulate-payment/route");
+
+    const response = await GET(
+      nextRequest("http://localhost:3100/api/dev/simulate-payment?interview=not-an-id")
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.interviewFindUnique).not.toHaveBeenCalled();
   });
 });

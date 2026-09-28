@@ -33,7 +33,7 @@ export async function failStalledGeneration(book: LivenessBook): Promise<boolean
     return false;
   }
 
-  console.error(
+  console.warn(
     `[STALE_GENERATION] bookId=${book.id} generation queue chain lost and recovery produced no progress; marking failed and refunding.`
   );
 

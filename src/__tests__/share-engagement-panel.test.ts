@@ -188,4 +188,94 @@ describe("ShareEngagementPanel", () => {
       expect((input as HTMLInputElement).value).toBe("あ".repeat(24));
     });
   });
+
+  it("shows delete buttons only to moderators and removes the deleted comment", async () => {
+    installLocalStorageMock();
+    const engagement = (canModerate: boolean) => ({
+      success: true,
+      data: {
+        likeCount: 0,
+        commentCount: 1,
+        viewerLiked: false,
+        canModerate,
+        comments: [
+          {
+            id: "comment_1",
+            displayName: "山田",
+            body: "ひどいコメント",
+            createdAt: "2026-05-15T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        return {
+          json: async () => ({
+            success: true,
+            data: { deletedId: "comment_1", commentCount: 0 },
+          }),
+        };
+      }
+      void input;
+      return { json: async () => engagement(true) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(window, "confirm", {
+      configurable: true,
+      value: vi.fn(() => true),
+    });
+
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
+      .default;
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+
+    fireEvent.click(await screen.findByTitle("コメント"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "山田さんのコメントを削除" })
+    );
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/share/share_1/comments/comment_1",
+        expect.objectContaining({ method: "DELETE" })
+      );
+    });
+    expect(await screen.findByText("コメントを削除しました")).toBeTruthy();
+    expect(screen.queryByText("ひどいコメント")).toBeNull();
+  });
+
+  it("hides delete buttons from ordinary visitors", async () => {
+    installLocalStorageMock();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({
+          success: true,
+          data: {
+            likeCount: 0,
+            commentCount: 1,
+            viewerLiked: false,
+            canModerate: false,
+            comments: [
+              {
+                id: "comment_1",
+                displayName: "山田",
+                body: "すてきな絵本でした",
+                createdAt: "2026-05-15T00:00:00.000Z",
+              },
+            ],
+          },
+        }),
+      }))
+    );
+
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
+      .default;
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+
+    fireEvent.click(await screen.findByTitle("コメント"));
+    expect(await screen.findByText("すてきな絵本でした")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /コメントを削除/ })).toBeNull();
+  });
 });

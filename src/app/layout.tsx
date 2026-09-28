@@ -156,6 +156,12 @@ export default async function RootLayout({
                   {t("footer.legal")}
                 </a>
                 <a
+                  href={localizedPathname("/legal/terms", locale)}
+                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                >
+                  {t("footer.terms")}
+                </a>
+                <a
                   href={localizedPathname("/legal/privacy", locale)}
                   className="hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >

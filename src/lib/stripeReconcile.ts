@@ -97,7 +97,7 @@ export async function runStripeReconciliation(
           data: { status: "refunded" },
         });
         if (claimed.count > 0) {
-          console.error(
+          console.warn(
             `[RECONCILE] paymentId=${payment.id} ${payment.status} -> refunded (Stripe shows full refund)`
           );
           result.healed += 1;
@@ -119,7 +119,7 @@ export async function runStripeReconciliation(
         `healed=${result.healed} scanned=${result.scanned}. See docs/operations/refund-recovery-runbook.md.`
     );
   } else {
-    console.error(
+    console.info(
       `[RECONCILE] scanned=${result.scanned} healed=${result.healed} — Payment state consistent with Stripe`
     );
   }

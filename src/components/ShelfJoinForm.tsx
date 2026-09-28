@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import { localizedPathname } from "@/lib/localeResolution";
+import TermsAgeConsent from "@/components/TermsAgeConsent";
 
 const STEP_KEYS = [
   "steps.name",
@@ -27,6 +28,7 @@ export default function ShelfJoinForm({
   const locale = useLocale();
   const [authorName, setAuthorName] = useState("");
   const [consented, setConsented] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,6 +41,7 @@ export default function ShelfJoinForm({
 
   const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!consented || !termsAccepted) return;
     setLoading(true);
     setError(null);
 
@@ -78,7 +81,10 @@ export default function ShelfJoinForm({
   };
 
   return (
-    <form onSubmit={handleStart} className="bg-paper-card rounded-3xl border border-line shadow-book p-6 sm:p-8 flex flex-col gap-5">
+    <form
+      onSubmit={handleStart}
+      className="bg-paper-card rounded-3xl border border-line shadow-book p-6 sm:p-8 flex flex-col gap-5"
+    >
       <div className="space-y-1">
         <p className="text-xs font-bold text-ink-3">{t("shelfLabel")}</p>
         <h2 className="app-display text-2xl text-ink">{shelfName}</h2>
@@ -91,7 +97,10 @@ export default function ShelfJoinForm({
         aria-label={t("stepsLabel")}
       >
         {STEP_KEYS.map((stepKey, index) => (
-          <li key={stepKey} className="flex items-center gap-2 text-xs text-ink">
+          <li
+            key={stepKey}
+            className="flex items-center gap-2 text-xs text-ink"
+          >
             <span
               aria-hidden="true"
               className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white"
@@ -100,7 +109,10 @@ export default function ShelfJoinForm({
             </span>
             <span className="font-bold">{t(stepKey)}</span>
             {index < STEP_KEYS.length - 1 && (
-              <span aria-hidden="true" className="hidden text-ink-3/50 sm:inline">
+              <span
+                aria-hidden="true"
+                className="hidden text-ink-3/50 sm:inline"
+              >
                 →
               </span>
             )}
@@ -108,7 +120,9 @@ export default function ShelfJoinForm({
         ))}
       </ol>
 
-      <p className="-mt-2 text-xs text-ink-2 leading-relaxed">{t("paymentNote")}</p>
+      <p className="-mt-2 text-xs text-ink-2 leading-relaxed">
+        {t("paymentNote")}
+      </p>
 
       <div className="space-y-2">
         <label htmlFor="author-name" className="text-sm font-bold text-ink">
@@ -124,7 +138,9 @@ export default function ShelfJoinForm({
       </div>
 
       <div className="bg-paper-deep rounded-xl border border-line px-4 py-3 space-y-2">
-        <p className="text-xs text-ink-2 leading-relaxed">{t("publishNotice")}</p>
+        <p className="text-xs text-ink-2 leading-relaxed">
+          {t("publishNotice")}
+        </p>
         <p className="text-xs text-ink-2 leading-relaxed">
           {t.rich("privacyNotice", {
             privacyLink: (chunks) => (
@@ -148,6 +164,11 @@ export default function ShelfJoinForm({
           />
           <span>{t("consentLabel")}</span>
         </label>
+        <TermsAgeConsent
+          id="join-terms-consent"
+          checked={termsAccepted}
+          onChange={setTermsAccepted}
+        />
       </div>
 
       {error && (
@@ -158,7 +179,7 @@ export default function ShelfJoinForm({
 
       <button
         type="submit"
-        disabled={loading || !authorName.trim() || !consented}
+        disabled={loading || !authorName.trim() || !consented || !termsAccepted}
         className="btn-primary disabled:opacity-50 self-start"
       >
         {loading ? t("submitLoading") : t("submit")}

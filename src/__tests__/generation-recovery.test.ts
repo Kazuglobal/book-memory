@@ -363,6 +363,27 @@ describe("runGenerationWatchdog", () => {
     );
   });
 
+  it("logs the routine summary at info level, and at warn only when books were acted on", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.bookFindMany.mockResolvedValue([]);
+    const { runGenerationWatchdog } = await import("@/lib/generationWatchdog");
+
+    await runGenerationWatchdog({ now: NOW });
+    expect(info).toHaveBeenCalledWith("[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0");
+    expect(warn).not.toHaveBeenCalled();
+    // A quiet run must never be counted as an error in Workers Logs.
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining("[GENERATION_WATCHDOG]")
+    );
+
+    mocks.bookFindMany.mockResolvedValue([book({ id: "book_b" })]);
+    mocks.bookFindUnique.mockResolvedValue(book({ id: "book_b" }));
+    queueHeartbeat(minutesAgo(20));
+    await runGenerationWatchdog({ now: NOW });
+    expect(warn).toHaveBeenCalledWith("[GENERATION_WATCHDOG] scanned=1 requeued=1 failed=0");
+  });
+
   it("keeps sweeping when one book throws", async () => {
     mocks.bookFindMany.mockResolvedValue([book({ id: "book_a" }), book({ id: "book_b" })]);
     mocks.bookFindUnique

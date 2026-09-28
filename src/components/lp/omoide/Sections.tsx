@@ -257,6 +257,9 @@ export function Footer({ copy }: { copy: Copy }) {
           <a href={localized("/legal")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "特定商取引法" : "Commerce law"}
           </a>
+          <a href={localized("/legal/terms")} style={{ color: "inherit", textDecoration: "none" }}>
+            {ja ? "利用規約" : "Terms"}
+          </a>
           <a href={localized("/support")} style={{ color: "inherit", textDecoration: "none" }}>
             {ja ? "サポート" : "Support"}
           </a>

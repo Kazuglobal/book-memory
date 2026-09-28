@@ -57,7 +57,7 @@
     "finishing": "Finishing your book"
   },
   "stageDescription": {
-    "partial": "Some images aren't finished yet, but you can read your book with the pages that are ready.",
+    "partial": "Some images couldn't be generated, so your payment is refunded in full (a group-payment seat returns to the shelf). You can read your book with the pages that are ready.",
     "failed": "Stay on this page to check what's happening.",
     "writing": "Turning your interview answers into the story and page layout.",
     "illustrating": "Using the first page's art style as the guide while drawing the remaining pages in parallel.",

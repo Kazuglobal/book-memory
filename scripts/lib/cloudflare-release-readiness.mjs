@@ -259,7 +259,9 @@ export function validateReleaseConfig(config, tier, options = {}) {
 
   const crons = environment.triggers?.crons ?? [];
   if (JSON.stringify(crons) !== JSON.stringify(EXPECTED_CRONS)) {
-    errors.push(`env.${tier}.triggers.crons must contain the two approved schedules in order`);
+    errors.push(
+      `env.${tier}.triggers.crons must be exactly the ${EXPECTED_CRONS.length} approved schedules in order: ${EXPECTED_CRONS.join(", ")}`
+    );
   }
   if (environment.observability?.enabled !== true) {
     errors.push(`env.${tier}.observability.enabled must be true`);

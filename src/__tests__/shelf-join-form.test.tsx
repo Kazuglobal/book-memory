@@ -28,7 +28,11 @@ describe("ShelfJoinForm", () => {
   });
 
   it("tracks interview start after creating a shelf-linked interview", async () => {
-    window.history.replaceState(null, "", "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf");
+    window.history.replaceState(
+      null,
+      "",
+      "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
+    );
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -39,7 +43,7 @@ describe("ShelfJoinForm", () => {
             firstQuestion: "最初の質問",
           },
         }),
-      }))
+      })),
     );
 
     const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
@@ -47,13 +51,14 @@ describe("ShelfJoinForm", () => {
       <ShelfJoinForm
         shelfName="同期会 2026"
         joinToken="550e8400-e29b-41d4-a716-446655440000"
-      />
+      />,
     );
 
     fireEvent.change(screen.getByLabelText("表示する名前"), {
       target: { value: "山田太郎" },
     });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /本棚に公開される/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
     fireEvent.click(screen.getByRole("button", { name: "この名前で参加する" }));
 
     await waitFor(() => {
@@ -76,7 +81,7 @@ describe("ShelfJoinForm", () => {
       <ShelfJoinForm
         shelfName="同期会 2026"
         joinToken="550e8400-e29b-41d4-a716-446655440000"
-      />
+      />,
     );
 
     expect(screen.getByText(/本棚を見られる人/)).toBeTruthy();
@@ -86,11 +91,16 @@ describe("ShelfJoinForm", () => {
       target: { value: "山田太郎" },
     });
 
-    const submit = screen.getByRole("button", { name: "この名前で参加する" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", {
+      name: "この名前で参加する",
+    }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /本棚に公開される/ }));
+    // Publication consent alone is not enough: the terms (18+) are required too.
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
     expect(submit.disabled).toBe(false);
   });
 
@@ -101,13 +111,17 @@ describe("ShelfJoinForm", () => {
         shelfName="Class of 2026"
         joinToken="550e8400-e29b-41d4-a716-446655440000"
       />,
-      { locale: "en" }
+      { locale: "en" },
     );
 
     expect(screen.getByLabelText("Display name")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Join with this name" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Join with this name" }),
+    ).toBeTruthy();
     // The privacy link follows the locale to the mirrored /en route.
     const privacyLink = screen.getByRole("link", { name: "Privacy Policy" });
     expect(privacyLink.getAttribute("href")).toBe("/en/legal/privacy");
+    const termsLink = screen.getByRole("link", { name: "Terms of Service" });
+    expect(termsLink.getAttribute("href")).toBe("/en/legal/terms");
   });
 });

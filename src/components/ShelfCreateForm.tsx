@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toDataURL } from "qrcode";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import TermsAgeConsent from "@/components/TermsAgeConsent";
 import { buildShelfInviteMessage } from "@/lib/shelfMessages";
 import {
   AlertCircleIcon,
@@ -127,7 +128,11 @@ function QrCodeDownload({
       <div className="flex items-center gap-4">
         <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-charcoal/10 bg-white p-2">
           {qrCodeUrl ? (
-            <img src={qrCodeUrl} alt={t("qr.imageAlt", { label })} className="h-full w-full" />
+            <img
+              src={qrCodeUrl}
+              alt={t("qr.imageAlt", { label })}
+              className="h-full w-full"
+            />
           ) : (
             <span className="text-center text-xs text-charcoal-light">
               {hasError ? t("qr.createFailed") : t("qr.creating")}
@@ -135,7 +140,9 @@ function QrCodeDownload({
           )}
         </div>
         <div className="space-y-1">
-          <p className="text-sm font-bold text-charcoal">{t("qr.heading", { label })}</p>
+          <p className="text-sm font-bold text-charcoal">
+            {t("qr.heading", { label })}
+          </p>
           <p className="text-xs leading-relaxed text-charcoal-light">
             {t("qr.hint")}
           </p>
@@ -191,6 +198,7 @@ export default function ShelfCreateForm() {
   const format = useFormatter();
   const locale = useLocale();
   const [name, setName] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [eventDate, setEventDate] = useState("");
   const [answerDeadline, setAnswerDeadline] = useState("");
   const [description, setDescription] = useState("");
@@ -198,7 +206,9 @@ export default function ShelfCreateForm() {
   const [error, setError] = useState<string | null>(null);
   const [createdShelf, setCreatedShelf] = useState<CreatedShelf | null>(null);
   const [successView, setSuccessView] = useState<"invite" | "shelf">("invite");
-  const [expandedShareTool, setExpandedShareTool] = useState<"url" | "qr" | null>(null);
+  const [expandedShareTool, setExpandedShareTool] = useState<
+    "url" | "qr" | null
+  >(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [inviteCopyFailed, setInviteCopyFailed] = useState(false);
 
@@ -214,11 +224,11 @@ export default function ShelfCreateForm() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const joinUrl = useMemo(
     () => (createdShelf ? `${origin}/join/${createdShelf.joinToken}` : ""),
-    [createdShelf, origin]
+    [createdShelf, origin],
   );
   const shareUrl = useMemo(
     () => (createdShelf ? `${origin}/shelf/${createdShelf.shareUuid}` : ""),
-    [createdShelf, origin]
+    [createdShelf, origin],
   );
   const inviteMessage = useMemo(
     () =>
@@ -231,10 +241,10 @@ export default function ShelfCreateForm() {
               joinUrl,
               shareUrl,
             },
-            locale
+            locale,
           )
         : "",
-    [createdShelf, joinUrl, shareUrl, locale]
+    [createdShelf, joinUrl, shareUrl, locale],
   );
 
   const handleInviteCopy = async () => {
@@ -249,6 +259,7 @@ export default function ShelfCreateForm() {
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!termsAccepted) return;
     setLoading(true);
     setError(null);
 
@@ -285,26 +296,41 @@ export default function ShelfCreateForm() {
 
     return (
       <div className="shelf-success-hub animate-fade-up">
-        <section className="shelf-success-hero" aria-labelledby="shelf-success-title">
+        <section
+          className="shelf-success-hero"
+          aria-labelledby="shelf-success-title"
+        >
           <span className="shelf-success-check" aria-hidden>
             <CheckIcon size={27} />
           </span>
-          <h2 id="shelf-success-title" className="app-display">{t("success.title")}</h2>
+          <h2 id="shelf-success-title" className="app-display">
+            {t("success.title")}
+          </h2>
           <p>{t("success.lead")}</p>
           <strong className="app-display">{createdShelf.name}</strong>
           {eventDateLabel || answerDeadlineLabel ? (
             <dl className="shelf-success-meta">
               {eventDateLabel ? (
-                <div><dt>{t("success.meta.event")}</dt><dd>{eventDateLabel}</dd></div>
+                <div>
+                  <dt>{t("success.meta.event")}</dt>
+                  <dd>{eventDateLabel}</dd>
+                </div>
               ) : null}
               {answerDeadlineLabel ? (
-                <div><dt>{t("success.meta.answerDeadline")}</dt><dd>{answerDeadlineLabel}</dd></div>
+                <div>
+                  <dt>{t("success.meta.answerDeadline")}</dt>
+                  <dd>{answerDeadlineLabel}</dd>
+                </div>
               ) : null}
             </dl>
           ) : null}
         </section>
 
-        <div className="shelf-success-tabs" role="tablist" aria-label={t("success.tablistLabel")}>
+        <div
+          className="shelf-success-tabs"
+          role="tablist"
+          aria-label={t("success.tablistLabel")}
+        >
           <button
             type="button"
             role="tab"
@@ -343,15 +369,27 @@ export default function ShelfCreateForm() {
             aria-labelledby="shelf-invite-tab"
           >
             <div className="shelf-success-panel-heading">
-              <p className="shelf-success-kicker">{t("success.invite.kicker")}</p>
+              <p className="shelf-success-kicker">
+                {t("success.invite.kicker")}
+              </p>
               <p>{t("success.invite.lead")}</p>
             </div>
 
-            <button type="button" onClick={handleInviteCopy} className="shelf-success-primary">
+            <button
+              type="button"
+              onClick={handleInviteCopy}
+              className="shelf-success-primary"
+            >
               {inviteCopied ? <CheckIcon size={21} /> : <LinkIcon size={21} />}
-              {inviteCopied ? t("success.invite.copied") : t("success.invite.copyButton")}
+              {inviteCopied
+                ? t("success.invite.copied")
+                : t("success.invite.copyButton")}
             </button>
-            <p className="shelf-success-copy-hint" role="status" aria-live="polite">
+            <p
+              className="shelf-success-copy-hint"
+              role="status"
+              aria-live="polite"
+            >
               {inviteCopyFailed
                 ? t("success.invite.hintFailed")
                 : inviteCopied
@@ -365,20 +403,33 @@ export default function ShelfCreateForm() {
                 className="shelf-success-tool"
                 aria-expanded={expandedShareTool === "url"}
                 aria-controls="join-url-tool"
-                onClick={() => setExpandedShareTool(expandedShareTool === "url" ? null : "url")}
+                onClick={() =>
+                  setExpandedShareTool(
+                    expandedShareTool === "url" ? null : "url",
+                  )
+                }
               >
-                <span><LinkIcon size={22} /></span>
-                <span><strong>{t("success.invite.urlToolTitle")}</strong><small>{t("success.invite.urlToolHint")}</small></span>
+                <span>
+                  <LinkIcon size={22} />
+                </span>
+                <span>
+                  <strong>{t("success.invite.urlToolTitle")}</strong>
+                  <small>{t("success.invite.urlToolHint")}</small>
+                </span>
                 <ChevronRightIcon size={19} />
               </button>
               {expandedShareTool === "url" ? (
                 <div id="join-url-tool" className="shelf-success-tool-panel">
-                  <p className="text-sm font-bold text-charcoal">{joinUrlLabel}</p>
+                  <p className="text-sm font-bold text-charcoal">
+                    {joinUrlLabel}
+                  </p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <input
                       readOnly
                       value={joinUrl}
-                      aria-label={t("urlShare.inputAriaLabel", { label: joinUrlLabel })}
+                      aria-label={t("urlShare.inputAriaLabel", {
+                        label: joinUrlLabel,
+                      })}
                       className="flex-1 rounded-2xl border border-mint/30 bg-white px-4 py-3 text-sm text-charcoal"
                     />
                     <CopyButton label={joinUrlLabel} value={joinUrl} />
@@ -394,17 +445,26 @@ export default function ShelfCreateForm() {
                 className="shelf-success-tool"
                 aria-expanded={expandedShareTool === "qr"}
                 aria-controls="join-qr-tool"
-                onClick={() => setExpandedShareTool(expandedShareTool === "qr" ? null : "qr")}
+                onClick={() =>
+                  setExpandedShareTool(expandedShareTool === "qr" ? null : "qr")
+                }
               >
-                <span aria-hidden><ShareIcon size={22} /></span>
-                <span><strong>{t("success.invite.qrToolTitle")}</strong><small>{t("success.invite.qrToolHint")}</small></span>
+                <span aria-hidden>
+                  <ShareIcon size={22} />
+                </span>
+                <span>
+                  <strong>{t("success.invite.qrToolTitle")}</strong>
+                  <small>{t("success.invite.qrToolHint")}</small>
+                </span>
                 <ChevronRightIcon size={19} />
               </button>
               {expandedShareTool === "qr" ? (
                 <div id="join-qr-tool" className="shelf-success-tool-panel">
                   <QrCodeDownload
                     label={joinUrlLabel}
-                    fileName={t("success.invite.joinQrFileName", { name: createdShelf.name })}
+                    fileName={t("success.invite.joinQrFileName", {
+                      name: createdShelf.name,
+                    })}
                     value={joinUrl}
                   />
                 </div>
@@ -422,7 +482,10 @@ export default function ShelfCreateForm() {
               <p className="shelf-success-kicker">{t("success.view.kicker")}</p>
               <p>{t("success.view.lead")}</p>
             </div>
-            <a href={`/shelf/${createdShelf.shareUuid}`} className="shelf-success-primary">
+            <a
+              href={`/shelf/${createdShelf.shareUuid}`}
+              className="shelf-success-primary"
+            >
               <BookOpenIcon size={22} />
               {t("success.view.openShelf")}
             </a>
@@ -430,7 +493,9 @@ export default function ShelfCreateForm() {
               <UrlShareBlock
                 label={t("success.view.shareUrlLabel")}
                 value={shareUrl}
-                fileName={t("success.view.shareQrFileName", { name: createdShelf.name })}
+                fileName={t("success.view.shareQrFileName", {
+                  name: createdShelf.name,
+                })}
                 description={t("success.view.shareUrlDescription")}
               />
             </div>
@@ -456,17 +521,23 @@ export default function ShelfCreateForm() {
     <div className="flex flex-col gap-6">
       <ol className="shelf-create-flow" aria-label={t("flow.label")}>
         <li>
-          <span aria-hidden><PencilIcon size={18} /></span>
+          <span aria-hidden>
+            <PencilIcon size={18} />
+          </span>
           <strong>{t("flow.create.title")}</strong>
           <small>{t("flow.create.caption")}</small>
         </li>
         <li>
-          <span aria-hidden><LinkIcon size={18} /></span>
+          <span aria-hidden>
+            <LinkIcon size={18} />
+          </span>
           <strong>{t("flow.share.title")}</strong>
           <small>{t("flow.share.caption")}</small>
         </li>
         <li>
-          <span aria-hidden><BookOpenIcon size={18} /></span>
+          <span aria-hidden>
+            <BookOpenIcon size={18} />
+          </span>
           <strong>{t("flow.collect.title")}</strong>
           <small>{t("flow.collect.caption")}</small>
         </li>
@@ -479,7 +550,10 @@ export default function ShelfCreateForm() {
       >
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <label htmlFor="shelf-name" className="text-base font-bold text-ink">
+            <label
+              htmlFor="shelf-name"
+              className="text-base font-bold text-ink"
+            >
               {t("form.nameLabel")}
             </label>
             <span className="rounded-md border border-accent/50 px-2 py-0.5 text-[11px] font-bold leading-5 text-accent-deep">
@@ -506,7 +580,10 @@ export default function ShelfCreateForm() {
           </summary>
           <div className="shelf-create-optional__content">
             <div className="space-y-1.5">
-              <label htmlFor="shelf-event-date" className="text-sm font-bold text-ink">
+              <label
+                htmlFor="shelf-event-date"
+                className="text-sm font-bold text-ink"
+              >
                 {t("form.eventDateLabel")}
               </label>
               <p className="text-xs leading-relaxed text-ink-3">
@@ -521,7 +598,10 @@ export default function ShelfCreateForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="shelf-answer-deadline" className="text-sm font-bold text-ink">
+              <label
+                htmlFor="shelf-answer-deadline"
+                className="text-sm font-bold text-ink"
+              >
                 {t("form.answerDeadlineLabel")}
               </label>
               <p className="text-xs leading-relaxed text-ink-3">
@@ -536,7 +616,10 @@ export default function ShelfCreateForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="shelf-description" className="text-sm font-bold text-ink">
+              <label
+                htmlFor="shelf-description"
+                className="text-sm font-bold text-ink"
+              >
                 {t("form.descriptionLabel")}
               </label>
               <textarea
@@ -554,7 +637,10 @@ export default function ShelfCreateForm() {
 
         <section className="space-y-3" aria-labelledby="shelf-preview-title">
           <div>
-            <h2 id="shelf-preview-title" className="text-base font-bold text-ink">
+            <h2
+              id="shelf-preview-title"
+              className="text-base font-bold text-ink"
+            >
               {t("form.preview.title")}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-3">
@@ -563,7 +649,9 @@ export default function ShelfCreateForm() {
           </div>
           <div className="shelf-create-preview">
             <div className="shelf-create-preview__copy">
-              <p className="app-display text-[16px] text-ink sm:text-2xl">{t("form.preview.cardTitle")}</p>
+              <p className="app-display text-[16px] text-ink sm:text-2xl">
+                {t("form.preview.cardTitle")}
+              </p>
               <p className="text-[10px] leading-loose text-ink-2 sm:text-sm">
                 {t.rich("form.preview.cardLead", { br: () => <br /> })}
               </p>
@@ -593,9 +681,14 @@ export default function ShelfCreateForm() {
             {error}
           </div>
         )}
+        <TermsAgeConsent
+          id="shelf-terms-consent"
+          checked={termsAccepted}
+          onChange={setTermsAccepted}
+        />
         <button
           type="submit"
-          disabled={loading || !name.trim()}
+          disabled={loading || !name.trim() || !termsAccepted}
           className="shelf-create-submit"
         >
           {loading ? t("form.submitLoading") : t("form.submit")}

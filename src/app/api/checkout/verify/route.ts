@@ -229,6 +229,22 @@ export async function GET(request: Request) {
       });
     }
 
+    // A partial book (some illustrations missing) is refunded automatically but
+    // still delivered, so a refunded payment can carry a readable book: send the
+    // owner to it instead of the "refunded, start over" screen.
+    if (
+      (payment.status === "refunded" || payment.status === "paid_generation_failed") &&
+      payment.bookId
+    ) {
+      const refundedBook = await prisma.book.findUnique({
+        where: { id: payment.bookId },
+        select: { status: true },
+      });
+      if (refundedBook?.status === "partial") {
+        return buildPaidResponse(payment.bookId, payment);
+      }
+    }
+
     // Check with Stripe directly (fallback for delayed webhook)
     if (shouldProcessWebhook(payment.status)) {
       const stripe = getStripe();

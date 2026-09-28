@@ -470,7 +470,7 @@ describe("appConfig", () => {
     expect(markup).toContain(LEGAL_ENV.LEGAL_ADDRESS);
     expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
     expect(markup).toContain(LEGAL_ENV.LEGAL_PHONE_NOTE);
-    expect(markup).toContain("決済後に絵本生成が完了しなかった場合");
+    expect(markup).toContain("決済後に絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）");
     expect(markup).toContain("重複請求");
     expect(markup).not.toContain("記載してください");
   });

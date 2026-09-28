@@ -11,7 +11,6 @@ import {
 import { findPublicShareBook, toCommentResponse } from "@/lib/bookEngagement";
 import { CommentRequestSchema } from "@/lib/schemas";
 import { moderateShareComment } from "@/lib/geminiText";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { isValidUuid } from "@/lib/validation";
 import { checkShareCommentRateLimit, getClientKey } from "@/lib/rateLimit";
 
@@ -59,14 +58,13 @@ export async function POST(
       );
     }
 
+    // 表示名もコメントと一緒に公開されるので、同じ 1 回の判定に含める。
+    const displayName = parsed.data.displayName || undefined;
+
     let moderation: { allowed: boolean };
     try {
-      // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
-      // バイト単位で従来と同一に保つ（既存テストが 1 引数呼び出しを検証）。
-      moderation =
-        locale === DEFAULT_LOCALE
-          ? await moderateShareComment(parsed.data.body)
-          : await moderateShareComment(parsed.data.body, locale);
+      // 表示名が空ならプロンプトは従来とバイト単位で同一（prompts.ts 側で保証）。
+      moderation = await moderateShareComment(parsed.data.body, locale, displayName);
     } catch (error) {
       console.error("[commentModeration]", error);
       return NextResponse.json(
@@ -79,8 +77,12 @@ export async function POST(
     }
 
     if (!moderation.allowed) {
+      // 表示名も判定対象なので、名前が原因のこともあると伝える（10b-3）。
+      const errorKey = displayName
+        ? "share.commentOrNameRejected"
+        : "share.commentRejected";
       return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "share.commentRejected") },
+        { success: false, error: apiErrorText(locale, errorKey) },
         { status: 400 }
       );
     }
@@ -88,7 +90,7 @@ export async function POST(
     const comment = await prisma.bookComment.create({
       data: {
         bookId: publicShare.bookId,
-        displayName: parsed.data.displayName || "匿名",
+        displayName: displayName ?? "匿名",
         body: parsed.data.body,
       },
       select: {

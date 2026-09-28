@@ -1,4 +1,10 @@
 import { test, expect } from "@playwright/test";
+import {
+  isLocalApp,
+  isLocalD1Available,
+  seedShelfWithBook,
+  type SeededShelfBook,
+} from "./support/localD1";
 
 // ロケールを固定する。Playwright の chromium は既定が en-US なので、
 // 指定しないとアプリが英語で描かれ、下の日本語の accessible name が
@@ -12,16 +18,14 @@ test.use({ locale: "ja-JP" });
 //  1. "share page" — drives the page with a mocked /api/share response. Needs
 //     only the dev server, so it always runs and guards the page <-> API <->
 //     viewer wiring + error handling.
-//  2. "share critical path (seeded DB)" — the real end-to-end path against a
-//     seeded database (`npm run qa:book-data`). Skips itself when no DB is
-//     reachable, so it never produces false failures in DB-less environments
-//     while still gating the full path in CI.
+//  2. "share critical path (local D1)" — the real end-to-end path against rows
+//     seeded into local D1 (e2e/support/localD1.ts). Skips itself only when the
+//     app under test is not the local dev server or local D1 is unavailable.
 
 const SHARE_UUID = "11111111-2222-4333-8444-555555555555";
 const MISSING_UUID = "99999999-2222-4333-8444-555555555555";
 
-// Mirrors the QA fixture (scripts/prepare-book-qa-data.mjs) so both layers
-// assert the same visible strings.
+// Visible strings for the mocked layer (the local D1 layer seeds its own).
 const FIXTURE_TITLE = "夕暮れの体育館と約束";
 const FIXTURE_AUTHOR_HEADER = "QA Readerさんのおもいで";
 
@@ -86,35 +90,55 @@ test.describe("share page (mocked API — no database required)", () => {
   });
 });
 
-test.describe("share critical path (seeded database)", () => {
-  let dbReady = false;
+test.describe("share critical path (local D1)", () => {
+  test.skip(!isLocalApp(), "requires a local app bound to local D1");
+  test.skip(!isLocalD1Available(), "local D1 is not available");
+  test.use({ actionTimeout: 30_000 });
+  const slowExpect = expect.configure({ timeout: 30_000 });
 
-  test.beforeAll(async ({ request }) => {
-    // The public share API is unauthenticated — a clean probe of the full path.
-    const res = await request.get(`/api/share/${SHARE_UUID}`);
-    dbReady = res.ok();
+  let seeded: SeededShelfBook;
+
+  test.beforeEach(() => {
+    seeded = seedShelfWithBook();
+  });
+
+  test.afterEach(() => {
+    seeded?.cleanup();
   });
 
   test("an anonymous visitor can open a public shared book end-to-end", async ({ page }) => {
-    test.skip(
-      !dbReady,
-      "No reachable seeded share found. Start the database and run `npm run qa:book-data`, then re-run."
-    );
+    test.setTimeout(120_000);
+    await page.goto(`/share/${seeded.shareUuid}`);
 
-    await page.goto(`/share/${SHARE_UUID}`);
+    await slowExpect(page.getByText(`${seeded.authorName}さんのおもいで`)).toBeVisible();
+    await slowExpect(page.getByRole("heading", { name: seeded.bookTitle })).toBeVisible();
+    await slowExpect(page.getByRole("button", { name: "つぎ" })).toBeVisible();
 
-    await expect(page.getByText(FIXTURE_AUTHOR_HEADER)).toBeVisible();
-    await expect(page.getByRole("heading", { name: FIXTURE_TITLE })).toBeVisible();
-    await expect(page.getByRole("button", { name: "つぎ" })).toBeVisible();
+    // 10b-1: the shelf URL leads to the join link (and prepaid pack seats), so
+    // an anonymous visitor of one book's share URL never gets it.
+    await expect(
+      page.getByRole("link", { name: /の本棚でみんなの本を見る/ }),
+    ).toHaveCount(0);
+  });
+
+  test("the book's owner gets the way back to everyone's shelf (F-4+)", async ({ page }) => {
+    test.setTimeout(120_000);
+    // Owner cookie via the dev-only claim route (mirrors /checkout/success).
+    await page.goto(`/api/dev/simulate-payment?claim=${seeded.bookId}`);
+    await slowExpect(page).toHaveURL(new RegExp(`/book/${seeded.bookId}$`));
+
+    await page.goto(`/share/${seeded.shareUuid}`);
+    await slowExpect(
+      page.getByRole("link", { name: `『${seeded.shelfName}』の本棚でみんなの本を見る →` }),
+    ).toHaveAttribute("href", `/shelf/${seeded.shelfShareUuid}`);
   });
 
   test("an unpublished or missing share URL is not readable", async ({ page }) => {
-    test.skip(!dbReady, "Requires a reachable database (see above).");
-
+    test.setTimeout(120_000);
     await page.goto(`/share/${MISSING_UUID}`);
 
     // No book content — the page shows the error state instead of a title.
-    await expect(page.getByRole("link", { name: "トップページへ" })).toBeVisible();
-    await expect(page.getByText(FIXTURE_AUTHOR_HEADER)).toHaveCount(0);
+    await slowExpect(page.getByRole("link", { name: "トップページへ" })).toBeVisible();
+    await expect(page.getByText(seeded.bookTitle)).toHaveCount(0);
   });
 });

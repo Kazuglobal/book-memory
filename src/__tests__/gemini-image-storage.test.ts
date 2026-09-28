@@ -74,6 +74,7 @@ describe("generateBookImages storage write path", () => {
     for (const mock of Object.values(mocks)) {
       mock.mockReset();
     }
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
@@ -99,6 +100,38 @@ describe("generateBookImages storage write path", () => {
         imageStatus: "completed",
       },
     });
+  });
+
+  it("fails the forced pages on staging without calling the image model (partial-refund check)", async () => {
+    vi.stubEnv("DEPLOYMENT_TIER", "staging");
+    vi.stubEnv("STAGING_FORCE_IMAGE_FAILURE_PAGES", "0");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { generateBookImages } = await import("@/lib/geminiImage");
+    await expect(
+      generateBookImages("book_1", [{ pageIndex: 0, imagePrompt: "prompt" }])
+    ).resolves.toBe("partial");
+
+    expect(mocks.generateContent).not.toHaveBeenCalled();
+    expect(mocks.pageUpdate).toHaveBeenLastCalledWith({
+      where: { id: "page_1" },
+      data: { imageStorageKey: null, imagePath: "/placeholder.svg", imageStatus: "failed" },
+    });
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("[FAULT_INJECTION]"));
+    errorSpy.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("ignores the forced-failure variable when the tier is not staging", async () => {
+    // (The production tier itself is covered in fault-injection.test.ts; setting
+    // it here would also switch on the hosted daily-quota check.)
+    vi.stubEnv("STAGING_FORCE_IMAGE_FAILURE_PAGES", "0");
+
+    const { generateBookImages } = await import("@/lib/geminiImage");
+    await expect(
+      generateBookImages("book_1", [{ pageIndex: 0, imagePrompt: "prompt" }])
+    ).resolves.toBe("completed");
+    vi.unstubAllEnvs();
   });
 
   it("falls back to placeholder when storage save fails", async () => {

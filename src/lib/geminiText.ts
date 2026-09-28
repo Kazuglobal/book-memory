@@ -148,9 +148,10 @@ export async function moderateBookContent(
 
 export async function moderateShareComment(
   comment: string,
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  displayName?: string
 ): Promise<{ allowed: boolean; reason?: string }> {
-  const prompt = buildCommentModerationPrompt(comment, locale);
+  const prompt = buildCommentModerationPrompt(comment, locale, displayName);
   const raw = await generateTextWithJson<unknown>(prompt);
   const parsed = CommentModerationSchema.safeParse(raw);
 

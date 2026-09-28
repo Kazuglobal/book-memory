@@ -88,6 +88,13 @@ export interface ShareData {
   expiresAt: string;
   book: BookWithPages;
   navigation?: ShareNavigation | null;
+  shelf?: ShelfLink | null;
+}
+
+// 本が並んでいる同窓会の本棚（公開の /shelf/[shareUuid]）への導線。
+export interface ShelfLink {
+  shareUuid: string;
+  name: string;
 }
 
 export interface ShareNavigationItem {
@@ -119,6 +126,8 @@ export interface BookEngagementData {
   commentCount: number;
   viewerLiked: boolean;
   comments: BookCommentData[];
+  /** Book owner or shelf organizer: may delete comments (review PR-3). */
+  canModerate: boolean;
 }
 
 // --- Generation ---

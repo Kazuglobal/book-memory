@@ -40,7 +40,7 @@ function SupportJa() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-[#111111]">返金について</h2>
           <p className="text-sm leading-7 text-[#4A4A5A]">
-            決済後に絵本生成が完了しなかった場合、または当社の責に帰すべき重複請求が確認された場合は、全額返金いたします。
+            決済後に絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）、または当社の責に帰すべき重複請求が確認された場合は、全額返金いたします。
             返金の反映時期はカード会社・決済事業者の処理により数日かかる場合があります。
           </p>
         </section>
@@ -87,7 +87,7 @@ function SupportEn() {
         <section>
           <h2 className="text-sm font-bold text-[#707072]">Refunds</h2>
           <p className="mt-2 text-sm leading-7 text-[#111111]">
-            A full refund will be issued if paid book generation fails or if we confirm a duplicate charge caused by our service.
+            A full refund will be issued if paid book generation is not completed (including when the illustration for any page could not be generated) or if we confirm a duplicate charge caused by our service.
             Refund posting time depends on the card issuer and payment provider.
           </p>
         </section>

@@ -1,5 +1,6 @@
 import { Modality } from "@google/genai";
 import { getClient, IMAGE_MODEL } from "./geminiClient";
+import { getForcedImageFailurePages } from "./faultInjection";
 import { consumeGeminiQuota } from "./geminiQuota";
 import { prisma } from "./prisma";
 import { bookAssetStorage } from "./storage";
@@ -285,6 +286,9 @@ export async function generateBookImages(
     });
 
     try {
+      if (getForcedImageFailurePages().has(page.pageIndex)) {
+        throw new Error(`[FAULT_INJECTION] forced image failure for pageIndex=${page.pageIndex}`);
+      }
       const result = await generateSingleImage(page.finalPrompt, referenceImage);
 
       if (result.success && result.imageBytes) {

@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
   bookCreate: vi.fn(),
   bookUpdate: vi.fn(),
+  bookUpdateMany: vi.fn(async () => ({ count: 1 })),
   pageCreateMany: vi.fn(),
+  pageCount: vi.fn(async () => 0),
   bookFindFirst: vi.fn(),
   shelfBookUpsert: vi.fn(),
   shareLinkFindFirst: vi.fn(),
@@ -30,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   readBookAnchorImage: vi.fn(async () => null),
   generateText: vi.fn(async () => "cover image prompt"),
   handleGenerationFailure: vi.fn(),
+  partialRefundAllowed: vi.fn(async () => true),
   retryRefundForFailedPayment: vi.fn(),
   after: vi.fn((task: () => unknown) => {
     void task();
@@ -58,6 +61,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     page: {
       createMany: mocks.pageCreateMany,
+      count: mocks.pageCount,
     },
     shelfBook: {
       upsert: mocks.shelfBookUpsert,
@@ -83,6 +87,10 @@ vi.mock("@/lib/geminiImage", () => ({
 
 vi.mock("@/lib/geminiClient", () => ({
   generateText: mocks.generateText,
+}));
+
+vi.mock("@/lib/partialRefundPolicy", () => ({
+  isPartialRefundWithinLimit: mocks.partialRefundAllowed,
 }));
 
 vi.mock("@/lib/refund", () => ({
@@ -192,6 +200,165 @@ describe("processPaymentAndGenerateBook", () => {
         isPublic: true,
         expiresAt: expect.any(Date),
       },
+    });
+  });
+
+  describe("incomplete illustrations are refunded (tokusho: partial = not completed)", () => {
+    // markBookGenerationFailed keys off updateMany being present, so the shared
+    // book mock stays without it and only this block (whose code paths call it) gets it.
+    beforeEach(async () => {
+      const { prisma } = await import("@/lib/prisma");
+      Object.assign(prisma.book, { updateMany: mocks.bookUpdateMany });
+    });
+
+    afterEach(async () => {
+      const { prisma } = await import("@/lib/prisma");
+      Reflect.deleteProperty(prisma.book, "updateMany");
+    });
+
+    async function runInitialGeneration(imageOutcome: "completed" | "partial") {
+      mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+      mocks.interviewFindUnique.mockResolvedValue({
+        id: "clxinterviewabcdefghij",
+        authorName: "初回ユーザー",
+        shelfId: null,
+        turns: [
+          { id: "t1", turnIndex: 0, role: "assistant", content: "質問" },
+          { id: "t2", turnIndex: 1, role: "user", content: "回答" },
+        ],
+      });
+      mocks.generateBookContent.mockResolvedValue({
+        title: "思い出の本",
+        pages: [{ text: "本文", imagePrompt: "prompt" }],
+      });
+      mocks.bookCreate.mockResolvedValue({ id: "book_new" });
+      mocks.generateBookImages.mockResolvedValue(imageOutcome);
+      mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+      mocks.shareLinkFindFirst.mockResolvedValue(null);
+
+      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      await processPaymentAndGenerateBook({
+        paymentId: "pay_1",
+        stripePaymentIntentId: "pi_1",
+        interviewId: "clxinterviewabcdefghij",
+        illustrationStyle: "watercolor",
+        plan: "light",
+        pageCount: 4,
+        type: "initial",
+      });
+    }
+
+    it("refunds the payment when generation ends partial", async () => {
+      await runInitialGeneration("partial");
+
+      await vi.waitFor(() => {
+        expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_1");
+      });
+      expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);
+    });
+
+    it("treats a book with any non-completed page row as partial even when the last status says completed", async () => {
+      mocks.pageCount.mockResolvedValueOnce(1);
+      await runInitialGeneration("completed");
+
+      await vi.waitFor(() => {
+        expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_1");
+      });
+      // Only pages that ended without an image count; a "generating" row may
+      // belong to an overlapping delivery and must not trigger a refund.
+      expect(mocks.pageCount).toHaveBeenCalledWith({
+        where: { bookId: "book_new", imageStatus: { in: ["failed", "pending"] } },
+      });
+      // The downgrade is persisted, so the refunded book reads as partial.
+      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+        where: { id: "book_new", status: "completed" },
+        data: { status: "partial" },
+      });
+    });
+
+    it("abandons a partial regenerate: original stays latest, new book fails, payment is refunded", async () => {
+      mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+      mocks.bookFindUnique.mockResolvedValue({
+        id: "source_book",
+        interviewId: "clxinterviewabcdefghij",
+        authorName: "旧版ユーザー",
+      });
+      mocks.interviewFindUnique.mockResolvedValue({
+        id: "clxinterviewabcdefghij",
+        authorName: "初回ユーザー",
+        shelfId: "shelf_1",
+        turns: [
+          { id: "t1", turnIndex: 0, role: "assistant", content: "質問" },
+          { id: "t2", turnIndex: 1, role: "user", content: "回答" },
+        ],
+      });
+      mocks.generateBookContent.mockResolvedValue({
+        title: "思い出の本 改訂版",
+        pages: [{ text: "本文", imagePrompt: "prompt" }],
+      });
+      mocks.bookCreate.mockResolvedValue({ id: "book_regenerated" });
+      mocks.generateBookImages.mockResolvedValue("partial");
+      mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+
+      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      await processPaymentAndGenerateBook({
+        paymentId: "pay_2",
+        stripePaymentIntentId: "pi_2",
+        interviewId: "clxinterviewabcdefghij",
+        illustrationStyle: "storybook",
+        plan: "premium",
+        pageCount: 10,
+        type: "regenerate",
+        sourceBookId: "source_book",
+      });
+
+      await vi.waitFor(() => {
+        expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_2");
+      });
+      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+        where: { id: "book_regenerated" },
+        data: { status: "failed" },
+      });
+      // No isLatest swap and no shelf replacement: the complete original stays.
+      expect(mocks.txBookUpdate).not.toHaveBeenCalled();
+      expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
+      expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    });
+
+    it("holds the refund (book delivered, payment stays paid) when the payer is over the limit", async () => {
+      mocks.partialRefundAllowed.mockResolvedValueOnce(false);
+      await runInitialGeneration("partial");
+
+      await vi.waitFor(() => {
+        expect(mocks.partialRefundAllowed).toHaveBeenCalledWith("pay_1");
+      });
+      await vi.waitFor(() => {
+        expect(mocks.generateBookCoverImage).toHaveBeenCalled();
+      });
+      expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    });
+
+    it("does not refund a fully illustrated book", async () => {
+      await runInitialGeneration("completed");
+
+      await vi.waitFor(() => {
+        expect(mocks.generateBookCoverImage).toHaveBeenCalled();
+      });
+      expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    });
+
+    it("keeps the delivered book when the refund call throws (the sweep retries)", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mocks.handleGenerationFailure.mockRejectedValueOnce(new Error("stripe down"));
+      await runInitialGeneration("partial");
+
+      await vi.waitFor(() => {
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining("[ALERT][partial_refund_failed]"),
+          expect.any(Error)
+        );
+      });
+      errorSpy.mockRestore();
     });
   });
 

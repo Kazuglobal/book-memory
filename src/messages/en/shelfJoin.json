@@ -26,6 +26,8 @@
     "eyebrow": "Join page",
     "title": "Add <nowrap>your own book</nowrap> to this shelf",
     "lead": "Enter your name and answer the interview — your finished book will join everyone's shelf. Just 5 questions, about 3 minutes.",
-    "deadline": "Answer by {deadline}"
+    "deadline": "Answer by {deadline}",
+    "shelfLink": "Peek at everyone's books on the “{name}” shelf →",
+    "deadlinePassed": "The answer deadline ({deadline}) has passed, but you can still join. Depending on how long your book takes, it may not be on the shelf in time for the event."
   }
 }

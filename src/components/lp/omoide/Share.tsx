@@ -31,7 +31,10 @@ export function ShareSection({ copy }: { copy: Copy }) {
           {copy.share.eyebrow}
         </div>
         <h2 style={{ fontSize: 44, margin: "0 0 12px", textWrap: "balance", maxWidth: 700 }}>{copy.share.title}</h2>
-        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 48px", maxWidth: 540 }}>{copy.share.sub}</p>
+        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 8px", maxWidth: 540 }}>{copy.share.sub}</p>
+        <p role="note" style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 40px", maxWidth: 540 }}>
+          {copy.share.sampleNote}
+        </p>
 
         <div className="omoide-grid-2" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 48, alignItems: "start" }}>
           <div style={{ display: "flex", justifyContent: "center", padding: 40, background: "var(--paper)", borderRadius: 20, border: "1px solid var(--line-2)" }}>

@@ -35,6 +35,19 @@
 
 ---
 
+## partial（一部の挿絵が未生成）の返金と上限（2026-09-25）
+
+- 挿絵が作れなかったページのある本（`Book.status=partial`）は、生成直後に自動で全額返金する（`processPayment.ts` の `refundPartialBook`）。本は読者の手元に残る。取りこぼしは日次スイープが直近 3 日分を返金する
+- **上限**: 同じ支払い元（メール、まとめ払いの席はパック単位）で直近 30 日に partial の返金が 3 件（パックは 10 件）に達していると、それ以降は自動返金を**保留**する（`partialRefundPolicy.ts`）。決済は `paid` のまま、本は届く。ログ: `[ALERT][partial_refund_limit] paymentId=…`
+- **保留された決済の扱い**: 運用者が内容を確認する（同じインタビューのやり直しや、特定ページだけを狙った失敗が続いていないか）。
+  - 正当な失敗（画像モデルの障害など）→ Stripe ダッシュボードで全額返金し、`UPDATE Payment SET status='refunded' WHERE id='…'`（まとめ払いの席は `ShelfPack.seatsUsed` を戻す）
+  - 悪用が疑われる → 返金せず、サポートからその旨を連絡する
+  - 保留された決済は日次スイープでも自動返金されない（ログは 3 日間、毎日出る）
+- **急増の監視**: 直近 24 時間の partial 返金が 10 件以上だと日次スイープが `[ALERT][partial_refund_spike]` を出す。画像モデルの障害か、返金目的の利用を疑って確認する
+- 通しの確認手順: [partial-refund-staging-check.md](./partial-refund-staging-check.md)
+
+---
+
 ## 自動再試行(返金リトライキュー)
 
 - **実装**: `src/lib/refundSweep.ts` の `runRefundSweep()`

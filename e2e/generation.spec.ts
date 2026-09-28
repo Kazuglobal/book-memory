@@ -1,70 +1,79 @@
 import { test, expect } from "@playwright/test";
-import { createHmac } from "node:crypto";
+import {
+  isLocalApp,
+  isLocalD1Available,
+  seedShelfWithBook,
+  type SeededShelfBook,
+} from "./support/localD1";
 
-// Audit Phase 4 — E2E for the generation tail of the checkout -> generation ->
-// share path. The pre-checkout funnel (interview/style/plan) and the
-// generate/book pages are all SERVER components that read Prisma and check an
-// owner cookie, and the Checkout step itself is Stripe's hosted page — none of
-// which can be exercised with client-side request mocking. So this is a
-// DB-backed test against the QA fixture (`npm run qa:book-data`) and skips
-// itself when no database is reachable, exactly like the share DB layer.
+test.use({ locale: "ja-JP" });
+// A cold `next dev` compiles /generate, /book and /shelf on first visit.
+test.use({ actionTimeout: 30_000 });
+const slowExpect = expect.configure({ timeout: 30_000 });
+
+// E2E for the generation tail of checkout -> generation -> reader -> shelf,
+// against local D1 (no Gemini, no Stripe). The rows are the ones
+// processPayment leaves behind after a successful generation; the owner
+// cookie comes from the dev-only `GET /api/dev/simulate-payment?claim=`,
+// which mirrors /checkout/success and needs no owner secret in the test.
 //
-// It covers the deterministic, in-repo part of "generation finished -> reader":
-//   - owner opens /generate/[bookId] for a COMPLETED book -> redirected to the
-//     reader at /book/[bookId], which renders the book.
-//   - a visitor WITHOUT the owner cookie is denied (notFound), proving the
-//     server-side ownership gate.
+//   - owner opens /generate/[bookId] for a COMPLETED book -> redirected to
+//     the reader at /book/[bookId], which renders the book.
+//   - the reader offers the way to everyone's books on the shelf (F-4+),
+//     and the owner's own book is listed there.
+//   - a visitor WITHOUT the owner cookie is denied (notFound).
+test.describe("generation tail (local D1)", () => {
+  test.skip(!isLocalApp(), "requires a local app bound to local D1");
+  test.skip(!isLocalD1Available(), "local D1 is not available");
 
-const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+  let seeded: SeededShelfBook;
 
-// Must match scripts/prepare-book-qa-data.mjs.
-const SHARE_UUID = "11111111-2222-4333-8444-555555555555";
-const BOOK_ID = "qa_production_like_book";
-const OWNER_SALT = "qa_book_owner_salt";
-const BOOK_TITLE = "夕暮れの体育館と約束";
-
-// Mirrors signBookOwnerToken() in the QA seed and lib/ownershipSigning.
-function bookOwnerCookie(): { name: string; value: string } {
-  const secret = process.env.BOOK_OWNER_SECRET?.trim() || "dev-book-owner-secret";
-  const value = createHmac("sha256", secret)
-    .update(`${BOOK_ID}:${OWNER_SALT}`)
-    .digest("hex");
-  return { name: `ehon_owner_${BOOK_ID}`, value };
-}
-
-test.describe("generation tail (seeded database)", () => {
-  let dbReady = false;
-
-  test.beforeAll(async ({ request }) => {
-    // The seed creates both the share link and the book; the unauthenticated
-    // share API is a clean readiness probe for the whole fixture.
-    const res = await request.get(`/api/share/${SHARE_UUID}`);
-    dbReady = res.ok();
+  test.beforeEach(() => {
+    seeded = seedShelfWithBook();
   });
 
-  test("owner is taken from /generate to the reader for a completed book", async ({ context, page }) => {
-    test.skip(
-      !dbReady,
-      "No reachable seeded fixture. Start the database and run `npm run qa:book-data`, then re-run."
-    );
+  test.afterEach(() => {
+    seeded?.cleanup();
+  });
 
-    const cookie = bookOwnerCookie();
-    await context.addCookies([{ ...cookie, url: BASE_URL }]);
+  test("owner goes from /generate to the reader, then to everyone's shelf", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
 
-    await page.goto(`/generate/${BOOK_ID}`);
+    // Sets the owner cookie and redirects to /generate/[bookId].
+    await page.goto(`/api/dev/simulate-payment?claim=${seeded.bookId}`);
 
     // Completed books redirect /generate -> /book.
-    await expect(page).toHaveURL(new RegExp(`/book/${BOOK_ID}$`));
-    await expect(page.getByText(BOOK_TITLE)).toBeVisible();
+    await slowExpect(page).toHaveURL(new RegExp(`/book/${seeded.bookId}$`));
+    await slowExpect(
+      page.getByRole("heading", { name: seeded.bookTitle }).first(),
+    ).toBeVisible();
+
+    // F-4+: straight from the finished book to the shelf.
+    const shelfLink = page.getByRole("link", {
+      name: `『${seeded.shelfName}』の本棚でみんなの本を見る →`,
+    });
+    await slowExpect(shelfLink).toBeVisible();
+    await shelfLink.click();
+
+    await slowExpect(page).toHaveURL(
+      new RegExp(`/shelf/${seeded.shelfShareUuid}$`),
+    );
+    // The always-present accessible list links every displayed book.
+    await slowExpect(
+      page.locator(`a[href="/share/${seeded.shareUuid}"]`).first(),
+    ).toBeAttached();
   });
 
-  test("a visitor without the owner cookie is denied access to /generate", async ({ page }) => {
-    test.skip(!dbReady, "Requires a reachable database (see above).");
-
-    const response = await page.goto(`/generate/${BOOK_ID}`);
+  test("a visitor without the owner cookie is denied access to /generate", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const response = await page.goto(`/generate/${seeded.bookId}`);
 
     // Server-side notFound() for non-owners — never the book content.
     expect(response?.status()).toBe(404);
-    await expect(page.getByText(BOOK_TITLE)).toHaveCount(0);
+    await expect(page.getByText(seeded.bookTitle)).toHaveCount(0);
   });
 });

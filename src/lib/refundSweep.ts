@@ -1,5 +1,13 @@
 import { prisma } from "./prisma";
-import { retryRefundForFailedPayment, type RefundRetryOutcome } from "./refund";
+import {
+  isPartialRefundWithinLimit,
+  PARTIAL_REFUND_SPIKE_THRESHOLD,
+} from "./partialRefundPolicy";
+import {
+  handleGenerationFailure,
+  retryRefundForFailedPayment,
+  type RefundRetryOutcome,
+} from "./refund";
 
 // Audit H-3 (Phase 1): a "paid_generation_failed" payment is one where we took
 // the customer's money but generation failed AND the automatic refund did not
@@ -12,7 +20,13 @@ import { retryRefundForFailedPayment, type RefundRetryOutcome } from "./refund";
 
 const DEFAULT_SCAN_LIMIT = 200;
 
+// Only recent partial books are swept: the inline refund runs right after
+// generation, so a miss is at most a few days old. Older partial books were
+// delivered before partial became refundable and must not be refunded en masse.
+const PARTIAL_REFUND_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
 export interface RefundSweepResult {
+  partialRefundsIssued: number;
   scanned: number;
   refunded: number;
   stillFailed: number;
@@ -32,6 +46,50 @@ export async function runRefundSweep(
 ): Promise<RefundSweepResult> {
   const limit = options.limit ?? DEFAULT_SCAN_LIMIT;
 
+  // Partial books (some illustrations missing) are refunded right after
+  // generation (processPayment.refundPartialBook). Anything still "paid" next
+  // to a partial book means that refund did not run; issue it now. The atomic
+  // claim in handleGenerationFailure keeps this safe to repeat.
+  const unrefundedPartial = await prisma.payment.findMany({
+    where: {
+      status: "paid",
+      createdAt: { gte: new Date(Date.now() - PARTIAL_REFUND_WINDOW_MS) },
+      // A page that really ended without an image, not just a status label.
+      book: { is: { status: "partial", pages: { some: { imageStatus: "failed" } } } },
+    },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+  });
+  let partialRefundsIssued = 0;
+  for (const payment of unrefundedPartial) {
+    try {
+      // Held payments stay "paid" for a person to review (partialRefundPolicy).
+      if (!(await isPartialRefundWithinLimit(payment.id))) continue;
+      await handleGenerationFailure(payment.id, { retryDelayMs: options.retryDelayMs });
+      partialRefundsIssued += 1;
+    } catch (error) {
+      // One bad payment must not stop the rest of the sweep.
+      console.error(`[ALERT][partial_refund_failed] sweep paymentId=${payment.id}`, error);
+    }
+  }
+
+  // Monitoring: an unusual number of partial refunds in a day is worth a look
+  // (outage of the image model, or someone farming refunds).
+  const partialRefundsLast24h = await prisma.payment.count({
+    where: {
+      status: { in: ["refunded", "paid_generation_failed"] },
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      book: { is: { status: "partial" } },
+    },
+  });
+  if (partialRefundsLast24h >= PARTIAL_REFUND_SPIKE_THRESHOLD) {
+    console.error(
+      `[ALERT][partial_refund_spike] ${partialRefundsLast24h} partial refunds in the last 24h ` +
+        `(threshold ${PARTIAL_REFUND_SPIKE_THRESHOLD}); check the image model and repeat payers`
+    );
+  }
+
   const stuck = await prisma.payment.findMany({
     where: { status: "paid_generation_failed" },
     select: { id: true },
@@ -40,6 +98,7 @@ export async function runRefundSweep(
   });
 
   const result: RefundSweepResult = {
+    partialRefundsIssued,
     scanned: stuck.length,
     refunded: 0,
     stillFailed: 0,
@@ -71,8 +130,9 @@ export async function runRefundSweep(
         `Run scripts/list-stuck-refunds.mjs and follow docs/operations/refund-recovery-runbook.md.`
     );
   } else {
-    console.error(
-      `[REFUND_SWEEP] scanned=${result.scanned} refunded=${result.refunded} — backlog clear`
+    console.info(
+      `[REFUND_SWEEP] scanned=${result.scanned} refunded=${result.refunded} ` +
+        `partialRefundsIssued=${result.partialRefundsIssued} — backlog clear`
     );
   }
 

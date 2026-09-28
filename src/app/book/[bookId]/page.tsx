@@ -5,7 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import BookViewer from "@/components/BookViewer";
 import ShareDialog from "@/components/ShareDialog";
 import RegenerateCheckoutCard from "@/components/RegenerateCheckoutCard";
-import type { PageData } from "@/types";
+import ShelfReturnLink from "@/components/ShelfReturnLink";
+import type { PageData, ShelfLink } from "@/types";
 
 interface Props {
   params: Promise<{ bookId: string }>;
@@ -17,7 +18,16 @@ export default async function BookPage({ params }: Props) {
     where: { id: bookId },
     include: {
       pages: { orderBy: { pageIndex: "asc" } },
-      shareLinks: { orderBy: { createdAt: "desc" }, take: 1 },
+      // 公開リンクがあればそれを優先（1 冊に公開は 1 つまで。A-8）。共有 API と同じ選び方。
+      shareLinks: {
+        orderBy: [{ isPublic: "desc" }, { createdAt: "desc" }],
+        take: 1,
+      },
+      // F-4+: 本棚から来た本なら、完成後すぐ「みんなの本棚」へ行けるように。
+      interview: {
+        select: { shelf: { select: { id: true, shareUuid: true, name: true } } },
+      },
+      shelfBooks: { select: { shelfId: true } },
     },
   });
 
@@ -55,8 +65,27 @@ export default async function BookPage({ params }: Props) {
   const existingShareUuid = existingShareLink?.uuid ?? null;
   const existingShareIsPublic = existingShareLink?.isPublic ?? true;
 
+  const interviewShelf = book.interview?.shelf ?? null;
+  const shelf: ShelfLink | null = interviewShelf
+    ? { shareUuid: interviewShelf.shareUuid, name: interviewShelf.name }
+    : null;
+  // 棚の公開ページ（shelf/[shareUuid]）と同じ条件: 最新版で、ShelfBook 行と公開
+  // ShareLink が揃った本だけが並ぶ。生成中・失敗の本はこのページに来ない（上で
+  // redirect / notFound 済み）。再生成で審査に落ちた旧版は ShelfBook が残っても
+  // isLatest=false なので棚には出ない（10b-2）。
+  const onShelf =
+    interviewShelf !== null &&
+    book.isLatest &&
+    book.shelfBooks.some(({ shelfId }) => shelfId === interviewShelf.id) &&
+    existingShareLink?.isPublic === true;
+
   return (
     <div className="share-reader-shell py-4">
+      {shelf && (
+        <div className="mb-4 text-center">
+          <ShelfReturnLink shelf={shelf} onShelf={onShelf} />
+        </div>
+      )}
       <BookViewer
         title={book.title}
         pages={pages}

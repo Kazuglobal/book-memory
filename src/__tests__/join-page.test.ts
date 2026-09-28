@@ -56,7 +56,13 @@ describe("/join/[joinToken] page", () => {
     expect(markup).toContain("あなたの一冊を");
     expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
       where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
-      select: { id: true, name: true, joinToken: true, answerDeadline: true },
+      select: {
+        id: true,
+        name: true,
+        joinToken: true,
+        shareUuid: true,
+        answerDeadline: true,
+      },
     });
     expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
       shelfName: "同期会 2026",
@@ -67,6 +73,58 @@ describe("/join/[joinToken] page", () => {
         index: false,
         follow: false,
       },
+    });
+  });
+
+  it("links to the public shelf so participants can see everyone's books (F-4+)", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const pageModule = await import("@/app/join/[joinToken]/page");
+    const markup = renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
+      })
+    );
+
+    expect(markup).toContain('href="/shelf/660e8400-e29b-41d4-a716-446655440000"');
+    expect(markup).toContain("『同期会 2026』のみんなの本棚をのぞく");
+  });
+
+  describe("answer deadline is a guideline (F-5)", () => {
+    async function renderWithDeadline(answerDeadline: Date) {
+      mocks.shelfFindUnique.mockResolvedValue({
+        id: "shelf_1",
+        name: "同期会 2026",
+        joinToken: "550e8400-e29b-41d4-a716-446655440000",
+        shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+        answerDeadline,
+      });
+      const pageModule = await import("@/app/join/[joinToken]/page");
+      return renderToStaticMarkup(
+        await pageModule.default({
+          params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
+        })
+      );
+    }
+
+    it("keeps the join form and adds a gentle note after the deadline", async () => {
+      const markup = await renderWithDeadline(new Date("2020-01-10T00:00:00.000Z"));
+
+      expect(markup).toContain("今からでも参加できます");
+      expect(mocks.shelfJoinFormProps).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no note before the deadline", async () => {
+      const markup = await renderWithDeadline(new Date("2999-01-10T00:00:00.000Z"));
+
+      expect(markup).toContain("回答締切");
+      expect(markup).not.toContain("今からでも参加できます");
+      expect(mocks.shelfJoinFormProps).toHaveBeenCalledTimes(1);
     });
   });
 });

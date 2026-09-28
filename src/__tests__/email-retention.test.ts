@@ -21,7 +21,8 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
   });
 
   it("redacts payment and shelf-pack emails older than three years", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.paymentUpdateMany.mockResolvedValue({ count: 2 });
     mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
     mocks.recoveryTokenDeleteMany.mockResolvedValue({ count: 4 });
@@ -40,6 +41,9 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
     expect(mocks.recoveryTokenDeleteMany).toHaveBeenCalledWith({
       where: { expiresAt: { lt: new Date(now - 30 * 24 * 60 * 60 * 1000) } },
     });
+    // Routine run: info level, never counted as an error in Workers Logs.
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("[EMAIL_RETENTION]"));
+    expect(error).not.toHaveBeenCalled();
     expect(result).toEqual({
       cutoff: cutoff.toISOString(),
       payments: 2,

@@ -59,6 +59,9 @@ describe("library page", () => {
           where: { pageIndex: 0 },
           select: { imagePath: true, imageStorageKey: true },
         },
+        interview: {
+          select: { shelf: { select: { shareUuid: true, name: true } } },
+        },
       },
     });
   });
@@ -105,5 +108,40 @@ describe("library page", () => {
       ],
       4
     );
+  });
+
+  it("links each shelf the owner's books came from, once per shelf (F-4+)", async () => {
+    const shelf = { shareUuid: "660e8400-e29b-41d4-a716-446655440000", name: "3年B組" };
+    const baseBook = {
+      authorName: "山田太郎",
+      isLatest: true,
+      illustrationStyle: "storybook",
+      status: "completed",
+      createdAt: new Date("2026-04-22T00:00:00.000Z"),
+      pages: [],
+    };
+    mocks.getOwnedBookIdsFromCookies.mockResolvedValue(["b1", "b2", "b3"]);
+    mocks.bookFindMany.mockResolvedValue([
+      { ...baseBook, id: "b1", title: "一冊目", interview: { shelf } },
+      { ...baseBook, id: "b2", title: "二冊目", interview: { shelf } },
+      { ...baseBook, id: "b3", title: "棚なし", interview: { shelf: null } },
+    ]);
+    mocks.getShelfRows.mockReturnValue([]);
+
+    const LibraryPage = (await import("@/app/library/page")).default;
+    const tree = await LibraryPage({ searchParams: Promise.resolve({}) });
+
+    // 非同期のサーバーコンポーネントは静的描画できないので、要素ツリーから props を拾う。
+    const found: unknown[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== "object" || !("props" in node)) return;
+      const props = (node as { props: Record<string, unknown> }).props;
+      if (Array.isArray(props.shelves)) found.push(props.shelves);
+      walk(props.children);
+    };
+    walk(tree);
+
+    expect(found).toEqual([[shelf]]);
   });
 });

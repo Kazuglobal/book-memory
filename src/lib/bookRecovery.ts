@@ -197,10 +197,17 @@ export async function findRecoverableBooks(
       // SQLite/D1 does not expose Prisma's PostgreSQL-only `mode: insensitive`.
       // Every payment write normalizes email, so exact matching is deterministic.
       email: normalizeRecoveryEmail(email),
-      status: "paid",
+      // "refunded" only matters for partial books, which are refunded but still
+      // delivered (tokusho: incomplete illustrations are refunded in full).
+      status: { in: ["paid", "refunded", "paid_generation_failed"] },
+      // Shelf-pack payments carry the organizer's email, not the participant's:
+      // recovering by that email would hand every participant's book to the
+      // organizer. Participants get their book back through their own browser.
+      shelfPackId: null,
       bookId: { not: null },
     },
     select: {
+      status: true,
       book: {
         select: {
           id: true,
@@ -220,7 +227,8 @@ export async function findRecoverableBooks(
       !book ||
       !book.ownerTokenSalt ||
       seen.has(book.id) ||
-      (book.status !== "completed" && book.status !== "partial")
+      (book.status !== "completed" && book.status !== "partial") ||
+      (payment.status !== "paid" && book.status !== "partial")
     ) {
       continue;
     }
