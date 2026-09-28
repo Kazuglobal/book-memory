@@ -33,6 +33,8 @@ interface Props {
   canManage: boolean;
   /** 見本の棚（LP）: 並べ替え・いいね/コメント数・共有リンクを出さない。 */
   demo?: boolean;
+  /** 自動送り中だけ渡される。押すと自動送りを止める（WCAG 2.2.2）。 */
+  onStopAutoplay?: () => void;
   removing: boolean;
   removeError: string | null;
   sortKey: ShelfSortKey;
@@ -128,6 +130,7 @@ export default function ShelfHud({
   error,
   canManage,
   demo = false,
+  onStopAutoplay,
   removing,
   removeError,
   sortKey,
@@ -210,7 +213,18 @@ export default function ShelfHud({
 
       <div className="relative flex items-start justify-between gap-3">
         {demo ? (
-          <span />
+          onStopAutoplay ? (
+            <button
+              type="button"
+              onClick={onStopAutoplay}
+              className="pointer-events-auto rounded-full border border-line bg-paper-card/85 px-3 py-1.5 text-xs font-bold text-ink-2 shadow-book backdrop-blur transition-opacity hover:opacity-80"
+              data-testid="shelf3d-stop-autoplay"
+            >
+              {t("shelf3d.stopAutoplay")}
+            </button>
+          ) : (
+            <span />
+          )
         ) : (
           <SortToggle
             sortKey={sortKey}

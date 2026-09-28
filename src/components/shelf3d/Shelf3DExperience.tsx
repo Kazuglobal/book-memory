@@ -318,6 +318,20 @@ export default function Shelf3DExperience({
     [demo, loadPages, t, tCommon, visibleBooks]
   );
 
+  // 本の一覧そのものが替わったら（LP のクラスの切り替えなど）、開いている本を
+  // 閉じて先頭から見せ直す。/shelf は一覧が固定なので、ここは動かない。
+  const bookIdsKey = useMemo(() => books.map((book) => book.id).join("|"), [books]);
+  const previousBookIdsKey = useRef(bookIdsKey);
+  useEffect(() => {
+    if (previousBookIdsKey.current === bookIdsKey) {
+      return;
+    }
+    previousBookIdsKey.current = bookIdsKey;
+    closeReader();
+    setActiveIndex(0);
+    shelfControls.current?.browseTo(0);
+  }, [bookIdsKey, closeReader]);
+
   // 自動送り（LP のデモ用）。本の移動は goToIndex → browseTo を通すので、
   // 「並進と回転を同時にしない」動きの決まりはそのまま守られる。
   useEffect(() => {
@@ -504,6 +518,12 @@ export default function Shelf3DExperience({
     [clampedIndex, closeReader, goToIndex, openBook, reading, visibleBooks.length]
   );
 
+  // 自動送りが動いている間（まだ触られていない間）は、送るたびの読み上げを
+  // しない（5 秒ごとに読み上げが割り込むのを防ぐ）。止めるボタンも出す。
+  const autoplaying = Boolean(
+    autoAdvanceMs && webgl === true && !interacted && !reducedMotion && visibleBooks.length > 1
+  );
+
   // 見本の棚: 本物の棚のカード一覧（参加リンク・共有リンク付き）は出さない。
   if (demo && (visibleBooks.length === 0 || webgl === false)) {
     return <>{fallback ?? null}</>;
@@ -590,7 +610,9 @@ export default function Shelf3DExperience({
           aria-live="polite"
           data-testid="shelf3d-announce"
         >
-          {reading && readingBook
+          {autoplaying
+            ? ""
+            : reading && readingBook
             ? t("shelf3d.readingAnnouncement", {
                 title: readingBook.title,
                 current: spread + 1,
@@ -613,6 +635,7 @@ export default function Shelf3DExperience({
           error={error}
           canManage={Boolean(isOwner && shelfId)}
           demo={demo}
+          onStopAutoplay={autoplaying ? markInteracted : undefined}
           removing={removing}
           removeError={removeError}
           sortKey={sortKey}

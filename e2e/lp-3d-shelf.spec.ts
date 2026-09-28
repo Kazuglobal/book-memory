@@ -37,10 +37,13 @@ test("the hero shows the 3D shelf, advances on its own, and reads a sample book 
   const shareRequests = await openLp(page);
   await waitFor3d(page, HERO);
 
-  const announce = page.locator(`${HERO} [data-testid="shelf3d-announce"]`);
-  await slowExpect(announce).toContainText("看護師になった私");
-  // Auto-advance (5.5s) moves to the next sample book.
-  await slowExpect(announce).toContainText("三代目のラーメン屋", { timeout: 15_000 });
+  // The HUD title card names the presented book (auto steps are not announced).
+  const title = page.locator(`${HERO} [data-testid="shelf3d-stage"] h2`);
+  await slowExpect(title).toContainText("看護師になった私");
+  // Auto-advance (5.5s) moves to the next sample book, and can be stopped.
+  await slowExpect(title).toContainText("三代目のラーメン屋", { timeout: 15_000 });
+  await page.locator(`${HERO} [data-testid="shelf3d-stop-autoplay"]`).click();
+  await expect(page.locator(`${HERO} [data-testid="shelf3d-stop-autoplay"]`)).toHaveCount(0);
 
   await page.locator(`${HERO} [data-testid="shelf3d-read"]`).click();
   const spread = page.locator(`${HERO} [data-testid="shelf3d-spread"]`);

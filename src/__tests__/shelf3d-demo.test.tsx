@@ -4,7 +4,7 @@
 // separately in shelf3d-experience.test.tsx.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithIntl } from "@/test-utils/intl";
+import { renderWithIntl, withIntl } from "@/test-utils/intl";
 import Shelf3DExperience, { type Shelf3DCard } from "@/components/shelf3d/Shelf3DExperience";
 
 vi.mock("@/components/shelf3d/ShelfCanvas", () => ({
@@ -58,8 +58,12 @@ function stubReducedMotion(reduce: boolean) {
   );
 }
 
-// The visually-hidden live region names the book currently presented.
+// The HUD's title card names the book currently presented.
 function presentedTitle(): string {
+  return screen.getByTestId("shelf3d-stage").querySelector("h2")?.textContent ?? "";
+}
+
+function announcement(): string {
   return screen.getByTestId("shelf3d-announce").textContent ?? "";
 }
 
@@ -121,6 +125,30 @@ describe("Shelf3DExperience demo mode (LP)", () => {
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
+  it("closes the open book and starts from the first one when the book list changes (9d)", async () => {
+    enableWebgl(true);
+    const view = renderWithIntl(
+      <Shelf3DExperience shelfName="3年A組" books={BOOKS} demo loadPages={async () => PAGES} />
+    );
+    await screen.findByTestId("shelf3d-stage");
+    fireEvent.click(screen.getByRole("button", { name: "つぎの絵本" }));
+    fireEvent.click(screen.getByTestId("shelf3d-read"));
+    await waitFor(() => expect(screen.getByTestId("shelf3d-spread")).toBeTruthy());
+
+    const otherClass = [
+      sample("lp_x", "図書館司書になって", "2026-04-01T00:00:00.000Z"),
+      sample("lp_y", "漁師になった", "2026-05-01T00:00:00.000Z"),
+    ];
+    view.rerender(
+      withIntl(
+        <Shelf3DExperience shelfName="3年B組" books={otherClass} demo loadPages={async () => PAGES} />
+      )
+    );
+
+    await waitFor(() => expect(screen.queryByTestId("shelf3d-spread")).toBeNull());
+    expect(presentedTitle()).toContain("図書館司書になって");
+  });
+
   describe("auto-advance", () => {
     async function renderAuto() {
       vi.useFakeTimers();
@@ -175,6 +203,23 @@ describe("Shelf3DExperience demo mode (LP)", () => {
       await tick(10_000);
 
       expect(screen.getByTestId("shelf3d-spread")).toBeTruthy();
+    });
+
+    it("does not announce every automatic step, and offers a way to stop it (9c)", async () => {
+      await renderAuto();
+
+      expect(announcement()).toBe("");
+      await tick(3000);
+      expect(presentedTitle()).toContain("農家を継いで");
+      expect(announcement()).toBe("");
+
+      fireEvent.click(screen.getByTestId("shelf3d-stop-autoplay"));
+      await tick(10_000);
+
+      expect(presentedTitle()).toContain("農家を継いで");
+      expect(screen.queryByTestId("shelf3d-stop-autoplay")).toBeNull();
+      // Once the visitor is in control, selection changes are announced again.
+      expect(announcement()).toContain("農家を継いで");
     });
 
     it("does not run when the visitor prefers reduced motion", async () => {
