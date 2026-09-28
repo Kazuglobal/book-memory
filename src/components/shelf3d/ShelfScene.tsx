@@ -117,6 +117,7 @@ function BookSlot({
 }) {
   // 背表紙の絵も、本体の布（BookMesh）と同じ色にする。渡さないと既定の
   // アクセント色一色になり、棚の背表紙が全部同じ色に見えてしまう。
+  // 背表紙だけに効く spineColor で渡す（表紙の自動生成と罫の色は変えない）。
   const clothColor = useMemo(() => clothPaletteFor(book.id).cloth, [book.id]);
   const textures = useBookTextures(
     {
@@ -125,7 +126,7 @@ function BookSlot({
       authorName: book.authorName,
       brandLabel,
       coverImagePath: book.coverImagePath,
-      accentColor: clothColor,
+      spineColor: clothColor,
     },
     texturesEnabled
   );

@@ -411,6 +411,32 @@ describe("drawSpine", () => {
       calls.filter((c) => c === "restore()").length
     );
   });
+
+  // LP 3D queue 2026-09-28, 9f: the spine takes the book's own cloth colour,
+  // without touching the cover art or the cover typography.
+  it("paints the cloth in spineColor when given", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, { ...baseInput, spineColor: "#3f5a55" }, spineSize);
+
+    expect(calls).toContain("addColorStop(grad#1,0.38,#3f5a55)");
+  });
+
+  it("falls back to the accent colour without a spineColor", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, baseInput, spineSize);
+
+    expect(calls).toContain(`addColorStop(grad#1,0.38,${SHELF3D_PALETTE.accent})`);
+  });
+
+  it("leaves the cover art and cover typography unchanged by spineColor", () => {
+    expect(renderCover({ ...baseInput, spineColor: "#3f5a55" })).toEqual(renderCover(baseInput));
+
+    const plain = createRecordingCtx();
+    const tinted = createRecordingCtx();
+    drawCoverTypography(plain.ctx, baseInput, SIZE);
+    drawCoverTypography(tinted.ctx, { ...baseInput, spineColor: "#3f5a55" }, SIZE);
+    expect(tinted.calls).toEqual(plain.calls);
+  });
 });
 
 describe("drawPageText", () => {

@@ -64,6 +64,11 @@ export interface CoverArtInput {
   brandLabel: string;
   accentColor?: string;
   /**
+   * 背表紙だけの布の色。本体（BookMesh）の布と同じ色にするためのもの。
+   * 表紙の自動生成やタイトルの罫には効かない（それは accentColor）。
+   */
+  spineColor?: string;
+  /**
    * Optional override for the title (display) font stack. Lets the caller pass
    * the font stack it resolved from CSS custom properties, so the texture
    * matches the DOM. Defaults to `SHELF3D_DISPLAY_FONT`.
@@ -527,7 +532,7 @@ export function drawSpine(
   size: CanvasSize
 ): void {
   const { width, height } = size;
-  const accent = input.accentColor ?? SHELF3D_PALETTE.accent;
+  const accent = input.spineColor ?? input.accentColor ?? SHELF3D_PALETTE.accent;
   const displayFont = input.displayFont ?? SHELF3D_DISPLAY_FONT;
   const bodyFont = input.bodyFont ?? SHELF3D_BODY_FONT;
 
