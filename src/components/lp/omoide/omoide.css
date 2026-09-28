@@ -587,3 +587,12 @@ body:has(.omoide-root) > main {
     scroll-behavior: auto !important;
   }
 }
+
+/* The small-screen section heading rule above (`.omoide section h2 { ... !important }`)
+   must not blow up the 3D shelf's book title: keep the HUD's own size. */
+@media (max-width: 540px) {
+  .omoide section .lp-shelf3d__stage h2 {
+    font-size: 1rem !important;
+    line-height: 1.4 !important;
+  }
+}

@@ -240,7 +240,15 @@ export default function ShelfHud({
       <div className="relative flex items-end justify-between gap-4">
         {/* 書名は棚板や背表紙の上に来ることがあるので、文字だけを
             紙の面に載せる。全面スクリムで暗くするより3Dが死なない。 */}
-        <div className="max-w-md space-y-3 rounded-3xl bg-paper/80 px-5 py-4 backdrop-blur-sm">
+        {/* 見本の棚（LP）は舞台が低いので、狭い画面ではカードを小さくして
+            手前に出た本の表紙を隠さない。 */}
+        <div
+          className={
+            demo
+              ? "max-w-[13rem] space-y-2 rounded-2xl bg-paper/85 px-3.5 py-3 backdrop-blur-sm sm:max-w-sm sm:space-y-3 sm:rounded-3xl sm:px-5 sm:py-4"
+              : "max-w-md space-y-3 rounded-3xl bg-paper/80 px-5 py-4 backdrop-blur-sm"
+          }
+        >
           {book ? (
             <>
               <div className="flex items-center gap-2">
@@ -255,7 +263,11 @@ export default function ShelfHud({
                   </span>
                 )}
               </div>
-              <h2 className="app-display text-2xl leading-snug text-ink drop-shadow-sm sm:text-3xl">
+              <h2
+                className={`app-display leading-snug text-ink drop-shadow-sm ${
+                  demo ? "text-base sm:text-2xl" : "text-2xl sm:text-3xl"
+                }`}
+              >
                 {book.title}
               </h2>
               <p className="text-sm text-ink-2">
@@ -279,7 +291,9 @@ export default function ShelfHud({
                   type="button"
                   onClick={onRead}
                   disabled={loading}
-                  className="btn-primary inline-flex items-center gap-2"
+                  className={`btn-primary inline-flex items-center gap-2 ${
+                    demo ? "whitespace-nowrap !px-3.5 !py-2 text-xs sm:!px-5 sm:!py-2.5 sm:text-sm" : ""
+                  }`}
                   data-testid="shelf3d-read"
                 >
                   <BookOpenIcon className="h-4 w-4" />
