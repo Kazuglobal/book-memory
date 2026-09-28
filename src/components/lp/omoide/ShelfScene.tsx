@@ -253,6 +253,8 @@ function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }
       locale={locale}
       shelfName={row.title}
       stageClassName="h-[380px] sm:h-[420px]"
+      // 3D の舞台 + クラスのタブ（折り返して 2 段になるスマホ幅も含めて）。
+      reserveClassName="min-h-[500px] sm:min-h-[480px]"
       stageHeader={tabs}
     />
   );

@@ -19,12 +19,12 @@
 | 7 | M | LP の CSS アニメーションを reduced-motion に対応させる | ✅ | 2268e7d |
 | 8 | E | e2e（SwiftShader）と見た目の確認（PC とスマホ） | ✅ | 063edc6 |
 | 9 | G | 全ゲート・敵対的レビュー・PR | 🔄 | |
-| 9a | R | ready 前の 3D の舞台が Tab で届く／3D が起動しないとそのまま | ⬜ | |
-| 9b | R | 切り替えで高さが変わる（CLS） | ⬜ | |
+| 9a | R | ready 前の 3D の舞台が Tab で届く／3D が起動しないとそのまま | ✅ | (本コミット) |
+| 9b | R | 切り替えで高さが変わる（CLS） | ✅ | (本コミット) |
 | 9c | R | 自動送りのたびに読み上げが走る／一時停止の手段がない | ⬜ | |
 | 9d | R | クラスを切り替えても前のクラスの本が開いたまま | ⬜ | |
 | 9e | R | 工房のタイマーで 3D の舞台が 950ms ごとに再描画される | ⬜ | |
-| 9f | R | `accentColor` の注入で /shelf の自動表紙・罫の色まで変わる | ✅ | (本コミット) |
+| 9f | R | `accentColor` の注入で /shelf の自動表紙・罫の色まで変わる | ✅ | be887af |
 | 9g | R | WebGL の判定を表示直後に同期で 2 回／見本データの取り出しの重複 | ⬜ | |
 
 ## Deviations
@@ -117,3 +117,14 @@
 - `CoverArtInput` に `spineColor`（背表紙だけの色）を追加した。`drawSpine` は `spineColor ?? accentColor ?? 既定` の順に使う。`ShelfScene` は `accentColor` ではなく `spineColor` を渡す。
 - これで `/shelf` の自動生成の表紙と、表紙タイトルの罫の色は 5a より前と同じに戻り、背表紙だけが本体の布と同じ色になる。
 - `shelf3d-cover-canvas.test.ts` に 3 件追加した: 背表紙は `spineColor` で塗る、無ければ既定のアクセント、表紙の絵とタイポグラフィは `spineColor` の有無で変わらない。30 passed。tsc エラー 0。
+
+## 9a・9b・9g（前半）検証結果
+- 9a:
+  - 準備ができるまで、3D の層は `inert` と `aria-hidden`（Tab でも読み上げでも届かない）。
+  - 15 秒たっても準備できないとき、または 3D 側で例外が出たとき（エラー境界 `Shelf3DBoundary`）は、3D を外して CSS 版に戻す。
+- 9b:
+  - 最初から `reserveClassName` で 3D の舞台の分の高さを確保する（ヒーロー 400/440px、クラス別 500/480px）。
+  - 切り替え後も CSS 版は外さず、`visibility:hidden`・`aria-hidden`・`inert` で残す。これでセルの高さが変わらない（CLS 0）。
+  - 2 つの層はセルの中で上下中央に置く。
+- 9g（前半）: WebGL の判定（実際にコンテキストを作る）を、画面に近づいて手が空いたあとに移した。
+- `lp-landing-shelf3d.test.tsx` を書き直した（6 件）: SSR で高さを確保する、近づくまで WebGL を判定しない、WebGL 無しでは読み込まない、準備前は inert で準備後も CSS 版を残して隠す、時間切れで CSS に戻る、例外で CSS に戻る。LP の関連テストを含めて 12 passed。tsc エラー 0。

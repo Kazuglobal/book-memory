@@ -69,6 +69,7 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
             // 引き出して表紙を見せる動き（約 3 秒）が終わり、少し眺められる間隔。
             autoAdvanceMs={5500}
             stageClassName="h-[400px] sm:h-[440px]"
+            reserveClassName="min-h-[400px] sm:min-h-[440px]"
           />
         </div>
       </section>
