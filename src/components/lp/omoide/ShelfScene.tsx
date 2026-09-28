@@ -5,16 +5,14 @@
 // handoff (components/shelf-scene.jsx). Keyframes (bookLand/bookPop/sparkle/
 // slotPulse) live in omoide.css.
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
 import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
 import { LandingShelf3D } from "./LandingShelf3D";
 import { useReducedMotion } from "./useReducedMotion";
 import {
-  CLASS_ROWS_EN,
-  CLASS_ROWS_JA,
-  FEATURED_BOOKS_EN,
-  FEATURED_BOOKS_JA,
+  classRows as selectClassRows,
+  featuredBooks as selectFeaturedBooks,
   type BookData,
   type ClassRowData,
 } from "./sampleShelf";
@@ -200,7 +198,9 @@ function ClassRow({ title, count, books, locale = "ja" }: { title: string; count
 
 // クラスごとの本棚。WebGL がある端末では、タブで切り替える 3D の本棚になる。
 // サーバー描画と非対応端末では、今までどおり 3 クラス分の表紙を CSS で並べる。
-function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }) {
+// 工房（950ms ごとに進む）が親を再描画しても、3D の舞台まで巻き込まないよう memo する。
+// rows は sampleShelf の定数なので参照が変わらない。
+const ClassShelves = memo(function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }) {
   const en = locale === "en";
   const [selected, setSelected] = useState(1);
   const row = rows[Math.min(selected, rows.length - 1)];
@@ -258,7 +258,7 @@ function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }
       stageHeader={tabs}
     />
   );
-}
+});
 
 function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = "ja" }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string; locale?: Locale }) {
   const en = locale === "en";
@@ -351,8 +351,8 @@ const STAGES_EN = ["Summarizing your story", "Sketching illustrations", "Writing
 export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boolean; locale?: Locale }) {
   const en = locale === "en";
   const stages = en ? STAGES_EN : STAGES_JA;
-  const featuredBooks = en ? FEATURED_BOOKS_EN : FEATURED_BOOKS_JA;
-  const classRows = en ? CLASS_ROWS_EN : CLASS_ROWS_JA;
+  const featuredBooks = selectFeaturedBooks(locale);
+  const classRows = selectClassRows(locale);
   const [filled, setFilled] = useState(0);
   const [stage, setStage] = useState(0);
   const reducedMotion = useReducedMotion();
