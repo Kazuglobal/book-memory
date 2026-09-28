@@ -16,7 +16,7 @@ vi.mock("next-intl/server", async () =>
 );
 
 // Route path → page module, for every page listed as public.
-const PAGE_MODULES: Record<string, () => Promise<{ metadata?: Metadata }>> = {
+const PAGE_MODULES: Record<string, () => Promise<unknown>> = {
   "/": () => import("@/app/page"),
   "/en": () => import("@/app/en/page"),
   "/shelf/new": () => import("@/app/shelf/new/page"),
@@ -51,7 +51,11 @@ describe("public pages", () => {
   });
 
   it.each(publicPaths)("%s is indexable with its own canonical", async (path) => {
-    const { metadata } = await PAGE_MODULES[path]();
+    const mod = (await PAGE_MODULES[path]()) as {
+      metadata?: Metadata;
+      generateMetadata?: () => Promise<Metadata>;
+    };
+    const metadata = mod.metadata ?? (await mod.generateMetadata?.());
 
     expect(metadata).toMatchObject({
       robots: { index: true, follow: true },
@@ -77,6 +81,17 @@ describe("public pages", () => {
 
   it("refuses to mark an unlisted page indexable", () => {
     expect(() => publicPageMetadata("/library")).toThrow(/not a public page/);
+  });
+});
+
+describe("/shelf/new title (S-4)", () => {
+  it("has its own keyword-bearing title and description", async () => {
+    const { generateMetadata } = await import("@/app/shelf/new/page");
+    const metadata = await generateMetadata();
+
+    expect(metadata.title).toBe("同窓会の本棚を無料でつくる");
+    expect(metadata.description).toContain("同窓会");
+    expect(metadata.description).toContain("絵本");
   });
 });
 

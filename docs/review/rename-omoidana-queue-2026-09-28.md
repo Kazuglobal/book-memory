@@ -19,10 +19,10 @@
 | # | ID | 内容 | 状態 | コミット |
 |---|---|---|---|---|
 | 1 | N-1 | 表記の変更（messages ja/en、ページのメタデータ、法務、メール、Stripe 商品名） | ✅ | 8bc0c1f |
-| 2 | S-1 | SEO: 全ページが canonical をトップに向けている問題 | ✅ | (本コミット) |
-| 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ✅ | (本コミット) |
-| 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ✅ | (本コミット) |
-| 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ⬜ | |
+| 2 | S-1 | SEO: 全ページが canonical をトップに向けている問題 | ✅ | c75414b |
+| 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ✅ | c75414b |
+| 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ✅ | c75414b |
+| 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ✅ | (本コミット) |
 | 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ⬜ | |
 | 7 | U | ユーザー作業: `omoidana.com` の取得ほか（下記） | ⏸ | |
 
@@ -77,7 +77,10 @@
 
 ## 5. S-4 タイトル・説明文
 - 完了条件: トップの title と description に「同窓会」「絵本」「思い出」が自然に入る。ブランド名と説明を併記する（例:「おもいだな — 同窓会の思い出を、一冊の絵本に」）。
-- 検証結果:
+- 実施:
+  - トップ ja「おもいだな — 同窓会の思い出を、一冊の絵本に」。en「Omoidana — Turn reunion memories into picture books」。説明文と OG alt もキーワード入りにした（N-1 と同じコミット）。
+  - `/shelf/new` に独自の title と description（ja「同窓会の本棚を無料でつくる」／en「Create a free reunion shelf」）。これまではトップの title を借りていた。
+- 検証結果: `seo.test.ts` に `/shelf/new` の title と説明文を追加。tsc エラー 0。全 vitest は 142 ファイル / 1197 passed。
 
 ## 6. D 文書と全ゲート
 - 検証結果:
