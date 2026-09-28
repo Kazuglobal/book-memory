@@ -1,5 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import ShelfCreateForm from "@/components/ShelfCreateForm";
+import { publicPageMetadata } from "@/lib/seo";
+
+// 幹事が本棚をつくる入口。LP の CTA の行き先なので検索にも出す。
+export const metadata = publicPageMetadata("/shelf/new");
 
 export default async function NewShelfPage() {
   const t = await getTranslations("shelfCreate");

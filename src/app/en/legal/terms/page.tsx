@@ -1,14 +1,9 @@
+import { publicPageMetadata } from "@/lib/seo";
 import { TermsContent } from "@/app/legal/terms/termsContent";
 
 export const metadata = {
   title: "Terms of Service - Omoidana",
-  alternates: {
-    canonical: "/en/legal/terms",
-    languages: {
-      ja: "/legal/terms",
-      en: "/en/legal/terms",
-    },
-  },
+  ...publicPageMetadata("/en/legal/terms"),
 };
 
 export default function EnglishTermsPage() {

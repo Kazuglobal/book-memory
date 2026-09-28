@@ -34,6 +34,11 @@ describe("terms of service pages", () => {
     expect(page.metadata).toEqual({
       title: "利用規約 — おもいだな",
       description: "おもいだなの利用条件",
+      alternates: {
+        canonical: "/legal/terms",
+        languages: { ja: "/legal/terms", en: "/en/legal/terms", "x-default": "/legal/terms" },
+      },
+      robots: { index: true, follow: true },
     });
   });
 
@@ -49,8 +54,9 @@ describe("terms of service pages", () => {
       title: "Terms of Service - Omoidana",
       alternates: {
         canonical: "/en/legal/terms",
-        languages: { ja: "/legal/terms", en: "/en/legal/terms" },
+        languages: { ja: "/legal/terms", en: "/en/legal/terms", "x-default": "/legal/terms" },
       },
+      robots: { index: true, follow: true },
     });
   });
 

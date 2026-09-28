@@ -18,10 +18,10 @@
 
 | # | ID | 内容 | 状態 | コミット |
 |---|---|---|---|---|
-| 1 | N-1 | 表記の変更（messages ja/en、ページのメタデータ、法務、メール、Stripe 商品名） | ✅ | (本コミット) |
-| 2 | S-1 | SEO: 全ページが canonical をトップに向けている問題 | ⬜ | |
-| 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ⬜ | |
-| 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ⬜ | |
+| 1 | N-1 | 表記の変更（messages ja/en、ページのメタデータ、法務、メール、Stripe 商品名） | ✅ | 8bc0c1f |
+| 2 | S-1 | SEO: 全ページが canonical をトップに向けている問題 | ✅ | (本コミット) |
+| 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ✅ | (本コミット) |
+| 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ✅ | (本コミット) |
 | 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ⬜ | |
 | 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ⬜ | |
 | 7 | U | ユーザー作業: `omoidana.com` の取得ほか（下記） | ⏸ | |
@@ -51,16 +51,29 @@
 ## 2. S-1 canonical
 - 問題: `src/app/layout.tsx` の `alternates.canonical: SITE_URL` を全ページが継承する。`/legal` `/support` などが「トップの重複」として扱われ、インデックスから外れうる。
 - 完了条件: canonical は各ページ自身の URL を指す（または付けない）。
-- 検証結果:
+- 実施（S-1〜S-3 は同じ `src/lib/seo.ts` を使うため、1 コミットにした）:
+  - 公開ページの一覧 `PUBLIC_PAGES`（`/`・`/en`・`/shelf/new`・法務 ja/en・サポート ja/en）を 1 か所に置いた。
+  - 各ページの metadata は `publicPageMetadata(path)` で、自分自身の canonical、ja/en/x-default の hreflang、`index: true` を持つ。
+  - 一覧にないパスを index にしようとすると例外を投げる。
+  - `/legal/tokusho` と `/en/legal/tokusho` は同じ内容の別 URL なので、canonical を元のページに向け、sitemap には載せない。
+  - `SITE_URL` の既定値を `https://omoidana.com` にした（本番は `NEXT_PUBLIC_SITE_URL` で上書き）。
+- 検証結果（2026-09-28）:
+  - `seo.test.ts`（18 件）: ルートは noindex で canonical を持たない。11 の公開ページがそれぞれ自分の canonical と index を持つ。重複 URL の canonical、一覧外は例外。
+  - tsc エラー 0。全 vitest は 142 ファイル / 1196 passed。
 
 ## 3. S-2 noindex
 - 問題: ルートが `robots: index` で、利用者ごとの非公開ページにも noindex が付いていない（join / share / shelf / qa には付いている）。
 - 完了条件: ライブラリ・本・生成・インタビュー・絵柄/プラン選択・決済の結果・復旧・棚の作成後の管理ページが noindex。
-- 検証結果:
+- 実施: ルートの layout を既定で `noindex, nofollow` にし、公開ページだけが明示的に index を選ぶ形にした（新しい非公開ページを足しても、自動で noindex になる）。
+- 検証結果: 上の `seo.test.ts` で確認した。
 
 ## 4. S-3 robots / sitemap
 - 完了条件: `/robots.txt` が非公開パスと `/api/` を disallow し、sitemap を示す。`/sitemap.xml` に公開ページ（ja/en）が hreflang 付きで載る。
-- 検証結果:
+- 実施:
+  - `app/robots.ts` は `/api/` と `/qa/` だけを disallow し、sitemap を示す。
+  - 共有・本棚・参加のページは、あえて disallow しない。robots で塞ぐと noindex が読まれず、SNS 経由の外部リンクから URL だけ索引されうるため（noindex で制御する）。
+  - `app/sitemap.ts` は `PUBLIC_PAGES` から、絶対 URL と ja/en/x-default の hreflang 付きで生成する。
+- 検証結果: `seo.test.ts` で確認した。実際の配信（OpenNext / middleware 経由）は 6 番のゲートで確認する。
 
 ## 5. S-4 タイトル・説明文
 - 完了条件: トップの title と description に「同窓会」「絵本」「思い出」が自然に入る。ブランド名と説明を併記する（例:「おもいだな — 同窓会の思い出を、一冊の絵本に」）。

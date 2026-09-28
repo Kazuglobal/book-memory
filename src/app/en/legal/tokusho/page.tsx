@@ -1,3 +1,4 @@
+import { publicPageMetadata } from "@/lib/seo";
 import { TokushoContent } from "@/app/legal/tokushoContent";
 
 // English mirror of /legal/tokusho, so the checkout screen's Legal Disclosure
@@ -5,13 +6,7 @@ import { TokushoContent } from "@/app/legal/tokushoContent";
 // page in the en locale. Same env-backed disclosure data as the ja page.
 export const metadata = {
   title: "Legal Disclosure - Omoidana",
-  alternates: {
-    canonical: "/en/legal/tokusho",
-    languages: {
-      ja: "/legal/tokusho",
-      en: "/en/legal/tokusho",
-    },
-  },
+  ...publicPageMetadata("/en/legal/tokusho"),
 };
 
 export default function EnglishTokushoPage() {

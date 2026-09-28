@@ -98,15 +98,31 @@ describe("japanese routes (unprefixed)", () => {
     expect(legal.metadata).toEqual({
       title: "特定商取引法に基づく表記 — おもいだな",
       description: "おもいだなの販売事業者情報と取引条件",
+      alternates: {
+        canonical: "/legal",
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
+      },
+      robots: { index: true, follow: true },
     });
+    // /legal/tokusho is the same page (linked from checkout): canonical → /legal.
     expect(tokusho.metadata).toEqual(legal.metadata);
     expect(privacy.metadata).toEqual({
       title: "プライバシーポリシー — おもいだな",
       description: "個人情報の取扱いについて",
+      alternates: {
+        canonical: "/legal/privacy",
+        languages: { ja: "/legal/privacy", en: "/en/legal/privacy", "x-default": "/legal/privacy" },
+      },
+      robots: { index: true, follow: true },
     });
     expect(support.metadata).toEqual({
       title: "サポート — おもいだな",
       description: "おもいだなのサポート窓口と返金・削除に関する連絡先",
+      alternates: {
+        canonical: "/support",
+        languages: { ja: "/support", en: "/en/support", "x-default": "/support" },
+      },
+      robots: { index: true, follow: true },
     });
   });
 });
@@ -162,12 +178,14 @@ describe("english routes (/en)", () => {
   it("declares /en/legal/tokusho canonical + hreflang metadata", async () => {
     const tokusho = await import("@/app/en/legal/tokusho/page");
 
+    // Same page as /en/legal: canonical → /en/legal.
     expect(tokusho.metadata).toEqual({
       title: "Legal Disclosure - Omoidana",
       alternates: {
-        canonical: "/en/legal/tokusho",
-        languages: { ja: "/legal/tokusho", en: "/en/legal/tokusho" },
+        canonical: "/en/legal",
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
       },
+      robots: { index: true, follow: true },
     });
   });
 
@@ -180,22 +198,25 @@ describe("english routes (/en)", () => {
       title: "Legal Disclosure - Omoidana",
       alternates: {
         canonical: "/en/legal",
-        languages: { ja: "/legal", en: "/en/legal" },
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
       },
+      robots: { index: true, follow: true },
     });
     expect(privacy.metadata).toEqual({
       title: "Privacy Policy - Omoidana",
       alternates: {
         canonical: "/en/legal/privacy",
-        languages: { ja: "/legal/privacy", en: "/en/legal/privacy" },
+        languages: { ja: "/legal/privacy", en: "/en/legal/privacy", "x-default": "/legal/privacy" },
       },
+      robots: { index: true, follow: true },
     });
     expect(support.metadata).toEqual({
       title: "Support - Omoidana",
       alternates: {
         canonical: "/en/support",
-        languages: { ja: "/support", en: "/en/support" },
+        languages: { ja: "/support", en: "/en/support", "x-default": "/support" },
       },
+      robots: { index: true, follow: true },
     });
   });
 });
