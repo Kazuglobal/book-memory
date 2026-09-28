@@ -196,3 +196,8 @@ export function featuredBooks(locale: Locale): BookData[] {
 export function classRows(locale: Locale): ClassRowData[] {
   return locale === "en" ? CLASS_ROWS_EN : CLASS_ROWS_JA;
 }
+
+/** ヒーローの棚に並べる 8 冊（注目の 5 冊と、3年B組から 3 冊）。 */
+export function heroBooks(locale: Locale): BookData[] {
+  return [...featuredBooks(locale), ...classRows(locale)[1].books.slice(0, 3)];
+}

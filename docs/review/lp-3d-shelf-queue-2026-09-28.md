@@ -12,8 +12,8 @@
 | 1 | C | `Shelf3DExperience` の既定の動作を固定する characterization テスト | ✅ | 849169a |
 | 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ✅ | 4c1116e |
 | 3 | D | LP の見本データ（ja/en、表紙・ページ） | ✅ | 192285c |
-| 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ✅ | (本コミット) |
-| 5 | H | ヒーローを 3D 本棚に | ⬜ | |
+| 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ✅ | 35f4f43 |
+| 5 | H | ヒーローを 3D 本棚に | ✅ | (本コミット) |
 | 6 | S | 「みんなの本棚」の節をクラスのタブと 3D 本棚に | ⬜ | |
 | 7 | M | LP の CSS アニメーションを reduced-motion に対応させる | ⬜ | |
 | 8 | E | e2e（SwiftShader）と見た目の確認（PC とスマホ） | ⬜ | |
@@ -51,3 +51,11 @@
 - WebGL の判定はラッパー内に持つ（`Shelf3DExperience` を初期バンドルに入れないため）。
 - `omoide.css` に、同じグリッドのセルに重ねるスタイルを追加した（reduced-motion ではフェードしない）。
 - 新規 `lp-landing-shelf3d.test.tsx`（3 件）: SSR は CSS のみ、WebGL 無しでは読み込まない、画面に近づいて idle のあとにマウントし、準備ができるまで CSS 版を保ち、準備後に切り替える。tsc エラー 0、全 vitest 緑。
+
+## 5. H 検証結果
+- `LandingC.tsx` のヒーローの `<Bookshelf>` を、`LandingShelf3D` の `fallback` として包んだ。
+  - 3D の棚には `heroBooks`（注目の 5 冊と、3年B組から 3 冊の計 8 冊）を並べ、3.5 秒ごとに自動で送る。
+  - 舞台の高さは CSS 版に合わせて 400px（sm 以上は 440px）。
+- 新規 `lp-hero-shelf.test.tsx`（2 件）: サーバーの HTML は CSS の本棚（`data-shelf3d-state="css"`）で、`<canvas>` を含まない。見本は ja/en とも 8 冊で同じ表紙。
+- 既存の LP のテスト（i18n、見本の注記、`/en`、トップ）は緑。tsc エラー 0、全 vitest 緑。
+- 実際のブラウザでの見た目は 8 番で確認する。
