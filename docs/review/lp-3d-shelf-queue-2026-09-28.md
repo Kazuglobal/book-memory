@@ -10,8 +10,8 @@
 | # | ID | 内容 | 状態 | コミット |
 |---|---|---|---|---|
 | 1 | C | `Shelf3DExperience` の既定の動作を固定する characterization テスト | ✅ | 849169a |
-| 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ✅ | (本コミット) |
-| 3 | D | LP の見本データ（ja/en、表紙・ページ） | ⬜ | |
+| 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ✅ | 4c1116e |
+| 3 | D | LP の見本データ（ja/en、表紙・ページ） | ✅ | (本コミット) |
 | 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ⬜ | |
 | 5 | H | ヒーローを 3D 本棚に | ⬜ | |
 | 6 | S | 「みんなの本棚」の節をクラスのタブと 3D 本棚に | ⬜ | |
@@ -20,6 +20,7 @@
 | 9 | G | 全ゲート・敵対的レビュー・PR | ⬜ | |
 
 ## Deviations
+- #3: 見本の表紙はすべて実画像にした（計画では一部を自動の表紙にする予定だった）。LP では絵のある表紙のほうが完成品のイメージが伝わるため。自動の表紙は `/shelf` と QA ページで引き続き確認できる。
 
 ## 1. C 検証結果
 - `shelf3d-experience.test.tsx` に 3 件追加（今のコードのまま緑）。
@@ -33,3 +34,11 @@
 - demo モードでは次を出さない: 共有リンク、いいね・コメント数、並べ替え、未読、既読の記録、「公開リンクを準備中」、下部の「本棚: …」。本は渡された順に並べる。WebGL が無いときは、カード一覧の代わりに `fallback` を出す。
 - 自動送りは `goToIndex` → `browseTo` を通す（動きの決まりを守る）。止める条件: 棚に触れた（ボタンを含むポインタとキー、横ホイール）、読書中、画面外、reduced-motion、本が 1 冊だけ。
 - 新規 `shelf3d-demo.test.tsx`（6 件）。既定動作の characterization（10 件）も緑。tsc エラー 0、全 vitest 緑。
+
+## 3. D 検証結果
+- `ShelfScene.tsx` の書名データ（`FEATURED_BOOKS` / `CLASS_ROWS`、ja/en）を、文字列をそのまま `sampleShelf.ts` へ移した。CSS 版と 3D 版が同じデータを使う。
+- 追加した関数:
+  - `toShelf3DCards`: id は表紙のファイル名から作り、ja と en で同じ（布の色と寸法がそろう）。
+  - `samplePages`: 4 ページ。1 枚目は表紙の絵、以降は別の挿絵を回す。文は ja/en の見本。
+- 表紙はすべて既存の `lp/covers/life/*.webp` を使う。計画にあった「一部を画像なし（自動の表紙）にする」はやめた（Deviations）。
+- 新規 `lp-sample-shelf.test.ts`（5 件）: id の一意性と ja/en 一致、文言の保持、画像が `public` に実在し API を指さない。`lp-shelf-scene-i18n` も緑。tsc エラー 0、全 vitest 緑。
