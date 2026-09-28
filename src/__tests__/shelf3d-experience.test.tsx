@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import Shelf3DExperience, {
   type Shelf3DCard,
@@ -148,6 +148,87 @@ describe("Shelf3DExperience", () => {
     // 空の3Dの棚板を見せても意味がないので、カード一覧側に任せる。
     expect(await screen.findByText("田中さくらさんが作成中です")).toBeTruthy();
     expect(screen.queryByTestId("shelf3d-stage")).toBeNull();
+  });
+
+  // --- characterization (LP 3D queue 2026-09-28, #1) -----------------------
+  // /shelf の既定の動作を固定する。デモ用の差し込み口（loadPages / demo /
+  // autoAdvanceMs）を足しても、props を渡さない限りここは変わってはいけない。
+  describe("default /shelf behavior (characterization)", () => {
+    function stubShareFetch() {
+      const fetchMock = vi.fn(async () => ({
+        json: async () => ({
+          success: true,
+          data: {
+            book: {
+              pages: [
+                { pageIndex: 0, text: "一ページ目", imagePath: "/p0.png" },
+                { pageIndex: 1, text: "二ページ目", imagePath: "/p1.png" },
+              ],
+            },
+          },
+        }),
+      }));
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("reads a shared book through /api/share and records it as read", async () => {
+      enableWebgl(true);
+      const fetchMock = stubShareFetch();
+
+      renderWithIntl(
+        <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+      );
+
+      fireEvent.click(await screen.findByTestId("shelf3d-read"));
+
+      await waitFor(() => expect(screen.getByTestId("shelf3d-spread")).toBeTruthy());
+      expect(fetchMock).toHaveBeenCalledWith("/api/share/share-new");
+      // 読書中も共有ページ（いいね・かんそう）への導線を残す。
+      expect(
+        screen.getAllByRole("link", { name: /いいね・かんそう/ })[0].getAttribute("href")
+      ).toBe("/share/share-new");
+      expect(JSON.parse(window.localStorage.getItem("ehon_read_books") ?? "[]")).toContain(
+        "book_new"
+      );
+    });
+
+    it("does not fetch a book whose share link is not ready yet", async () => {
+      enableWebgl(true);
+      const fetchMock = stubShareFetch();
+
+      renderWithIntl(
+        <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+      );
+
+      fireEvent.click(await screen.findByRole("button", { name: "つぎの絵本" }));
+      fireEvent.click(screen.getByTestId("shelf3d-read"));
+
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(screen.getByRole("alert").textContent).toContain("公開リンクを準備中");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("shows likes, comments, sorting and the unread notice in the HUD", async () => {
+      enableWebgl(true);
+
+      renderWithIntl(
+        <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+      );
+
+      await screen.findByTestId("shelf3d-stage");
+      expect(screen.getByRole("group", { name: "絵本の並び替え" })).toBeTruthy();
+      expect(await screen.findByText("まだ読んでいない絵本が2冊あります")).toBeTruthy();
+      expect(screen.getByText("7")).toBeTruthy();
+      expect(screen.getByText("3")).toBeTruthy();
+      expect(
+        screen.getAllByRole("link", { name: /いいね・かんそう/ })[0].getAttribute("href")
+      ).toBe("/share/share-new");
+    });
   });
 
   it("invites the organizer to share the link when the shelf is empty", async () => {
