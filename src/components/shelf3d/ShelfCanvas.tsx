@@ -31,6 +31,8 @@ interface Props {
   onSpreadChange(next: number): void;
   shelfControlsRef: MutableRefObject<ShelfControls | null>;
   readerControlsRef: MutableRefObject<ReaderControls | null>;
+  /** WebGL のレンダラーができたら呼ぶ（LP が CSS 版から切り替える合図）。 */
+  onReady?: () => void;
 }
 
 export default function ShelfCanvas({
@@ -51,6 +53,7 @@ export default function ShelfCanvas({
   onSpreadChange,
   shelfControlsRef,
   readerControlsRef,
+  onReady,
 }: Props) {
   const stage = useMemo(() => createStageState(), []);
   const clothColor = useMemo(
@@ -77,6 +80,7 @@ export default function ShelfCanvas({
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.03;
         scene.background = new THREE.Color(SHELF_COLORS.backdrop);
+        onReady?.();
       }}
     >
       <ShelfScene

@@ -562,3 +562,14 @@ body:has(.omoide-root) > main {
     font-size: clamp(0.95rem, 5.5vw, 1.375rem) !important;
   }
 }
+
+/* LP 3D shelf (LandingShelf3D): the CSS shelf and the 3D stage share one grid
+   cell, so the 3D stage fades in over the CSS version without a jump. */
+.omoide .lp-shelf3d { display: grid; }
+.omoide .lp-shelf3d__layer { grid-area: 1 / 1; min-width: 0; }
+.omoide .lp-shelf3d__stage { opacity: 0; transition: opacity 0.6s ease; }
+.omoide .lp-shelf3d__stage[data-ready="true"] { opacity: 1; }
+.omoide .lp-shelf3d__stage[data-ready="false"] { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .omoide .lp-shelf3d__stage { transition: none; }
+}

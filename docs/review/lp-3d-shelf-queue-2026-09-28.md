@@ -11,8 +11,8 @@
 |---|---|---|---|---|
 | 1 | C | `Shelf3DExperience` の既定の動作を固定する characterization テスト | ✅ | 849169a |
 | 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ✅ | 4c1116e |
-| 3 | D | LP の見本データ（ja/en、表紙・ページ） | ✅ | (本コミット) |
-| 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ⬜ | |
+| 3 | D | LP の見本データ（ja/en、表紙・ページ） | ✅ | 192285c |
+| 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ✅ | (本コミット) |
 | 5 | H | ヒーローを 3D 本棚に | ⬜ | |
 | 6 | S | 「みんなの本棚」の節をクラスのタブと 3D 本棚に | ⬜ | |
 | 7 | M | LP の CSS アニメーションを reduced-motion に対応させる | ⬜ | |
@@ -42,3 +42,12 @@
   - `samplePages`: 4 ページ。1 枚目は表紙の絵、以降は別の挿絵を回す。文は ja/en の見本。
 - 表紙はすべて既存の `lp/covers/life/*.webp` を使う。計画にあった「一部を画像なし（自動の表紙）にする」はやめた（Deviations）。
 - 新規 `lp-sample-shelf.test.ts`（5 件）: id の一意性と ja/en 一致、文言の保持、画像が `public` に実在し API を指さない。`lp-shelf-scene-i18n` も緑。tsc エラー 0、全 vitest 緑。
+
+## 4. W 検証結果
+- `LandingShelf3D.tsx`:
+  - サーバーと、WebGL の無い端末では CSS 版（`fallback`）だけを出す。
+  - WebGL がある端末では、棚が画面から 300px 以内に近づき、かつ手が空いたとき（`requestIdleCallback`、無ければ 600ms）に `Shelf3DExperience` を動的に読み込む。
+  - レンダラーができた合図（`ShelfCanvas` の `onCreated` → 新設の `onReady`）で、CSS 版からフェードで切り替える。切り替えまで 3D の層は `aria-hidden` で、ポインタも受けない。
+- WebGL の判定はラッパー内に持つ（`Shelf3DExperience` を初期バンドルに入れないため）。
+- `omoide.css` に、同じグリッドのセルに重ねるスタイルを追加した（reduced-motion ではフェードしない）。
+- 新規 `lp-landing-shelf3d.test.tsx`（3 件）: SSR は CSS のみ、WebGL 無しでは読み込まない、画面に近づいて idle のあとにマウントし、準備ができるまで CSS 版を保ち、準備後に切り替える。tsc エラー 0、全 vitest 緑。

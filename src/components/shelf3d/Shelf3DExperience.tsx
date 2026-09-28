@@ -47,6 +47,8 @@ interface Props {
   fallback?: React.ReactNode;
   /** 3D の舞台の大きさを差し替える（/shelf は画面の 62〜70vh）。 */
   stageClassName?: string;
+  /** 3D のレンダラーができたら呼ぶ。 */
+  onReady?: () => void;
 }
 
 const DEFAULT_STAGE_CLASS = "h-[62vh] min-h-[420px] sm:h-[70vh]";
@@ -103,6 +105,7 @@ export default function Shelf3DExperience({
   autoAdvanceMs,
   fallback,
   stageClassName = DEFAULT_STAGE_CLASS,
+  onReady,
 }: Props) {
   const t = useTranslations("shelfView");
   const tCommon = useTranslations("common");
@@ -575,6 +578,7 @@ export default function Shelf3DExperience({
             onSpreadChange={setSpread}
             shelfControlsRef={shelfControls}
             readerControlsRef={readerControls}
+            onReady={onReady}
           />
         )}
 
