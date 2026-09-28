@@ -9,6 +9,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
 import { LandingShelf3D } from "./LandingShelf3D";
+import { useReducedMotion } from "./useReducedMotion";
 import {
   CLASS_ROWS_EN,
   CLASS_ROWS_JA,
@@ -352,8 +353,15 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
   const classRows = en ? CLASS_ROWS_EN : CLASS_ROWS_JA;
   const [filled, setFilled] = useState(0);
   const [stage, setStage] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
+    // 「動きを減らす」設定では工房を回さず、全冊が並んだ完成の状態で止める。
+    if (reducedMotion) {
+      setFilled(featuredBooks.length);
+      setStage(stages.length);
+      return;
+    }
     const stageMs = 950;
     const id = setInterval(() => {
       setStage((prev) => {
@@ -365,7 +373,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
       });
     }, stageMs);
     return () => clearInterval(id);
-  }, [stages.length, featuredBooks.length]);
+  }, [stages.length, featuredBooks.length, reducedMotion]);
 
   const progress = Math.min(1, stage / stages.length);
   const currentBook = featuredBooks[filled % featuredBooks.length];

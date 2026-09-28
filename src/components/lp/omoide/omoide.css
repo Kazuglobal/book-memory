@@ -573,3 +573,17 @@ body:has(.omoide-root) > main {
 @media (prefers-reduced-motion: reduce) {
   .omoide .lp-shelf3d__stage { transition: none; }
 }
+
+/* Respect "reduce motion": the LP's decorative loops (float-y, shimmer, the
+   book-landing pops, flip transitions) finish instantly instead of moving.
+   Inline `animation:` styles lose to these !important declarations. */
+@media (prefers-reduced-motion: reduce) {
+  .omoide *,
+  .omoide *::before,
+  .omoide *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

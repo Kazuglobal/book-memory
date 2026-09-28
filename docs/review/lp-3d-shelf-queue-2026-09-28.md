@@ -15,8 +15,8 @@
 | 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ✅ | 35f4f43 |
 | 5 | H | ヒーローを 3D 本棚に | ✅ | 191f97f |
 | 5a | H+ | **（実機確認で発見）** 背表紙が全部同じオレンジ／自動送りが動きより速い | ✅ | 566d3e2 |
-| 6 | S | 「みんなの本棚」の節をクラスのタブと 3D 本棚に | ✅ | (本コミット) |
-| 7 | M | LP の CSS アニメーションを reduced-motion に対応させる | ⬜ | |
+| 6 | S | 「みんなの本棚」の節をクラスのタブと 3D 本棚に | ✅ | 84bdceb |
+| 7 | M | LP の CSS アニメーションを reduced-motion に対応させる | ✅ | (本コミット) |
 | 8 | E | e2e（SwiftShader）と見た目の確認（PC とスマホ） | ⬜ | |
 | 9 | G | 全ゲート・敵対的レビュー・PR | ⬜ | |
 
@@ -76,3 +76,11 @@
 - `LandingShelf3D` に `stageHeader`（3D のときだけ出す見出し）を追加し、テストを足した。
 - 実機（SwiftShader、1280×900）: タブと 3D の棚が出て、3年B組の 7 冊が色の違う背表紙で並び、先頭の表紙が手前に出る。
 - tsc エラー 0、全 vitest 緑。
+
+## 7. M 検証結果
+- 新規 `useReducedMotion` フックを追加した（変更にも追従する）。
+- `Book.tsx`: 「動きを減らす」のときは自動でめくらない。
+- `ShelfScene.tsx`: 同じく工房を回さず、全冊が並んだ完成の状態（5/5 冊、100%）で止める。
+- `omoide.css`: `@media (prefers-reduced-motion: reduce)` で、LP 内のアニメーションとトランジションをほぼ一瞬で終える（インラインの `animation:` にも効く）。
+- 3D の棚は、もともと reduced-motion のときに自動送りを止め、動きを短くする（#2）。
+- 新規 `lp-reduced-motion.test.tsx`（3 件）。既存の i18n テスト（950ms の周期）も緑。tsc エラー 0、全 vitest 緑。

@@ -6,6 +6,7 @@
 // Ported from the Claude Design handoff (components/book.jsx).
 
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { useReducedMotion } from "./useReducedMotion";
 import type { Locale } from "./copy";
 
 type SamplePage =
@@ -283,8 +284,11 @@ export function Book({
   const next = useCallback(() => setFlipped((f) => Math.min(f + 1, max)), [max]);
   const prev = useCallback(() => setFlipped((f) => Math.max(f - 1, 0)), []);
 
+  const reducedMotion = useReducedMotion();
+
   useEffect(() => {
-    if (!autoFlip) return;
+    // 「動きを減らす」設定では勝手にめくらない。
+    if (!autoFlip || reducedMotion) return;
     let alive = true;
     let t: ReturnType<typeof setTimeout>;
     const tick = () => {
@@ -297,7 +301,7 @@ export function Book({
       alive = false;
       clearTimeout(t);
     };
-  }, [autoFlip, max]);
+  }, [autoFlip, max, reducedMotion]);
 
   return (
     <div className="book-stage" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
