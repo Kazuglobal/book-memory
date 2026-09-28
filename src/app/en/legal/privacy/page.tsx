@@ -2,7 +2,7 @@ import { publicPageMetadata } from "@/lib/seo";
 import { PrivacyContent } from "@/app/legal/privacy/privacyContent";
 
 export const metadata = {
-  title: "Privacy Policy - Omoidana",
+  title: "Privacy Policy",
   ...publicPageMetadata("/en/legal/privacy"),
 };
 

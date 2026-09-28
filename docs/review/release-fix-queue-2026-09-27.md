@@ -300,7 +300,7 @@
 ## 14. P 本番 ⏸
 ドメインが確定したら次を行う。
 - **本番（live）の Stripe webhook エンドポイントを作成**し、署名シークレットを本番の `STRIPE_WEBHOOK_SECRET` に登録する（11a）。`stripe webhook_endpoints list --live` で確認し、まとめ払いを 1 件買って paid になるまで見る。
-- `env.production.routes` にドメインを設定する。
+- `env.production.routes` にドメイン **`omoidana.com`** を設定する（2026-09-28 決定。サービス名も「おもいだな」に変更。[rename-omoidana-queue-2026-09-28.md](./rename-omoidana-queue-2026-09-28.md)）。
 - 本番の secret を登録する。
 - `db:migrate:production` を実行する。
 - D1/R2 のバックアップと復元の演習を行う。

@@ -2,7 +2,7 @@ import { publicPageMetadata } from "@/lib/seo";
 import { TokushoContent } from "@/app/legal/tokushoContent";
 
 export const metadata = {
-  title: "Legal Disclosure - Omoidana",
+  title: "Legal Disclosure",
   ...publicPageMetadata("/en/legal"),
 };
 

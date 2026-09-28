@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { TokushoContent } from "./tokushoContent";
 
 export const metadata: Metadata = {
-  title: "特定商取引法に基づく表記 — おもいだな",
+  title: "特定商取引法に基づく表記",
   description: "おもいだなの販売事業者情報と取引条件",
   ...publicPageMetadata("/legal"),
 };

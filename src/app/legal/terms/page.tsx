@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { TermsContent } from "./termsContent";
 
 export const metadata: Metadata = {
-  title: "利用規約 — おもいだな",
+  title: "利用規約",
   description: "おもいだなの利用条件",
   ...publicPageMetadata("/legal/terms"),
 };

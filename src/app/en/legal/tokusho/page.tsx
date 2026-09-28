@@ -5,7 +5,7 @@ import { TokushoContent } from "@/app/legal/tokushoContent";
 // link (localizedPathname("/legal/tokusho", locale)) resolves to an English
 // page in the en locale. Same env-backed disclosure data as the ja page.
 export const metadata = {
-  title: "Legal Disclosure - Omoidana",
+  title: "Legal Disclosure",
   ...publicPageMetadata("/en/legal/tokusho"),
 };
 

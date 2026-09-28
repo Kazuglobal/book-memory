@@ -22,8 +22,8 @@
 | 2 | S-1 | SEO: 全ページが canonical をトップに向けている問題 | ✅ | c75414b |
 | 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ✅ | c75414b |
 | 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ✅ | c75414b |
-| 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ✅ | (本コミット) |
-| 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ⬜ | |
+| 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ✅ | b442a57 |
+| 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ✅ | (本コミット) |
 | 7 | U | ユーザー作業: `omoidana.com` の取得ほか（下記） | ⏸ | |
 
 ---
@@ -83,7 +83,24 @@
 - 検証結果: `seo.test.ts` に `/shelf/new` の title と説明文を追加。tsc エラー 0。全 vitest は 142 ファイル / 1197 passed。
 
 ## 6. D 文書と全ゲート
-- 検証結果:
+- 実施:
+  - CLAUDE.md（リポジトリ外）の概要を「おもいだな（旧 おもいでえほん）」に変え、SEO の決まりを追記した（noindex が既定、`PUBLIC_PAGES` に載せたページだけ index、ルートに canonical を置かない）。
+  - 修正キュー（09-27）の 14 番に `omoidana.com` を追記した。
+  - 過去の設計・レビュー文書（`docs/plans` など）の旧名は、履歴として残した。
+- ゲートで見つけて直したもの:
+  - 法務・サポートの 9 ページで、タイトルにサービス名が二重に付いていた（「サポート — おもいだな — おもいだな」）。以前の名前でも同じだった既存の不具合。ページ側のタイトルから名前を外し、テンプレートが 1 回だけ付ける形にした。
+- 検証結果（2026-09-28）:
+  - tsc エラー 0。全 vitest は 142 ファイル / 1197 passed（dev サーバー停止後）。
+  - `build:worker:staging` / `build:worker:production` ともに成功。`/robots.txt` と `/sitemap.xml` は静的ルートとして出力される。
+  - `npm audit --omit=dev`: critical 0 / high 3（受容済みの prisma CLI）。
+  - 実機（dev 3100）:
+    - `robots.txt` は `/api/` と `/qa/` を Disallow し、`Sitemap: https://omoidana.com/sitemap.xml` を示す。
+    - sitemap は絶対 URL で、ja/en/x-default の hreflang 付き。
+    - canonical: `/` → `https://omoidana.com`、`/legal/tokusho` → `/legal`、`/shelf/new`・`/support` はそれぞれ自分自身。
+    - robots: 公開ページは `index, follow`、`/library` は `noindex, nofollow`。
+    - `<link rel="alternate" hrefLang>` が出る。
+    - タイトルの例: 「おもいだな — 同窓会の思い出を、一冊の絵本に」「同窓会の本棚を無料でつくる — おもいだな」。
+  - Playwright `--workers=1`: 16 passed / 0 skipped。
 
 ## 7. U ユーザー作業（⏸）
 - Cloudflare Registrar で `omoidana.com`（任意で `omoidana.app`）を取得する。

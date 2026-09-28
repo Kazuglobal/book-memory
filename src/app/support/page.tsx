@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { SupportContent } from "./supportContent";
 
 export const metadata: Metadata = {
-  title: "サポート — おもいだな",
+  title: "サポート",
   description: "おもいだなのサポート窓口と返金・削除に関する連絡先",
   ...publicPageMetadata("/support"),
 };

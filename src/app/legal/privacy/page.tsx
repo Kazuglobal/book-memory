@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PrivacyContent } from "./privacyContent";
 
 export const metadata: Metadata = {
-  title: "プライバシーポリシー — おもいだな",
+  title: "プライバシーポリシー",
   description: "個人情報の取扱いについて",
   ...publicPageMetadata("/legal/privacy"),
 };
