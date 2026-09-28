@@ -9,6 +9,7 @@ import {
   SHELF_TOP,
   clamp,
   computeShelfLayout,
+  spinePlaneSize,
   xAtIndex,
   type ShelfLayout,
 } from "@/lib/shelf3d/layout";
@@ -119,6 +120,9 @@ function BookSlot({
   // アクセント色一色になり、棚の背表紙が全部同じ色に見えてしまう。
   // 背表紙だけに効く spineColor で渡す（表紙の自動生成と罫の色は変えない）。
   const clothColor = useMemo(() => clothPaletteFor(book.id).cloth, [book.id]);
+  // 背表紙の面の縦横比。縦書きの字が細い本で横に潰れないように描き分ける。
+  const spinePlane = spinePlaneSize(slot);
+  const spineAspect = spinePlane.width / spinePlane.height;
   const textures = useBookTextures(
     {
       id: book.id,
@@ -127,6 +131,7 @@ function BookSlot({
       brandLabel,
       coverImagePath: book.coverImagePath,
       spineColor: clothColor,
+      spineAspect,
     },
     texturesEnabled
   );

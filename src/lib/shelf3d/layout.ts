@@ -41,6 +41,17 @@ export interface BookDimensions {
   thickness: number;
 }
 
+/**
+ * 背表紙の文字を貼る面の大きさ（BookMesh の spinePlane）。背表紙のテクスチャは
+ * 全冊同じ解像度なので、字を正方形に見せるにはこの縦横比で描き分ける必要がある。
+ */
+export function spinePlaneSize({ height, thickness }: Pick<BookDimensions, "height" | "thickness">): {
+  width: number;
+  height: number;
+} {
+  return { width: thickness - 0.014, height: height - 0.04 };
+}
+
 export interface ShelfSlot extends BookDimensions {
   id: string;
   index: number;

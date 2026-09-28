@@ -20,6 +20,7 @@ import {
   wrapText,
   type TextMeasurer,
 } from "./textLayout";
+import { fitVertical, type VerticalLayout } from "./verticalText";
 
 /** The subset of the 2D canvas API these drawing helpers rely on. */
 export type Ctx2D = Pick<
@@ -37,6 +38,10 @@ export type Ctx2D = Pick<
   | "restore"
   | "translate"
   | "rotate"
+  | "scale"
+  | "shadowColor"
+  | "shadowBlur"
+  | "shadowOffsetY"
   | "beginPath"
   | "closePath"
   | "moveTo"
@@ -68,6 +73,12 @@ export interface CoverArtInput {
    * 表紙の自動生成やタイトルの罫には効かない（それは accentColor）。
    */
   spineColor?: string;
+  /**
+   * 背表紙の面の縦横比（幅 / 高さ）。背表紙のテクスチャは全冊同じ解像度なので、
+   * これに合わせて横方向を描き分け、縦書きの字が細い本で潰れないようにする。
+   * 省略時はテクスチャの縦横比のまま描く。
+   */
+  spineAspect?: number;
   /**
    * Optional override for the title (display) font stack. Lets the caller pass
    * the font stack it resolved from CSS custom properties, so the texture
@@ -415,12 +426,46 @@ export interface CoverTypographyOptions {
   scrim?: boolean;
 }
 
+/** 絵の上の白い字が背景に溶けないよう、やわらかい影を落とす。 */
+function setTextShadow(ctx: Ctx2D, width: number): void {
+  ctx.shadowColor = withAlpha(SHELF3D_PALETTE.ink, 0.6);
+  ctx.shadowBlur = Math.max(2, Math.round(width * 0.018));
+  ctx.shadowOffsetY = Math.max(1, Math.round(width * 0.003));
+}
+
+function clearTextShadow(ctx: Ctx2D): void {
+  ctx.shadowColor = "rgba(0, 0, 0, 0)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+}
+
+/** 字間をあけた一行を、centerX を中心にして描く。 */
+function drawTrackedTextCentered(
+  ctx: Ctx2D,
+  text: string,
+  centerX: number,
+  y: number,
+  spacing: number
+): void {
+  const chars = Array.from(text);
+  const total =
+    chars.reduce((sum, char) => sum + ctx.measureText(char).width, 0) +
+    spacing * Math.max(0, chars.length - 1);
+  ctx.textAlign = "left";
+  drawTrackedText(ctx, text, centerX - total / 2, y, spacing);
+  ctx.textAlign = "center";
+}
+
 /**
- * Draws the brand label, the wrapped title and the author line.
+ * 表紙の文字組み。本物の絵本の表紙にならって、
+ *  - 題は上部の中央に大きく（文節で折り返し、行の長さをそろえる）
+ *  - その下に短い飾り罫
+ *  - 作者名は下部の中央、いちばん下に版元名（ブランド）を小さく
+ * と置く。
  *
- * This is the function the 3D shelf calls to overlay a title on a generated
- * cover image (`{ scrim: true }`), and the one `drawProceduralCover` calls for
- * the fallback artwork.
+ * 3D 本棚は AI 生成の表紙の上にこれを重ねる（`{ scrim: true }`）。そのときは
+ * 絵をそのまま見せ、題の載る上端と作者名の載る下端だけを薄く暗くする。
+ * 絵が無い本は `drawProceduralCover` がこれを呼んで地紙の上に描く。
  */
 export function drawCoverTypography(
   ctx: Ctx2D,
@@ -433,46 +478,34 @@ export function drawCoverTypography(
   const scrim = options?.scrim === true;
   const displayFont = input.displayFont ?? SHELF3D_DISPLAY_FONT;
   const bodyFont = input.bodyFont ?? SHELF3D_BODY_FONT;
-  const padding = Math.round(width * 0.11);
+  const padding = Math.round(width * 0.09);
   const contentWidth = Math.max(1, width - padding * 2);
+  const centerX = width / 2;
 
   ctx.save();
 
   if (scrim) {
     const veil = ctx.createLinearGradient(0, 0, 0, height);
-    veil.addColorStop(0, withAlpha(SHELF3D_PALETTE.ink, 0.66));
-    veil.addColorStop(0.42, withAlpha(SHELF3D_PALETTE.ink, 0.34));
-    veil.addColorStop(0.68, withAlpha(SHELF3D_PALETTE.ink, 0.18));
-    veil.addColorStop(1, withAlpha(SHELF3D_PALETTE.ink, 0.62));
+    veil.addColorStop(0, withAlpha(SHELF3D_PALETTE.ink, 0.58));
+    veil.addColorStop(0.36, withAlpha(SHELF3D_PALETTE.ink, 0));
+    veil.addColorStop(0.74, withAlpha(SHELF3D_PALETTE.ink, 0));
+    veil.addColorStop(1, withAlpha(SHELF3D_PALETTE.ink, 0.56));
     ctx.fillStyle = veil;
     ctx.fillRect(0, 0, width, height);
   }
 
   const titleColor = scrim ? SHELF3D_PALETTE.paper : SHELF3D_PALETTE.ink;
   const metaColor = scrim
-    ? withAlpha(SHELF3D_PALETTE.paper, 0.8)
+    ? withAlpha(SHELF3D_PALETTE.paper, 0.82)
     : SHELF3D_PALETTE.ink3;
   const authorColor = scrim
-    ? withAlpha(SHELF3D_PALETTE.paper, 0.92)
+    ? withAlpha(SHELF3D_PALETTE.paper, 0.95)
     : SHELF3D_PALETTE.ink2;
 
-  ctx.textAlign = "left";
-
-  // --- brand label -------------------------------------------------------
-  const brandSize = Math.max(9, Math.round(width * 0.03));
-  ctx.font = `500 ${brandSize}px ${bodyFont}`;
-  ctx.fillStyle = metaColor;
-  ctx.textBaseline = "alphabetic";
-  drawTrackedText(
-    ctx,
-    input.brandLabel,
-    padding,
-    padding + brandSize,
-    brandSize * 0.24
-  );
+  ctx.textAlign = "center";
 
   // --- title -------------------------------------------------------------
-  const lineHeightRatio = 1.34;
+  const lineHeightRatio = 1.3;
   const titleSizes = [0.155, 0.13, 0.11, 0.094, 0.08, 0.068, 0.058, 0.05].map(
     (ratio) => Math.max(11, Math.round(width * ratio))
   );
@@ -480,10 +513,10 @@ export function drawCoverTypography(
   // 折り返すときは行の長さをそろえる（「プログラ／マーの夜」にしない）。
   const fitted = fitTitle(input.title, {
     maxWidth: contentWidth,
-    maxHeight: height * 0.44,
+    maxHeight: height * 0.3,
     lineHeightRatio,
     sizes: titleSizes,
-    maxLines: 4,
+    maxLines: 3,
     comfortSize: Math.max(11, Math.round(width * 0.09)),
     measurerForSize: (fontSize) => {
       ctx.font = `700 ${fontSize}px ${displayFont}`;
@@ -495,41 +528,79 @@ export function drawCoverTypography(
   ctx.fillStyle = titleColor;
   ctx.textBaseline = "middle";
   const lineHeight = fitted.size * lineHeightRatio;
-  // 写真の表紙では、題を上の暗い帯（ブランド名のすぐ下）に置いて絵の人物に
-  // かぶせない。自動生成の表紙は模様との釣り合いで従来どおり 3 割の位置。
-  const blockTop = scrim ? padding + brandSize + Math.round(width * 0.05) : height * 0.3;
+  // 絵のある表紙は上端から。地紙の表紙は模様との釣り合いで少し下げる。
+  const blockTop = scrim ? padding * 0.9 : height * 0.15;
+  if (scrim) setTextShadow(ctx, width);
   fitted.lines.forEach((line, index) => {
-    ctx.fillText(line, padding, blockTop + lineHeight * (index + 0.5));
+    ctx.fillText(line, centerX, blockTop + lineHeight * (index + 0.5));
   });
+  if (scrim) clearTextShadow(ctx);
 
-  // --- accent rule -------------------------------------------------------
-  const ruleY = blockTop + lineHeight * fitted.lines.length + fitted.size * 0.5;
-  ctx.fillStyle = accent;
+  // --- ornament rule -----------------------------------------------------
+  const ruleY = blockTop + lineHeight * fitted.lines.length + fitted.size * 0.35;
+  const ruleWidth = Math.min(width * 0.12, contentWidth);
+  ctx.fillStyle = scrim ? withAlpha(SHELF3D_PALETTE.paper, 0.75) : accent;
   ctx.fillRect(
-    padding,
+    centerX - ruleWidth / 2,
     ruleY,
-    Math.min(width * 0.22, contentWidth),
-    Math.max(2, Math.round(width * 0.006))
+    ruleWidth,
+    Math.max(2, Math.round(width * 0.005))
   );
+
+  // --- brand (imprint) ---------------------------------------------------
+  const brandSize = Math.max(9, Math.round(width * 0.03));
+  const brandY = height - padding * 0.75;
+  ctx.font = `500 ${brandSize}px ${bodyFont}`;
+  ctx.fillStyle = metaColor;
+  ctx.textBaseline = "alphabetic";
+  drawTrackedTextCentered(ctx, input.brandLabel, centerX, brandY, brandSize * 0.24);
 
   // --- author ------------------------------------------------------------
   if (input.authorName) {
-    const authorSize = Math.max(10, Math.round(width * 0.042));
-    ctx.font = `400 ${authorSize}px ${bodyFont}`;
+    const authorSize = Math.max(10, Math.round(width * 0.048));
+    ctx.font = `500 ${authorSize}px ${bodyFont}`;
     ctx.fillStyle = authorColor;
     ctx.textBaseline = "alphabetic";
     const measurer: TextMeasurer = createCanvasMeasurer(ctx);
     const authorLine =
       wrapText(input.authorName, contentWidth, measurer, { maxLines: 1 })[0] ?? "";
-    ctx.fillText(authorLine, padding, height - padding);
+    if (scrim) setTextShadow(ctx, width);
+    ctx.fillText(authorLine, centerX, brandY - brandSize * 2.1);
+    if (scrim) clearTextShadow(ctx);
   }
 
   ctx.restore();
 }
 
+/** 縦組みの結果を、centerX を軸に top から下へ描く。 */
+function drawVerticalText(
+  ctx: Ctx2D,
+  layout: VerticalLayout,
+  centerX: number,
+  top: number
+): void {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let y = top;
+  for (const cell of layout.cells) {
+    const middle = y + (cell.advance - layout.gap) / 2;
+    if (cell.rotate) {
+      ctx.save();
+      ctx.translate(centerX, middle);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillText(cell.text, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.fillText(cell.text, centerX + cell.dx, middle + cell.dy);
+    }
+    y += cell.advance;
+  }
+}
+
 /**
- * Vertical spine artwork: a cloth-coloured band, a rule down one edge, and the
- * title running bottom-to-top (rotated -90°), truncated with an ellipsis.
+ * 背表紙。和書の背と同じく、題を上から縦書きで、作者名を下に寄せて縦書きで
+ * 置き、天地に金の罫を入れる。字は立てたまま積み、「ー」や括弧・英単語など
+ * 縦組みで向きが変わるものだけ回す（`verticalText.ts`）。
  */
 export function drawSpine(
   ctx: Ctx2D,
@@ -541,54 +612,68 @@ export function drawSpine(
   const displayFont = input.displayFont ?? SHELF3D_DISPLAY_FONT;
   const bodyFont = input.bodyFont ?? SHELF3D_BODY_FONT;
 
-  ctx.save();
+  // テクスチャは全冊同じ縦横比なので、面の縦横比に合わせて横に伸縮して描く。
+  // 以降は仮想の幅 w で考える（w : height が実際の背表紙の比になる）。
+  const stretch = input.spineAspect
+    ? Math.min(2, Math.max(0.5, width / height / input.spineAspect))
+    : 1;
+  const w = width / stretch;
 
-  const cloth = ctx.createLinearGradient(0, 0, width, 0);
+  ctx.save();
+  ctx.scale(stretch, 1);
+
+  const cloth = ctx.createLinearGradient(0, 0, w, 0);
   cloth.addColorStop(0, shade(accent, -0.32));
   cloth.addColorStop(0.38, accent);
   cloth.addColorStop(1, shade(accent, -0.2));
   ctx.fillStyle = cloth;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, w, height);
 
-  // accent rule down one edge + head/tail bands
-  const ruleWidth = Math.max(1, width * 0.05);
+  // 天地の金の二本罫
   ctx.fillStyle = withAlpha(SHELF3D_PALETTE.gold, 0.85);
-  ctx.fillRect(width - ruleWidth * 2.4, 0, ruleWidth, height);
-  const bandHeight = Math.max(1, Math.round(height * 0.004));
-  ctx.fillRect(width * 0.18, height * 0.055, width * 0.64, bandHeight);
-  ctx.fillRect(width * 0.18, height * 0.945, width * 0.64, bandHeight);
+  const bandHeight = Math.max(1, Math.round(height * 0.0035));
+  for (const y of [height * 0.04, height * 0.048, height * 0.952, height * 0.96]) {
+    ctx.fillRect(w * 0.12, y - bandHeight / 2, w * 0.76, bandHeight);
+  }
 
-  const paddingY = height * 0.1;
-  const available = Math.max(1, height - paddingY * 2);
+  const top = height * 0.075;
+  const bottom = height * 0.925;
+  const available = Math.max(1, bottom - top);
+  const centerX = w / 2;
+  const sizesFor = (ratios: readonly number[], min: number) =>
+    ratios.map((ratio) => Math.max(min, Math.round(w * ratio)));
 
-  ctx.translate(width * 0.44, height - paddingY);
-  ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
+  const author = input.authorName
+    ? fitVertical(input.authorName, {
+        sizes: sizesFor([0.34, 0.3, 0.26, 0.22], 8),
+        maxHeight: available * 0.36,
+        tracking: 0.06,
+        measurerForSize: (fontSize) => {
+          ctx.font = `500 ${fontSize}px ${bodyFont}`;
+          return createCanvasMeasurer(ctx);
+        },
+      })
+    : null;
+  const authorGap = author ? w * 0.6 : 0;
 
-  const titleSize = Math.max(9, Math.round(width * 0.42));
-  ctx.font = `700 ${titleSize}px ${displayFont}`;
+  const title = fitVertical(input.title, {
+    sizes: sizesFor([0.6, 0.54, 0.48, 0.43, 0.38, 0.34], 9),
+    maxHeight: Math.max(1, available - (author?.height ?? 0) - authorGap),
+    tracking: 0.1,
+    measurerForSize: (fontSize) => {
+      ctx.font = `700 ${fontSize}px ${displayFont}`;
+      return createCanvasMeasurer(ctx);
+    },
+  });
+
+  ctx.font = `700 ${title.size}px ${displayFont}`;
   ctx.fillStyle = SHELF3D_PALETTE.paper;
-  const titleLine =
-    wrapText(input.title, available * 0.72, createCanvasMeasurer(ctx), {
-      maxLines: 1,
-    })[0] ?? "";
-  ctx.fillText(titleLine, 0, 0);
-  const titleWidth = ctx.measureText(titleLine).width;
+  drawVerticalText(ctx, title, centerX, top);
 
-  if (input.authorName) {
-    const authorSize = Math.max(8, Math.round(width * 0.26));
-    ctx.font = `400 ${authorSize}px ${bodyFont}`;
+  if (author) {
+    ctx.font = `500 ${author.size}px ${bodyFont}`;
     ctx.fillStyle = withAlpha(SHELF3D_PALETTE.paper, 0.86);
-    const gap = titleSize * 0.9;
-    const remaining = available - titleWidth - gap;
-    if (remaining > authorSize) {
-      const authorLine =
-        wrapText(input.authorName, remaining, createCanvasMeasurer(ctx), {
-          maxLines: 1,
-        })[0] ?? "";
-      ctx.fillText(authorLine, titleWidth + gap, 0);
-    }
+    drawVerticalText(ctx, author, centerX, bottom - author.height);
   }
 
   ctx.restore();

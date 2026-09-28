@@ -68,7 +68,8 @@ export function useBookTextures(
   enabled: boolean
 ): BookTextures {
   const [textures, setTextures] = useState<BookTextures>(EMPTY);
-  const { id, title, authorName, brandLabel, accentColor, spineColor, coverImagePath } = input;
+  const { id, title, authorName, brandLabel, accentColor, spineColor, spineAspect, coverImagePath } =
+    input;
 
   useEffect(() => {
     if (!enabled) {
@@ -104,6 +105,7 @@ export function useBookTextures(
         brandLabel,
         accentColor,
         spineColor,
+        spineAspect,
         displayFont,
         bodyFont,
       };
@@ -173,7 +175,17 @@ export function useBookTextures(
       disposeTextures(created);
       setTextures(EMPTY);
     };
-  }, [enabled, id, title, authorName, brandLabel, accentColor, spineColor, coverImagePath]);
+  }, [
+    enabled,
+    id,
+    title,
+    authorName,
+    brandLabel,
+    accentColor,
+    spineColor,
+    spineAspect,
+    coverImagePath,
+  ]);
 
   return textures;
 }
