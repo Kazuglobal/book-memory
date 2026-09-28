@@ -96,17 +96,17 @@ describe("japanese routes (unprefixed)", () => {
     const support = await import("@/app/support/page");
 
     expect(legal.metadata).toEqual({
-      title: "特定商取引法に基づく表記 — おもいでえほん",
-      description: "おもいでえほんの販売事業者情報と取引条件",
+      title: "特定商取引法に基づく表記 — おもいだな",
+      description: "おもいだなの販売事業者情報と取引条件",
     });
     expect(tokusho.metadata).toEqual(legal.metadata);
     expect(privacy.metadata).toEqual({
-      title: "プライバシーポリシー — おもいでえほん",
+      title: "プライバシーポリシー — おもいだな",
       description: "個人情報の取扱いについて",
     });
     expect(support.metadata).toEqual({
-      title: "サポート — おもいでえほん",
-      description: "おもいでえほんのサポート窓口と返金・削除に関する連絡先",
+      title: "サポート — おもいだな",
+      description: "おもいだなのサポート窓口と返金・削除に関する連絡先",
     });
   });
 });
@@ -163,7 +163,7 @@ describe("english routes (/en)", () => {
     const tokusho = await import("@/app/en/legal/tokusho/page");
 
     expect(tokusho.metadata).toEqual({
-      title: "Legal Disclosure - Omoide Ehon",
+      title: "Legal Disclosure - Omoidana",
       alternates: {
         canonical: "/en/legal/tokusho",
         languages: { ja: "/legal/tokusho", en: "/en/legal/tokusho" },
@@ -177,21 +177,21 @@ describe("english routes (/en)", () => {
     const support = await import("@/app/en/support/page");
 
     expect(legal.metadata).toEqual({
-      title: "Legal Disclosure - Omoide Ehon",
+      title: "Legal Disclosure - Omoidana",
       alternates: {
         canonical: "/en/legal",
         languages: { ja: "/legal", en: "/en/legal" },
       },
     });
     expect(privacy.metadata).toEqual({
-      title: "Privacy Policy - Omoide Ehon",
+      title: "Privacy Policy - Omoidana",
       alternates: {
         canonical: "/en/legal/privacy",
         languages: { ja: "/legal/privacy", en: "/en/legal/privacy" },
       },
     });
     expect(support.metadata).toEqual({
-      title: "Support - Omoide Ehon",
+      title: "Support - Omoidana",
       alternates: {
         canonical: "/en/support",
         languages: { ja: "/support", en: "/en/support" },

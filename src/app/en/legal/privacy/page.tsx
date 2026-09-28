@@ -1,7 +1,7 @@
 import { PrivacyContent } from "@/app/legal/privacy/privacyContent";
 
 export const metadata = {
-  title: "Privacy Policy - Omoide Ehon",
+  title: "Privacy Policy - Omoidana",
   alternates: {
     canonical: "/en/legal/privacy",
     languages: {

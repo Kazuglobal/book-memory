@@ -119,7 +119,7 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "おもいで絵本 カスタム (15ページ)",
+      name: "おもいだな カスタム (15ページ)",
       description: "ご指定ページ数で生成",
     });
   });
@@ -135,7 +135,7 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "Omoide Ehon Custom (15 pages)",
+      name: "Omoidana Custom (15 pages)",
       description: "Generated with your chosen page count",
     });
   });

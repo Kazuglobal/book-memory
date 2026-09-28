@@ -32,8 +32,8 @@ describe("terms of service pages", () => {
     );
     expect(markup).toContain('href="mailto:legal@example.test"');
     expect(page.metadata).toEqual({
-      title: "利用規約 — おもいでえほん",
-      description: "おもいでえほんの利用条件",
+      title: "利用規約 — おもいだな",
+      description: "おもいだなの利用条件",
     });
   });
 
@@ -46,7 +46,7 @@ describe("terms of service pages", () => {
     expect(markup).toContain("Chiba District Court");
     expect(markup).toContain('href="/legal/terms"');
     expect(page.metadata).toEqual({
-      title: "Terms of Service - Omoide Ehon",
+      title: "Terms of Service - Omoidana",
       alternates: {
         canonical: "/en/legal/terms",
         languages: { ja: "/legal/terms", en: "/en/legal/terms" },

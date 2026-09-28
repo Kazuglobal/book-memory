@@ -1,7 +1,7 @@
 import { TermsContent } from "@/app/legal/terms/termsContent";
 
 export const metadata = {
-  title: "Terms of Service - Omoide Ehon",
+  title: "Terms of Service - Omoidana",
   alternates: {
     canonical: "/en/legal/terms",
     languages: {

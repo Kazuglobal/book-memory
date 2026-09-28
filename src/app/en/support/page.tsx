@@ -1,7 +1,7 @@
 import { SupportContent } from "@/app/support/supportContent";
 
 export const metadata = {
-  title: "Support - Omoide Ehon",
+  title: "Support - Omoidana",
   alternates: {
     canonical: "/en/support",
     languages: {

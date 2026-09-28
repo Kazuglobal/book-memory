@@ -34,7 +34,7 @@ describe("BookCard", () => {
   it("renders the shipped Japanese card copy by default", () => {
     renderWithIntl(<BookCard book={baseBook} />);
 
-    expect(screen.getByText("おもいでえほん")).toBeTruthy();
+    expect(screen.getByText("おもいだな")).toBeTruthy();
     expect(screen.getByText("作者: 山田太郎")).toBeTruthy();
     expect(screen.getByText("水彩画")).toBeTruthy();
     expect(screen.getByText("削除")).toBeTruthy();
@@ -49,7 +49,7 @@ describe("BookCard", () => {
   it("renders English card copy under the en locale", () => {
     renderWithIntl(<BookCard book={baseBook} />, { locale: "en" });
 
-    expect(screen.getByText("Omoide Ehon")).toBeTruthy();
+    expect(screen.getByText("Omoidana")).toBeTruthy();
     expect(screen.getByText("By 山田太郎")).toBeTruthy();
     expect(screen.getByText("Watercolor")).toBeTruthy();
     expect(screen.getByText("Delete")).toBeTruthy();

@@ -1,7 +1,7 @@
 import { TokushoContent } from "@/app/legal/tokushoContent";
 
 export const metadata = {
-  title: "Legal Disclosure - Omoide Ehon",
+  title: "Legal Disclosure - Omoidana",
   alternates: {
     canonical: "/en/legal",
     languages: {

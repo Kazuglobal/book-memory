@@ -3,10 +3,10 @@
   "fetchError": "Couldn't load the book",
   "errorHint": "The link may have been made private, or the URL may be wrong. Try checking with the person who sent it to you.",
   "errorHomeAria": "Go to the top page",
-  "errorHomeLink": "Go to Omoide Ehon",
+  "errorHomeLink": "Go to Omoidana",
   "hero": {
-    "brand": "Omoide Ehon",
-    "brandAria": "Go to the Omoide Ehon top page",
+    "brand": "Omoidana",
+    "brandAria": "Go to the Omoidana top page",
     "titleWithAuthor": "{authorName}'s memories became a picture book",
     "title": "These memories became a picture book",
     "lead": "Answer a simple interview and your memories become a picture book. Open the cover and take your time reading.",
@@ -22,7 +22,7 @@
     "previousFallback": "Previous book"
   },
   "onboarding": {
-    "eyebrow": "What is Omoide Ehon?",
+    "eyebrow": "What is Omoidana?",
     "heading": "Just talk about your memories, and they become a book.",
     "lead": "The book you just read was made by answering an interview. Your memories can be kept the same way.",
     "steps": {
@@ -43,9 +43,9 @@
     "ctaNote": "It starts with a 3–5 minute interview"
   },
   "meta": {
-    "descriptionWithAuthor": "{authorName}'s memories became a picture book. Read it on Omoide Ehon.",
-    "description": "These memories became a picture book. Read it on Omoide Ehon.",
-    "fullTitle": "{title} — Omoide Ehon",
+    "descriptionWithAuthor": "{authorName}'s memories became a picture book. Read it on Omoidana.",
+    "description": "These memories became a picture book. Read it on Omoidana.",
+    "fullTitle": "{title} — Omoidana",
     "coverAlt": "Cover of {title}"
   }
 }

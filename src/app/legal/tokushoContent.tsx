@@ -95,7 +95,7 @@ function TokushoEn() {
         </p>
         <h1 className="text-3xl font-black text-[#111111]">Legal Disclosure</h1>
         <p className="text-sm leading-7 text-[#52616d]">
-          This page provides operator and transaction information for Omoide Ehon.
+          This page provides operator and transaction information for Omoidana.
           Japanese legal disclosures remain authoritative for transactions in Japan.
         </p>
       </div>

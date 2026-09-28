@@ -66,9 +66,9 @@ describe("share page generateMetadata i18n", () => {
     const metadata = await getMetadata();
 
     expect(metadata.description).toBe(
-      "花子さんの思い出が、一冊の絵本になりました。おもいでえほんで読む。"
+      "花子さんの思い出が、一冊の絵本になりました。おもいだなで読む。"
     );
-    expect(metadata.openGraph?.title).toBe("なつのぼうけん — おもいでえほん");
+    expect(metadata.openGraph?.title).toBe("なつのぼうけん — おもいだな");
     expect(metadata.openGraph?.images).toEqual([
       {
         url: "/api/books/book_1/pages/page_1/image",
@@ -93,9 +93,9 @@ describe("share page generateMetadata i18n", () => {
     const metadata = await getMetadata();
 
     expect(metadata.description).toBe(
-      "花子's memories became a picture book. Read it on Omoide Ehon."
+      "花子's memories became a picture book. Read it on Omoidana."
     );
-    expect(metadata.openGraph?.title).toBe("なつのぼうけん — Omoide Ehon");
+    expect(metadata.openGraph?.title).toBe("なつのぼうけん — Omoidana");
   });
 
   it("keeps the noindex fallback when the link is private", async () => {

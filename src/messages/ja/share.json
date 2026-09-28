@@ -3,10 +3,10 @@
   "fetchError": "絵本の取得に失敗しました",
   "errorHint": "リンクが非公開になったか、URLが間違っている可能性があります。送ってくれた人に確認してみてください。",
   "errorHomeAria": "トップページへ",
-  "errorHomeLink": "おもいでえほんのトップへ",
+  "errorHomeLink": "おもいだなのトップへ",
   "hero": {
-    "brand": "おもいでえほん",
-    "brandAria": "おもいでえほんのトップへ",
+    "brand": "おもいだな",
+    "brandAria": "おもいだなのトップへ",
     "titleWithAuthor": "{authorName}さんのおもいでが、一冊の絵本になりました",
     "title": "おもいでが、一冊の絵本になりました",
     "lead": "インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。",
@@ -22,7 +22,7 @@
     "previousFallback": "前の絵本"
   },
   "onboarding": {
-    "eyebrow": "おもいでえほんとは",
+    "eyebrow": "おもいだなとは",
     "heading": "思い出を話すだけで、絵本になる。",
     "lead": "いま読んだ絵本も、本人がインタビューに答えて作った一冊です。あなたの思い出も、同じように残せます。",
     "steps": {
@@ -43,9 +43,9 @@
     "ctaNote": "3〜5分のインタビューから始まります"
   },
   "meta": {
-    "descriptionWithAuthor": "{authorName}さんの思い出が、一冊の絵本になりました。おもいでえほんで読む。",
-    "description": "思い出が、一冊の絵本になりました。おもいでえほんで読む。",
-    "fullTitle": "{title} — おもいでえほん",
+    "descriptionWithAuthor": "{authorName}さんの思い出が、一冊の絵本になりました。おもいだなで読む。",
+    "description": "思い出が、一冊の絵本になりました。おもいだなで読む。",
+    "fullTitle": "{title} — おもいだな",
     "coverAlt": "{title}の表紙"
   }
 }

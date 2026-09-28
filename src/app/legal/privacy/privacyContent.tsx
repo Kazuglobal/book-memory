@@ -47,7 +47,7 @@ function PrivacyJa() {
           プライバシーポリシー
         </h1>
         <p className="text-sm text-[#707072]">
-          おもいでえほんにおける個人情報と生成データの取り扱い方針です。
+          おもいだなにおける個人情報と生成データの取り扱い方針です。
         </p>
       </header>
       <div className="space-y-5">
@@ -87,7 +87,7 @@ function PrivacyEn() {
         </p>
         <h1 className="text-3xl font-black text-[#111111]">Privacy Policy</h1>
         <p className="text-sm leading-7 text-[#52616d]">
-          Omoide Ehon processes interview answers, generated book content,
+          Omoidana processes interview answers, generated book content,
           generated images (including the free cover preview created before
           payment, which may depict someone resembling you), contact information (including the email address used
           for purchased-book recovery and group payments), public comments posted
