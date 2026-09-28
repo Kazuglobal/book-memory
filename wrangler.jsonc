@@ -169,8 +169,11 @@
     "production": {
       "name": "omoide-ehon",
       "workers_dev": false,
-      // Add the approved custom-domain route immediately before production
-      // promotion. Production deploy remains intentionally unreachable until then.
+      // Approved production domain (2026-09-28, service renamed to おもいだな).
+      // Exactly one custom domain: www.omoidana.com and omoidana.app are 301
+      // redirected to it at the Cloudflare zone level (Redirect Rules), not here,
+      // so every indexed URL has a single canonical host.
+      "routes": [{ "pattern": "omoidana.com", "custom_domain": true }],
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",

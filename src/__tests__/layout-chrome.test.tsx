@@ -76,7 +76,7 @@ describe("global app chrome", () => {
     const markup = await renderChrome("ja");
 
     expect(markup).toContain('lang="ja"');
-    expect(markup).toContain("おもいでえほん");
+    expect(markup).toContain("おもいだな");
     expect(markup).toContain("マイライブラリ");
     expect(markup).toContain("本棚をつくる");
     expect(markup).toContain("特定商取引法に基づく表記");
@@ -90,7 +90,7 @@ describe("global app chrome", () => {
     const markup = await renderChrome("en");
 
     expect(markup).toContain('lang="en"');
-    expect(markup).toContain("Omoide Ehon");
+    expect(markup).toContain("Omoidana");
     expect(markup).toContain("My library");
     expect(markup).toContain("Create a shelf");
     expect(markup).toContain("Legal Disclosure");
@@ -117,7 +117,7 @@ describe("global app chrome", () => {
     const metadata = await generateMetadata();
 
     expect(metadata.title).toMatchObject({
-      default: "Omoide Ehon — AI Memory Books for Reunions",
+      default: "Omoidana — Turn reunion memories into picture books",
     });
     expect(metadata.openGraph?.locale).toBe("en_US");
     expect(metadata.keywords).toContain("reunion");

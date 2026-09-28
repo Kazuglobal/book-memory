@@ -1,9 +1,11 @@
+import { publicPageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import { TokushoContent } from "./tokushoContent";
 
 export const metadata: Metadata = {
-  title: "特定商取引法に基づく表記 — おもいでえほん",
-  description: "おもいでえほんの販売事業者情報と取引条件",
+  title: "特定商取引法に基づく表記",
+  description: "おもいだなの販売事業者情報と取引条件",
+  ...publicPageMetadata("/legal"),
 };
 
 // The unprefixed route stays a synchronous ja page instead of resolving the

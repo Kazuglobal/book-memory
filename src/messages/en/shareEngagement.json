@@ -4,7 +4,7 @@
   "commentsLabel": "Comments",
   "share": "Share",
   "report": "Report",
-  "shareTitle": "Omoide Ehon",
+  "shareTitle": "Omoidana",
   "closeComments": "Close comments",
   "noComments": "No comments yet",
   "anonymousInitial": "A",
@@ -16,7 +16,7 @@
   "submitting": "Checking...",
   "moderationNote": "Comments are public. Before posting, an external AI (Google Gemini) checks the content.",
   "loadingReactions": "Loading reactions",
-  "reportConfirm": "Report this book's content to the Omoide Ehon team?",
+  "reportConfirm": "Report this book's content to the Omoidana team?",
   "reportThanks": "Thank you for letting us know.",
   "messages": {
     "loadFailed": "Couldn't load reactions",

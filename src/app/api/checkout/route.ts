@@ -48,8 +48,8 @@ function getCustomPlanProductData(
   locale: SupportedLocale
 ): { name: string; description: string } {
   const name: LocalizedText = {
-    ja: `おもいで絵本 カスタム (${pageCount}ページ)`,
-    en: `Omoide Ehon Custom (${pageCount} pages)`,
+    ja: `おもいだな カスタム (${pageCount}ページ)`,
+    en: `Omoidana Custom (${pageCount} pages)`,
   };
   const description: LocalizedText = {
     ja: "ご指定ページ数で生成",

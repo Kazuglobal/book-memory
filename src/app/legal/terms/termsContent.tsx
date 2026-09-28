@@ -19,7 +19,7 @@ function buildJaClauses(sellerName: string): Clause[] {
     {
       heading: "第1条（適用）",
       paragraphs: [
-        `この利用規約（以下「本規約」）は、${sellerName}（以下「当社」）が提供する「おもいでえほん」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用する方（以下「利用者」）は、本規約およびプライバシーポリシーに同意したうえで本サービスを利用するものとします。`,
+        `この利用規約（以下「本規約」）は、${sellerName}（以下「当社」）が提供する「おもいだな」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用する方（以下「利用者」）は、本規約およびプライバシーポリシーに同意したうえで本サービスを利用するものとします。`,
       ],
     },
     {
@@ -122,7 +122,7 @@ function buildEnClauses(sellerName: string): Clause[] {
     {
       heading: "1. Scope",
       paragraphs: [
-        `These Terms of Service set out the conditions for using Omoide Ehon (the "Service") provided by ${sellerName} ("we"). By using the Service you agree to these Terms and our Privacy Policy.`,
+        `These Terms of Service set out the conditions for using Omoidana (the "Service") provided by ${sellerName} ("we"). By using the Service you agree to these Terms and our Privacy Policy.`,
       ],
     },
     {
@@ -257,7 +257,7 @@ function TermsJa() {
           利用規約
         </h1>
         <p className="text-sm text-[#707072]">
-          おもいでえほんを利用するときの約束ごとです。最終更新日:{" "}
+          おもいだなを利用するときの約束ごとです。最終更新日:{" "}
           {TERMS_LAST_UPDATED.ja}
         </p>
       </header>

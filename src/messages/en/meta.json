@@ -1,17 +1,17 @@
 {
-  "title": "Omoide Ehon — AI Memory Books for Reunions",
-  "titleTemplate": "%s — Omoide Ehon",
+  "title": "Omoidana — Turn reunion memories into picture books",
+  "titleTemplate": "%s — Omoidana",
   "description": "Answer a few questions, get a beautifully illustrated memory book. Share with your reunion group — shareable link, no expiry, no account needed.",
-  "applicationName": "Omoide Ehon",
+  "applicationName": "Omoidana",
   "ogLocale": "en_US",
-  "ogImageAlt": "Omoide Ehon — illustrated memory books for reunions",
+  "ogImageAlt": "Omoidana — illustrated memory books for class reunions, gathered on one shelf",
   "keywords": [
     "reunion",
     "class reunion",
     "picture book",
     "AI picture book",
     "memories",
-    "Omoide Ehon",
+    "Omoidana",
     "invite link",
     "shared shelf"
   ]

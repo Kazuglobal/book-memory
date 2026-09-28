@@ -67,7 +67,7 @@ describe("ShareBookView i18n", () => {
     expect(screen.getByText("本棚の1冊目 / 全3冊")).toBeTruthy();
     expect(screen.getByText("上スワイプで次へ")).toBeTruthy();
     expect(screen.getByText("次の絵本: ふゆのおはなし")).toBeTruthy();
-    expect(screen.getByText("おもいでえほんとは")).toBeTruthy();
+    expect(screen.getByText("おもいだなとは")).toBeTruthy();
     expect(screen.getByText("思い出を、話す")).toBeTruthy();
     expect(screen.getByText("3〜5分のインタビューから始まります")).toBeTruthy();
   });
@@ -81,10 +81,10 @@ describe("ShareBookView i18n", () => {
     ).toBeTruthy();
     expect(screen.getByText("Book 1 of 3 on this shelf")).toBeTruthy();
     expect(screen.getByText("Next book: ふゆのおはなし")).toBeTruthy();
-    expect(screen.getByText("What is Omoide Ehon?")).toBeTruthy();
+    expect(screen.getByText("What is Omoidana?")).toBeTruthy();
     expect(screen.getByText("Talk about a memory")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.queryByText("おもいでえほんとは")).toBeNull();
+      expect(screen.queryByText("おもいだなとは")).toBeNull();
     });
   });
 

@@ -154,7 +154,7 @@ async function resolveProductId(oldPriceId, plan) {
   } else {
     console.log(`    ${plan.key}: 旧 Price ID 未設定 → 新規 product を作成`);
   }
-  return { product_data: { name: `おもいで絵本 ${plan.productName}` } };
+  return { product_data: { name: `おもいだな ${plan.productName}` } };
 }
 
 async function main() {

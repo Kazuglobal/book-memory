@@ -6,6 +6,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { getLegalDisclosure } from "@/lib/appConfig";
 import { localizedPathname } from "@/lib/localeResolution";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
+import { NOT_INDEXABLE, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const siteSans = localFont({
@@ -32,8 +33,6 @@ const zenOldMincho = Zen_Old_Mincho({
   display: "swap",
   variable: "--font-zen-old-mincho",
 });
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://omoide-ehon.example";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -71,13 +70,10 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       images: ["/og.png"],
     },
-    alternates: {
-      canonical: SITE_URL,
-    },
-    robots: {
-      index: true,
-      follow: true,
-    },
+    // noindex by default; public pages opt in with their own canonical and
+    // hreflang via publicPageMetadata() (lib/seo.ts). A canonical here would be
+    // inherited by every page and mark them all as duplicates of the top page.
+    robots: NOT_INDEXABLE,
   };
 }
 

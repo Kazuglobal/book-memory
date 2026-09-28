@@ -1,14 +1,9 @@
+import { publicPageMetadata } from "@/lib/seo";
 import { TokushoContent } from "@/app/legal/tokushoContent";
 
 export const metadata = {
-  title: "Legal Disclosure - Omoide Ehon",
-  alternates: {
-    canonical: "/en/legal",
-    languages: {
-      ja: "/legal",
-      en: "/en/legal",
-    },
-  },
+  title: "Legal Disclosure",
+  ...publicPageMetadata("/en/legal"),
 };
 
 export default function EnglishLegalPage() {

@@ -240,8 +240,8 @@ export async function findRecoverableBooks(
 }
 
 const RECOVERY_EMAIL_SUBJECT: LocalizedText = {
-  ja: "【おもいでえほん】絵本へのアクセスを復元するリンク",
-  en: "[Omoide Ehon] Link to restore access to your memory books",
+  ja: "【おもいだな】絵本へのアクセスを復元するリンク",
+  en: "[Omoidana] Link to restore access to your memory books",
 };
 
 function buildRecoveryEmailBodyLines(
@@ -249,7 +249,7 @@ function buildRecoveryEmailBodyLines(
 ): Record<SupportedLocale, string[]> {
   return {
     ja: [
-      "おもいでえほんをご利用いただきありがとうございます。",
+      "おもいだなをご利用いただきありがとうございます。",
       "",
       "以下のリンクを開くと、このメールアドレスで購入された絵本に",
       "このブラウザから再びアクセスできるようになります。",
@@ -260,7 +260,7 @@ function buildRecoveryEmailBodyLines(
       "このメールに心当たりがない場合は、破棄してください。",
     ],
     en: [
-      "Thank you for using Omoide Ehon.",
+      "Thank you for using Omoidana.",
       "",
       "Open the link below to regain access from this browser to the",
       "memory books purchased with this email address.",

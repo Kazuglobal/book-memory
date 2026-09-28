@@ -102,5 +102,9 @@
     "aiDisclosure": "What you enter here and participants' answers are used to build the invite page and generate the books, and are processed by external AI services. Please don't include sensitive personal information.",
     "submitLoading": "Setting up your shelf...",
     "submit": "Create a shelf for free"
+  },
+  "meta": {
+    "title": "Create a free reunion shelf",
+    "description": "Organizers create a free shelf for a class reunion and share one invite link. Each classmate's memories become an illustrated picture book on the shelf."
   }
 }

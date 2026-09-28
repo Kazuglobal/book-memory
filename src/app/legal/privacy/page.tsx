@@ -1,9 +1,11 @@
+import { publicPageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import { PrivacyContent } from "./privacyContent";
 
 export const metadata: Metadata = {
-  title: "プライバシーポリシー — おもいでえほん",
+  title: "プライバシーポリシー",
   description: "個人情報の取扱いについて",
+  ...publicPageMetadata("/legal/privacy"),
 };
 
 // Synchronous ja page by design — see the note in src/app/legal/page.tsx.

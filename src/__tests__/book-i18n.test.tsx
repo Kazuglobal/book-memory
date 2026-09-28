@@ -40,7 +40,7 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("まえ");
     expect(markup).toContain("つぎ");
     expect(markup).toContain("表紙");
-    expect(markup).toContain("おもいでえほん");
+    expect(markup).toContain("おもいだな");
     expect(markup).toContain("マイライブラリ");
   });
 
@@ -58,7 +58,7 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("Back");
     expect(markup).toContain("Next");
     expect(markup).toContain("Cover");
-    expect(markup).toContain("Omoide Ehon");
+    expect(markup).toContain("Omoidana");
     expect(markup).toContain("My library");
     expect(markup).not.toContain("文字サイズ");
     expect(markup).not.toContain("マイライブラリ");

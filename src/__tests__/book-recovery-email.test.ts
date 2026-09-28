@@ -10,9 +10,9 @@ import { buildRecoveryEmail } from "@/lib/bookRecovery";
 const RECOVERY_URL =
   "http://localhost:3000/api/books/recover?token=test-token";
 
-const EXPECTED_JA_SUBJECT = "【おもいでえほん】絵本へのアクセスを復元するリンク";
+const EXPECTED_JA_SUBJECT = "【おもいだな】絵本へのアクセスを復元するリンク";
 const EXPECTED_JA_TEXT = [
-  "おもいでえほんをご利用いただきありがとうございます。",
+  "おもいだなをご利用いただきありがとうございます。",
   "",
   "以下のリンクを開くと、このメールアドレスで購入された絵本に",
   "このブラウザから再びアクセスできるようになります。",
@@ -41,7 +41,7 @@ describe("buildRecoveryEmail locales", () => {
     const mail = buildRecoveryEmail({ recoveryUrl: RECOVERY_URL }, "en");
 
     expect(mail.subject).toBe(
-      "[Omoide Ehon] Link to restore access to your memory books"
+      "[Omoidana] Link to restore access to your memory books"
     );
   });
 
@@ -50,7 +50,7 @@ describe("buildRecoveryEmail locales", () => {
 
     expect(mail.text).toBe(
       [
-        "Thank you for using Omoide Ehon.",
+        "Thank you for using Omoidana.",
         "",
         "Open the link below to regain access from this browser to the",
         "memory books purchased with this email address.",

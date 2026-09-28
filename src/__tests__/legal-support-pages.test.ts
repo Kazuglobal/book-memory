@@ -96,17 +96,33 @@ describe("japanese routes (unprefixed)", () => {
     const support = await import("@/app/support/page");
 
     expect(legal.metadata).toEqual({
-      title: "特定商取引法に基づく表記 — おもいでえほん",
-      description: "おもいでえほんの販売事業者情報と取引条件",
+      title: "特定商取引法に基づく表記",
+      description: "おもいだなの販売事業者情報と取引条件",
+      alternates: {
+        canonical: "/legal",
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
+      },
+      robots: { index: true, follow: true },
     });
+    // /legal/tokusho is the same page (linked from checkout): canonical → /legal.
     expect(tokusho.metadata).toEqual(legal.metadata);
     expect(privacy.metadata).toEqual({
-      title: "プライバシーポリシー — おもいでえほん",
+      title: "プライバシーポリシー",
       description: "個人情報の取扱いについて",
+      alternates: {
+        canonical: "/legal/privacy",
+        languages: { ja: "/legal/privacy", en: "/en/legal/privacy", "x-default": "/legal/privacy" },
+      },
+      robots: { index: true, follow: true },
     });
     expect(support.metadata).toEqual({
-      title: "サポート — おもいでえほん",
-      description: "おもいでえほんのサポート窓口と返金・削除に関する連絡先",
+      title: "サポート",
+      description: "おもいだなのサポート窓口と返金・削除に関する連絡先",
+      alternates: {
+        canonical: "/support",
+        languages: { ja: "/support", en: "/en/support", "x-default": "/support" },
+      },
+      robots: { index: true, follow: true },
     });
   });
 });
@@ -162,12 +178,14 @@ describe("english routes (/en)", () => {
   it("declares /en/legal/tokusho canonical + hreflang metadata", async () => {
     const tokusho = await import("@/app/en/legal/tokusho/page");
 
+    // Same page as /en/legal: canonical → /en/legal.
     expect(tokusho.metadata).toEqual({
-      title: "Legal Disclosure - Omoide Ehon",
+      title: "Legal Disclosure",
       alternates: {
-        canonical: "/en/legal/tokusho",
-        languages: { ja: "/legal/tokusho", en: "/en/legal/tokusho" },
+        canonical: "/en/legal",
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
       },
+      robots: { index: true, follow: true },
     });
   });
 
@@ -177,25 +195,28 @@ describe("english routes (/en)", () => {
     const support = await import("@/app/en/support/page");
 
     expect(legal.metadata).toEqual({
-      title: "Legal Disclosure - Omoide Ehon",
+      title: "Legal Disclosure",
       alternates: {
         canonical: "/en/legal",
-        languages: { ja: "/legal", en: "/en/legal" },
+        languages: { ja: "/legal", en: "/en/legal", "x-default": "/legal" },
       },
+      robots: { index: true, follow: true },
     });
     expect(privacy.metadata).toEqual({
-      title: "Privacy Policy - Omoide Ehon",
+      title: "Privacy Policy",
       alternates: {
         canonical: "/en/legal/privacy",
-        languages: { ja: "/legal/privacy", en: "/en/legal/privacy" },
+        languages: { ja: "/legal/privacy", en: "/en/legal/privacy", "x-default": "/legal/privacy" },
       },
+      robots: { index: true, follow: true },
     });
     expect(support.metadata).toEqual({
-      title: "Support - Omoide Ehon",
+      title: "Support",
       alternates: {
         canonical: "/en/support",
-        languages: { ja: "/support", en: "/en/support" },
+        languages: { ja: "/support", en: "/en/support", "x-default": "/support" },
       },
+      robots: { index: true, follow: true },
     });
   });
 });

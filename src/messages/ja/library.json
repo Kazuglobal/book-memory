@@ -17,7 +17,7 @@
     "withBooks": "別の端末やブラウザで購入した絵本が見当たらない場合は <link>購入した絵本を復元する</link>"
   },
   "card": {
-    "brand": "おもいでえほん",
+    "brand": "おもいだな",
     "generating": "✨ 作成中...",
     "author": "作者: {name}",
     "delete": "削除",
