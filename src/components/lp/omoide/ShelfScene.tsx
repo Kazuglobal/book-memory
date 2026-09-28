@@ -8,12 +8,14 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
+import { LandingShelf3D } from "./LandingShelf3D";
 import {
   CLASS_ROWS_EN,
   CLASS_ROWS_JA,
   FEATURED_BOOKS_EN,
   FEATURED_BOOKS_JA,
   type BookData,
+  type ClassRowData,
 } from "./sampleShelf";
 
 
@@ -195,6 +197,66 @@ function ClassRow({ title, count, books, locale = "ja" }: { title: string; count
   );
 }
 
+// クラスごとの本棚。WebGL がある端末では、タブで切り替える 3D の本棚になる。
+// サーバー描画と非対応端末では、今までどおり 3 クラス分の表紙を CSS で並べる。
+function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }) {
+  const en = locale === "en";
+  const [selected, setSelected] = useState(1);
+  const row = rows[Math.min(selected, rows.length - 1)];
+
+  const cssRows = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
+      {rows.map((r, i) => (
+        <ClassRow key={i} title={r.title} count={r.count} books={r.books} locale={locale} />
+      ))}
+    </div>
+  );
+
+  const tabs = (
+    <div
+      role="group"
+      aria-label={en ? "Choose a class" : "クラスを選ぶ"}
+      style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}
+    >
+      {rows.map((r, i) => (
+        <button
+          key={r.title}
+          type="button"
+          aria-pressed={i === selected}
+          onClick={() => setSelected(i)}
+          className="pill"
+          style={{
+            cursor: "pointer",
+            padding: "8px 14px",
+            fontSize: 13,
+            fontWeight: 600,
+            background: i === selected ? "var(--ink)" : "var(--paper-2)",
+            color: i === selected ? "#fff" : "var(--ink-2)",
+            borderColor: i === selected ? "var(--ink)" : "var(--line-2)",
+          }}
+        >
+          {r.title}
+          <span style={{ marginLeft: 6, fontFamily: "var(--font-mono)", fontSize: 10, opacity: 0.75 }}>
+            {r.count}
+            {en ? " books" : "冊"}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <LandingShelf3D
+      fallback={cssRows}
+      books={row.books}
+      locale={locale}
+      shelfName={row.title}
+      stageClassName="h-[380px] sm:h-[420px]"
+      stageHeader={tabs}
+    />
+  );
+}
+
 function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = "ja" }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string; locale?: Locale }) {
   const en = locale === "en";
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
@@ -358,9 +420,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
 
         <div style={{ display: "flex", flexDirection: "column", gap: 36, minWidth: 0 }}>
           <FeaturedRow books={featuredBooks} filledCount={filled} activeIdx={-1} locale={locale} />
-          {classRows.map((row, i) => (
-            <ClassRow key={i} title={row.title} count={row.count} books={row.books} locale={locale} />
-          ))}
+          <ClassShelves rows={classRows} locale={locale} />
         </div>
       </div>
     </div>

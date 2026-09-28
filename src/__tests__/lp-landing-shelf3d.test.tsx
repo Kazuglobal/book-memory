@@ -44,6 +44,7 @@ function enableWebgl(enabled: boolean) {
 function element() {
   return (
     <LandingShelf3D
+      stageHeader={<p>クラスのタブ</p>}
       fallback={<p>CSSの本棚</p>}
       books={featuredBooks("ja")}
       locale="ja"
@@ -85,6 +86,8 @@ describe("LandingShelf3D", () => {
     expect(markup).toContain("CSSの本棚");
     expect(markup).toContain('data-shelf3d-state="css"');
     expect(markup).not.toContain("shelf3d-stub");
+    // The 3D-only header (e.g. class tabs) never appears in the CSS version.
+    expect(markup).not.toContain("クラスのタブ");
   });
 
   it("never loads 3D without WebGL", async () => {
@@ -120,6 +123,7 @@ describe("LandingShelf3D", () => {
     expect(screen.getByText("CSSの本棚")).toBeTruthy();
     expect(stub.closest("[aria-hidden]")).toBeTruthy();
 
+    expect(screen.getByText("クラスのタブ")).toBeTruthy();
     const props = received.at(-1)!;
     expect(props.demo).toBe(true);
     expect(props.autoAdvanceMs).toBe(3500);

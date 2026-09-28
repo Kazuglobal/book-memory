@@ -52,6 +52,8 @@ interface Props {
   autoAdvanceMs?: number;
   /** 3D の舞台の大きさ（CSS 版とほぼ同じ高さにしてレイアウトのずれを抑える）。 */
   stageClassName: string;
+  /** 3D のときだけ棚の上に出すもの（例: クラスの切り替え）。CSS 版には出さない。 */
+  stageHeader?: ReactNode;
 }
 
 export function LandingShelf3D({
@@ -61,6 +63,7 @@ export function LandingShelf3D({
   shelfName,
   autoAdvanceMs,
   stageClassName,
+  stageHeader,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -110,6 +113,7 @@ export function LandingShelf3D({
           data-ready={ready ? "true" : "false"}
           aria-hidden={ready ? undefined : true}
         >
+          {stageHeader}
           <Shelf3DExperience
             demo
             shelfName={shelfName}
