@@ -16,7 +16,7 @@ import { SHELF_COLORS } from "./palette";
 import { createRandom } from "./seed";
 import {
   createCanvasMeasurer,
-  fitFontSize,
+  fitTitle,
   wrapText,
   type TextMeasurer,
 } from "./textLayout";
@@ -476,12 +476,15 @@ export function drawCoverTypography(
   const titleSizes = [0.155, 0.13, 0.11, 0.094, 0.08, 0.068, 0.058, 0.05].map(
     (ratio) => Math.max(11, Math.round(width * ratio))
   );
-  const fitted = fitFontSize(input.title, {
+  // 単語（文節）の途中で折り返さず、読める大きさのうちは行数を少なく、
+  // 折り返すときは行の長さをそろえる（「プログラ／マーの夜」にしない）。
+  const fitted = fitTitle(input.title, {
     maxWidth: contentWidth,
     maxHeight: height * 0.44,
     lineHeightRatio,
     sizes: titleSizes,
     maxLines: 4,
+    comfortSize: Math.max(11, Math.round(width * 0.09)),
     measurerForSize: (fontSize) => {
       ctx.font = `700 ${fontSize}px ${displayFont}`;
       return createCanvasMeasurer(ctx);
@@ -492,7 +495,9 @@ export function drawCoverTypography(
   ctx.fillStyle = titleColor;
   ctx.textBaseline = "middle";
   const lineHeight = fitted.size * lineHeightRatio;
-  const blockTop = height * 0.3;
+  // 写真の表紙では、題を上の暗い帯（ブランド名のすぐ下）に置いて絵の人物に
+  // かぶせない。自動生成の表紙は模様との釣り合いで従来どおり 3 割の位置。
+  const blockTop = scrim ? padding + brandSize + Math.round(width * 0.05) : height * 0.3;
   fitted.lines.forEach((line, index) => {
     ctx.fillText(line, padding, blockTop + lineHeight * (index + 0.5));
   });
