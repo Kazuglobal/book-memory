@@ -23,8 +23,8 @@
 | 3 | S-2 | SEO: 非公開ページ（ライブラリ・本・インタビュー・決済・復旧など）に noindex | ✅ | c75414b |
 | 4 | S-3 | SEO: `robots.txt` と `sitemap.xml`、ja/en の hreflang | ✅ | c75414b |
 | 5 | S-4 | SEO: タイトル・説明文にキーワード（同窓会・絵本・思い出）を入れる | ✅ | b442a57 |
-| 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ✅ | (本コミット) |
-| 7 | U | ユーザー作業: `omoidana.com` の取得ほか（下記） | ⏸ | |
+| 6 | D | 文書（`.env.example`、運用文書、CLAUDE.md）と全ゲート | ✅ | 75039ac |
+| 7 | U | ユーザー作業: `omoidana.com` の取得ほか（下記） | 🔄（ドメイン取得済み 2026-09-28） | |
 
 ---
 
@@ -111,3 +111,4 @@
 - 取得後、こちらで `env.production.routes` に `omoidana.com` を設定し、本番手順（release-fix-queue の 14）に進む。
 
 ## Deviations
+- 2026-09-28: 本番 D1 はすでに 0001〜0004 まで適用済みだった（2026-09-23 14:08、`d1_migrations` で確認。データ 0 件）。CLAUDE.md と release-fix-queue の「本番は未適用」は誤りだったので訂正した。

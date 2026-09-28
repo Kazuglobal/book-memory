@@ -23,7 +23,7 @@ Evidence:
 - Pending: successful Wrangler authentication is required before resources can be created, secrets registered, or the Worker deployed.
 - 2026-09-23 staging: Wrangler authenticated; staging D1 `omoide-ehon-staging-db` (`73778563-4b38-4b61-a9f5-8689a4195b0b`), private R2 `omoide-ehon-staging-assets`, queues + DLQ provisioned; migrations 0001–0004 applied; Worker deployed.
 - 2026-09-27 staging: `release:preflight:staging` passed (account `64a7afb6120cc316b618480f4a17cc21`). Deployed `omoide-ehon-staging` version `1f775bf4-84e9-4638-8205-ba8410d0d7b2` (rollback: `5769f17b`). HTTPS/header/access smoke passed (internal/dev/QA routes 404, cron 401). Transcript: `docs/review/release-fix-queue-2026-09-27.md` §11–§12.
-- Production: pending the approved custom domain (`env.production.routes`). Production D1 ID is set; production migrations not yet applied.
+- 2026-09-28 production: domain `omoidana.com` (+ `omoidana.app`) registered at Cloudflare Registrar, zones active on Cloudflare nameservers; `env.production.routes` set to the single custom domain `omoidana.com`. Production D1 `omoide-ehon-production-db` already has migrations 0001–0004 applied (2026-09-23 14:08, verified from `d1_migrations`; 0 rows in Book/Payment/Shelf/Interview). Production queues + DLQ exist. The production Worker `omoide-ehon` does not exist yet — it will be created by the first deploy together with all secrets (`--secrets-file`).
 
 ## R2 Delete and Lifecycle
 
