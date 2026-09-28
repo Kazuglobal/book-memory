@@ -9,8 +9,8 @@
 
 | # | ID | 内容 | 状態 | コミット |
 |---|---|---|---|---|
-| 1 | C | `Shelf3DExperience` の既定の動作を固定する characterization テスト | ✅ | (本コミット) |
-| 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ⬜ | |
+| 1 | C | `Shelf3DExperience` の既定の動作を固定する characterization テスト | ✅ | 849169a |
+| 2 | P | `loadPages` / `demo` / `autoAdvanceMs` の追加 | ✅ | (本コミット) |
 | 3 | D | LP の見本データ（ja/en、表紙・ページ） | ⬜ | |
 | 4 | W | LP 用のラッパー `LandingShelf3D`（SSR は CSS 版、idle 後に 3D） | ⬜ | |
 | 5 | H | ヒーローを 3D 本棚に | ⬜ | |
@@ -27,3 +27,9 @@
   - 共有前の本は通信せず「公開リンクを準備中」を出す。
   - HUD にいいね・コメント数、並べ替え、未読の案内が出る。
 - tsc エラー 0、全 vitest 緑。
+
+## 2. P 検証結果
+- `Shelf3DExperience` に `loadPages` / `demo` / `autoAdvanceMs` / `fallback` / `stageClassName` を追加した。`ShelfHud` と `ShelfAccessibleList` には `demo` を追加した。
+- demo モードでは次を出さない: 共有リンク、いいね・コメント数、並べ替え、未読、既読の記録、「公開リンクを準備中」、下部の「本棚: …」。本は渡された順に並べる。WebGL が無いときは、カード一覧の代わりに `fallback` を出す。
+- 自動送りは `goToIndex` → `browseTo` を通す（動きの決まりを守る）。止める条件: 棚に触れた（ボタンを含むポインタとキー、横ホイール）、読書中、画面外、reduced-motion、本が 1 冊だけ。
+- 新規 `shelf3d-demo.test.tsx`（6 件）。既定動作の characterization（10 件）も緑。tsc エラー 0、全 vitest 緑。

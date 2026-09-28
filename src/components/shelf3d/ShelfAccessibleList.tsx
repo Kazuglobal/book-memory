@@ -6,6 +6,8 @@ import type { BookSummary } from "@/types";
 interface Props {
   books: readonly (BookSummary & { publicShareUuid?: string | null })[];
   readSet: ReadonlySet<string>;
+  /** 見本の棚（LP）: 共有ページへのリンクも、未読・準備中の注記も付けない。 */
+  demo?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * 目で見る人には出さないが display:none にはしない（それだと
  * 読み上げからも消える）。
  */
-export default function ShelfAccessibleList({ books, readSet }: Props) {
+export default function ShelfAccessibleList({ books, readSet, demo = false }: Props) {
   const t = useTranslations("shelfView");
 
   if (books.length === 0) {
@@ -30,7 +32,14 @@ export default function ShelfAccessibleList({ books, readSet }: Props) {
       <ul>
         {books.map((book) => (
           <li key={book.id}>
-            {book.publicShareUuid ? (
+            {demo ? (
+              <span>
+                {t("shelf3d.listItem", {
+                  title: book.title,
+                  authorName: book.authorName || t("card.anonymous"),
+                })}
+              </span>
+            ) : book.publicShareUuid ? (
               <a href={`/share/${book.publicShareUuid}`}>
                 {t("shelf3d.listItem", {
                   title: book.title,
