@@ -70,5 +70,6 @@
   "errors": {
     "statusCheck": "We couldn't check the generation status"
   },
-  "goLibrary": "Go to My library"
+  "goLibrary": "Go to My library",
+  "openBook": "Open my book"
 }

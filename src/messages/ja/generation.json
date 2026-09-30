@@ -70,5 +70,6 @@
   "errors": {
     "statusCheck": "生成状況を確認できませんでした"
   },
-  "goLibrary": "マイライブラリへ"
+  "goLibrary": "マイライブラリへ",
+  "openBook": "絵本を開く"
 }
