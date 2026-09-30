@@ -264,7 +264,7 @@ export function Footer({ copy }: { copy: Copy }) {
             {ja ? "サポート" : "Support"}
           </a>
         </nav>
-        <div style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>© 2026 omoide-ehon</div>
+        <div style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>© 2026 {ja ? "おもいだな" : "Omoidana"}</div>
       </div>
     </footer>
   );
