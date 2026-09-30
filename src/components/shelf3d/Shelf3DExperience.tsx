@@ -599,6 +599,7 @@ export default function Shelf3DExperience({
             shelfControlsRef={shelfControls}
             readerControlsRef={readerControls}
             onReady={onReady}
+            demo={demo}
           />
         )}
 

@@ -27,7 +27,22 @@ interface Props {
   spreadHalfExtent: { x: number; y: number };
   /** 右側に情報パネルを置く分、構図を左へずらす量（0〜1 の画面比）。 */
   detailBias: number;
+  /**
+   * 見本の棚（LP）のスマホ用の構図。下に情報カードが重なるので、選んだ本を
+   * 近づけて（大きく見せて）少し上へ寄せ、表紙の下部をカードで隠さない。
+   */
+  demoFraming?: boolean;
 }
+
+/** demoFraming（スマホ）で、画面全体を上へ寄せる量（ワールド単位）。 */
+const DEMO_COMPACT_LIFT = 0.8;
+/**
+ * demoFraming（スマホ）で棚を見渡すときのカメラ。通常のスマホ用（z 8.9）だと
+ * 手前に出した本が画面の 4 割ほどしかなく、情報カードが表紙の下に重なる。
+ * 近づけて本を大きく見せ、視線を下げて上へ寄せる。
+ */
+const DEMO_COMPACT_CAMERA = new THREE.Vector3(0, BROWSE_CAMERA_COMPACT.y - DEMO_COMPACT_LIFT, 6.9);
+const DEMO_COMPACT_TARGET = new THREE.Vector3(0, BROWSE_TARGET_COMPACT.y - DEMO_COMPACT_LIFT, 0.12);
 
 const scratchCamera = new THREE.Vector3();
 const scratchTarget = new THREE.Vector3();
@@ -59,6 +74,7 @@ export default function CameraRig({
   reducedMotion,
   spreadHalfExtent,
   detailBias,
+  demoFraming = false,
 }: Props) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const width = useThree((state) => state.size.width);
@@ -85,17 +101,21 @@ export default function CameraRig({
     const focus = stage.focusProgress;
 
     // 棚 → 引き寄せ
-    const browseCamera = compact ? BROWSE_CAMERA_COMPACT : BROWSE_CAMERA;
-    const browseTarget = compact ? BROWSE_TARGET_COMPACT : BROWSE_TARGET;
+    const lifted = compact && demoFraming;
+    const browseCamera = lifted ? DEMO_COMPACT_CAMERA : compact ? BROWSE_CAMERA_COMPACT : BROWSE_CAMERA;
+    const browseTarget = lifted ? DEMO_COMPACT_TARGET : compact ? BROWSE_TARGET_COMPACT : BROWSE_TARGET;
     const focusX = stage.focusPosition.x + (compact ? 0 : 0.62);
+    const focusDistance = compact ? 4.4 : 3.9;
+    // 視線を下げると、本は画面の上へ寄って見える。
+    const lift = lifted ? DEMO_COMPACT_LIFT : 0;
     scratchCamera.set(
       THREE.MathUtils.lerp(browseCamera.x, focusX, focus),
-      THREE.MathUtils.lerp(browseCamera.y, stage.focusPosition.y + 0.12, focus),
-      THREE.MathUtils.lerp(browseCamera.z, stage.focusPosition.z + (compact ? 4.4 : 3.9), focus)
+      THREE.MathUtils.lerp(browseCamera.y, stage.focusPosition.y + 0.12 - lift, focus),
+      THREE.MathUtils.lerp(browseCamera.z, stage.focusPosition.z + focusDistance, focus)
     );
     scratchTarget.set(
       THREE.MathUtils.lerp(browseTarget.x, stage.focusPosition.x, focus),
-      THREE.MathUtils.lerp(browseTarget.y, stage.focusPosition.y, focus),
+      THREE.MathUtils.lerp(browseTarget.y, stage.focusPosition.y - lift, focus),
       THREE.MathUtils.lerp(browseTarget.z, stage.focusPosition.z, focus)
     );
 
