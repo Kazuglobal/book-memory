@@ -1,7 +1,7 @@
 {
   "progressLabel": "Step {current} of {total}",
   "steps": {
-    "interview": "Share your memories",
+    "interview": "Share your story",
     "style": "Pick an art style",
     "plan": "Choose a plan",
     "done": "All done"

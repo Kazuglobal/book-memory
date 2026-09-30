@@ -1,7 +1,7 @@
 {
   "progressLabel": "ステップ {current} / {total}",
   "steps": {
-    "interview": "思い出を話す",
+    "interview": "これまでを話す",
     "style": "絵柄を選ぶ",
     "plan": "プランを選ぶ",
     "done": "できあがり"
