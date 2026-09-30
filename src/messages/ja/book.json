@@ -37,7 +37,7 @@
   "regenerate": {
     "teaser": "気に入らない？",
     "heading": "この絵本を再生成する",
-    "description": "旧版は残したまま、新しい版を作成します。完成後に本棚表示が切り替わります。",
+    "description": "再生成は有料です（¥{minPrice}〜）。旧版は残したまま、新しい版を作成します。完成後に本棚表示が切り替わります。",
     "pagesCount": "{count}ページ",
     "customPlanName": "{label}プラン",
     "pageRange": "{min}〜{max}ページ",
