@@ -19,7 +19,7 @@ describe("FunnelSteps", () => {
   it("renders the four steps with the current one marked", async () => {
     const markup = renderToStaticMarkup(await FunnelSteps({ current: 2 }));
 
-    expect(markup).toContain("思い出を話す");
+    expect(markup).toContain("これまでを話す");
     expect(markup).toContain("絵柄を選ぶ");
     expect(markup).toContain("プランを選ぶ");
     expect(markup).toContain("できあがり");
@@ -32,7 +32,7 @@ describe("FunnelSteps", () => {
 
     const markup = renderToStaticMarkup(await FunnelSteps({ current: 1 }));
 
-    expect(markup).toContain("Share your memories");
+    expect(markup).toContain("Share your story");
     expect(markup).toContain("Pick an art style");
     expect(markup).toContain('aria-label="Step 1 of 4"');
   });

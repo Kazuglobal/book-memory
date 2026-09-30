@@ -65,16 +65,17 @@ export default function GenerationProgress({ bookId }: Props) {
         setGeneration(nextGeneration);
         setError(null);
 
-        if (
-          nextGeneration.status === "completed" ||
-          nextGeneration.status === "partial"
-        ) {
+        if (nextGeneration.status === "completed") {
           stopPolling();
           redirectId = setTimeout(() => {
             if (!cancelled) {
               router.push(`/book/${bookId}`);
             }
           }, 1500);
+        } else if (nextGeneration.status === "partial") {
+          // 全額返金の説明を読み切れないうちに画面が切り替わらないよう、
+          // 自動では遷移せず、ボタンで絵本を開いてもらう。
+          stopPolling();
         } else if (nextGeneration.status === "failed") {
           stopPolling();
         }
@@ -127,6 +128,21 @@ export default function GenerationProgress({ bookId }: Props) {
             ),
           })}
         </p>
+      )}
+
+      {generation.status === "partial" && (
+        <div className="w-full max-w-md rounded-lg border border-line bg-paper-card px-5 py-4 text-center">
+          {/* 舞台（GenerationBookStage）は完了後に説明文を出さないので、
+              全額返金のお知らせはここで出す。 */}
+          <p className="text-base leading-relaxed text-ink-2">{t("stageDescription.partial")}</p>
+          <button
+            type="button"
+            onClick={() => router.push(`/book/${bookId}`)}
+            className="btn-primary mt-4"
+          >
+            {t("openBook")}
+          </button>
+        </div>
       )}
 
       {generation.phase === "failed" && (

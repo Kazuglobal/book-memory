@@ -68,6 +68,11 @@ function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): strin
     /No such price:/i.test(message) &&
     /similar object exists in (test|live) mode/i.test(message)
   ) {
+    // 環境変数名などの原因は利用者には見せず、運用側だけがログで分かるようにする。
+    console.error(
+      "[api.checkout.POST] Stripe key mode and STRIPE_PRICE_* mode differ (live vs test):",
+      message
+    );
     return apiErrorText(locale, "checkout.stripeModeMismatch");
   }
 

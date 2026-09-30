@@ -6,8 +6,8 @@
     "description": "完成した最新版の絵本だけを一覧表示しています。カードを開くとそのまま読めます。"
   },
   "countdown": {
-    "today": "いよいよ今日が同窓会です",
-    "daysLeft": "同窓会まであと{daysLeft}日"
+    "today": "いよいよ今日が当日です",
+    "daysLeft": "当日まであと{daysLeft}日"
   },
   "participation": {
     "summary": "{participantCount}人が参加 ・ {completedCount}冊完成",

@@ -37,6 +37,8 @@ export default function RegenerateCheckoutCard({
   const [error, setError] = useState<string | null>(null);
 
   const customPrice = calculateCustomPriceYen(customPageCount);
+  // 「有料です」の金額の目安。料金表の最安値から求めるので、価格を変えても文言はずれない。
+  const minPriceYen = Math.min(...Object.values(PRICING_PLANS).map((plan) => plan.priceYen));
 
   const handleCheckout = async () => {
     setLoading(true);
@@ -81,7 +83,7 @@ export default function RegenerateCheckoutCard({
       <div className="space-y-1">
         <p className="text-sm font-bold text-candy-dark">{t("teaser")}</p>
         <h3 className="text-xl font-bold text-charcoal">{t("heading")}</h3>
-        <p className="text-sm text-charcoal-light">{t("description")}</p>
+        <p className="text-sm text-charcoal-light">{t("description", { minPrice: minPriceYen.toLocaleString() })}</p>
       </div>
 
       {/* 固定プラン */}

@@ -78,6 +78,8 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("カスタムプラン");
     expect(markup).toContain("メールアドレス（決済確認用）");
     expect(markup).toContain("再生成の決済へ進む");
+    // 有料であることと金額の目安を、料金表より先に伝える（B-7）。
+    expect(markup).toContain("再生成は有料です（¥1,280〜）");
   });
 
   it("renders the regenerate card in English with plan labels and plurals", () => {
@@ -94,6 +96,7 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("4 pages");
     expect(markup).toContain("Custom plan");
     expect(markup).toContain("Continue to regeneration checkout");
+    expect(markup).toContain("Regenerating is a paid purchase (from ¥1,280)");
     expect(markup).not.toContain("ページ");
   });
 });

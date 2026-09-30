@@ -39,7 +39,7 @@
     "regenerateSourceNotFound": "The original book for regeneration was not found.",
     "regenerateAlreadyInProgress": "A regeneration payment is already in progress.",
     "alreadyInProgress": "A payment is already in progress.",
-    "stripeModeMismatch": "The Stripe configuration mixes live and test modes. Please set STRIPE_SECRET_KEY and STRIPE_PRICE_* to the same mode.",
+    "stripeModeMismatch": "There is a problem with our payment setup, so we can't start your payment right now. Please try again a little later.",
     "startFailed": "We couldn't start the checkout. Please try again later.",
     "invalidType": "Invalid checkout type.",
     "invalidRegenerateSourceId": "Invalid source book ID for regeneration.",

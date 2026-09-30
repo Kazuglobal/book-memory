@@ -68,7 +68,7 @@ describe("InterviewChat i18n", () => {
       screen.getByText("基本は5問・約3分。あと5問、一言の答えでも大丈夫です")
     ).toBeTruthy();
     expect(
-      screen.getByPlaceholderText("一言でもOK。いまの近況をそのまま書いてください…")
+      screen.getByPlaceholderText("一言でもOK。卒業してから今までのことを、そのまま書いてください…")
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "回答を送信" })).toBeTruthy();
   });
@@ -105,7 +105,7 @@ describe("InterviewChat i18n", () => {
     ).toBeTruthy();
     expect(
       screen.getByPlaceholderText(
-        "A single line is fine. Just write how things are going lately…"
+        "A single line is fine. Just write about your life since graduation…"
       )
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send your answer" })).toBeTruthy();
@@ -148,10 +148,10 @@ describe("/interview/[interviewId] page i18n", () => {
     const markup = await renderPage("ja");
 
     expect(markup).toContain("インタビュー");
-    expect(markup).toContain("いまのあなたを");
+    expect(markup).toContain("卒業してからの歩みを");
     expect(markup).toContain('<span class="whitespace-nowrap">絵本にしよう</span>');
     expect(markup).toContain(
-      "久しぶりに会った友達に話すように、いまの近況を気軽に教えてください。基本は5問・約3分です。"
+      "卒業してからどんな人生をたどってきたか、いまは何をしているか。久しぶりに会った友達に話すように、気軽に教えてください。基本は5問・約3分です。"
     );
     expect(markup).toContain('href="/legal/privacy"');
     expect(markup).toContain("プライバシーポリシー");

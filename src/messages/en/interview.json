@@ -1,8 +1,8 @@
 {
   "page": {
     "eyebrow": "Interview",
-    "title": "Let's turn who you are today <nowrap>into a memory book</nowrap>",
-    "intro": "Tell us how things are going, like catching up with an old friend. Just 5 basic questions — about 3 minutes.",
+    "title": "Let's turn your life since graduation <nowrap>into a memory book</nowrap>",
+    "intro": "Tell us where life has taken you since graduation and what you're up to now, like catching up with an old friend. Just 5 basic questions — about 3 minutes.",
     "aiNote": "What you write is processed by external AI services to generate the questions, story text, and illustrations. See our <privacy>Privacy Policy</privacy> for details."
   },
   "progress": {
@@ -34,7 +34,7 @@
   },
   "finishNow": "Make my book from here",
   "composer": {
-    "placeholder": "A single line is fine. Just write how things are going lately…",
+    "placeholder": "A single line is fine. Just write about your life since graduation…",
     "sendLabel": "Send your answer"
   }
 }
