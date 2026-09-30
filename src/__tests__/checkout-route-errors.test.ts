@@ -86,7 +86,7 @@ describe("checkout route Stripe configuration errors", () => {
     expect(json).toEqual({
       success: false,
       error:
-        "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。",
+        "決済の設定に問題があり、いまお支払いを始められません。お手数ですが、時間をおいてもう一度お試しください。",
     });
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
