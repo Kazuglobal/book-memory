@@ -67,7 +67,8 @@
     "unsupported": "お使いの環境では3D表示が使えないため、一覧で表示しています。",
     "openSharePage": "いいね・かんそう",
     "selectedAnnouncement": "{title} を選んでいます",
-    "readingAnnouncement": "{title} を読んでいます。{current} / {total} 見開き"
+    "readingAnnouncement": "{title} を読んでいます。{current} / {total} 見開き",
+    "stopAutoplay": "自動めくりを止める"
   },
   "shelfLabel": "本棚: {shelfName}"
 }

@@ -1,0 +1,70 @@
+// LP 3D shelf queue 2026-09-28, #3: sample books shared by the CSS and 3D shelves.
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  classRows,
+  featuredBooks,
+  samplePages,
+  toShelf3DCards,
+} from "@/components/lp/omoide/sampleShelf";
+
+const allJa = [...featuredBooks("ja"), ...classRows("ja").flatMap((row) => row.books)];
+const allEn = [...featuredBooks("en"), ...classRows("en").flatMap((row) => row.books)];
+
+describe("LP sample shelf data", () => {
+  it("gives every sample book a unique id that is the same in ja and en", () => {
+    const idsJa = toShelf3DCards(allJa).map((card) => card.id);
+    const idsEn = toShelf3DCards(allEn).map((card) => card.id);
+
+    expect(new Set(idsJa).size).toBe(idsJa.length);
+    // Same id → same cloth colour and size in both languages.
+    expect(idsEn).toEqual(idsJa);
+    expect(idsJa[0]).toBe("lp-featured-nurse-dawn");
+  });
+
+  it("keeps the strings the LP i18n test relies on", () => {
+    expect(classRows("ja").map((row) => row.title)).toEqual(["3年A組", "3年B組", "3年C組"]);
+    expect(classRows("en").map((row) => row.title)).toEqual(["Class 3-A", "Class 3-B", "Class 3-C"]);
+    expect(featuredBooks("en")[0].title).toBe("Becoming a Nurse");
+  });
+
+  it("builds shelf cards with no share link and a local cover image", () => {
+    const [card] = toShelf3DCards(featuredBooks("ja"));
+
+    expect(card).toMatchObject({
+      title: "看護師になった私",
+      authorName: "ユキ",
+      publicShareUuid: null,
+      coverImagePath: "/lp/covers/life/featured-nurse-dawn.webp",
+    });
+  });
+
+  it("returns four local pages per book, the first one showing the cover art", () => {
+    const books = featuredBooks("ja");
+    const pages = samplePages("lp-featured-ramen-shop", books, "ja");
+
+    expect(pages).toHaveLength(4);
+    expect(pages.map((page) => page.index)).toEqual([0, 1, 2, 3]);
+    expect(pages[0].imagePath).toBe("/lp/covers/life/featured-ramen-shop.webp");
+    expect(pages[2].text).toContain("三代目のラーメン屋");
+    expect(samplePages("lp-featured-ramen-shop", featuredBooks("en"), "en")[2].text).toContain(
+      "Third-Generation Ramen"
+    );
+  });
+
+  it("only points at image files that exist under public/ (never at the API)", () => {
+    const paths = new Set<string>();
+    for (const card of toShelf3DCards(allJa)) {
+      if (card.coverImagePath) paths.add(card.coverImagePath);
+      for (const page of samplePages(card.id, allJa, "ja")) {
+        if (page.imagePath) paths.add(page.imagePath);
+      }
+    }
+
+    for (const imagePath of paths) {
+      expect(imagePath.startsWith("/api/")).toBe(false);
+      expect(existsSync(path.join(process.cwd(), "public", imagePath))).toBe(true);
+    }
+  });
+});

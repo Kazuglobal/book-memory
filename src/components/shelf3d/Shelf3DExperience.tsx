@@ -33,7 +33,25 @@ interface Props {
   inProgressAuthors?: string[];
   isOwner?: boolean;
   shelfId?: string;
+  // --- LP のデモ用（未指定なら /shelf の動作そのまま） -----------------------
+  /** ページの取り方を差し替える。未指定なら公開共有 API から取る。 */
+  loadPages?: (book: Shelf3DCard) => Promise<PageSource[]>;
+  /**
+   * 見本の棚として出す。共有リンク・いいね/コメント数・並べ替え・未読・
+   * 既読の記録（localStorage）を出さず、渡された順に並べる。
+   */
+  demo?: boolean;
+  /** 一定間隔で次の本へ送る。操作・読書中・画面外・reduced-motion では止まる。 */
+  autoAdvanceMs?: number;
+  /** WebGL が無いとき／本が無いときに出すもの（demo のみ。/shelf はカード一覧）。 */
+  fallback?: React.ReactNode;
+  /** 3D の舞台の大きさを差し替える（/shelf は画面の 62〜70vh）。 */
+  stageClassName?: string;
+  /** 3D のレンダラーができたら呼ぶ。 */
+  onReady?: () => void;
 }
+
+const DEFAULT_STAGE_CLASS = "h-[62vh] min-h-[420px] sm:h-[70vh]";
 
 /** WebGL が本当に使えるか、実際にコンテキストを取って確かめる。 */
 function detectWebgl(): boolean {
@@ -82,6 +100,12 @@ export default function Shelf3DExperience({
   inProgressAuthors,
   isOwner,
   shelfId,
+  loadPages,
+  demo = false,
+  autoAdvanceMs,
+  fallback,
+  stageClassName = DEFAULT_STAGE_CLASS,
+  onReady,
 }: Props) {
   const t = useTranslations("shelfView");
   const tCommon = useTranslations("common");
@@ -114,10 +138,18 @@ export default function Shelf3DExperience({
 
   const [onScreen, setOnScreen] = useState(true);
 
+  // 利用者が棚に触れたら自動送りは再開しない（見ている本が勝手に
+  // 変わると、読もうとした瞬間に別の本になる）。
+  const [interacted, setInteracted] = useState(false);
+  const markInteracted = useCallback(() => setInteracted(true), []);
+
   useEffect(() => {
     setWebgl(detectWebgl());
-    setReadBookIds(getReadBookIds());
-  }, []);
+    // 見本の棚は既読を記録しない（本物の棚の未読表示を汚さない）。
+    if (!demo) {
+      setReadBookIds(getReadBookIds());
+    }
+  }, [demo]);
 
   // 画面外に出たらレンダリングを止める。棚はページの途中に置かれるので、
   // 下の文章を読んでいる間ずっと 60fps で GPU を回す理由がない。
@@ -134,14 +166,11 @@ export default function Shelf3DExperience({
     return () => observer.disconnect();
   }, [webgl]);
 
-  const visibleBooks = useMemo(
-    () =>
-      sortShelfBooks(
-        books.filter((book) => !removedBookIds.has(book.id)),
-        sortKey
-      ),
-    [books, removedBookIds, sortKey]
-  );
+  const visibleBooks = useMemo(() => {
+    const remaining = books.filter((book) => !removedBookIds.has(book.id));
+    // 見本の棚は渡された順（見せたい順）に並べる。
+    return demo ? remaining : sortShelfBooks(remaining, sortKey);
+  }, [books, demo, removedBookIds, sortKey]);
 
   const readSet = useMemo(() => new Set(readBookIds ?? []), [readBookIds]);
   const unreadCount =
@@ -248,7 +277,7 @@ export default function Shelf3DExperience({
       if (!book) {
         return;
       }
-      if (!book.publicShareUuid) {
+      if (!loadPages && !book.publicShareUuid) {
         setError(t("card.sharePreparing"));
         return;
       }
@@ -256,32 +285,82 @@ export default function Shelf3DExperience({
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch(`/api/share/${book.publicShareUuid}`);
-        const json = (await response.json()) as ApiResponse<ShareData>;
-        if (!json.success) {
-          setError(json.error);
-          return;
-        }
-        setPages(
-          json.data.book.pages.map((page) => ({
+        let nextPages: PageSource[];
+        if (loadPages) {
+          nextPages = await loadPages(book);
+        } else {
+          const response = await fetch(`/api/share/${book.publicShareUuid}`);
+          const json = (await response.json()) as ApiResponse<ShareData>;
+          if (!json.success) {
+            setError(json.error);
+            return;
+          }
+          nextPages = json.data.book.pages.map((page) => ({
             index: page.pageIndex,
             text: page.text,
             imagePath: page.imagePath,
-          }))
-        );
+          }));
+        }
+        setPages(nextPages);
         setReadingBook(book);
         setSpread(0);
         setReading(true);
-        markBookAsRead(book.id);
-        setReadBookIds(getReadBookIds());
+        if (!demo) {
+          markBookAsRead(book.id);
+          setReadBookIds(getReadBookIds());
+        }
       } catch {
         setError(tCommon("errors.network"));
       } finally {
         setLoading(false);
       }
     },
-    [t, tCommon, visibleBooks]
+    [demo, loadPages, t, tCommon, visibleBooks]
   );
+
+  // 本の一覧そのものが替わったら（LP のクラスの切り替えなど）、開いている本を
+  // 閉じて先頭から見せ直す。/shelf は一覧が固定なので、ここは動かない。
+  const bookIdsKey = useMemo(() => books.map((book) => book.id).join("|"), [books]);
+  const previousBookIdsKey = useRef(bookIdsKey);
+  useEffect(() => {
+    if (previousBookIdsKey.current === bookIdsKey) {
+      return;
+    }
+    previousBookIdsKey.current = bookIdsKey;
+    closeReader();
+    setActiveIndex(0);
+    shelfControls.current?.browseTo(0);
+  }, [bookIdsKey, closeReader]);
+
+  // 自動送り（LP のデモ用）。本の移動は goToIndex → browseTo を通すので、
+  // 「並進と回転を同時にしない」動きの決まりはそのまま守られる。
+  useEffect(() => {
+    if (
+      !autoAdvanceMs ||
+      webgl !== true ||
+      interacted ||
+      reading ||
+      reducedMotion ||
+      !onScreen ||
+      visibleBooks.length < 2
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      goToIndex((clampedIndex + 1) % visibleBooks.length);
+    }, autoAdvanceMs);
+    return () => window.clearTimeout(timer);
+  }, [
+    autoAdvanceMs,
+    clampedIndex,
+    goToIndex,
+    interacted,
+    onScreen,
+    reading,
+    reducedMotion,
+    visibleBooks.length,
+    webgl,
+  ]);
 
   const removeBook = useCallback(async () => {
     if (!shelfId || !activeBook) {
@@ -328,12 +407,13 @@ export default function Shelf3DExperience({
       }
       // passive:false でないと preventDefault が効かない。
       event.preventDefault();
+      markInteracted();
       shelfControls.current?.wheelBy(event.deltaX);
     };
 
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [reading, webgl]);
+  }, [markInteracted, reading, webgl]);
 
   // ドラッグは canvas の上で始まったときだけ拾う。HUD のボタンの上で
   // 始めてしまうと、setPointerCapture を使っていなくても「棚を回した」
@@ -438,6 +518,17 @@ export default function Shelf3DExperience({
     [clampedIndex, closeReader, goToIndex, openBook, reading, visibleBooks.length]
   );
 
+  // 自動送りが動いている間（まだ触られていない間）は、送るたびの読み上げを
+  // しない（5 秒ごとに読み上げが割り込むのを防ぐ）。止めるボタンも出す。
+  const autoplaying = Boolean(
+    autoAdvanceMs && webgl === true && !interacted && !reducedMotion && visibleBooks.length > 1
+  );
+
+  // 見本の棚: 本物の棚のカード一覧（参加リンク・共有リンク付き）は出さない。
+  if (demo && (visibleBooks.length === 0 || webgl === false)) {
+    return <>{fallback ?? null}</>;
+  }
+
   const cardList = (
     <ShelfBookGrid
       shelfName={shelfName}
@@ -480,9 +571,12 @@ export default function Shelf3DExperience({
         tabIndex={0}
         onPointerDown={handlePointerDown}
         onKeyDown={handleKeyDown}
+        // HUD のボタンを含め、棚の上の操作はすべて「触った」とみなす。
+        onPointerDownCapture={markInteracted}
+        onKeyDownCapture={markInteracted}
         // touch-pan-y: 縦スワイプはページのスクロールに残し、横方向だけ
         // 棚送りに使う。touch-none にするとスマホで棚から下へ抜けられなくなる。
-        className="relative isolate h-[62vh] min-h-[420px] w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:h-[70vh]"
+        className={`relative isolate ${stageClassName} w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         data-testid="shelf3d-stage"
       >
         {webgl === true && (
@@ -504,6 +598,8 @@ export default function Shelf3DExperience({
             onSpreadChange={setSpread}
             shelfControlsRef={shelfControls}
             readerControlsRef={readerControls}
+            onReady={onReady}
+            demo={demo}
           />
         )}
 
@@ -515,7 +611,9 @@ export default function Shelf3DExperience({
           aria-live="polite"
           data-testid="shelf3d-announce"
         >
-          {reading && readingBook
+          {autoplaying
+            ? ""
+            : reading && readingBook
             ? t("shelf3d.readingAnnouncement", {
                 title: readingBook.title,
                 current: spread + 1,
@@ -537,6 +635,8 @@ export default function Shelf3DExperience({
           loading={loading}
           error={error}
           canManage={Boolean(isOwner && shelfId)}
+          demo={demo}
+          onStopAutoplay={autoplaying ? markInteracted : undefined}
           removing={removing}
           removeError={removeError}
           sortKey={sortKey}
@@ -556,7 +656,7 @@ export default function Shelf3DExperience({
         />
       </div>
 
-      <ShelfAccessibleList books={visibleBooks} readSet={readSet} />
+      <ShelfAccessibleList books={visibleBooks} readSet={readSet} demo={demo} />
 
       {(inProgressAuthors ?? []).length > 0 && (
         <p className="text-sm text-ink-3">
@@ -566,7 +666,7 @@ export default function Shelf3DExperience({
         </p>
       )}
 
-      <p className="text-xs text-ink-3/80">{t("shelfLabel", { shelfName })}</p>
+      {!demo && <p className="text-xs text-ink-3/80">{t("shelfLabel", { shelfName })}</p>}
     </div>
   );
 }

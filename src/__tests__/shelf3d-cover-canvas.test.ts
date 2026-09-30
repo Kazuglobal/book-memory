@@ -46,6 +46,9 @@ function createRecordingCtx(): RecordingCtx {
     textAlign: "start" as CanvasTextAlign,
     textBaseline: "alphabetic" as CanvasTextBaseline,
     globalAlpha: 1,
+    shadowColor: "rgba(0, 0, 0, 0)",
+    shadowBlur: 0,
+    shadowOffsetY: 0,
   };
 
   /** Approximate width from the px size embedded in the current font string. */
@@ -118,6 +121,28 @@ function createRecordingCtx(): RecordingCtx {
       state.globalAlpha = value;
       recordSet("globalAlpha", value);
     },
+    get shadowColor() {
+      return state.shadowColor;
+    },
+    set shadowColor(value) {
+      state.shadowColor = value;
+      recordSet("shadowColor", value);
+    },
+    get shadowBlur() {
+      return state.shadowBlur;
+    },
+    set shadowBlur(value) {
+      state.shadowBlur = value;
+      recordSet("shadowBlur", value);
+    },
+    get shadowOffsetY() {
+      return state.shadowOffsetY;
+    },
+    set shadowOffsetY(value) {
+      state.shadowOffsetY = value;
+      recordSet("shadowOffsetY", value);
+    },
+    scale: (x: number, y: number) => record("scale", x, y),
     save: () => record("save"),
     restore: () => record("restore"),
     translate: (x: number, y: number) => record("translate", x, y),
@@ -166,16 +191,26 @@ const baseInput: CoverArtInput = {
 };
 
 /**
- * Extracts the title lines from a recorded call list: left-aligned draws at the
- * 66px padding that fall inside the title block (below the brand label, which
- * sits near the top edge).
+ * Extracts the title lines from a recorded call list: centred draws (x = 300)
+ * in the upper half. The author line is also centred but sits near the bottom.
  */
 function titleBlockLines(calls: string[]): string[] {
-  const pattern = /^fillText\((.*),66,([\d.]+)\)$/;
+  const pattern = /^fillText\((.*),300,([\d.]+)\)$/;
   return calls.flatMap((call) => {
     const match = pattern.exec(call);
     if (!match) return [];
-    return Number.parseFloat(match[2]) > SIZE.height * 0.25 ? [match[1]] : [];
+    return Number.parseFloat(match[2]) < SIZE.height * 0.5 ? [match[1]] : [];
+  });
+}
+
+/** fillText calls as { text, x, y }. */
+function textDraws(calls: string[]): { text: string; x: number; y: number }[] {
+  const pattern = /^fillText\((.*),(-?[\d.]+),(-?[\d.]+)\)$/;
+  return calls.flatMap((call) => {
+    const match = pattern.exec(call);
+    return match
+      ? [{ text: match[1], x: Number.parseFloat(match[2]), y: Number.parseFloat(match[3]) }]
+      : [];
   });
 }
 
@@ -316,7 +351,7 @@ describe("drawCoverTypography", () => {
     expect(calls).not.toContain(`fillStyle=${SHELF3D_PALETTE.ink}`);
   });
 
-  it("shrinks a long title down the ladder rather than overflowing four lines", () => {
+  it("shrinks a long title down the ladder rather than overflowing three lines", () => {
     const { ctx, calls } = createRecordingCtx();
     drawCoverTypography(
       ctx,
@@ -325,14 +360,14 @@ describe("drawCoverTypography", () => {
         authorName: null,
         title:
           "とてもとてもながいおもいでのえほんのタイトルで、こどものころのなつやすみに祖母の家へあそびに行き、" +
-          "縁側でスイカを食べたことをいまでもはっきりおぼえているというながいながい物語のなまえです。",
+          "縁側でスイカを食べた物語です。",
       },
       SIZE
     );
 
     const titleLines = titleBlockLines(calls);
 
-    expect(titleLines).toHaveLength(4);
+    expect(titleLines).toHaveLength(3);
     // It still fits at a smaller size, so nothing is dropped.
     expect(titleLines.join("")).not.toContain("…");
   });
@@ -354,8 +389,8 @@ describe("drawCoverTypography", () => {
 
     const titleLines = titleBlockLines(calls);
 
-    expect(titleLines).toHaveLength(4);
-    expect(titleLines[3].endsWith("…")).toBe(true);
+    expect(titleLines).toHaveLength(3);
+    expect(titleLines[2].endsWith("…")).toBe(true);
   });
 
   it("keeps a short title on a single line without an ellipsis", () => {
@@ -364,17 +399,98 @@ describe("drawCoverTypography", () => {
 
     expect(titleBlockLines(calls)).toEqual(["海の記憶"]);
   });
+
+  // 2026-09-29: laid out like a real picture-book cover — title centred at the
+  // top, author centred near the bottom, the imprint (brand) under it.
+  it("centres the title at the top of an illustrated cover and the author near the bottom", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawCoverTypography(ctx, baseInput, SIZE, { scrim: true });
+
+    const draws = textDraws(calls);
+    const title = draws.find((draw) => draw.text === "海の記憶")!;
+    const author = draws.find((draw) => draw.text === "たなか はなこ")!;
+    expect(title.x).toBe(300);
+    expect(title.y).toBeLessThan(SIZE.height * 0.2);
+    expect(author.x).toBe(300);
+    expect(author.y).toBeGreaterThan(SIZE.height * 0.85);
+    // The brand is drawn glyph by glyph below the author.
+    const brandO = draws.find((draw) => draw.text === "O")!;
+    expect(brandO.y).toBeGreaterThan(author.y);
+  });
+
+  it("leaves the middle of an illustrated cover unveiled", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawCoverTypography(ctx, baseInput, SIZE, { scrim: true });
+
+    const middleStops = calls.filter((call) => /^addColorStop\(grad#1,0\.(36|74),/.test(call));
+    expect(middleStops).toHaveLength(2);
+    for (const stop of middleStops) {
+      expect(stop.endsWith(", 0))")).toBe(true);
+    }
+  });
+
+  it("gives white text on an illustration a soft shadow and clears it afterwards", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawCoverTypography(ctx, baseInput, SIZE, { scrim: true });
+
+    const titleIndex = calls.findIndex((call) => call.startsWith("fillText(海の記憶,"));
+    const lastBlurBefore = calls
+      .slice(0, titleIndex)
+      .reverse()
+      .find((call) => call.startsWith("shadowBlur="));
+    expect(lastBlurBefore).not.toBe("shadowBlur=0");
+    expect(calls.at(-1)).toBe("restore()");
+    expect(calls).toContain("shadowBlur=0");
+  });
 });
 
 describe("drawSpine", () => {
   const spineSize = { width: 60, height: 420 };
 
-  it("rotates the title -90 degrees so it runs bottom-to-top", () => {
+  // 2026-09-29: 背表紙は縦書き。字は立てたまま上から下へ積む。
+  it("sets the title vertically, one upright character per cell, top to bottom", () => {
     const { ctx, calls } = createRecordingCtx();
-    drawSpine(ctx, baseInput, spineSize);
+    drawSpine(ctx, { ...baseInput, authorName: null }, spineSize);
 
-    expect(calls).toContain(`rotate(${Math.round((-Math.PI / 2) * 100) / 100})`);
-    expect(calls.some((call) => call.startsWith("translate("))).toBe(true);
+    const draws = textDraws(calls);
+    expect(draws.map((draw) => draw.text)).toEqual(["海", "の", "記", "憶"]);
+    expect(new Set(draws.map((draw) => draw.x)).size).toBe(1);
+    for (let index = 1; index < draws.length; index += 1) {
+      expect(draws[index].y).toBeGreaterThan(draws[index - 1].y);
+    }
+    expect(calls.some((call) => call.startsWith("rotate("))).toBe(false);
+    // Starts at the head of the spine.
+    expect(draws[0].y).toBeLessThan(spineSize.height * 0.15);
+  });
+
+  it("turns the long vowel mark sideways, as vertical Japanese does", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, { ...baseInput, title: "ラーメン", authorName: null }, spineSize);
+
+    const rotateIndex = calls.indexOf(`rotate(${Math.round((Math.PI / 2) * 100) / 100})`);
+    expect(rotateIndex).toBeGreaterThan(-1);
+    expect(calls[rotateIndex + 1]).toBe("fillText(ー,0,0)");
+  });
+
+  it("puts the author at the tail of the spine, also vertical", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, { ...baseInput, authorName: "ナオ" }, spineSize);
+
+    const draws = textDraws(calls);
+    const na = draws.find((draw) => draw.text === "ナ")!;
+    const o = draws.find((draw) => draw.text === "オ")!;
+    const lastTitle = draws.find((draw) => draw.text === "憶")!;
+    expect(na.y).toBeGreaterThan(lastTitle.y);
+    expect(o.y).toBeGreaterThan(na.y);
+    expect(o.y).toBeGreaterThan(spineSize.height * 0.8);
+  });
+
+  it("stretches the artwork sideways for a spine thinner than the texture", () => {
+    const { ctx, calls } = createRecordingCtx();
+    // texture 60x420 (1:7); the real spine face is 1:10.5 → draw 1.5x wider.
+    drawSpine(ctx, { ...baseInput, spineAspect: 1 / 10.5 }, spineSize);
+
+    expect(calls).toContain("scale(1.5,1)");
   });
 
   it("truncates a very long title with an ellipsis", () => {
@@ -398,9 +514,9 @@ describe("drawSpine", () => {
     const { ctx, calls } = createRecordingCtx();
     drawSpine(ctx, baseInput, spineSize);
 
-    const drawn = calls.filter((call) => call.startsWith("fillText("));
-    expect(drawn.some((call) => call.startsWith("fillText(海の記憶,"))).toBe(true);
-    expect(drawn.some((call) => call.includes("…"))).toBe(false);
+    const drawn = textDraws(calls).map((draw) => draw.text);
+    expect(drawn.slice(0, 4).join("")).toBe("海の記憶");
+    expect(drawn.some((text) => text.includes("…"))).toBe(false);
   });
 
   it("balances save/restore", () => {
@@ -410,6 +526,32 @@ describe("drawSpine", () => {
     expect(calls.filter((c) => c === "save()").length).toBe(
       calls.filter((c) => c === "restore()").length
     );
+  });
+
+  // LP 3D queue 2026-09-28, 9f: the spine takes the book's own cloth colour,
+  // without touching the cover art or the cover typography.
+  it("paints the cloth in spineColor when given", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, { ...baseInput, spineColor: "#3f5a55" }, spineSize);
+
+    expect(calls).toContain("addColorStop(grad#1,0.38,#3f5a55)");
+  });
+
+  it("falls back to the accent colour without a spineColor", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpine(ctx, baseInput, spineSize);
+
+    expect(calls).toContain(`addColorStop(grad#1,0.38,${SHELF3D_PALETTE.accent})`);
+  });
+
+  it("leaves the cover art and cover typography unchanged by spineColor", () => {
+    expect(renderCover({ ...baseInput, spineColor: "#3f5a55" })).toEqual(renderCover(baseInput));
+
+    const plain = createRecordingCtx();
+    const tinted = createRecordingCtx();
+    drawCoverTypography(plain.ctx, baseInput, SIZE);
+    drawCoverTypography(tinted.ctx, { ...baseInput, spineColor: "#3f5a55" }, SIZE);
+    expect(tinted.calls).toEqual(plain.calls);
   });
 });
 

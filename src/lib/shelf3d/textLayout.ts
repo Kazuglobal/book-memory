@@ -340,3 +340,124 @@ export function fitFontSize(text: string, opts: FitFontSizeOptions): FittedText 
   });
   return { size: smallest, lines };
 }
+
+// ---------------------------------------------------------------------------
+// Cover titles (2026-09-29)
+// ---------------------------------------------------------------------------
+//
+// A title is not a paragraph: breaking it mid-word ("プログラ／マーの夜") reads
+// as a mistake, and a two-word title split over two lines at the largest size
+// looks worse than one line slightly smaller. So titles are laid out from
+// word-ish units (文節: a word plus its particles / okurigana), prefer fewer
+// lines while the type stays comfortably large, and balance the lines.
+
+const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
+const KANJI_ONLY = /^[\p{Script=Han}々〆ヶ]+$/u;
+const ENDS_WITH_KANJI = /[\p{Script=Han}々〆ヶ]$/u;
+const ENDS_WITH_KATAKANA = /[\p{Script=Katakana}ー]$/u;
+const WHITESPACE_ONLY = /^\s+$/u;
+
+function wordSegments(text: string): string[] {
+  const Segmenter = (Intl as unknown as { Segmenter?: new (locale: string, options: { granularity: "word" }) => { segment(input: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (typeof Segmenter === "function") {
+    return Array.from(new Segmenter("ja", { granularity: "word" }).segment(text), (part) => part.segment);
+  }
+  return segmentText(text);
+}
+
+/**
+ * Splits a title into units that may not be broken internally:
+ * - particles / okurigana (short hiragana runs) join the word before them,
+ * - kanji compounds stay together (看護師, 仕事部屋), a one-kanji suffix joins
+ *   the katakana word before it (ラーメン屋),
+ * - kinsoku: a unit may not start with 行頭禁則 or follow 行末禁則 characters,
+ * - Latin words keep their trailing spaces.
+ */
+export function titleUnits(text: string): string[] {
+  const units: string[] = [];
+  for (const piece of wordSegments(text)) {
+    const previous = units[units.length - 1];
+    const attach =
+      previous !== undefined &&
+      (WHITESPACE_ONLY.test(piece) ||
+        NO_LINE_START.has(firstChar(piece)) ||
+        NO_LINE_END.has(lastChar(trimTrailingWhitespace(previous))) ||
+        (HIRAGANA_ONLY.test(piece) && Array.from(piece).length <= 3) ||
+        (KANJI_ONLY.test(piece) && ENDS_WITH_KANJI.test(previous)) ||
+        (KANJI_ONLY.test(piece) && Array.from(piece).length === 1 && ENDS_WITH_KATAKANA.test(previous)));
+    if (attach) {
+      units[units.length - 1] = previous + piece;
+    } else {
+      units.push(piece);
+    }
+  }
+  return units;
+}
+
+/** Best split of `units` into exactly `lineCount` lines: smallest widest line, then longer early lines. */
+function balancedLines(
+  units: readonly string[],
+  lineCount: number,
+  maxWidth: number,
+  measurer: TextMeasurer
+): string[] | null {
+  if (lineCount < 1 || lineCount > units.length) return null;
+  let best: { lines: string[]; widest: number; firstWidth: number } | null = null;
+
+  const search = (start: number, remaining: number, lines: string[]): void => {
+    if (remaining === 1) {
+      const all = [...lines, trimTrailingWhitespace(units.slice(start).join(""))];
+      const widths = all.map((line) => measurer.measureWidth(line));
+      const widest = Math.max(...widths);
+      if (widest > maxWidth) return;
+      if (
+        best === null ||
+        widest < best.widest ||
+        (widest === best.widest && widths[0] > best.firstWidth)
+      ) {
+        best = { lines: all, widest, firstWidth: widths[0] };
+      }
+      return;
+    }
+    for (let end = start + 1; end <= units.length - (remaining - 1); end += 1) {
+      search(end, remaining - 1, [...lines, trimTrailingWhitespace(units.slice(start, end).join(""))]);
+    }
+  };
+
+  search(0, lineCount, []);
+  return best === null ? null : (best as { lines: string[] }).lines;
+}
+
+export interface FitTitleOptions extends FitFontSizeOptions {
+  /** Smallest size still comfortable for a title; fewer lines win above it. */
+  comfortSize: number;
+}
+
+/**
+ * Lays out a cover title. Picks the fewest lines that still allow a size of at
+ * least `comfortSize` (using the largest such size), breaking only between
+ * title units and balancing the lines. If no unit-based layout fits (a title
+ * too long for the box), falls back to `fitFontSize` (character wrapping with
+ * an ellipsis), so text is still never silently dropped.
+ */
+export function fitTitle(text: string, opts: FitTitleOptions): FittedText {
+  const units = titleUnits(text);
+  const ladder = [...opts.sizes].sort((a, b) => b - a);
+  const hardCap = opts.maxLines != null && opts.maxLines > 0 ? opts.maxLines : 4;
+  let largestAnywhere: FittedText | null = null;
+
+  for (let lineCount = 1; lineCount <= Math.min(hardCap, units.length); lineCount += 1) {
+    for (const size of ladder) {
+      if (lineCount * size * opts.lineHeightRatio > opts.maxHeight) continue;
+      const lines = balancedLines(units, lineCount, opts.maxWidth, opts.measurerForSize(size));
+      if (!lines) continue;
+      if (size >= opts.comfortSize) return { size, lines };
+      if (largestAnywhere === null || size > largestAnywhere.size) {
+        largestAnywhere = { size, lines };
+      }
+      break; // the largest size for this line count has been found
+    }
+  }
+
+  return largestAnywhere ?? fitFontSize(text, opts);
+}

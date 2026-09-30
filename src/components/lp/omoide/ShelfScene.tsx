@@ -5,19 +5,18 @@
 // handoff (components/shelf-scene.jsx). Keyframes (bookLand/bookPop/sparkle/
 // slotPulse) live in omoide.css.
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
 import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
+import { LandingShelf3D } from "./LandingShelf3D";
+import { useReducedMotion } from "./useReducedMotion";
+import {
+  classRows as selectClassRows,
+  featuredBooks as selectFeaturedBooks,
+  type BookData,
+  type ClassRowData,
+} from "./sampleShelf";
 
-interface BookData {
-  title: string;
-  subtitle?: string;
-  paletteIdx: number;
-  pages: number | null;
-  author: string;
-  authorColor: string;
-  cover: string;
-}
 
 type Size = "sm" | "md" | "lg";
 
@@ -197,6 +196,70 @@ function ClassRow({ title, count, books, locale = "ja" }: { title: string; count
   );
 }
 
+// クラスごとの本棚。WebGL がある端末では、タブで切り替える 3D の本棚になる。
+// サーバー描画と非対応端末では、今までどおり 3 クラス分の表紙を CSS で並べる。
+// 工房（950ms ごとに進む）が親を再描画しても、3D の舞台まで巻き込まないよう memo する。
+// rows は sampleShelf の定数なので参照が変わらない。
+const ClassShelves = memo(function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }) {
+  const en = locale === "en";
+  const [selected, setSelected] = useState(1);
+  const row = rows[Math.min(selected, rows.length - 1)];
+
+  const cssRows = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
+      {rows.map((r, i) => (
+        <ClassRow key={i} title={r.title} count={r.count} books={r.books} locale={locale} />
+      ))}
+    </div>
+  );
+
+  const tabs = (
+    <div
+      role="group"
+      aria-label={en ? "Choose a class" : "クラスを選ぶ"}
+      style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}
+    >
+      {rows.map((r, i) => (
+        <button
+          key={r.title}
+          type="button"
+          aria-pressed={i === selected}
+          onClick={() => setSelected(i)}
+          className="pill"
+          style={{
+            cursor: "pointer",
+            padding: "8px 14px",
+            fontSize: 13,
+            fontWeight: 600,
+            background: i === selected ? "var(--ink)" : "var(--paper-2)",
+            color: i === selected ? "#fff" : "var(--ink-2)",
+            borderColor: i === selected ? "var(--ink)" : "var(--line-2)",
+          }}
+        >
+          {r.title}
+          <span style={{ marginLeft: 6, fontFamily: "var(--font-mono)", fontSize: 10, opacity: 0.75 }}>
+            {r.count}
+            {en ? " books" : "冊"}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <LandingShelf3D
+      fallback={cssRows}
+      books={row.books}
+      locale={locale}
+      shelfName={row.title}
+      stageClassName="h-[380px] sm:h-[420px]"
+      // 3D の舞台 + クラスのタブ（折り返して 2 段になるスマホ幅も含めて）。
+      reserveClassName="min-h-[500px] sm:min-h-[480px]"
+      stageHeader={tabs}
+    />
+  );
+});
+
 function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = "ja" }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string; locale?: Locale }) {
   const en = locale === "en";
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
@@ -282,122 +345,25 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = 
   );
 }
 
-const COVERS_DIR = "/lp/covers/life";
-
-const FEATURED_BOOKS_JA: BookData[] = [
-  { title: "看護師になった私", subtitle: "夜勤明けの空", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-nurse-dawn.webp` },
-  { title: "三代目のラーメン屋", subtitle: "父の味を継いで", paletteIdx: 1, pages: 8, author: "ナオ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/featured-ramen-shop.webp` },
-  { title: "保育士の毎日", subtitle: "園庭でのひととき", paletteIdx: 2, pages: 5, author: "ミカ", authorColor: "#A9774D", cover: `${COVERS_DIR}/featured-nursery-teacher.webp` },
-  { title: "プログラマーの夜", subtitle: "画面の向こうの世界", paletteIdx: 3, pages: 10, author: "ケン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/featured-programmer-night.webp` },
-  { title: "花屋を始めた朝", subtitle: "小さな店からのスタート", paletteIdx: 4, pages: 6, author: "サキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/featured-flower-shop.webp` },
-];
-
-const CLASS_ROWS_JA: { title: string; count: number; books: BookData[] }[] = [
-  {
-    title: "3年A組",
-    count: 24,
-    books: [
-      { title: "農家を継いで", subtitle: "実家の畑に立つ", paletteIdx: 5, pages: 4, author: "ハル", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-farmer-field.webp` },
-      { title: "旅行会社で働く", subtitle: "空港のロビーにて", paletteIdx: 6, pages: 6, author: "リョウ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-travel-agent.webp` },
-      { title: "獣医になった", subtitle: "動物病院の朝", paletteIdx: 7, pages: 5, author: "アヤ", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-veterinarian.webp` },
-      { title: "消防士の出動", subtitle: "夜のサイレン", paletteIdx: 8, pages: 5, author: "ジン", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-firefighter.webp` },
-      { title: "パン屋の朝", subtitle: "焼きたての香り", paletteIdx: 9, pages: 4, author: "ノブ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-bakery-morning.webp` },
-      { title: "美容師になって", subtitle: "鏡の前のお客様", paletteIdx: 0, pages: 6, author: "ミナ", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-hairdresser.webp` },
-      { title: "工務店の二代目", subtitle: "現場での一日", paletteIdx: 2, pages: 5, author: "タツ", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-construction.webp` },
-    ],
-  },
-  {
-    title: "3年B組",
-    count: 22,
-    books: [
-      { title: "タクシー運転手の夜", subtitle: "街の灯りを乗せて", paletteIdx: 3, pages: 6, author: "コウ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-taxi-driver.webp` },
-      { title: "中学校の音楽教師", subtitle: "放課後の音楽室", paletteIdx: 6, pages: 4, author: "ハナ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-music-teacher.webp` },
-      { title: "図書館司書になって", subtitle: "静かな書架のあいだ", paletteIdx: 1, pages: 5, author: "ユイ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-librarian.webp` },
-      { title: "自動車整備士", subtitle: "工場でのひととき", paletteIdx: 5, pages: 8, author: "シン", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-mechanic.webp` },
-      { title: "漁師になった", subtitle: "夜明けの港", paletteIdx: 7, pages: 4, author: "ナル", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-fisherman.webp` },
-      { title: "介護の仕事", subtitle: "朝の見守り", paletteIdx: 9, pages: 5, author: "テル", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-caregiver.webp` },
-      { title: "パティシエの朝", subtitle: "ケーキの仕上げ", paletteIdx: 4, pages: 6, author: "アキ", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-patissier.webp` },
-    ],
-  },
-  {
-    title: "3年C組",
-    count: 19,
-    books: [
-      { title: "イラストレーターの仕事部屋", subtitle: "締め切り前の一枚", paletteIdx: 4, pages: 5, author: "リン", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-illustrator.webp` },
-      { title: "地元に戻って農業", subtitle: "田んぼに立つ朝", paletteIdx: 2, pages: 4, author: "サト", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-rice-farmer.webp` },
-      { title: "助産師になった", subtitle: "産院の夜勤", paletteIdx: 8, pages: 6, author: "マイ", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-midwife.webp` },
-      { title: "ITエンジニアの日々", subtitle: "在宅勤務の窓辺", paletteIdx: 1, pages: 4, author: "ヨウ", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-it-engineer.webp` },
-      { title: "雑貨店をひらく", subtitle: "開店準備の朝", paletteIdx: 0, pages: 8, author: "エミ", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-zakka-shop.webp` },
-      { title: "高校の体育教師", subtitle: "グラウンドの朝礼", paletteIdx: 6, pages: 5, author: "リカ", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-pe-teacher.webp` },
-      { title: "市役所で働く", subtitle: "窓口のある一日", paletteIdx: 3, pages: 6, author: "イチ", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-city-hall.webp` },
-    ],
-  },
-];
-
 const STAGES_JA = ["シナリオ要約", "下絵スケッチ", "本文の生成", "配色と装丁", "印刷データ", "完成・配本"];
 const STAGES_EN = ["Summarizing your story", "Sketching illustrations", "Writing the text", "Layout & design", "Print-ready files", "Done"];
-
-const COVERS_DIR_EN = COVERS_DIR;
-
-const FEATURED_BOOKS_EN: BookData[] = [
-  { title: "Becoming a Nurse", subtitle: "Dawn after the night shift", paletteIdx: 0, pages: 6, author: "Yuki", authorColor: "#D97757", cover: `${COVERS_DIR_EN}/featured-nurse-dawn.webp` },
-  { title: "Third-Generation Ramen", subtitle: "Carrying on my father's recipe", paletteIdx: 1, pages: 8, author: "Nao", authorColor: "#3F6F4F", cover: `${COVERS_DIR_EN}/featured-ramen-shop.webp` },
-  { title: "Life as a Nursery Teacher", subtitle: "Afternoons in the schoolyard", paletteIdx: 2, pages: 5, author: "Mika", authorColor: "#A9774D", cover: `${COVERS_DIR_EN}/featured-nursery-teacher.webp` },
-  { title: "A Programmer's Night", subtitle: "World behind the screen", paletteIdx: 3, pages: 10, author: "Ken", authorColor: "#7A5AE0", cover: `${COVERS_DIR_EN}/featured-programmer-night.webp` },
-  { title: "Opening a Flower Shop", subtitle: "The morning it all began", paletteIdx: 4, pages: 6, author: "Saki", authorColor: "#C7565E", cover: `${COVERS_DIR_EN}/featured-flower-shop.webp` },
-];
-
-const CLASS_ROWS_EN: { title: string; count: number; books: BookData[] }[] = [
-  {
-    title: "Class 3-A",
-    count: 24,
-    books: [
-      { title: "Taking Over the Farm", subtitle: "Back on my family's land", paletteIdx: 5, pages: 4, author: "Hal", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classA-farmer-field.webp` },
-      { title: "Life at a Travel Agency", subtitle: "Airport lobby, every day", paletteIdx: 6, pages: 6, author: "Leo", authorColor: "#C99C42", cover: `${COVERS_DIR}/classA-travel-agent.webp` },
-      { title: "Becoming a Vet", subtitle: "Mornings at the animal clinic", paletteIdx: 7, pages: 5, author: "Ava", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classA-veterinarian.webp` },
-      { title: "On Call as a Firefighter", subtitle: "Sirens in the night", paletteIdx: 8, pages: 5, author: "Jin", authorColor: "#B85478", cover: `${COVERS_DIR}/classA-firefighter.webp` },
-      { title: "The Bakery at Dawn", subtitle: "Smell of fresh bread", paletteIdx: 9, pages: 4, author: "Nobu", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classA-bakery-morning.webp` },
-      { title: "Becoming a Hairstylist", subtitle: "In front of the mirror", paletteIdx: 0, pages: 6, author: "Mina", authorColor: "#D97757", cover: `${COVERS_DIR}/classA-hairdresser.webp` },
-      { title: "Running the Family Business", subtitle: "A day on the job site", paletteIdx: 2, pages: 5, author: "Tats", authorColor: "#A9774D", cover: `${COVERS_DIR}/classA-construction.webp` },
-    ],
-  },
-  {
-    title: "Class 3-B",
-    count: 22,
-    books: [
-      { title: "Night Shifts as a Taxi Driver", subtitle: "City lights in the mirror", paletteIdx: 3, pages: 6, author: "Ko", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-taxi-driver.webp` },
-      { title: "Teaching Music at Middle School", subtitle: "After school in the music room", paletteIdx: 6, pages: 4, author: "Hana", authorColor: "#C99C42", cover: `${COVERS_DIR}/classB-music-teacher.webp` },
-      { title: "A Life in the Library", subtitle: "Between the quiet stacks", paletteIdx: 1, pages: 5, author: "Yui", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-librarian.webp` },
-      { title: "Car Mechanic", subtitle: "A moment at the garage", paletteIdx: 5, pages: 8, author: "Shin", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classB-mechanic.webp` },
-      { title: "Becoming a Fisherman", subtitle: "The harbor at dawn", paletteIdx: 7, pages: 4, author: "Naru", authorColor: "#4D7BB6", cover: `${COVERS_DIR}/classB-fisherman.webp` },
-      { title: "Working in Care", subtitle: "Morning rounds", paletteIdx: 9, pages: 5, author: "Teru", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classB-caregiver.webp` },
-      { title: "Mornings as a Pastry Chef", subtitle: "Finishing the cake", paletteIdx: 4, pages: 6, author: "Aki", authorColor: "#C7565E", cover: `${COVERS_DIR}/classB-patissier.webp` },
-    ],
-  },
-  {
-    title: "Class 3-C",
-    count: 19,
-    books: [
-      { title: "Life as an Illustrator", subtitle: "One last drawing before the deadline", paletteIdx: 4, pages: 5, author: "Lin", authorColor: "#C7565E", cover: `${COVERS_DIR}/classC-illustrator.webp` },
-      { title: "Back Home, Back to Farming", subtitle: "Standing in the rice fields", paletteIdx: 2, pages: 4, author: "Sato", authorColor: "#A9774D", cover: `${COVERS_DIR}/classC-rice-farmer.webp` },
-      { title: "Becoming a Midwife", subtitle: "Night shift at the maternity ward", paletteIdx: 8, pages: 6, author: "Mai", authorColor: "#B85478", cover: `${COVERS_DIR}/classC-midwife.webp` },
-      { title: "Days as an IT Engineer", subtitle: "Working from the window", paletteIdx: 1, pages: 4, author: "Yo", authorColor: "#3F6F4F", cover: `${COVERS_DIR}/classC-it-engineer.webp` },
-      { title: "Opening a Gift Shop", subtitle: "Before the doors open", paletteIdx: 0, pages: 8, author: "Emi", authorColor: "#D97757", cover: `${COVERS_DIR}/classC-zakka-shop.webp` },
-      { title: "Teaching P.E. at High School", subtitle: "Morning assembly on the field", paletteIdx: 6, pages: 5, author: "Rika", authorColor: "#C99C42", cover: `${COVERS_DIR}/classC-pe-teacher.webp` },
-      { title: "Working at City Hall", subtitle: "A day at the service window", paletteIdx: 3, pages: 6, author: "Ichi", authorColor: "#7A5AE0", cover: `${COVERS_DIR}/classC-city-hall.webp` },
-    ],
-  },
-];
 
 export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boolean; locale?: Locale }) {
   const en = locale === "en";
   const stages = en ? STAGES_EN : STAGES_JA;
-  const featuredBooks = en ? FEATURED_BOOKS_EN : FEATURED_BOOKS_JA;
-  const classRows = en ? CLASS_ROWS_EN : CLASS_ROWS_JA;
+  const featuredBooks = selectFeaturedBooks(locale);
+  const classRows = selectClassRows(locale);
   const [filled, setFilled] = useState(0);
   const [stage, setStage] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
+    // 「動きを減らす」設定では工房を回さず、全冊が並んだ完成の状態で止める。
+    if (reducedMotion) {
+      setFilled(featuredBooks.length);
+      setStage(stages.length);
+      return;
+    }
     const stageMs = 950;
     const id = setInterval(() => {
       setStage((prev) => {
@@ -409,7 +375,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
       });
     }, stageMs);
     return () => clearInterval(id);
-  }, [stages.length, featuredBooks.length]);
+  }, [stages.length, featuredBooks.length, reducedMotion]);
 
   const progress = Math.min(1, stage / stages.length);
   const currentBook = featuredBooks[filled % featuredBooks.length];
@@ -464,9 +430,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
 
         <div style={{ display: "flex", flexDirection: "column", gap: 36, minWidth: 0 }}>
           <FeaturedRow books={featuredBooks} filledCount={filled} activeIdx={-1} locale={locale} />
-          {classRows.map((row, i) => (
-            <ClassRow key={i} title={row.title} count={row.count} books={row.books} locale={locale} />
-          ))}
+          <ClassShelves rows={classRows} locale={locale} />
         </div>
       </div>
     </div>

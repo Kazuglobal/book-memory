@@ -14,6 +14,8 @@ import { PlanPicker } from "./Pricing";
 import { ShareSection } from "./Share";
 import { Faq } from "./Faq";
 import { HeroLottie } from "./HeroLottie";
+import { LandingShelf3D } from "./LandingShelf3D";
+import { heroBooks } from "./sampleShelf";
 
 const SAMPLE_HREF = "#share";
 
@@ -56,7 +58,20 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
           </p>
         </div>
 
-        <Bookshelf lang={lang} autoFlip={autoFlip} />
+        {/* WebGL がある端末では、本物の 3D 本棚（/shelf と同じもの）に差し替わる。
+            サーバー描画と非対応端末は CSS の本棚のまま。 */}
+        <div className="omoide-hero-shelf3d" style={{ maxWidth: 1180, marginLeft: "auto", marginRight: "auto" }}>
+          <LandingShelf3D
+            fallback={<Bookshelf lang={lang} autoFlip={autoFlip} />}
+            books={heroBooks(lang)}
+            locale={lang}
+            shelfName={ja ? "見本の本棚" : "Sample shelf"}
+            // 引き出して表紙を見せる動き（約 3 秒）が終わり、少し眺められる間隔。
+            autoAdvanceMs={5500}
+            stageClassName="h-[400px] sm:h-[440px]"
+            reserveClassName="min-h-[400px] sm:min-h-[440px]"
+          />
+        </div>
       </section>
 
       <HowItWorks copy={copy} />

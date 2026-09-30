@@ -67,7 +67,8 @@
     "unsupported": "Your browser cannot show the 3D shelf, so the books are listed instead.",
     "openSharePage": "Likes & comments",
     "selectedAnnouncement": "{title} is selected",
-    "readingAnnouncement": "Reading {title}, spread {current} of {total}"
+    "readingAnnouncement": "Reading {title}, spread {current} of {total}",
+    "stopAutoplay": "Stop auto-play"
   },
   "shelfLabel": "Shelf: {shelfName}"
 }

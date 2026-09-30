@@ -31,6 +31,10 @@ interface Props {
   loading: boolean;
   error: string | null;
   canManage: boolean;
+  /** 見本の棚（LP）: 並べ替え・いいね/コメント数・共有リンクを出さない。 */
+  demo?: boolean;
+  /** 自動送り中だけ渡される。押すと自動送りを止める（WCAG 2.2.2）。 */
+  onStopAutoplay?: () => void;
   removing: boolean;
   removeError: string | null;
   sortKey: ShelfSortKey;
@@ -125,6 +129,8 @@ export default function ShelfHud({
   loading,
   error,
   canManage,
+  demo = false,
+  onStopAutoplay,
   removing,
   removeError,
   sortKey,
@@ -159,7 +165,7 @@ export default function ShelfHud({
               </p>
               {/* 3D の中では いいね・コメント・読み上げ が使えない。
                   共有ページへの導線を必ず残しておく。 */}
-              {book.publicShareUuid && (
+              {!demo && book.publicShareUuid && (
                 <a
                   href={`/share/${book.publicShareUuid}`}
                   className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-card/90 px-3 py-2 text-xs font-bold text-ink shadow-book backdrop-blur transition-opacity hover:opacity-80"
@@ -206,15 +212,30 @@ export default function ShelfHud({
       />
 
       <div className="relative flex items-start justify-between gap-3">
-        <SortToggle
-          sortKey={sortKey}
-          onChange={onSortChange}
-          label={t("sort.label")}
-          options={[
-            { key: "newest", label: t("sort.newest") },
-            { key: "name", label: t("sort.name") },
-          ]}
-        />
+        {demo ? (
+          onStopAutoplay ? (
+            <button
+              type="button"
+              onClick={onStopAutoplay}
+              className="pointer-events-auto rounded-full border border-line bg-paper-card/85 px-3 py-1.5 text-xs font-bold text-ink-2 shadow-book backdrop-blur transition-opacity hover:opacity-80"
+              data-testid="shelf3d-stop-autoplay"
+            >
+              {t("shelf3d.stopAutoplay")}
+            </button>
+          ) : (
+            <span />
+          )
+        ) : (
+          <SortToggle
+            sortKey={sortKey}
+            onChange={onSortChange}
+            label={t("sort.label")}
+            options={[
+              { key: "newest", label: t("sort.newest") },
+              { key: "name", label: t("sort.name") },
+            ]}
+          />
+        )}
         <div className="flex flex-col items-end gap-2">
           <p className="rounded-full bg-paper-card/80 px-3 py-1.5 text-xs font-bold tabular-nums text-ink-3 shadow-book backdrop-blur">
             {t("shelf3d.position", { index: total === 0 ? 0 : index + 1, total })}
@@ -233,7 +254,15 @@ export default function ShelfHud({
       <div className="relative flex items-end justify-between gap-4">
         {/* 書名は棚板や背表紙の上に来ることがあるので、文字だけを
             紙の面に載せる。全面スクリムで暗くするより3Dが死なない。 */}
-        <div className="max-w-md space-y-3 rounded-3xl bg-paper/80 px-5 py-4 backdrop-blur-sm">
+        {/* 見本の棚（LP）は舞台が低いので、狭い画面ではカードを小さくして
+            手前に出た本の表紙を隠さない。 */}
+        <div
+          className={
+            demo
+              ? "max-w-[13rem] space-y-2 rounded-2xl bg-paper/85 px-3.5 py-3 backdrop-blur-sm sm:max-w-sm sm:space-y-3 sm:rounded-3xl sm:px-5 sm:py-4"
+              : "max-w-md space-y-3 rounded-3xl bg-paper/80 px-5 py-4 backdrop-blur-sm"
+          }
+        >
           {book ? (
             <>
               <div className="flex items-center gap-2">
@@ -248,35 +277,43 @@ export default function ShelfHud({
                   </span>
                 )}
               </div>
-              <h2 className="app-display text-2xl leading-snug text-ink drop-shadow-sm sm:text-3xl">
+              <h2
+                className={`app-display leading-snug text-ink drop-shadow-sm ${
+                  demo ? "text-base sm:text-2xl" : "text-2xl sm:text-3xl"
+                }`}
+              >
                 {book.title}
               </h2>
               <p className="text-sm text-ink-2">
                 {book.authorName || t("card.anonymous")}
               </p>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-paper-card/90 px-2.5 py-1 text-xs font-bold text-ink shadow-book backdrop-blur">
-                  <HeartIcon className="h-3.5 w-3.5 text-accent" />
-                  {book.likeCount}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-paper-card/90 px-2.5 py-1 text-xs font-bold text-ink shadow-book backdrop-blur">
-                  <ChatBubbleIcon className="h-3.5 w-3.5 text-ink-3" />
-                  {book.commentCount}
-                </span>
-              </div>
+              {!demo && (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-paper-card/90 px-2.5 py-1 text-xs font-bold text-ink shadow-book backdrop-blur">
+                    <HeartIcon className="h-3.5 w-3.5 text-accent" />
+                    {book.likeCount}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-paper-card/90 px-2.5 py-1 text-xs font-bold text-ink shadow-book backdrop-blur">
+                    <ChatBubbleIcon className="h-3.5 w-3.5 text-ink-3" />
+                    {book.commentCount}
+                  </span>
+                </div>
+              )}
 
               <div className="pointer-events-auto flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={onRead}
                   disabled={loading}
-                  className="btn-primary inline-flex items-center gap-2"
+                  className={`btn-primary inline-flex items-center gap-2 ${
+                    demo ? "whitespace-nowrap !px-3.5 !py-2 text-xs sm:!px-5 sm:!py-2.5 sm:text-sm" : ""
+                  }`}
                   data-testid="shelf3d-read"
                 >
                   <BookOpenIcon className="h-4 w-4" />
                   {loading ? t("shelf3d.opening") : t("shelf3d.read")}
                 </button>
-                {book.publicShareUuid && (
+                {!demo && book.publicShareUuid && (
                   <a
                     href={`/share/${book.publicShareUuid}`}
                     className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-card px-4 py-2 text-xs font-bold text-ink transition-opacity hover:opacity-80"

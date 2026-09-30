@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import type { ShelfSlot } from "@/lib/shelf3d/layout";
+import { type ShelfSlot, spinePlaneSize } from "@/lib/shelf3d/layout";
 import { SHELF_COLORS, clothPaletteFor } from "@/lib/shelf3d/palette";
 import type { BookTextures } from "./useBookTextures";
 
@@ -72,10 +72,10 @@ export default function BookMesh({
     () => new THREE.PlaneGeometry(width - 0.055, height - 0.055),
     [width, height]
   );
-  const spinePlane = useDisposable(
-    () => new THREE.PlaneGeometry(thickness - 0.014, height - 0.04),
-    [thickness, height]
-  );
+  const spinePlane = useDisposable(() => {
+    const plane = spinePlaneSize({ height, thickness });
+    return new THREE.PlaneGeometry(plane.width, plane.height);
+  }, [thickness, height]);
   const pickBox = useDisposable(
     () => new THREE.BoxGeometry(width, height, thickness + 0.06),
     [width, height, thickness]

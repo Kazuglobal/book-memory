@@ -31,6 +31,10 @@ interface Props {
   onSpreadChange(next: number): void;
   shelfControlsRef: MutableRefObject<ShelfControls | null>;
   readerControlsRef: MutableRefObject<ReaderControls | null>;
+  /** WebGL のレンダラーができたら呼ぶ（LP が CSS 版から切り替える合図）。 */
+  onReady?: () => void;
+  /** 見本の棚（LP）。スマホでは選んだ本を大きく・上寄せにする。 */
+  demo?: boolean;
 }
 
 export default function ShelfCanvas({
@@ -51,6 +55,8 @@ export default function ShelfCanvas({
   onSpreadChange,
   shelfControlsRef,
   readerControlsRef,
+  onReady,
+  demo = false,
 }: Props) {
   const stage = useMemo(() => createStageState(), []);
   const clothColor = useMemo(
@@ -77,6 +83,7 @@ export default function ShelfCanvas({
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.03;
         scene.background = new THREE.Color(SHELF_COLORS.backdrop);
+        onReady?.();
       }}
     >
       <ShelfScene
@@ -114,6 +121,7 @@ export default function ShelfCanvas({
         spreadHalfExtent={SPREAD_HALF_EXTENT}
         // 読書中は横に情報パネルを置かないので、見開きは中央に置く。
         detailBias={0}
+        demoFraming={demo}
       />
     </Canvas>
   );
