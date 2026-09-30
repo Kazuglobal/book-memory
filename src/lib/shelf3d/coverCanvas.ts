@@ -506,18 +506,18 @@ export function drawCoverTypography(
 
   // --- title -------------------------------------------------------------
   const lineHeightRatio = 1.3;
-  const titleSizes = [0.155, 0.13, 0.11, 0.094, 0.08, 0.068, 0.058, 0.05].map(
+  const titleSizes = [0.115, 0.1, 0.088, 0.08, 0.068, 0.058, 0.05].map(
     (ratio) => Math.max(11, Math.round(width * ratio))
   );
   // 単語（文節）の途中で折り返さず、読める大きさのうちは行数を少なく、
   // 折り返すときは行の長さをそろえる（「プログラ／マーの夜」にしない）。
   const fitted = fitTitle(input.title, {
     maxWidth: contentWidth,
-    maxHeight: height * 0.3,
+    maxHeight: height * 0.2,
     lineHeightRatio,
     sizes: titleSizes,
     maxLines: 3,
-    comfortSize: Math.max(11, Math.round(width * 0.09)),
+    comfortSize: Math.max(11, Math.round(width * 0.085)),
     measurerForSize: (fontSize) => {
       ctx.font = `700 ${fontSize}px ${displayFont}`;
       return createCanvasMeasurer(ctx);
