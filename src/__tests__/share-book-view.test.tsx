@@ -69,7 +69,7 @@ describe("ShareBookView i18n", () => {
     expect(screen.getByText("次の絵本: ふゆのおはなし")).toBeTruthy();
     expect(screen.getByText("おもいだなとは")).toBeTruthy();
     expect(screen.getByText("思い出を、話す")).toBeTruthy();
-    expect(screen.getByText("3〜5分のインタビューから始まります")).toBeTruthy();
+    expect(screen.getByText("約3分のインタビューから始まります")).toBeTruthy();
   });
 
   it("renders English copy in the en locale", async () => {
