@@ -285,6 +285,30 @@ describe("ShareEngagementPanel", () => {
     expect(screen.queryByRole("button", { name: /コメントを削除/ })).toBeNull();
   });
 
+  it("opens comments as a dialog and closes it with Escape", async () => {
+    installLocalStorageMock();
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      json: async () => ({
+        success: true,
+        data: {
+          likeCount: 0,
+          commentCount: 0,
+          viewerLiked: false,
+          comments: [],
+        },
+      }),
+    })));
+
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
+      .default;
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+
+    fireEvent.click(await screen.findByTitle("コメント"));
+    expect(screen.getByRole("dialog", { name: "コメント" }).getAttribute("aria-modal")).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "コメント" })).toBeNull();
+  });
+
   it("requires in-page confirmation before reporting", async () => {
     installLocalStorageMock();
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({

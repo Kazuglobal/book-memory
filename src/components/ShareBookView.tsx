@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
-import ShareOnboarding from "@/components/ShareOnboarding";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
@@ -93,16 +92,19 @@ export default function ShareBookView() {
   }, [navigateVertical]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
     if (Math.abs(event.deltaY) < 70) return;
     navigateVertical(event.deltaY > 0 ? "next" : "previous");
   };
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
     const touch = event.touches[0];
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
     const start = touchStartRef.current;
     touchStartRef.current = null;
     if (!start) return;
@@ -160,7 +162,7 @@ export default function ShareBookView() {
 
   return (
     <div
-      className="share-reader-shell py-4"
+      className="share-reader-shell"
       onWheel={handleWheel}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -197,11 +199,13 @@ export default function ShareBookView() {
         )}
       </header>
       <div className="share-reader-layout">
-        <BookViewer
-          title={book.title}
-          pages={pages}
-          showShareButton={false}
-        />
+        <div className="share-reader-book">
+          <BookViewer
+            title={book.title}
+            pages={pages}
+            showShareButton={false}
+          />
+        </div>
         <ShareEngagementPanel shareUuid={uuid} />
       </div>
       {(navigation?.previous || navigation?.next) && (
@@ -240,7 +244,6 @@ export default function ShareBookView() {
           )}
         </div>
       )}
-      <ShareOnboarding />
     </div>
   );
 }

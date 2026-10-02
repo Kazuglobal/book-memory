@@ -65,6 +65,8 @@
     "spread": "Spread {current} of {total}",
     "jumpTo": "Go to book {index}",
     "listTitle": "Books on this shelf",
+    "bookCount": "{count, plural, one {# book} other {# books}}",
+    "selectBook": "Select {title}",
     "listHint": "You can open any book from this list without the 3D view.",
     "listItem": "{title} by {authorName}",
     "unsupported": "Your browser cannot show the 3D shelf, so the books are listed instead.",

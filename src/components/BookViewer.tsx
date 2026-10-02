@@ -452,6 +452,7 @@ export default function BookViewer({
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={goPrev}
+          aria-label={t("prev")}
           disabled={isOnCover || turnSpec !== null || isEditing}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >
@@ -465,6 +466,7 @@ export default function BookViewer({
 
         <button
           onClick={goNext}
+          aria-label={t("next")}
           disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0 || isEditing}
           className="btn-secondary px-6 py-3 disabled:opacity-30"
         >

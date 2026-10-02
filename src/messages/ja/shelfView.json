@@ -65,6 +65,8 @@
     "spread": "{current} / {total} 見開き",
     "jumpTo": "{index}冊目へ移動",
     "listTitle": "この棚の絵本一覧",
+    "bookCount": "全{count}冊",
+    "selectBook": "{title}を選ぶ",
     "listHint": "3D表示を使わずに、ここから絵本を開けます。",
     "listItem": "{title}（{authorName}）",
     "unsupported": "お使いの環境では3D表示が使えないため、一覧で表示しています。",

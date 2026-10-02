@@ -34,6 +34,8 @@ interface Props {
   canManage: boolean;
   /** 見本の棚（LP）: 並べ替え・いいね/コメント数・共有リンクを出さない。 */
   demo?: boolean;
+  /** 実際の本棚では表紙を隠さず、舞台には最小限の操作だけを置く。 */
+  shelfControlsOnly?: boolean;
   /** 自動送り中だけ渡される。押すと自動送りを止める（WCAG 2.2.2）。 */
   onStopAutoplay?: () => void;
   removing: boolean;
@@ -131,6 +133,7 @@ export default function ShelfHud({
   error,
   canManage,
   demo = false,
+  shelfControlsOnly = false,
   onStopAutoplay,
   removing,
   removeError,
@@ -199,6 +202,25 @@ export default function ShelfHud({
             </RoundButton>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (shelfControlsOnly) {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 sm:p-5">
+        <SortToggle
+          sortKey={sortKey}
+          onChange={onSortChange}
+          label={t("sort.label")}
+          options={[
+            { key: "newest", label: t("sort.newest") },
+            { key: "name", label: t("sort.name") },
+          ]}
+        />
+        <p className="rounded-full bg-paper-card/90 px-3 py-1.5 text-xs font-bold tabular-nums text-ink-3 shadow-book backdrop-blur">
+          {t("shelf3d.position", { index: total === 0 ? 0 : index + 1, total })}
+        </p>
       </div>
     );
   }

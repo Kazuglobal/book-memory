@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -65,6 +66,40 @@ export default function ShareEngagementPanel({
   const [commentSaving, setCommentSaving] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const commentsButtonRef = useRef<HTMLButtonElement>(null);
+  const closeCommentsRef = useRef<HTMLButtonElement>(null);
+  const commentsDrawerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!commentsOpen) return;
+    closeCommentsRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCommentsOpen(false);
+      } else if (event.key === "Tab") {
+        const focusable = Array.from(
+          commentsDrawerRef.current?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]',
+          ) ?? [],
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      commentsButtonRef.current?.focus();
+    };
+  }, [commentsOpen]);
 
   useEffect(() => {
     setVisitorId(getOrCreateVisitorId());
@@ -289,7 +324,13 @@ export default function ShareEngagementPanel({
   };
 
   return (
-    <aside className="share-engagement-panel" aria-label={t("panelAria")}>
+    <aside
+      className="share-engagement-panel"
+      aria-label={t("panelAria")}
+      onWheel={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onTouchEnd={(event) => event.stopPropagation()}
+    >
       <div className="share-engagement-actions">
         <button
           type="button"
@@ -307,6 +348,7 @@ export default function ShareEngagementPanel({
         </button>
         <button
           type="button"
+          ref={commentsButtonRef}
           className={`share-engagement-action ${commentsOpen ? "share-engagement-action--selected" : ""}`}
           onClick={() => setCommentsOpen((open) => !open)}
           aria-expanded={commentsOpen}
@@ -330,7 +372,6 @@ export default function ShareEngagementPanel({
             <ShareIcon className="h-7 w-7" />
           </span>
           <span className="share-engagement-action__label">{t("share")}</span>
-          <span>Share</span>
         </button>
         <button
           type="button"
@@ -355,7 +396,6 @@ export default function ShareEngagementPanel({
             </svg>
           </span>
           <span className="share-engagement-action__label">{t("report")}</span>
-          <span>Report</span>
         </button>
       </div>
 
@@ -369,19 +409,32 @@ export default function ShareEngagementPanel({
         </div>
       )}
 
+      {commentsOpen && (
+        <button
+          type="button"
+          className="share-comment-backdrop"
+          onClick={() => setCommentsOpen(false)}
+          aria-label={t("closeComments")}
+        />
+      )}
+
       <section
+        ref={commentsDrawerRef}
         className={`share-comment-drawer ${commentsOpen ? "share-comment-drawer--open" : ""}`}
         aria-label={t("commentsLabel")}
         aria-hidden={!commentsOpen}
+        role="dialog"
+        aria-modal={commentsOpen}
       >
         <span className="share-comment-drawer__handle" aria-hidden="true" />
         <div className="share-comment-drawer__header">
           <div className="share-comment-drawer__title">
-            <h2>Comments</h2>
+            <h2>{t("commentsLabel")}</h2>
             <strong>{commentCount}</strong>
           </div>
           <button
             type="button"
+            ref={closeCommentsRef}
             className="share-comment-drawer__close"
             onClick={() => setCommentsOpen(false)}
             aria-label={t("closeComments")}
