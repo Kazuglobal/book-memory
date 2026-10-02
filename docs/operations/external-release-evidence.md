@@ -24,6 +24,8 @@ Evidence:
 - 2026-09-23 staging: Wrangler authenticated; staging D1 `omoide-ehon-staging-db` (`73778563-4b38-4b61-a9f5-8689a4195b0b`), private R2 `omoide-ehon-staging-assets`, queues + DLQ provisioned; migrations 0001–0004 applied; Worker deployed.
 - 2026-09-27 staging: `release:preflight:staging` passed (account `64a7afb6120cc316b618480f4a17cc21`). Deployed `omoide-ehon-staging` version `1f775bf4-84e9-4638-8205-ba8410d0d7b2` (rollback: `5769f17b`). HTTPS/header/access smoke passed (internal/dev/QA routes 404, cron 401). Transcript: `docs/review/release-fix-queue-2026-09-27.md` §11–§12.
 - 2026-09-28 production: domain `omoidana.com` (+ `omoidana.app`) registered at Cloudflare Registrar, zones active on Cloudflare nameservers; `env.production.routes` set to the single custom domain `omoidana.com`. Production D1 `omoide-ehon-production-db` already has migrations 0001–0004 applied (2026-09-23 14:08, verified from `d1_migrations`; 0 rows in Book/Payment/Shelf/Interview). Production queues + DLQ exist. The production Worker `omoide-ehon` does not exist yet — it will be created by the first deploy together with all secrets (`--secrets-file`).
+- 2026-10-02 UX queue release attempt: local production preflight passed (`--local-only --domain https://omoidana.com`), and the Next.js production build passed. The remote production preflight stopped before provider checks because this Windows environment lacks `@napi-rs/keyring` for Wrangler authentication; the Cloudflare Worker build also stopped while resolving `open-next.config.ts` with a sandbox access-denied error. No production deployment or remote smoke test was performed.
+- 2026-10-02 elevated local verification: OpenNext's staging Worker build completed and generated `.open-next/worker.js`. Authenticated staging preflight passed: D1/R2 identities, Worker secret names, and remote migrations verified. Authenticated production preflight verified the account and production D1/R2 identities, then stopped at `Worker "omoide-ehon" (env: production) not found`; no production Worker or secrets exist yet. These results supersede the local access errors in the preceding attempt. No deployment was performed.
 
 ## R2 Delete and Lifecycle
 
@@ -121,3 +123,4 @@ Required evidence:
 Evidence:
 
 - 2026-09-27 staging (test mode): webhook delivery verified end-to-end for shelf packs (3 resent events → packs `paid`, signature verified). Production checkout and replay remain pending the production domain and live endpoint.
+- 2026-10-02 local verification: `node scripts/verify-stripe-config.mjs --live --local-config-only` found a test-mode Stripe key, so live-mode price verification cannot run from this checkout. This does not establish the production Worker's eventual Stripe configuration.

@@ -85,6 +85,54 @@ function stripJsonCodeFence(text: string): string {
   return fenceMatch ? fenceMatch[1].trim() : trimmed;
 }
 
+/**
+ * The first complete top-level JSON object/array in `text`, or null when it is
+ * never closed (a truncated response). String-aware, so braces and escaped
+ * quotes inside string values do not end the value early.
+ */
+function firstCompleteJsonValue(text: string): string | null {
+  const start = text.search(/[{[]/);
+  if (start < 0) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{" || char === "[") depth += 1;
+    else if (char === "}" || char === "]") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Parses a Gemini JSON response. The model sometimes returns the complete
+ * value followed by junk — observed 2026-09-30: a whole book JSON plus one
+ * stray "}" — which strict JSON.parse rejects. The complete value is used as
+ * is; a truncated response still throws, so the caller retries instead of
+ * guessing the missing part.
+ */
+function parseGeminiJson(text: string): unknown {
+  const stripped = stripJsonCodeFence(text);
+  try {
+    return JSON.parse(stripped);
+  } catch (error) {
+    const complete = firstCompleteJsonValue(stripped);
+    if (complete === null || complete.length === stripped.length) throw error;
+    return JSON.parse(complete);
+  }
+}
+
 const MAX_JSON_PARSE_RETRIES = 2;
 const JSON_PARSE_RETRY_DELAY_MS = 1000;
 
@@ -102,7 +150,7 @@ async function requestJsonFromGemini<T>(
   });
 
   try {
-    return JSON.parse(stripJsonCodeFence(text)) as T;
+    return parseGeminiJson(text) as T;
   } catch {
     console.error(
       `[geminiClient] Failed to parse Gemini JSON response on attempt ${attempt}/${MAX_JSON_PARSE_RETRIES + 1}. Response length: ${text.length}.`

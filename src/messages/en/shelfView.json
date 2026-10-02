@@ -6,8 +6,8 @@
     "description": "Only the latest finished books are shown here. Open a card to start reading."
   },
   "countdown": {
-    "today": "The reunion is today!",
-    "daysLeft": "{daysLeft, plural, one {# day until the reunion} other {# days until the reunion}}"
+    "today": "The big day is today!",
+    "daysLeft": "{daysLeft, plural, one {# day to go} other {# days to go}}"
   },
   "participation": {
     "summary": "{participantCount, plural, one {# participant} other {# participants}} · {completedCount, plural, one {# book finished} other {# books finished}}",
@@ -44,6 +44,9 @@
     "sharePreparing": "Share link coming soon"
   },
   "remove": {
+    "confirmTitle": "Remove {authorName}'s book \"{title}\" from this shelf?",
+    "confirmButton": "Remove",
+    "cancel": "Cancel",
     "button": "Remove",
     "failed": "Could not remove this book"
   },

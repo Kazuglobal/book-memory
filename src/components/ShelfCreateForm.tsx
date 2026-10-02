@@ -556,7 +556,7 @@ export default function ShelfCreateForm() {
             >
               {t("form.nameLabel")}
             </label>
-            <span className="rounded-md border border-accent/50 px-2 py-0.5 text-[11px] font-bold leading-5 text-accent-deep">
+            <span className="rounded-md border border-accent/50 px-2 py-0.5 text-xs font-bold leading-5 text-accent-deep">
               {t("form.requiredBadge")}
             </span>
           </div>
@@ -652,7 +652,7 @@ export default function ShelfCreateForm() {
               <p className="app-display text-[16px] text-ink sm:text-2xl">
                 {t("form.preview.cardTitle")}
               </p>
-              <p className="text-[10px] leading-loose text-ink-2 sm:text-sm">
+              <p className="text-xs leading-loose text-ink-2 sm:text-sm">
                 {t.rich("form.preview.cardLead", { br: () => <br /> })}
               </p>
               <span>{t("form.preview.cardBadge")}</span>
@@ -669,7 +669,7 @@ export default function ShelfCreateForm() {
           </div>
         </section>
 
-        <p className="border-t border-line pt-3 text-[11px] leading-relaxed text-ink-3 sm:text-xs">
+        <p className="border-t border-line pt-3 text-xs leading-relaxed text-ink-3 sm:text-xs">
           {t("form.aiDisclosure")}
         </p>
         {error && (

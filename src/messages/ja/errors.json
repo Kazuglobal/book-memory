@@ -39,7 +39,7 @@
     "regenerateSourceNotFound": "再生成元の絵本が見つかりません",
     "regenerateAlreadyInProgress": "すでに再生成の決済処理中です",
     "alreadyInProgress": "すでに決済処理中です",
-    "stripeModeMismatch": "Stripeの設定が本番/テスト環境で一致していません。STRIPE_SECRET_KEY と STRIPE_PRICE_* を同じモードでそろえてください。",
+    "stripeModeMismatch": "決済の設定に問題があり、いまお支払いを始められません。お手数ですが、時間をおいてもう一度お試しください。",
     "startFailed": "決済処理を開始できませんでした。時間をおいて再度お試しください。",
     "invalidType": "無効な決済種別です",
     "invalidRegenerateSourceId": "無効な再生成元の絵本IDです",

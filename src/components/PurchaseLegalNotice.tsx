@@ -34,7 +34,7 @@ export default function PurchaseLegalNotice({
 
   return (
     <div
-      className={`space-y-1 text-xs text-ink-3 ${align === "center" ? "text-center" : "text-left"} ${className}`}
+      className={`space-y-1 text-xs text-ink-2 ${align === "center" ? "text-center" : "text-left"} ${className}`}
     >
       <p>
         {t.rich("purchaseAgreement", {

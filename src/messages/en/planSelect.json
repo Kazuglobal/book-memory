@@ -9,7 +9,8 @@
     "standard": "The classic choice for a full set of memories",
     "premium": "A rich, satisfying read"
   },
-  "recommendedBadge": "Recommended for your answers",
+  "recommendedBadge": "Recommended",
+  "planGroupAria": "Book plan",
   "pagesBook": "A {pages}-page book",
   "customPlanName": "{label} plan",
   "customPagesRange": "Choose any length from {min} to {max} pages",
@@ -18,8 +19,9 @@
   "pageCount": "{count, plural, one {# page} other {# pages}}",
   "pagesSelected": "{count, plural, one {# page selected} other {# pages selected}}",
   "emailLabel": "Email address (for order confirmation)",
-  "emailHint": "We'll email you a receipt and a recovery link. You'll keep working on your book in this browser, and when it's done you can send readers a share link.",
+  "emailHint": "After purchase, you can restore your book in another browser using the email address entered at checkout. Answers before purchase do not transfer, so stay in this browser until checkout.",
   "cta": "Continue to payment",
+  "emailRequiredHint": "Enter your email address to continue to payment.",
   "secureNote": "You'll be taken to Stripe's secure checkout page",
   "refundNote": "If your book can't be fully generated, including when any page's illustration fails, you'll be refunded automatically.",
   "errors": {

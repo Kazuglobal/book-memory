@@ -4,7 +4,16 @@
     "done": "Your book is ready",
     "failed": "We couldn't create your book"
   },
-  "bookImageAlt": "An open picture book being made, with pages turning",
+  "projector": {
+    "illustratingTitle": "— Creating your book —",
+    "illustratingCard": "Drawing page {page}",
+    "illustratingGeneric": "Drawing the pages",
+    "illustratingCount": "{completed} / {total} pages",
+    "finishingTitle": "— Almost ready —",
+    "finishingCard": "Finishing your book",
+    "doneCard": "Your book is ready",
+    "failedCard": "Book creation stopped"
+  },
   "phaseLabels": {
     "writing": "Putting your story together",
     "illustrating": "Drawing the pages",
@@ -58,7 +67,7 @@
   },
   "stageDescription": {
     "partial": "Some images couldn't be generated, so your payment is refunded in full (a group-payment seat returns to the shelf). You can read your book with the pages that are ready.",
-    "failed": "Stay on this page to check what's happening.",
+    "failed": "Generation has stopped. Your payment will be refunded automatically. You can check the status on this page.",
     "writing": "Turning your interview answers into the story and page layout.",
     "illustrating": "Using the first page's art style as the guide while drawing the remaining pages in parallel.",
     "finishing": "Reviewing the finished pages and getting your book ready to read."
@@ -70,5 +79,6 @@
   "errors": {
     "statusCheck": "We couldn't check the generation status"
   },
-  "goLibrary": "Go to My library"
+  "goLibrary": "Go to My library",
+  "openBook": "Open my book"
 }

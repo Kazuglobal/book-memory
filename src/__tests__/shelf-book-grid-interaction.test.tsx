@@ -46,8 +46,8 @@ describe("ShelfBookGrid — remove book interaction", () => {
       })
     );
 
-    const removeButton = screen.getByTestId("remove-book-book_1");
-    fireEvent.click(removeButton);
+    fireEvent.click(screen.getByTestId("remove-book-book_1"));
+    fireEvent.click(screen.getByTestId("remove-book-confirm-book_1"));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -74,9 +74,46 @@ describe("ShelfBookGrid — remove book interaction", () => {
     expect(screen.getAllByText("絵本book_2").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByTestId("remove-book-book_2"));
+    fireEvent.click(screen.getByTestId("remove-book-confirm-book_2"));
 
     await waitFor(() => {
       expect(screen.queryAllByText("絵本book_2")).toHaveLength(0);
     });
+  });
+
+  it("asks for confirmation first and does not call the API on the first click", () => {
+    renderWithIntl(
+      React.createElement(ShelfBookGrid, {
+        shelfName: "同期会 2026",
+        books: [makeBook("book_3")],
+        isOwner: true,
+        shelfId: SHELF_ID,
+      })
+    );
+
+    fireEvent.click(screen.getByTestId("remove-book-book_3"));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("山田太郎さんの絵本『絵本book_3』を本棚から外しますか？")
+    ).toBeTruthy();
+  });
+
+  it("does nothing when the confirmation is cancelled", () => {
+    renderWithIntl(
+      React.createElement(ShelfBookGrid, {
+        shelfName: "同期会 2026",
+        books: [makeBook("book_4")],
+        isOwner: true,
+        shelfId: SHELF_ID,
+      })
+    );
+
+    fireEvent.click(screen.getByTestId("remove-book-book_4"));
+    fireEvent.click(screen.getByTestId("remove-book-cancel-book_4"));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("remove-book-book_4")).toBeTruthy();
+    expect(screen.getAllByText("絵本book_4").length).toBeGreaterThan(0);
   });
 });

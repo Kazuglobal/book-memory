@@ -4,7 +4,7 @@
 
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import BookCard from "@/components/BookCard";
 import type { BookSummary } from "@/types";
@@ -53,5 +53,26 @@ describe("BookCard", () => {
     expect(screen.getByText("By 山田太郎")).toBeTruthy();
     expect(screen.getByText("Watercolor")).toBeTruthy();
     expect(screen.getByText("Delete")).toBeTruthy();
+  });
+
+  it("explains deletion and lets the owner cancel without calling the API", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithIntl(<BookCard book={baseBook} />);
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+    expect(screen.getByText(/購入済みの絵本と画像も消え/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the book card in place when deletion fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
+    renderWithIntl(<BookCard book={baseBook} />);
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+    fireEvent.click(screen.getByRole("group", { name: "削除" }).querySelector("button") as HTMLButtonElement);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("削除できませんでした"));
+    expect(screen.getByRole("heading", { name: "思い出の絵本", level: 3 })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });

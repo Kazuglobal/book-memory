@@ -13,6 +13,8 @@ import { pickText } from "@/lib/i18n";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 
+const PLAN_ORDER: CheckoutPlan[] = [...Object.keys(PRICING_PLANS) as PricingPlan[], "custom"];
+
 interface Props {
   interviewId: string;
   illustrationStyle: string;
@@ -37,6 +39,16 @@ export default function PlanSelector({
   const [error, setError] = useState<string | null>(null);
 
   const customPrice = calculateCustomPriceYen(customPageCount);
+
+  const handlePlanKeyDown = (event: React.KeyboardEvent, plan: CheckoutPlan) => {
+    const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    const next = PLAN_ORDER[(PLAN_ORDER.indexOf(plan) + direction + PLAN_ORDER.length) % PLAN_ORDER.length];
+    setSelected(next);
+    event.currentTarget.closest('[role="radiogroup"]')?.querySelector<HTMLElement>(`[data-plan-key="${next}"]`)?.focus();
+  };
 
   const handleCheckout = async () => {
     if (!selected || !email.trim()) return;
@@ -95,7 +107,7 @@ export default function PlanSelector({
 
   return (
     <div className="plan-selector">
-      <div className="plan-selector__grid">
+      <div className="plan-selector__grid" role="radiogroup" aria-label={t("planGroupAria")}>
         {(
           Object.entries(PRICING_PLANS) as [
             PricingPlan,
@@ -110,7 +122,11 @@ export default function PlanSelector({
               type="button"
               key={key}
               onClick={() => setSelected(key)}
-              aria-pressed={isSelected}
+              onKeyDown={(event) => handlePlanKeyDown(event, key)}
+              role="radio"
+              aria-checked={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              data-plan-key={key}
               className={`plan-card ${isSelected ? "plan-card--selected" : ""}`}
             >
               {isRecommended && (
@@ -145,12 +161,22 @@ export default function PlanSelector({
             </button>
           );
         })}
-      </div>
 
-      <button
-        type="button"
+      <div className="plan-card--custom-wrap">
+        <div
         onClick={() => setSelected("custom")}
-        aria-pressed={selected === "custom"}
+        onKeyDown={(event) => {
+          if (event.key === " " || event.key === "Enter") {
+            event.preventDefault();
+            setSelected("custom");
+          } else {
+            handlePlanKeyDown(event, "custom");
+          }
+        }}
+        role="radio"
+        aria-checked={selected === "custom"}
+        tabIndex={selected === "custom" ? 0 : -1}
+        data-plan-key="custom"
         className={`plan-card plan-card--custom ${selected === "custom" ? "plan-card--selected" : ""}`}
       >
         <span className="plan-card__check" aria-hidden>
@@ -195,9 +221,9 @@ export default function PlanSelector({
           </span>
         </span>
 
-        <span
+        </div>
+        <div
           className="plan-card__slider"
-          onClick={(e) => e.stopPropagation()}
         >
           <input
             type="range"
@@ -219,8 +245,9 @@ export default function PlanSelector({
               {t("pageCount", { count: CUSTOM_PLAN_CONFIG.maxPages })}
             </span>
           </span>
-        </span>
-      </button>
+        </div>
+      </div>
+      </div>
 
       <div className="plan-checkout">
         <label htmlFor="checkout-email" className="plan-checkout__label">
@@ -237,12 +264,19 @@ export default function PlanSelector({
         />
         <p className="plan-checkout__hint">{t("emailHint")}</p>
 
+        {!email.trim() && (
+          <p id="checkout-email-required" className="plan-checkout__hint" role="status">
+            {t("emailRequiredHint")}
+          </p>
+        )}
+
         {error && <div className="plan-checkout__error">{error}</div>}
 
         <button
           type="button"
           onClick={handleCheckout}
           disabled={!selected || !email.trim() || loading}
+          aria-describedby={!email.trim() ? "checkout-email-required" : undefined}
           className="btn-accent plan-checkout__cta disabled:opacity-45 disabled:shadow-none"
         >
           {loading ? tCommon("checkoutRedirecting") : t("cta")}
@@ -264,7 +298,7 @@ export default function PlanSelector({
           </svg>
           {t("secureNote")}
         </p>
-        <p className="mt-2 text-center text-xs text-ink-3">{t("refundNote")}</p>
+        <p className="mt-2 text-center text-xs text-ink-2">{t("refundNote")}</p>
         <PurchaseLegalNotice className="mt-1" />
       </div>
     </div>

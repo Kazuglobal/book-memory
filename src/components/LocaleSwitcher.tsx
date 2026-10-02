@@ -51,7 +51,7 @@ export default function LocaleSwitcher() {
             aria-label={locale === "en" ? t("switchToEnglish") : t("switchToJapanese")}
             disabled={isPending}
             onClick={() => selectLocale(locale)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.05em] transition-colors ${
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-1.5 text-xs font-bold uppercase tracking-[0.05em] transition-colors ${
               isActive ? "bg-ink text-paper" : "text-ink-3 hover:text-ink"
             }`}
           >

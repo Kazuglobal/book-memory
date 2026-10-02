@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import GenerationProgress from "@/components/GenerationProgress";
 
@@ -89,4 +89,61 @@ describe("GenerationProgress", () => {
     expect(screen.getByText("サポートを見る")).toBeTruthy();
     expect(navigationMocks.push).not.toHaveBeenCalled();
   });
+
+  // B-6: 一部生成（全額返金）は説明を読ませるため自動で遷移せず、ボタンで開く。
+  it("keeps a partial book on the refund explanation until the reader opens it", async () => {
+    stubStatus({ status: "partial", phase: "done" });
+
+    renderWithIntl(React.createElement(GenerationProgress, {
+      bookId: "clxbookidvalidabcde12345",
+    }));
+
+    expect(await screen.findByText(/お支払いは全額返金されます/)).toBeTruthy();
+    // The old behaviour redirected after 1.5s; wait past that.
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    expect(navigationMocks.push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "絵本を開く" }));
+    expect(navigationMocks.push).toHaveBeenCalledWith("/book/clxbookidvalidabcde12345");
+  });
+
+  it("still opens a fully completed book automatically", async () => {
+    stubStatus({ status: "completed", phase: "done" });
+
+    renderWithIntl(React.createElement(GenerationProgress, {
+      bookId: "clxbookidvalidabcde12345",
+    }));
+
+    await waitFor(
+      () => expect(navigationMocks.push).toHaveBeenCalledWith("/book/clxbookidvalidabcde12345"),
+      { timeout: 3000 }
+    );
+    expect(screen.queryByRole("button", { name: "絵本を開く" })).toBeNull();
+  });
 });
+
+function stubStatus(overrides: { status: string; phase: string }) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          ...overrides,
+          totalPages: 4,
+          completedPages: 3,
+          failedPages: 1,
+          activePages: 0,
+          progressPercent: 100,
+          startedAt: "2026-05-14T00:00:00.000Z",
+          pages: [
+            { pageIndex: 0, imageStatus: "completed" },
+            { pageIndex: 1, imageStatus: "completed" },
+            { pageIndex: 2, imageStatus: "completed" },
+            { pageIndex: 3, imageStatus: "failed" },
+          ],
+        },
+      }),
+    })
+  );
+}

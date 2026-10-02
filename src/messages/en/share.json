@@ -28,7 +28,7 @@
     "steps": {
       "talk": {
         "title": "Talk about a memory",
-        "body": "Just answer 3–10 questions in a gentle AI interview. No writing skills needed."
+        "body": "Just answer about 5 questions in a gentle AI interview. No writing skills needed."
       },
       "become": {
         "title": "It becomes a book",
@@ -40,7 +40,7 @@
       }
     },
     "cta": "Turn your own memories into a book",
-    "ctaNote": "It starts with a 3–5 minute interview"
+    "ctaNote": "It starts with a 3-minute interview"
   },
   "meta": {
     "descriptionWithAuthor": "{authorName}'s memories became a picture book. Read it on Omoidana.",

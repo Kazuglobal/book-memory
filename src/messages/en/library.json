@@ -22,7 +22,9 @@
     "author": "By {name}",
     "delete": "Delete",
     "deleting": "Deleting...",
-    "deleteConfirm": "Delete this book?"
+    "deleteConfirm": "Delete this book? The purchased book and images will be removed and cannot be restored.",
+    "deleteFailed": "Couldn't delete the book. Please try again.",
+    "cancel": "Cancel"
   },
   "shelves": {
     "aria": "Shelves you joined",

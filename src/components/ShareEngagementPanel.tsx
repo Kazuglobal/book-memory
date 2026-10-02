@@ -204,10 +204,10 @@ export default function ShareEngagementPanel({
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
     null,
   );
+  const [confirmingCommentId, setConfirmingCommentId] = useState<string | null>(null);
   const deleteComment = async (commentId: string) => {
     if (deletingCommentId) return;
-    if (!window.confirm(t("deleteCommentConfirm"))) return;
-
+    setConfirmingCommentId(null);
     setDeletingCommentId(commentId);
     setMessage(null);
     try {
@@ -263,9 +263,10 @@ export default function ShareEngagementPanel({
   };
 
   const [reporting, setReporting] = useState(false);
+  const [confirmingReport, setConfirmingReport] = useState(false);
   const reportContent = async () => {
     if (reporting) return;
-    if (!window.confirm(t("reportConfirm"))) return;
+    setConfirmingReport(false);
     setReporting(true);
     setMessage(null);
     try {
@@ -334,7 +335,7 @@ export default function ShareEngagementPanel({
         <button
           type="button"
           className="share-engagement-action"
-          onClick={reportContent}
+          onClick={() => setConfirmingReport(true)}
           disabled={reporting}
           title={t("report")}
         >
@@ -357,6 +358,16 @@ export default function ShareEngagementPanel({
           <span>Report</span>
         </button>
       </div>
+
+      {confirmingReport && (
+        <div role="group" aria-label={t("report")} className="rounded-xl border border-line bg-paper-deep p-3 text-sm">
+          <p>{t("reportConfirm")}</p>
+          <div className="mt-2 flex gap-3">
+            <button type="button" onClick={reportContent} className="font-bold text-[#9d3328]">{t("report")}</button>
+            <button type="button" onClick={() => setConfirmingReport(false)}>{t("cancel")}</button>
+          </div>
+        </div>
+      )}
 
       <section
         className={`share-comment-drawer ${commentsOpen ? "share-comment-drawer--open" : ""}`}
@@ -406,7 +417,7 @@ export default function ShareEngagementPanel({
                     <button
                       type="button"
                       className="share-comment__delete"
-                      onClick={() => deleteComment(comment.id)}
+                      onClick={() => setConfirmingCommentId(comment.id)}
                       disabled={deletingCommentId !== null}
                       aria-label={t("deleteCommentAria", {
                         name: comment.displayName,
@@ -416,6 +427,15 @@ export default function ShareEngagementPanel({
                         ? t("deletingComment")
                         : t("deleteComment")}
                     </button>
+                  )}
+                  {confirmingCommentId === comment.id && (
+                    <div role="group" aria-label={t("deleteComment")} className="mt-2 rounded-xl border border-line bg-paper-deep p-3 text-sm">
+                      <p>{t("deleteCommentConfirm")}</p>
+                      <div className="mt-2 flex gap-3">
+                        <button type="button" onClick={() => deleteComment(comment.id)} disabled={deletingCommentId !== null} className="font-bold text-[#9d3328]">{t("deleteComment")}</button>
+                        <button type="button" onClick={() => setConfirmingCommentId(null)}>{t("cancel")}</button>
+                      </div>
+                    </div>
                   )}
                   <div className="share-comment__meta" aria-hidden="true">
                     <span>♡</span>

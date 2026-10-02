@@ -221,7 +221,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
 
       {/* Error */}
       {error && (
-        <div className="interview-error">
+        <div className="interview-error" role="alert">
           {error}
         </div>
       )}
@@ -292,6 +292,8 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
+                // 日本語 IME の変換確定 Enter では送信しない（keyCode 229 は旧ブラウザ向け）
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   handleSend();
@@ -300,7 +302,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               placeholder={t("composer.placeholder")}
               rows={2}
               className="interview-composer__input"
-              disabled={sending}
+              readOnly={sending}
             />
             <button
               onClick={handleSend}

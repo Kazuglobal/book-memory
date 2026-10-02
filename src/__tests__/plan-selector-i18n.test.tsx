@@ -3,7 +3,7 @@
 // the exact shipped strings, and the en locale must render English copy.
 import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import PlanSelector from "@/components/PlanSelector";
 import CoverPreviewCard from "@/components/CoverPreviewCard";
@@ -23,8 +23,9 @@ describe("PlanSelector i18n", () => {
     renderWithIntl(<PlanSelector {...baseProps} />);
 
     expect(screen.getByRole("button", { name: "お支払いへ進む" })).toBeTruthy();
-    expect(screen.getByText("回答数におすすめ")).toBeTruthy();
+    expect(screen.getByText("おすすめ")).toBeTruthy();
     expect(screen.getByLabelText("メールアドレス（購入確認用）")).toBeTruthy();
+    expect(screen.getByText(/購入前の回答は引き継げない/)).toBeTruthy();
     expect(screen.getByLabelText("カスタムプランのページ数")).toBeTruthy();
     expect(screen.getByText("13ページ選択中")).toBeTruthy();
     expect(
@@ -38,7 +39,7 @@ describe("PlanSelector i18n", () => {
     expect(
       screen.getByRole("button", { name: /Continue to payment/ }),
     ).toBeTruthy();
-    expect(screen.getByText("Recommended for your answers")).toBeTruthy();
+    expect(screen.getByText("Recommended")).toBeTruthy();
     expect(
       screen.getByLabelText("Email address (for order confirmation)"),
     ).toBeTruthy();
@@ -64,6 +65,20 @@ describe("PlanSelector i18n", () => {
         .getByRole("link", { name: "特定商取引法に基づく表記" })
         .getAttribute("href"),
     ).toBe("/legal/tokusho");
+  });
+
+  it("keeps the custom page slider outside the plan control and supports arrow-key selection", () => {
+    renderWithIntl(<PlanSelector {...baseProps} />);
+    const custom = screen.getByRole("radio", { name: /カスタム/ });
+    const slider = screen.getByRole("slider", { name: "カスタムプランのページ数" });
+    expect(custom.contains(slider)).toBe(false);
+    fireEvent.click(custom);
+    expect(custom.getAttribute("aria-checked")).toBe("true");
+    expect(custom.tabIndex).toBe(0);
+    expect(slider.tabIndex).toBe(0);
+    expect(custom.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.keyDown(custom, { key: "ArrowLeft" });
+    expect(custom.getAttribute("aria-checked")).toBe("false");
   });
 });
 

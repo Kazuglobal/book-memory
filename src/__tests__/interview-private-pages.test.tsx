@@ -72,7 +72,10 @@ describe("private interview pages", () => {
 
     const StyleSelectPage = (await import("@/app/style-select/[interviewId]/page")).default;
     const markup = renderToStaticMarkup(
-      await StyleSelectPage({ params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }) })
+      await StyleSelectPage({
+        params: Promise.resolve({ interviewId: "clxinterviewabcdefghij" }),
+        searchParams: Promise.resolve({}),
+      })
     );
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import RemoveBookButton from "@/components/RemoveBookButton";
 import {
   BookOpenIcon,
   ChatBubbleIcon,
@@ -272,7 +273,7 @@ export default function ShelfHud({
                   </span>
                 )}
                 {book.status === "partial" && (
-                  <span className="rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-bold text-[#7d6533]">
+                  <span className="rounded-full bg-gold-soft px-2.5 py-1 text-xs font-bold text-[#7d6533]">
                     {t("card.partial")}
                   </span>
                 )}
@@ -323,15 +324,15 @@ export default function ShelfHud({
                   </a>
                 )}
                 {canManage && (
-                  <button
-                    type="button"
-                    onClick={onRemove}
+                  <RemoveBookButton
+                    key={book.id}
+                    bookId={book.id}
+                    title={book.title}
+                    authorName={book.authorName}
                     disabled={removing}
-                    className="rounded-full border border-[#c0392b]/25 bg-[#fff1ee]/80 px-4 py-2 text-xs font-bold text-[#9d3328] transition-opacity hover:opacity-80 disabled:opacity-40"
-                    data-testid={`remove-book-${book.id}`}
-                  >
-                    {t("remove.button")}
-                  </button>
+                    variant="pill"
+                    onConfirm={onRemove}
+                  />
                 )}
               </div>
 
@@ -363,7 +364,7 @@ export default function ShelfHud({
               <ChevronRight />
             </RoundButton>
           </div>
-          <p className="hidden text-[11px] font-bold uppercase tracking-wider text-ink-3 sm:block">
+          <p className="hidden text-xs font-bold uppercase tracking-wider text-ink-3 sm:block">
             {t("shelf3d.hint")}
           </p>
         </div>
