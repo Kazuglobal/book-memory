@@ -51,7 +51,7 @@ const SHELF_MESSAGE_COPY: Record<SupportedLocale, ShelfMessageCopy> = {
     inviteOpeningWithDate: (dateLabel) =>
       `ひさしぶり！${dateLabel}の会に向けて、それぞれの「今」を絵本にして持ち寄る本棚をつくりました📖`,
     inviteOpeningNoDate: `ひさしぶり！それぞれの「今」を絵本にして持ち寄る本棚をつくりました📖`,
-    pitch: `基本5問・約3分。答えるだけで、AIがあなたの近況を絵本にしてくれます。`,
+    pitch: `基本5問・約3分。答えるだけで、AIがあなたの卒業後の歩みを絵本にしてくれます。`,
     deadlineNotice: (deadlineLabel) => `回答の締切は${deadlineLabel}です。`,
     joinHeading: `▼参加はこちら（名前を入れて答えるだけ）`,
     shelfHeading: `▼できあがった絵本はここに並びます`,

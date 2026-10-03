@@ -21,7 +21,7 @@ export default function TermsAgeConsent({
   return (
     <label
       htmlFor={id}
-      className="flex items-start gap-2 text-sm text-ink cursor-pointer"
+      className="flex min-h-11 items-start gap-2 text-sm text-ink cursor-pointer"
     >
       <input
         id={id}

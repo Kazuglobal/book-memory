@@ -101,7 +101,7 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={clientMessages}>
           <header className="sticky top-0 z-50 header-glass">
             <div className="app-header__inner max-w-6xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
-              <a href={localizedPathname("/", locale)} className="app-header__brand flex items-center gap-2.5">
+              <a href={localizedPathname("/", locale)} className="app-header__brand flex min-h-11 items-center gap-2.5">
                 <span
                   aria-hidden
                   className="inline-flex items-center justify-center w-8 h-8 rounded-[9px] bg-ink text-paper"
@@ -117,16 +117,17 @@ export default async function RootLayout({
               <div className="app-header__nav flex items-center gap-1.5">
                 <a
                   href="/library"
-                  className="flex items-center gap-1.5 text-sm font-bold text-ink-3 hover:text-ink transition-colors px-3 py-2 rounded-full"
+                  aria-label={tCommon("myLibrary")}
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-bold text-ink-3 hover:text-ink transition-colors px-3 py-2 rounded-full"
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
                   </svg>
-                  {tCommon("myLibrary")}
+                  <span className="app-header__library-label">{tCommon("myLibrary")}</span>
                 </a>
                 <a
                   href="/shelf/new"
-                  className="hidden sm:inline-flex items-center justify-center rounded-full bg-ink px-5 py-2 text-sm font-bold text-white transition-colors duration-200 hover:bg-accent-deep"
+                  className="hidden min-h-11 sm:inline-flex items-center justify-center rounded-full bg-ink px-5 py-2 text-sm font-bold text-white transition-colors duration-200 hover:bg-accent-deep"
                 >
                   {t("createShelf")}
                 </a>
@@ -184,7 +185,7 @@ export default async function RootLayout({
               </nav>
             </div>
             <div className="max-w-6xl mx-auto px-5 pb-8">
-              <p className="text-[11px] text-ink-3/70">
+              <p className="text-xs text-ink-3/70">
                 {t("footer.copyright", { year: String(new Date().getFullYear()) })}
               </p>
             </div>

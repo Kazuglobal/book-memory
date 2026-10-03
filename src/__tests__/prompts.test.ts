@@ -21,13 +21,12 @@ describe("buildInterviewSystemPrompt", () => {
     expect(prompt).toContain("フランク");
   });
 
-  it("should include all 5 kinkyo themes", () => {
+  it("should include all 5 life-path themes", () => {
     const prompt = buildInterviewSystemPrompt();
-    expect(prompt).toContain("今の中心");
-    expect(prompt).toContain("日常の一場面");
-    expect(prompt).toContain("ハマって");
-    expect(prompt).toContain("関心と支え");
-    expect(prompt).toContain("変わった");
+    expect(prompt).toContain("卒業のあとの一歩");
+    expect(prompt).toContain("歩んできた道");
+    expect(prompt).toContain("その頃の一場面");
+    expect(prompt).toContain("今の暮らし");
     expect(prompt).toContain("これから");
   });
 
@@ -39,11 +38,20 @@ describe("buildInterviewSystemPrompt", () => {
     expect(prompt).toContain("具体的な様子");
   });
 
-  it("should focus on kinkyo (now), not past memories", () => {
+  // 2026-09-30: 趣旨は「卒業してどんな人生をたどったか・今何をしているか」。
+  it("asks about life since graduation and life now, not only school-days memories", () => {
     const prompt = buildInterviewSystemPrompt();
-    expect(prompt).toContain("近況");
+    expect(prompt).toContain("卒業してからどんな人生をたどってきたか");
+    expect(prompt).toContain("今は何をしているか");
+    expect(prompt).toContain("卒業のあとの一歩");
+    expect(prompt).toContain("今の暮らし");
     expect(prompt).not.toContain("ハイライト");
-    expect(prompt).not.toContain("転機");
+  });
+
+  it("frames the English interview the same way", () => {
+    const prompt = buildInterviewSystemPrompt("en");
+    expect(prompt).toContain("since graduation");
+    expect(prompt).toContain("what they are doing now");
   });
 
   it("should declare the 5-question basic flow with a max of 7", () => {

@@ -77,7 +77,7 @@ export default function CoverFace({
                 autoFocus
               />
               <div className="flex items-center justify-between">
-                <span className={`text-[10px] ${editTitleValue.length >= MAX_TITLE_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
+                <span className={`text-xs ${editTitleValue.length >= MAX_TITLE_LENGTH ? "text-red-500" : "text-charcoal-light/60"}`}>
                   {editTitleValue.length} / {MAX_TITLE_LENGTH}
                 </span>
                 <div className="flex gap-1">

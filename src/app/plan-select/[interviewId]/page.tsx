@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import PlanSelector from "@/components/PlanSelector";
 import FunnelSteps from "@/components/FunnelSteps";
+import FunnelBackLink from "@/components/FunnelBackLink";
 import CoverPreviewCard from "@/components/CoverPreviewCard";
 import PackRedeemCard from "@/components/PackRedeemCard";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
@@ -39,10 +40,16 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
     ? await getAvailableShelfPackSeat(interview.shelfId)
     : null;
   const t = await getTranslations("planSelect");
+  const tBack = await getTranslations("funnel.back");
 
   return (
     <section className="plan-select-page">
       <FunnelSteps current={3} />
+      <FunnelBackLink
+        href={`/style-select/${interviewId}?style=${encodeURIComponent(style)}`}
+        label={tBack("toStyle")}
+        ariaLabel={tBack("aria")}
+      />
       <div className="plan-select-page__intro">
         <p>{t("intro.kicker")}</p>
         <h1>

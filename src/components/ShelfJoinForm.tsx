@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import { localizedPathname } from "@/lib/localeResolution";
@@ -26,6 +26,7 @@ export default function ShelfJoinForm({
   const t = useTranslations("shelfJoin.form");
   const tCommon = useTranslations("common");
   const locale = useLocale();
+  const format = useFormatter();
   const [authorName, setAuthorName] = useState("");
   const [consented, setConsented] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -80,6 +81,12 @@ export default function ShelfJoinForm({
     }
   };
 
+  const missing = [
+    !authorName.trim() && t("missing.name"),
+    !consented && t("missing.consent"),
+    !termsAccepted && t("missing.terms"),
+  ].filter((item): item is string => Boolean(item));
+
   return (
     <form
       onSubmit={handleStart}
@@ -89,7 +96,13 @@ export default function ShelfJoinForm({
         <p className="text-xs font-bold text-ink-3">{t("shelfLabel")}</p>
         <h2 className="app-display text-2xl text-ink">{shelfName}</h2>
         <p className="text-sm text-ink-2 pt-1">{t("intro")}</p>
-        <p className="text-xs text-ink-3">{t("browserNote")}</p>
+        <p className="text-xs text-ink-2 leading-relaxed">{t("browserNote")}</p>
+        <a
+          href={localizedPathname("/recover", locale)}
+          className="inline-flex min-h-11 items-center text-xs font-bold text-ink-2 underline underline-offset-2"
+        >
+          {t("recoverLink")}
+        </a>
       </div>
 
       <ol
@@ -103,7 +116,7 @@ export default function ShelfJoinForm({
           >
             <span
               aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white"
             >
               {index + 1}
             </span>
@@ -137,39 +150,44 @@ export default function ShelfJoinForm({
         />
       </div>
 
-      <div className="bg-paper-deep rounded-xl border border-line px-4 py-3 space-y-2">
-        <p className="text-xs text-ink-2 leading-relaxed">
-          {t("publishNotice")}
-        </p>
-        <p className="text-xs text-ink-2 leading-relaxed">
-          {t.rich("privacyNotice", {
-            privacyLink: (chunks) => (
-              <a
-                href={localizedPathname("/legal/privacy", locale)}
-                className="underline"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
-        <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-          <input
-            type="checkbox"
-            checked={consented}
-            onChange={(event) => setConsented(event.target.checked)}
-            className="mt-1 accent-[#c0704f]"
+      <fieldset className="bg-paper-deep rounded-xl border border-line px-4 py-4 space-y-3">
+        <legend className="sr-only">{t("consentDetails")}</legend>
+        <p className="text-sm text-ink-2 leading-relaxed">{t("consentSummary")}</p>
+        <details className="text-xs text-ink-2 leading-relaxed">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold underline underline-offset-2">{t("consentDetails")}</summary>
+          <div className="space-y-2 pt-2">
+            <p>{t("publishNotice")}</p>
+            <p>{t.rich("privacyNotice", {
+              privacyLink: (chunks) => (
+                <a
+                  href={localizedPathname("/legal/privacy", locale)}
+                  className="underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}</p>
+          </div>
+        </details>
+        <div className="border-t border-line pt-3 space-y-3">
+          <label className="flex min-h-11 items-start gap-2 text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={consented}
+              onChange={(event) => setConsented(event.target.checked)}
+              className="mt-1 accent-[#c0704f]"
+            />
+            <span>{t("consentLabel")}</span>
+          </label>
+          <TermsAgeConsent
+            id="join-terms-consent"
+            checked={termsAccepted}
+            onChange={setTermsAccepted}
           />
-          <span>{t("consentLabel")}</span>
-        </label>
-        <TermsAgeConsent
-          id="join-terms-consent"
-          checked={termsAccepted}
-          onChange={setTermsAccepted}
-        />
-      </div>
+        </div>
+      </fieldset>
 
       {error && (
         <div className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
@@ -179,11 +197,17 @@ export default function ShelfJoinForm({
 
       <button
         type="submit"
-        disabled={loading || !authorName.trim() || !consented || !termsAccepted}
+        disabled={loading || missing.length > 0}
+        aria-describedby={missing.length > 0 ? "join-missing-hint" : undefined}
         className="btn-primary disabled:opacity-50 self-start"
       >
         {loading ? t("submitLoading") : t("submit")}
       </button>
+      {missing.length > 0 && (
+        <p id="join-missing-hint" className="-mt-3 text-sm text-ink-2" role="status">
+          {t("missingHint", { items: format.list(missing, { type: "conjunction" }) })}
+        </p>
+      )}
     </form>
   );
 }

@@ -1,7 +1,7 @@
 {
   "panel": {
     "title": "Shelf pack (organizer pays for everyone)",
-    "description": "Pay once for the whole group, and participants can create their books without paying. Folding it into the reunion fee works well.",
+    "description": "Pay once for the whole group, and participants can create their books without paying. Folding it into the event fee works well.",
     "accessNote": "The shared URL is the participation credential. Forwarded links and separate browsers can use remaining seats, so send it only to intended participants and monitor the balance.",
     "paidPackSummary": "<plan>{planName} plan</plan> — {seatsLeft, plural, one {# seat} other {# seats}} left ({seatsUsed} of {seatsTotal} used)",
     "planLabel": "Plan",

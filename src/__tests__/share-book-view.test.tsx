@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-// i18n migration smoke test: ShareBookView (and the ShareOnboarding section it
-// renders) resolve their copy from the share namespace in both locales.
+// Shared reader smoke test: the book and reactions render together in both locales.
 
 import React from "react";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test-utils/intl";
 
@@ -57,7 +56,7 @@ describe("ShareBookView i18n", () => {
     vi.clearAllMocks();
   });
 
-  it("renders the Japanese hero, shelf navigation, and onboarding copy", async () => {
+  it("renders the Japanese reader, reactions, and shelf navigation", async () => {
     stubShareFetch();
     renderWithIntl(<ShareBookView />);
 
@@ -67,9 +66,8 @@ describe("ShareBookView i18n", () => {
     expect(screen.getByText("本棚の1冊目 / 全3冊")).toBeTruthy();
     expect(screen.getByText("上スワイプで次へ")).toBeTruthy();
     expect(screen.getByText("次の絵本: ふゆのおはなし")).toBeTruthy();
-    expect(screen.getByText("おもいだなとは")).toBeTruthy();
-    expect(screen.getByText("思い出を、話す")).toBeTruthy();
-    expect(screen.getByText("3〜5分のインタビューから始まります")).toBeTruthy();
+    expect(screen.getByTestId("book-viewer").parentElement?.className).toBe("share-reader-book");
+    expect(screen.getByTestId("engagement-panel")).toBeTruthy();
   });
 
   it("renders English copy in the en locale", async () => {
@@ -81,11 +79,8 @@ describe("ShareBookView i18n", () => {
     ).toBeTruthy();
     expect(screen.getByText("Book 1 of 3 on this shelf")).toBeTruthy();
     expect(screen.getByText("Next book: ふゆのおはなし")).toBeTruthy();
-    expect(screen.getByText("What is Omoidana?")).toBeTruthy();
-    expect(screen.getByText("Talk about a memory")).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.queryByText("おもいだなとは")).toBeNull();
-    });
+    expect(screen.getByTestId("book-viewer")).toBeTruthy();
+    expect(screen.getByTestId("engagement-panel")).toBeTruthy();
   });
 
   it("links back to the shelf the book is displayed on (F-4+)", async () => {

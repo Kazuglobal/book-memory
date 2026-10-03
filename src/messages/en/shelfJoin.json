@@ -2,11 +2,14 @@
   "form": {
     "shelfLabel": "Shelf you're joining",
     "intro": "Enter your name, and your finished book will appear on this shelf automatically.",
-    "browserNote": "You can only come back to your interview from this browser. To let others read your book, share the link you'll get once it's finished.",
+    "browserNote": "If you open this in LINE, stay in the same browser until your book is finished. Answers do not transfer to another browser. Only books paid for individually can be restored using the email address entered at checkout.",
+    "recoverLink": "Restore a purchased book",
+    "consentSummary": "Your finished book is visible to anyone with the shelf URL. External AI processes your answers to make the book.",
+    "consentDetails": "More about sharing and AI processing",
     "stepsLabel": "Steps to finish your book",
     "steps": {
       "name": "Enter your name",
-      "interview": "Memory interview (about 5 questions, 3 min)",
+      "interview": "Life-since-graduation interview (about 5 questions, 3 min)",
       "style": "Pick an art style",
       "plan": "Choose a plan to finish and add to the shelf"
     },
@@ -17,6 +20,12 @@
     "privacyNotice": "What you write in the interview is processed by external AI services to generate the questions, story text, and illustrations. See our <privacyLink>Privacy Policy</privacyLink> for details.",
     "consentLabel": "I agree that my finished book will be published on this shelf",
     "submit": "Join with this name",
+    "missingHint": "Still needed: {items}",
+    "missing": {
+      "name": "enter your name",
+      "consent": "agree to publishing",
+      "terms": "accept the terms and confirm your age"
+    },
     "submitLoading": "Preparing your interview...",
     "errors": {
       "joinFailed": "Could not start joining the shelf"

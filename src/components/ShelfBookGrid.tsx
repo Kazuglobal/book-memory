@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { BookSummary } from "@/types";
 import { ChatBubbleIcon, HeartIcon, BookOpenIcon } from "@/components/Icons";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
+import RemoveBookButton from "@/components/RemoveBookButton";
 import { getReadBookIds } from "@/lib/readBooks";
 import { sortShelfBooks, type ShelfSortKey } from "@/lib/shelfSort";
 
@@ -98,10 +99,7 @@ export default function ShelfBookGrid({
     setReadBookIds(getReadBookIds());
   }, []);
 
-  const handleRemoveBook = async (bookId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  const handleRemoveBook = async (bookId: string) => {
     if (!shelfId) return;
 
     setRemovedBookIds((prev) => new Set(prev).add(bookId));
@@ -197,14 +195,13 @@ export default function ShelfBookGrid({
 
           const removeButton = isOwner && shelfId ? (
             <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={(e) => handleRemoveBook(book.id, e)}
-                className="w-full rounded-b-3xl border-t border-[#c0392b]/15 bg-[#fff1ee]/60 px-4 py-2 text-xs font-bold text-[#9d3328] hover:bg-[#fff1ee]"
-                data-testid={`remove-book-${book.id}`}
-              >
-                {t("remove.button")}
-              </button>
+              <RemoveBookButton
+                bookId={book.id}
+                title={book.title}
+                authorName={book.authorName}
+                variant="card"
+                onConfirm={() => void handleRemoveBook(book.id)}
+              />
               {removeErrors[book.id] && (
                 <p className="px-4 pb-2 text-xs text-[#9d3328]" role="alert">
                   {removeErrors[book.id]}
@@ -268,7 +265,7 @@ export default function ShelfBookGrid({
                   {book.title}
                 </h3>
                 {book.status === "partial" && (
-                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-gold-soft text-[#7d6533] font-bold">
+                  <span className="shrink-0 text-xs px-2 py-0.5 rounded-full bg-gold-soft text-[#7d6533] font-bold">
                     {t("card.partial")}
                   </span>
                 )}

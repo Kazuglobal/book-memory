@@ -221,11 +221,6 @@ describe("ShareEngagementPanel", () => {
       return { json: async () => engagement(true) };
     });
     vi.stubGlobal("fetch", fetchMock);
-    Object.defineProperty(window, "confirm", {
-      configurable: true,
-      value: vi.fn(() => true),
-    });
-
     const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
       .default;
     renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
@@ -234,6 +229,17 @@ describe("ShareEngagementPanel", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "山田さんのコメントを削除" })
     );
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/share/share_1/comments/comment_1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/share/share_1/comments/comment_1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "山田さんのコメントを削除" }));
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -277,5 +283,50 @@ describe("ShareEngagementPanel", () => {
     fireEvent.click(await screen.findByTitle("コメント"));
     expect(await screen.findByText("すてきな絵本でした")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /コメントを削除/ })).toBeNull();
+  });
+
+  it("opens comments as a dialog and closes it with Escape", async () => {
+    installLocalStorageMock();
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      json: async () => ({
+        success: true,
+        data: {
+          likeCount: 0,
+          commentCount: 0,
+          viewerLiked: false,
+          comments: [],
+        },
+      }),
+    })));
+
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel"))
+      .default;
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+
+    fireEvent.click(await screen.findByTitle("コメント"));
+    expect(screen.getByRole("dialog", { name: "コメント" }).getAttribute("aria-modal")).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "コメント" })).toBeNull();
+  });
+
+  it("requires in-page confirmation before reporting", async () => {
+    installLocalStorageMock();
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({
+      json: async () => init?.method === "POST"
+        ? { success: true, data: { message: "ご報告ありがとうございます。" } }
+        : { success: true, data: { likeCount: 0, commentCount: 0, viewerLiked: false, comments: [] } },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const ShareEngagementPanel = (await import("@/components/ShareEngagementPanel")).default;
+    renderWithIntl(React.createElement(ShareEngagementPanel, { shareUuid: "share_1" }));
+    fireEvent.click(await screen.findByTitle("通報"));
+    expect(screen.getByText("この絵本の内容を運営に通報しますか？")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "POST" }));
+    fireEvent.click(screen.getByTitle("通報"));
+    fireEvent.click(screen.getByRole("group", { name: "通報" }).querySelector("button") as HTMLButtonElement);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/share/share_1/report", expect.objectContaining({ method: "POST" }),
+    ));
   });
 });

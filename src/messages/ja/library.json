@@ -22,7 +22,9 @@
     "author": "作者: {name}",
     "delete": "削除",
     "deleting": "削除中...",
-    "deleteConfirm": "この絵本を削除しますか？"
+    "deleteConfirm": "この絵本を削除しますか？購入済みの絵本と画像も消え、元に戻せません。",
+    "deleteFailed": "削除できませんでした。もう一度お試しください。",
+    "cancel": "キャンセル"
   },
   "shelves": {
     "aria": "参加している本棚",

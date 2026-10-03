@@ -72,6 +72,20 @@ describe("Shelf3DExperience", () => {
     expect(screen.getByTestId("shelf3d-read")).toBeTruthy();
   });
 
+  it("shows every cover on the shelf and selects a book directly", async () => {
+    enableWebgl(true);
+
+    renderWithIntl(<Shelf3DExperience shelfName="3年A組" books={BOOKS} />);
+
+    const rail = await screen.findByTestId("shelf3d-book-rail");
+    expect(rail.textContent).toContain("全2冊");
+    expect(screen.getByTestId("shelf3d-rail-book-0")).toBeTruthy();
+    const secondBook = screen.getByTestId("shelf3d-rail-book-1");
+    fireEvent.click(secondBook);
+    expect(secondBook.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("heading", { name: "walking home" })).toBeTruthy();
+  });
+
   it("keeps every book reachable as a plain link for assistive tech", async () => {
     enableWebgl(true);
 

@@ -1,7 +1,12 @@
 {
   "progressLabel": "Step {current} of {total}",
+  "back": {
+    "aria": "Go back a step",
+    "toInterview": "Review your answers",
+    "toStyle": "Choose a different style"
+  },
   "steps": {
-    "interview": "Share your memories",
+    "interview": "Share your story",
     "style": "Pick an art style",
     "plan": "Choose a plan",
     "done": "All done"

@@ -34,9 +34,11 @@ describe("StyleSelector", () => {
   it("interpolates the selected style name into the footer hint", () => {
     renderWithIntl(<StyleSelector interviewId="clxinterviewabcdefghij" />);
 
+    expect(screen.getByRole("button", { name: /水彩画/ }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(screen.getByText("水彩画"));
 
     expect(screen.getByText("「水彩画」を選択中")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /水彩画/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("renders the English copy under the en locale", () => {

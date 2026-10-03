@@ -54,6 +54,12 @@ describe("ShelfJoinForm", () => {
       />,
     );
 
+    expect(screen.getByText(/同じブラウザで完成まで続けてください/)).toBeTruthy();
+    expect(screen.getByText(/個別決済した絵本だけ/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "購入済みの絵本を復元する" }).getAttribute("href")).toBe("/recover");
+    expect(screen.getByText(/完成した絵本は本棚のURLを知る人に公開/)).toBeTruthy();
+    expect(screen.getAllByText("公開範囲とAI処理について詳しく").length).toBeGreaterThan(0);
+
     fireEvent.change(screen.getByLabelText("表示する名前"), {
       target: { value: "山田太郎" },
     });

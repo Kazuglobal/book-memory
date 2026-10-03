@@ -25,6 +25,8 @@ export default function BookCard({ book }: Props) {
   const locale = useLocale();
   const format = useFormatter();
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
 
   const style = ILLUSTRATION_STYLES[book.illustrationStyle as keyof typeof ILLUSTRATION_STYLES];
   const date = format.dateTime(new Date(book.createdAt));
@@ -32,14 +34,16 @@ export default function BookCard({ book }: Props) {
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(t("card.deleteConfirm"))) return;
     setDeleting(true);
+    setDeleteError(false);
 
     try {
-      await fetch(`/api/books/${book.id}`, { method: "DELETE" });
+      const response = await fetch(`/api/books/${book.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Book deletion failed");
       router.refresh();
     } catch {
       setDeleting(false);
+      setDeleteError(true);
     }
   };
 
@@ -128,14 +132,29 @@ export default function BookCard({ book }: Props) {
             {style ? pickText(style.label, locale) : book.illustrationStyle}
           </span>
         </div>
-        <button
-          onClick={handleDelete}
-          disabled={deleting}
-          className="mt-2.5 flex items-center gap-1 text-xs text-charcoal-light/50 hover:text-candy transition-colors"
-        >
-          <TrashIcon className="w-3.5 h-3.5" />
-          {deleting ? t("card.deleting") : t("card.delete")}
-        </button>
+        {confirmingDelete ? (
+          <div role="group" aria-label={t("card.delete")} className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3" onClick={(event) => event.stopPropagation()}>
+            <p className="text-xs text-red-800">{t("card.deleteConfirm")}</p>
+            {deleteError && <p role="alert" className="mt-2 text-xs text-red-800">{t("card.deleteFailed")}</p>}
+            <div className="mt-2 flex gap-3">
+              <button type="button" onClick={handleDelete} disabled={deleting} className="text-xs font-bold text-red-800 disabled:opacity-50">
+                {deleting ? t("card.deleting") : t("card.delete")}
+              </button>
+              <button type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting} className="text-xs text-charcoal-light">
+                {t("card.cancel")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={(event) => { event.stopPropagation(); setDeleteError(false); setConfirmingDelete(true); }}
+            className="mt-2.5 flex items-center gap-1 text-xs text-charcoal-light/50 hover:text-candy transition-colors"
+          >
+            <TrashIcon className="w-3.5 h-3.5" />
+            {t("card.delete")}
+          </button>
+        )}
       </div>
     </div>
   );

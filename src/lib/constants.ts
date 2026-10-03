@@ -183,7 +183,7 @@ export const SHELF_PACK_CONFIG = {
 } as const;
 
 // --- Interview Config ---
-// 近況インタビューは「基本5問・約3分」で完結し、深掘りは+2問まで。
+// 卒業後の歩みインタビューは「基本5問・約3分」で完結し、深掘りは+2問まで。
 // RECOMMENDED は UI の残数表示・プロンプトの基本構成、MAX は自動完了の上限。
 export const INTERVIEW_MIN_TURNS = 3;
 export const INTERVIEW_RECOMMENDED_TURNS = 5;

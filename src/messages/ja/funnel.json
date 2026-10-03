@@ -1,7 +1,12 @@
 {
   "progressLabel": "ステップ {current} / {total}",
+  "back": {
+    "aria": "ステップを戻る",
+    "toInterview": "回答を見返す",
+    "toStyle": "絵柄を選び直す"
+  },
   "steps": {
-    "interview": "思い出を話す",
+    "interview": "これまでを話す",
     "style": "絵柄を選ぶ",
     "plan": "プランを選ぶ",
     "done": "できあがり"

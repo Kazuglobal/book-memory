@@ -11,6 +11,7 @@ import type { ApiResponse, BookSummary, ShareData } from "@/types";
 import { spreadCount } from "@/lib/shelf3d/spreads";
 import ShelfAccessibleList from "./ShelfAccessibleList";
 import ShelfHud from "./ShelfHud";
+import ShelfSelectionDetails from "./ShelfSelectionDetails";
 import type { ReaderControls } from "./OpenBook";
 import type { ShelfControls } from "./ShelfScene";
 import type { PageSource } from "./usePageFaces";
@@ -576,10 +577,10 @@ export default function Shelf3DExperience({
         onKeyDownCapture={markInteracted}
         // touch-pan-y: 縦スワイプはページのスクロールに残し、横方向だけ
         // 棚送りに使う。touch-none にするとスマホで棚から下へ抜けられなくなる。
-        className={`relative isolate ${stageClassName} w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+        className={`relative isolate ${!demo && !reading ? "hidden h-[38vh] min-h-[260px] md:block" : stageClassName} w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         data-testid="shelf3d-stage"
       >
-        {webgl === true && (
+        {webgl === true && (demo || reading || !compact) && (
           <ShelfCanvas
             books={canvasBooks}
             brandLabel={t("card.brand")}
@@ -591,7 +592,7 @@ export default function Shelf3DExperience({
             readingPages={pages}
             spread={spread}
             bodyFont={bodyFont}
-            active={onScreen}
+            active={onScreen || reading}
             activeIndex={clampedIndex}
             onActiveIndexChange={setActiveIndex}
             onOpen={(index) => void openBook(index)}
@@ -636,6 +637,7 @@ export default function Shelf3DExperience({
           error={error}
           canManage={Boolean(isOwner && shelfId)}
           demo={demo}
+          shelfControlsOnly={!demo && !reading}
           onStopAutoplay={autoplaying ? markInteracted : undefined}
           removing={removing}
           removeError={removeError}
@@ -656,7 +658,41 @@ export default function Shelf3DExperience({
         />
       </div>
 
-      <ShelfAccessibleList books={visibleBooks} readSet={readSet} demo={demo} />
+      {!reading && (
+        <div className={demo ? "" : "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(330px,390px)]"}>
+          <ShelfAccessibleList
+            books={visibleBooks}
+            readSet={readSet}
+            selectedIndex={clampedIndex}
+            sortKey={sortKey}
+            onSortChange={setSortKey}
+            showSort={compact}
+            showUnread={readBookIds !== null}
+            onSelect={(index) => {
+              markInteracted();
+              goToIndex(index);
+            }}
+            demo={demo}
+          />
+          {!demo && hudBook && (
+            <ShelfSelectionDetails
+              book={hudBook}
+              index={clampedIndex}
+              total={visibleBooks.length}
+              unreadCount={unreadCount}
+              loading={loading}
+              error={error}
+              canManage={Boolean(isOwner && shelfId)}
+              removing={removing}
+              removeError={removeError}
+              onBrowseBy={(step) => goToIndex(clampedIndex + step)}
+              onRead={() => void openBook(clampedIndex)}
+              onRetry={() => void openBook(clampedIndex)}
+              onRemove={() => void removeBook()}
+            />
+          )}
+        </div>
+      )}
 
       {(inProgressAuthors ?? []).length > 0 && (
         <p className="text-sm text-ink-3">

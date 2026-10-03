@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
+import ProjectorScene from "@/components/generation/ProjectorScene";
 import type {
   GenerationPageStatus,
   GenerationPhase,
@@ -30,6 +31,7 @@ export default function GenerationBookStage({
   completedPages = 0,
   failedPages = 0,
   activePages = 0,
+  pages,
   title,
   description,
   estimatedRemainingLabel,
@@ -61,16 +63,12 @@ export default function GenerationBookStage({
         </p>
       </header>
 
-      <div className="generation-workshop__visual">
-        <Image
-          src="/generated/generation-open-book-transparent.png"
-          width={1536}
-          height={1024}
-          sizes="(max-width: 640px) 92vw, 560px"
-          alt={t("bookImageAlt")}
-          priority
-        />
-      </div>
+      <ProjectorScene
+        phase={phase}
+        pages={pages}
+        totalPages={totalPages}
+        completedPages={completedPages}
+      />
 
       <ol className="generation-workshop__steps" aria-label={t("steps.ariaLabel")}>
         {STEP_PHASES.map((stepPhase, index) => {

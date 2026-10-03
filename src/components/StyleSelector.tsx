@@ -24,6 +24,7 @@ import {
 
 interface Props {
   interviewId: string;
+  initialStyle?: IllustrationStyle | null;
 }
 
 const STYLE_PREVIEWS = {
@@ -80,11 +81,11 @@ const STYLE_PREVIEWS = {
   { preview: ReactNode; accentKey: string }
 >;
 
-export default function StyleSelector({ interviewId }: Props) {
+export default function StyleSelector({ interviewId, initialStyle = null }: Props) {
   const router = useRouter();
   const t = useTranslations("styleSelect");
   const locale = useLocale();
-  const [selected, setSelected] = useState<IllustrationStyle | null>(null);
+  const [selected, setSelected] = useState<IllustrationStyle | null>(initialStyle);
 
   const handleNext = () => {
     if (!selected) return;
@@ -106,6 +107,7 @@ export default function StyleSelector({ interviewId }: Props) {
             <button
               key={key}
               onClick={() => setSelected(key)}
+              aria-pressed={isSelected}
               className={`style-selector__card ${
                 isSelected ? "style-selector__card--selected" : ""
               }`}
