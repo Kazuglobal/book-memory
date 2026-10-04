@@ -29,7 +29,7 @@ describe("toBookResponse", () => {
     );
   });
 
-  it("falls back to legacy imagePath when imageStorageKey is absent", () => {
+  it("conceals legacy imagePath when imageStorageKey is absent", () => {
     const book = {
       id: "book_1",
       title: "思い出",
@@ -50,7 +50,7 @@ describe("toBookResponse", () => {
 
     const response = toBookResponse(book);
 
-    expect(response.pages[0].imagePath).toBe("/books/book_1/page-00.png");
+    expect(response.pages[0].imagePath).toBeNull();
   });
 });
 
@@ -75,13 +75,13 @@ describe("resolveCoverImagePath", () => {
     );
   });
 
-  it("falls back to the legacy imagePath when page 0 has no storage key", () => {
+  it("conceals the legacy imagePath when page 0 has no storage key", () => {
     expect(
       resolveCoverImagePath(
         { id: "book_1", coverStorageKey: null },
         { imagePath: "/books/book_1/page-00.png", imageStorageKey: null }
       )
-    ).toBe("/books/book_1/page-00.png");
+    ).toBeNull();
   });
 
   it("ignores a malformed coverStorageKey and falls back to page 0", () => {

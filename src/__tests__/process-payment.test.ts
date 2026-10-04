@@ -276,7 +276,8 @@ describe("processPaymentAndGenerateBook", () => {
       });
     });
 
-    it("abandons a partial regenerate: original stays latest, new book fails, payment is refunded", async () => {
+    it("holds partial regeneration review across duplicate and terminal queue deliveries", async () => {
+      mocks.partialRefundAllowed.mockResolvedValueOnce(false);
       mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
       mocks.bookFindUnique.mockResolvedValue({
         id: "source_book",
@@ -300,7 +301,7 @@ describe("processPaymentAndGenerateBook", () => {
       mocks.generateBookImages.mockResolvedValue("partial");
       mocks.moderateBookContent.mockResolvedValue({ allowed: true });
 
-      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      const { processPaymentAndGenerateBook, processBookGenerationQueueJob, markBookGenerationFailed } = await import("@/lib/processPayment");
       await processPaymentAndGenerateBook({
         paymentId: "pay_2",
         stripePaymentIntentId: "pi_2",
@@ -313,12 +314,20 @@ describe("processPaymentAndGenerateBook", () => {
       });
 
       await vi.waitFor(() => {
-        expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_2");
+        expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+          where: { id: "book_regenerated" }, data: { status: "partial" },
+        });
       });
-      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
-        where: { id: "book_regenerated" },
-        data: { status: "failed" },
+      mocks.paymentFindUnique.mockResolvedValue({ status: "paid", bookId: "book_regenerated" });
+      mocks.bookFindUnique.mockResolvedValue({ id: "book_regenerated", status: "partial" });
+      mocks.bookUpdateMany.mockResolvedValue({ count: 0 });
+      await processBookGenerationQueueJob({
+        type: "generate", paymentId: "pay_2", bookId: "book_regenerated",
+        interviewId: "clxinterviewabcdefghij", illustrationStyle: "storybook", pageCount: 4,
+        sourceBookId: "source_book", shelfId: null, locale: "ja",
       });
+      await markBookGenerationFailed("pay_2", "book_regenerated");
+      expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
       // No isLatest swap and no shelf replacement: the complete original stays.
       expect(mocks.txBookUpdate).not.toHaveBeenCalled();
       expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();

@@ -18,6 +18,21 @@ describe("localBookAssetStorage", () => {
     vi.resetModules();
   });
 
+  it("deletes quarantined preview bytes as well as current preview bytes", async () => {
+    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
+    const storage = createLocalBookAssetStorage(appRoot);
+    const key = "interviews/interview_1/previews/preview_1.png";
+    for (const root of ["storage", "storage/legacy-public"]) {
+      const file = path.join(appRoot, root, key);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, "synthetic-preview");
+    }
+    await storage.deleteInterviewPreviewImage(key);
+    for (const root of ["storage", "storage/legacy-public"]) {
+      await expect(fs.access(path.join(appRoot, root, key))).rejects.toThrow();
+    }
+  });
+
   it("saves bytes outside public/ and returns a stable storageKey", async () => {
     const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
     const storage = createLocalBookAssetStorage(appRoot);
@@ -55,11 +70,11 @@ describe("localBookAssetStorage", () => {
     expect(Buffer.from(image?.bytes ?? [])).toEqual(Buffer.from("png-bytes"));
   });
 
-  it("falls back to legacy public/ files written before the gate", async () => {
+  it("falls back to quarantined legacy files outside public/", async () => {
     const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
     const storage = createLocalBookAssetStorage(appRoot);
 
-    const legacyPath = path.join(appRoot, "public", "books", "book_1", "pages", "page_1.png");
+    const legacyPath = path.join(appRoot, "storage", "legacy-public", "books", "book_1", "pages", "page_1.png");
     await fs.mkdir(path.dirname(legacyPath), { recursive: true });
     await fs.writeFile(legacyPath, Buffer.from("legacy-bytes"));
 
@@ -91,7 +106,7 @@ describe("localBookAssetStorage", () => {
       bytes: Buffer.from("png-bytes"),
       contentType: "image/png",
     });
-    const legacyPath = path.join(appRoot, "public", "books", "book_1", "pages", "page_0.png");
+    const legacyPath = path.join(appRoot, "storage", "legacy-public", "books", "book_1", "pages", "page_0.png");
     await fs.mkdir(path.dirname(legacyPath), { recursive: true });
     await fs.writeFile(legacyPath, Buffer.from("legacy-bytes"));
 
@@ -101,7 +116,7 @@ describe("localBookAssetStorage", () => {
       fs.access(path.join(appRoot, "storage", "books", "book_1"))
     ).rejects.toThrow();
     await expect(
-      fs.access(path.join(appRoot, "public", "books", "book_1"))
+      fs.access(path.join(appRoot, "storage", "legacy-public", "books", "book_1"))
     ).rejects.toThrow();
   });
 

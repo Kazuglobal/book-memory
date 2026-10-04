@@ -5,15 +5,13 @@
 // access-checked route /api/books/[bookId]/pages/[pageId]/image, which requires
 // a parseable canonical imageStorageKey ("books/<bookId>/pages/<pageId>.png").
 // resolveImagePath() (src/lib/bookResponse.ts) returns that gated route ONLY
-// when the storage key parses; otherwise it falls back to the raw imagePath.
-// Pre-fix records therefore expose a raw "/books/..." static path that the
-// browser loads directly, bypassing the gated route. Those static files live
-// under public/books/ (gitignored, never deployed) — so in production such
-// records 404 (broken image, not a leak); locally they sit ungated.
+// when the storage key parses; otherwise the image is concealed until migrated.
+// public/books/ files are included in builds regardless of gitignore. Release
+// gates reject them; assets:quarantine preserves them in storage/legacy-public/.
 //
 // This script reports, per category:
 //   - gated:          imageStorageKey parses canonical -> safe
-//   - legacy_ungated: not gated but imagePath set       -> SEC-007 residual
+//   - legacy_ungated: imagePath set without a key       -> migration required
 //   - none:           no image at all
 // and cross-references public/books/ files against live Page references to find
 // orphaned files that are safe to delete.
@@ -205,7 +203,7 @@ async function main() {
     }
 
     console.log(`\npublic/books/ files: ${files.length} (${mib(totalBytes(files))} MiB)`);
-    console.log("  (gitignored + untracked — never deployed; ungated only in local dev)");
+    console.log("  (gitignore does not exclude build assets; quarantine these files before building)");
     if (db) {
       console.log(`  referenced by a live Page: ${referenced.length} (${mib(totalBytes(referenced))} MiB)`);
       console.log(`  orphaned (safe to delete): ${orphans.length} (${mib(totalBytes(orphans))} MiB)`);

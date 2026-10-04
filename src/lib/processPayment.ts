@@ -361,16 +361,16 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     return;
   }
 
-  // Tokusho / Terms: a book whose illustrations are not all generated is
-  // "not completed" and is refunded in full. In bounded queue chunks `status`
+  // A book whose illustrations are not all generated is incomplete and enters
+  // the partial-refund policy. In bounded queue chunks `status`
   // only reflects the last chunk, so the page rows are the source of truth.
   const finalStatus: GenerationStatus =
     status === "completed" && (await hasIncompleteImages(bookId)) ? "partial" : status;
 
   if (finalStatus === "partial" && sourceBookId) {
-    // A regenerate that did not fully illustrate is a failed regenerate: the
+    // A regenerate that did not fully illustrate is an incomplete replacement: the
     // original book stays the latest one (finalize would swap it out for a
-    // worse book) and the payment is refunded, like any other failure.
+    // worse book) and its payment follows the partial-refund review policy.
     await abandonPartialRegeneration(paymentId, bookId);
     return;
   }
@@ -441,7 +441,10 @@ async function hasIncompleteImages(bookId: string): Promise<boolean> {
  * next to a partial book, which the daily refund sweep picks up.
  */
 async function abandonPartialRegeneration(paymentId: string, bookId: string): Promise<void> {
-  await prisma.book.updateMany({ where: { id: bookId }, data: { status: "failed" } });
+  // Preserve a terminal partial state so queue redelivery cannot mistake a
+  // held review for a full failure and bypass the partial-refund policy.
+  // The original stays latest; this incomplete replacement is never promoted.
+  await prisma.book.updateMany({ where: { id: bookId }, data: { status: "partial" } });
   await refundPartialBook(paymentId, bookId);
 }
 

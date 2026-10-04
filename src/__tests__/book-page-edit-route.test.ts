@@ -181,7 +181,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
       id: VALID_PAGE_ID,
       pageIndex: 0,
       text: "新しいテキスト",
-      imagePath: undefined,
+      imagePath: null,
       imageStatus: undefined,
     });
   });

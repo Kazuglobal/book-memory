@@ -35,16 +35,24 @@
 
 ---
 
-## partial（一部の挿絵が未生成）の返金と上限（2026-09-25）
+## partial（一部の挿絵が未生成）の返金（2026-10-04）
 
-- 挿絵が作れなかったページのある本（`Book.status=partial`）は、生成直後に自動で全額返金する（`processPayment.ts` の `refundPartialBook`）。本は読者の手元に残る。取りこぼしは日次スイープが直近 3 日分を返金する
-- **上限**: 同じ支払い元（メール、まとめ払いの席はパック単位）で直近 30 日に partial の返金が 3 件（パックは 10 件）に達していると、それ以降は自動返金を**保留**する（`partialRefundPolicy.ts`）。決済は `paid` のまま、本は届く。ログ: `[ALERT][partial_refund_limit] paymentId=…`
-- **保留された決済の扱い**: 運用者が内容を確認する（同じインタビューのやり直しや、特定ページだけを狙った失敗が続いていないか）。
-  - 正当な失敗（画像モデルの障害など）→ Stripe ダッシュボードで全額返金し、`UPDATE Payment SET status='refunded' WHERE id='…'`（まとめ払いの席は `ShelfPack.seatsUsed` を戻す）
-  - 悪用が疑われる → 返金せず、サポートからその旨を連絡する
-  - 保留された決済は日次スイープでも自動返金されない（ログは 3 日間、毎日出る）
-- **急増の監視**: 直近 24 時間の partial 返金が 10 件以上だと日次スイープが `[ALERT][partial_refund_spike]` を出す。画像モデルの障害か、返金目的の利用を疑って確認する
-- 通しの確認手順: [partial-refund-staging-check.md](./partial-refund-staging-check.md)
+- 通常購入・一部画像の欠けた作り直しは、メールアドレスを識別情報に使わず、すべて手動審査に回す。決済は paid のまま。[ALERT][partial_refund_review] を監視する。
+- 生成全体の失敗時の自動返金は維持する。まとめ払いはパック単位で直近30日に10件まで自動で枠返却する。超過は手動審査。
+- 日次スイープは保留を自動返金せず、3日を過ぎても manualRequired と [ALERT][refund_sweep_unresolved] に含める。
+- ローカルDBでは node scripts/list-stuck-refunds.mjs で一覧を確認できる。Cloudflare D1では以下の読み取り専用SQLを実行する（本番では --env production --remote）。
+
+```sql
+SELECT p.id, p.stripeSessionId, p.stripePaymentIntent, p.shelfPackId, p.createdAt
+FROM Payment p JOIN Book b ON b.id=p.bookId
+WHERE p.status='paid' AND b.status IN ('partial','failed')
+AND EXISTS (SELECT 1 FROM Page pg WHERE pg.bookId=b.id AND pg.imageStatus IN ('failed','pending'))
+ORDER BY p.createdAt;
+```
+
+- 内容を確認し、正当な不具合ならStripeダッシュボードで該当決済を全額返金する。金額・決済IDを照合してから Payment.status を refunded に更新する。二重返金を避け、Stripeとの整合を確認する。まとめ払いは既存の枠返却手順を使う。
+- 返金を否認する場合もサポートで個別に対応し、審査記録を残す。返金待ち一覧から自動で消す処理は追加していない。
+- [ALERT][partial_refund_spike] の急増監視を維持する。
 
 ---
 

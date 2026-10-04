@@ -15,6 +15,10 @@ import {
   assertR2BucketIdentity,
 } from "./lib/cloudflare-evidence.mjs";
 import { parseCliArgs } from "./lib/cloudflare-migration.mjs";
+import { assertNoPrivateAssets } from "./lib/private-assets.mjs";
+
+assertNoPrivateAssets(path.resolve("public"));
+assertNoPrivateAssets(path.resolve(".open-next/assets"));
 
 const args = parseCliArgs(process.argv.slice(2));
 const tier = args.tier;

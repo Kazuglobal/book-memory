@@ -26,33 +26,25 @@ describe("isPartialRefundWithinLimit", () => {
     vi.resetModules();
   });
 
-  it("allows the first partial refunds and counts only the payer's recent ones", async () => {
+  it("holds individual partial refunds for human review", async () => {
     mocks.paymentCount.mockResolvedValue(2);
     const { isPartialRefundWithinLimit } = await import("@/lib/partialRefundPolicy");
 
-    await expect(isPartialRefundWithinLimit("pay_1")).resolves.toBe(true);
+    await expect(isPartialRefundWithinLimit("pay_1")).resolves.toBe(false);
 
-    expect(mocks.paymentCount).toHaveBeenCalledWith({
-      where: {
-        id: { not: "pay_1" },
-        status: { in: ["refunded", "paid_generation_failed"] },
-        createdAt: { gte: expect.any(Date) },
-        book: { is: { status: "partial" } },
-        email: "reader@example.com",
-        shelfPackId: null,
-      },
-    });
+    expect(mocks.paymentCount).not.toHaveBeenCalled();
   });
 
-  it("holds the refund for review once the payer reaches the limit", async () => {
+  it("holds the refund after rotating the client-selected email", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.paymentCount.mockResolvedValue(3);
+    mocks.paymentFindUnique.mockResolvedValue({ email: "rotated@example.com", shelfPackId: null });
     const { isPartialRefundWithinLimit } = await import("@/lib/partialRefundPolicy");
 
     await expect(isPartialRefundWithinLimit("pay_4")).resolves.toBe(false);
 
     expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining("[ALERT][partial_refund_limit] paymentId=pay_4")
+      expect.stringContaining("[ALERT][partial_refund_review] paymentId=pay_4")
     );
     // The alert names ids only, never the email address.
     expect(errorSpy.mock.calls[0]?.[0]).not.toContain("reader@example.com");
@@ -74,11 +66,11 @@ describe("isPartialRefundWithinLimit", () => {
     await expect(isPartialRefundWithinLimit("pay_seat")).resolves.toBe(false);
   });
 
-  it("does not block a payment it cannot find", async () => {
+  it("fails closed for a payment it cannot find", async () => {
     mocks.paymentFindUnique.mockResolvedValue(null);
     const { isPartialRefundWithinLimit } = await import("@/lib/partialRefundPolicy");
 
-    await expect(isPartialRefundWithinLimit("missing")).resolves.toBe(true);
+    await expect(isPartialRefundWithinLimit("missing")).resolves.toBe(false);
     expect(mocks.paymentCount).not.toHaveBeenCalled();
   });
 });

@@ -102,7 +102,13 @@ export async function runRefundSweep(
     scanned: stuck.length,
     refunded: 0,
     stillFailed: 0,
-    manualRequired: 0,
+    // Held reviews stay visible beyond the three-day automatic retry window.
+    manualRequired: await prisma.payment.count({
+      where: {
+        status: "paid",
+        book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } },
+      },
+    }),
   };
 
   for (const payment of stuck) {

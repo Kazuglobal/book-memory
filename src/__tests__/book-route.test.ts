@@ -121,7 +121,7 @@ describe("book route", () => {
             id: "page_1",
             pageIndex: 0,
             text: "本文",
-            imagePath: "/books/book/page-1.png",
+            imagePath: null,
             imageStatus: "completed",
           },
         ],
