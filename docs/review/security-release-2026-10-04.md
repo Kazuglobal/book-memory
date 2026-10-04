@@ -30,21 +30,25 @@
 - ユーザー判断: 先にステージングまで仕上げ、本番設定は後から登録する。
 - staging URL: https://omoide-ehon-staging.globalbunny.workers.dev/
 - ロールバック先（反映前のactive version）: db03f4cf-7e37-4a88-b34b-7ee12d445619。ただし旧版には今回のセキュリティ修正がないため、画像遮断を別途維持する必要がある。
-- 新しいactive version: 455d1400-0b44-406e-8e0b-3fe896820cb6。--keep-varsで既存Secretを保持して反映済み。
+- セキュリティ修正初版: 455d1400-0b44-406e-8e0b-3fe896820cb6。
+- 依存警告解消後のactive version: 1f1ceddb-e1e0-4032-93ab-3049e9e1da92。--keep-varsで既存Secretを保持して反映済み。依存版のロールバック先は455d1400-0b44-406e-8e0b-3fe896820cb6（元のセキュリティ修正を含む）。
 - HTTPS smoke: /、/en、/legal、/legal/privacy、/support は200。/books/security-probe/page.png、/%62ooks/security-probe/page.png、/books%2fsecurity-probe%2fpage.png、/interviews/security-probe/previews/image.png、/api/internal/book-generation は404 / Cache-Control: no-store。匿名cronは401、合成IDの画像APIは404。トップのCSP・HSTS・nosniff・frame・referrer・permissionsヘッダーを確認。
 - この版で実際の購入・Gemini生成・手動返金は再実行していない。返金変更は回帰テストで検証し、live Stripeの設定・実決済確認は本番再開条件として残す。
 
 本番preflightはD1/R2確認まで成功したが、認証中アカウントに本番Worker omoide-ehon が存在せず、Secret一覧で停止した。手元はStripe test設定で、RESEND_API_KEY / EMAIL_FROM / SUPPORT_MONITORING_OWNER が未設定。本番へデプロイしていない。
 
-## 残る依存警告（期限付き追跡）
+## 依存警告の解消（2026-10-04追補）
 
-再確認期限: 2026-10-11。担当: 開発・リリース担当。
+残っていた9件（high 8 / low 1）は、次の更新で解消した。npm auditの最終結果は全severity 0件。Prisma generate、TypeScript、155ファイル・1,315テスト（--maxWorkers=2）成功。最大並列での同時ブラウザ実行はworker起動タイムアウトのため、並列数を抑えて全件を再検証した。
 
-- [braces の深いパターンによるスタック枯渇](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm): Tailwind 3のchokidar/micromatch/fast-glob経由の開発用依存。入力globはtailwind.config.ts内の固定パターン。顧客入力がこのビルド処理へ到達する経路はなく、Worker成果物に当該ライブラリは確認されない。npmの自動修正にはTailwind 4への破壊的変更が必要なため、別途移行を検証する。
-- [deepmerge-ts の循環オブジェクトによるスタック枯渇](https://github.com/advisories/GHSA-ggr8-5vv4-36mx): Prisma CLIの@prisma/config経由。アプリはPrisma WASMクライアントとD1アダプターを使用。成果物内の@prisma/configはPrismaパッケージ情報の文字列であり、deepmerge-tsの実行処理は確認されない。通常JSONは循環参照を表現できず、CLI設定へ顧客入力を渡す経路もない。Prismaの互換性を確認して更新する。
-- esbuildの警告は開発用ビルド依存。OpenNextの公開処理は生成されたWorkerを使い、顧客がesbuild開発サーバーへ接続する構成はない。
+- Tailwind CSS 3 → 4.3.3、PostCSSを @tailwindcss/postcss 4.3.3 へ移行。bracesを含む旧glob依存を除去。
+- esbuild → 0.28.2。
+- Prisma 6.19.3 は維持し、@prisma/config 配下だけ deepmerge-ts ^8.0.2 に限定override。Prisma設定読込と循環グラフmergeの回帰テストを追加。
+- 既存Tailwind設定は明示的な @config 参照で維持。設定ファイルを .mts にし、モジュール判定警告を解消。既存の小さい角丸・影・ぼかし、境界線・placeholder・フォーカスoutlineを補正。
 
-npm auditがゼロになったとは扱わない。強制的なTailwind/Prisma変更を今回の修正へ混在させていない。
+[公式Tailwind移行ガイド](https://tailwindcss.com/docs/upgrade-guide)に従い、最低対応ブラウザはSafari 16.4 / Chrome 111 / Firefox 128。古いブラウザでの表示互換性は保証しない。
+
+ローカル画面のデスクトップ1440pxとモバイル390px/375pxで本棚作成フォームを確認。横はみ出しなし。Tailwind 4の行間・space-yの仕様に伴う小さな余白差はあるが、フォームの配置・可読性を維持している。旧静的画像の配布禁止も維持。最終staging Workerビルド、配布物検査、実環境preflightは成功。公開後もトップ・英語・法定ページ・サポート・本棚作成は200、旧静的画像とencoded variant・内部bridgeは404/no-store。375px/1440pxで横はみ出しなし、入力フォーカスの3pxリングとaccent境界線を確認。
 
 ## 本番再開手順
 

@@ -1,5 +1,5 @@
 /**
- * 3D本棚の色。globals.css の :root と tailwind.config.ts の
+ * 3D本棚の色。globals.css の :root と tailwind.config.mts の
  * warm-paper トークンをそのまま持ってきている。3Dだけ別の色体系に
  * すると、同じ画面に並ぶ DOM の UI と地続きに見えなくなる。
  */

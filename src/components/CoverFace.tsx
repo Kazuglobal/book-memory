@@ -73,7 +73,7 @@ export default function CoverFace({
                 value={editTitleValue}
                 onChange={(e) => onChangeTitle?.(e.target.value)}
                 maxLength={MAX_TITLE_LENGTH}
-                className="w-full rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-base font-bold text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
+                className="w-full rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-base font-bold text-charcoal focus:outline-hidden focus:ring-2 focus:ring-lavender"
                 autoFocus
               />
               <div className="flex items-center justify-between">

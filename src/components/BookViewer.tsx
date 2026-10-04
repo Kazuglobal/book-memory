@@ -295,7 +295,7 @@ export default function BookViewer({
           onChange={(e) => setEditText(e.target.value)}
           maxLength={MAX_PAGE_TEXT_LENGTH}
           rows={4}
-          className="w-full resize-none rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-lavender"
+          className="w-full resize-none rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-sm text-charcoal focus:outline-hidden focus:ring-2 focus:ring-lavender"
           autoFocus
         />
         <div className="flex items-center justify-between">

@@ -146,7 +146,7 @@ export default function ShelfJoinForm({
           value={authorName}
           onChange={(event) => setAuthorName(event.target.value)}
           placeholder={t("namePlaceholder")}
-          className="w-full sm:max-w-sm px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
+          className="w-full sm:max-w-sm px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-hidden focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
         />
       </div>
 

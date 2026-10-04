@@ -71,7 +71,7 @@ export default function BookRecoveryForm() {
           inputMode="email"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "recovery-email-help recovery-email-error" : "recovery-email-help"}
-          className="px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+          className="px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark focus:outline-hidden focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
         />
         <p id="recovery-email-help" className="text-xs text-sumi-light">
           {t("emailHelp")}
