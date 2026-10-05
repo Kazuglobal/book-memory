@@ -55,6 +55,21 @@ test.describe("generation tail (local D1)", () => {
       name: `『${seeded.shelfName}』の本棚でみんなの本を見る →`,
     });
     await slowExpect(shelfLink).toBeVisible();
+    // The shelf CTA is the first thing the owner sees, without scrolling.
+    await expect(shelfLink).toBeInViewport();
+
+    // The owner page scrolls like a document: the share settings sit below
+    // the book, not stacked behind it (the shared reader's locked layout).
+    const shareHeading = page.getByRole("heading", { name: "家族に共有する" });
+    await shareHeading.scrollIntoViewIfNeeded();
+    await expect(shareHeading).toBeInViewport();
+    const shareHeadingOnTop = await shareHeading.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit !== null && el.contains(hit);
+    });
+    expect(shareHeadingOnTop).toBe(true);
+
     await shelfLink.click();
 
     await slowExpect(page).toHaveURL(
