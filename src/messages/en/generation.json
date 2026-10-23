@@ -4,15 +4,15 @@
     "done": "Your book is ready",
     "failed": "We couldn't create your book"
   },
-  "projector": {
-    "illustratingTitle": "— Creating your book —",
-    "illustratingCard": "Drawing page {page}",
-    "illustratingGeneric": "Drawing the pages",
-    "illustratingCount": "{completed} / {total} pages",
-    "finishingTitle": "— Almost ready —",
-    "finishingCard": "Finishing your book",
-    "doneCard": "Your book is ready",
-    "failedCard": "Book creation stopped"
+  "memoryFlow": {
+    "walk": "The walk home from school",
+    "shops": "Shopfronts in the evening light",
+    "rain": "By the window on a rainy day",
+    "chime": "Wind chimes on summer holidays",
+    "letter": "Waiting for a letter",
+    "festival": "Festival music in the distance",
+    "done": "Your book is ready",
+    "failed": "Book creation stopped"
   },
   "phaseLabels": {
     "writing": "Putting your story together",

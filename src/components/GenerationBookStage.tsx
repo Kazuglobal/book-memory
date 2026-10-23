@@ -1,11 +1,8 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import ProjectorScene from "@/components/generation/ProjectorScene";
-import type {
-  GenerationPageStatus,
-  GenerationPhase,
-} from "@/lib/generationStatus";
+import MemoryFlowScene from "@/components/generation/MemoryFlowScene";
+import type { GenerationPhase } from "@/lib/generationStatus";
 
 type Props = {
   phase: GenerationPhase;
@@ -14,7 +11,6 @@ type Props = {
   completedPages?: number;
   failedPages?: number;
   activePages?: number;
-  pages?: GenerationPageStatus[];
   title?: string;
   description?: string;
   estimatedRemainingLabel?: string;
@@ -31,7 +27,6 @@ export default function GenerationBookStage({
   completedPages = 0,
   failedPages = 0,
   activePages = 0,
-  pages,
   title,
   description,
   estimatedRemainingLabel,
@@ -63,12 +58,7 @@ export default function GenerationBookStage({
         </p>
       </header>
 
-      <ProjectorScene
-        phase={phase}
-        pages={pages}
-        totalPages={totalPages}
-        completedPages={completedPages}
-      />
+      <MemoryFlowScene phase={phase} />
 
       <ol className="generation-workshop__steps" aria-label={t("steps.ariaLabel")}>
         {STEP_PHASES.map((stepPhase, index) => {
