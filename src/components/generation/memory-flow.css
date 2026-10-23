@@ -1,0 +1,79 @@
+.memory-flow {
+  position: relative;
+  width: min(100%, 560px);
+  height: 290px;
+  margin: 14px 0 6px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #776653;
+  background: radial-gradient(ellipse at center, #f5eddd 0%, #fcf8f0 72%);
+  border-radius: 48%;
+  pointer-events: none;
+}
+
+.memory-flow__moment,
+.memory-flow__still {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 28px;
+}
+
+.memory-flow__moment {
+  opacity: 0;
+  animation: memory-drift 48s linear infinite both;
+  animation-delay: var(--memory-delay);
+}
+
+.memory-flow__drawing {
+  flex: 0 0 auto;
+  width: 190px;
+  height: 152px;
+}
+
+.memory-flow__wash { fill: #eee3cd; opacity: 0.42; }
+.memory-flow__paper { fill: #fffaf0; }
+.memory-flow__clay { fill: #dbab95; }
+.memory-flow__gold { fill: #e6c98d; }
+.memory-flow__leaf { fill: #b3c3a8; }
+.memory-flow__blue { fill: #c5d6d5; }
+
+.memory-flow__words {
+  margin: 0;
+  max-width: 16em;
+  color: #625241;
+  font-family: var(--app-font-display, "Yu Mincho", serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.9;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* A new memory every 8s; the 1s fades overlap, including the 48s wrap.
+   Stable animation names/delays deliberately do not depend on generation phase. */
+@keyframes memory-drift {
+  0% { opacity: 0; transform: translateX(8px); }
+  2.083333% { opacity: 1; transform: translateX(6px); }
+  16.666667% { opacity: 1; transform: translateX(-6px); }
+  18.75% { opacity: 0; transform: translateX(-8px); }
+  100% { opacity: 0; transform: translateX(-8px); }
+}
+
+@media (max-width: 600px) {
+  .memory-flow { height: 280px; border-radius: 40%; }
+  .memory-flow__moment,
+  .memory-flow__still { flex-direction: column; gap: 12px; padding: 20px 24px; }
+  .memory-flow__drawing { width: 170px; height: 136px; }
+  .memory-flow__words { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-flow__moment { animation: none; opacity: 0; transform: none; }
+  .memory-flow__moment:first-child { opacity: 1; }
+}

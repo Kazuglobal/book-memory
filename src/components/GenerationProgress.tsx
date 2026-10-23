@@ -112,7 +112,6 @@ export default function GenerationProgress({ bookId }: Props) {
         completedPages={generation.completedPages}
         failedPages={generation.failedPages}
         activePages={generation.activePages}
-        pages={generation.pages}
         title={getStageTitle(t, generation)}
         description={getStageDescription(t, generation)}
         estimatedRemainingLabel={estimatedRemainingLabel}

@@ -4,15 +4,15 @@
     "done": "絵本ができあがりました",
     "failed": "絵本の生成に失敗しました"
   },
-  "projector": {
-    "illustratingTitle": "― 絵本を制作中 ―",
-    "illustratingCard": "{page}ページ目の絵を\n描いています",
-    "illustratingGeneric": "ページに絵を描いています",
-    "illustratingCount": "{completed} / {total} ページ",
-    "finishingTitle": "― まもなく完成 ―",
-    "finishingCard": "絵本を仕上げています",
-    "doneCard": "絵本ができました",
-    "failedCard": "制作が止まりました"
+  "memoryFlow": {
+    "walk": "放課後の帰り道",
+    "shops": "夕暮れの商店街",
+    "rain": "雨の日の窓辺",
+    "chime": "夏休みの風鈴",
+    "letter": "手紙を待つ時間",
+    "festival": "遠くから聞こえる祭りばやし",
+    "done": "絵本ができました",
+    "failed": "制作が止まりました"
   },
   "phaseLabels": {
     "writing": "お話を組み立てています",
