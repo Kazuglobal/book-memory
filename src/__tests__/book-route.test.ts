@@ -15,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.bookUpdate,
       delete: mocks.bookDelete,
     },
+    $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate } }),
   },
 }));
 
@@ -291,6 +292,8 @@ describe("PATCH /api/books/[bookId] (title edit)", () => {
       id: "clxcompletedbookabcdef",
       status: "completed",
       title: "元のタイトル",
+      pages: [],
+      shareLinks: [],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.bookUpdate.mockResolvedValue({

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   shareLinkCreate: vi.fn(),
   transaction: vi.fn(),
   txBookFindFirst: vi.fn(),
+  txBookFindUnique: vi.fn(),
   txBookUpdate: vi.fn(),
   txShelfBookDeleteMany: vi.fn(),
   txShelfBookUpsert: vi.fn(),
@@ -99,6 +100,7 @@ vi.mock("@/lib/refund", () => ({
 }));
 
 beforeEach(() => {
+  mocks.txBookFindUnique.mockResolvedValue({ title: "思い出の本", pages: [{ pageIndex: 0, text: "本文" }] });
   mocks.transaction.mockImplementation(async (callback) =>
     callback({
       payment: {
@@ -109,6 +111,7 @@ beforeEach(() => {
       book: {
         create: mocks.bookCreate,
         findFirst: mocks.txBookFindFirst,
+        findUnique: mocks.txBookFindUnique,
         update: mocks.txBookUpdate,
       },
       shelfBook: {
@@ -194,7 +197,7 @@ describe("processPaymentAndGenerateBook", () => {
         ],
       });
     });
-    expect(mocks.shareLinkCreate).toHaveBeenCalledWith({
+    expect(mocks.txShareLinkCreate).toHaveBeenCalledWith({
       data: {
         bookId: "book_new",
         isPublic: true,
@@ -498,6 +501,7 @@ describe("processPaymentAndGenerateBook", () => {
       title: "テスト本",
       pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
+    mocks.txBookFindUnique.mockResolvedValue({ title: "テスト本", pages: [{ pageIndex: 0, text: "本文" }] });
     mocks.bookCreate.mockResolvedValue({ id: "book_rollback" });
     mocks.paymentUpdate.mockResolvedValue({});
     mocks.bookUpdate.mockResolvedValue({});
@@ -507,7 +511,7 @@ describe("processPaymentAndGenerateBook", () => {
     mocks.generateBookImages.mockResolvedValue("completed");
     mocks.moderateBookContent.mockResolvedValue({ allowed: true });
     // finalizeGeneratedBook 内の shelfBook.upsert を失敗させる
-    mocks.shelfBookUpsert.mockRejectedValue(new Error("db error in finalize"));
+    mocks.txShelfBookUpsert.mockRejectedValueOnce(new Error("db error in finalize"));
 
     const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
     const bookId = await processPaymentAndGenerateBook({
@@ -589,10 +593,12 @@ describe("processPaymentAndGenerateBook", () => {
   });
 
   it("finalizes regenerate shelf replacement in processPayment helper", async () => {
+    mocks.txBookFindUnique.mockResolvedValue({ title: "改訂版", pages: [{ pageIndex: 0, text: "本文" }] });
     mocks.transaction.mockImplementation(async (callback) =>
       callback({
         book: {
           findFirst: mocks.txBookFindFirst,
+          findUnique: mocks.txBookFindUnique,
           update: mocks.txBookUpdate,
         },
         shelfBook: {
@@ -661,6 +667,26 @@ describe("processPaymentAndGenerateBook", () => {
         expiresAt: expect.any(Date),
       },
     });
+  });
+
+  it.each([false, true])("does not publish edited content after generation approval (regenerate=%s)", async regenerate => {
+    mocks.txBookFindUnique.mockResolvedValue({ title: "Private title", pages: [{ pageIndex: 0, text: "Private body" }] });
+    mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_edited", interviewId: "clxinterviewabcdefghij", shelfId: "shelf_1", status: "completed",
+      ...(regenerate ? { sourceBookId: "source_book" } : {}),
+      content: { title: "Approved title", pageTexts: ["Approved body"] },
+    });
+    expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
+    expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.txShareLinkCreate).not.toHaveBeenCalled();
+    expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    if (regenerate) {
+      expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(1, { where: { id: "source_book" }, data: { isLatest: false } });
+      expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(2, { where: { id: "book_edited" }, data: { isLatest: true } });
+    }
   });
 
   it("does not auto-publish a shelf book when moderation blocks it (audit M-5)", async () => {

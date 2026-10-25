@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
+import { matchesBookContent } from "./bookContentGuard";
 import { ILLUSTRATION_STYLES, SHARE_EXPIRY_DAYS } from "./constants";
 import type { IllustrationStyle } from "./constants";
 import { generateText } from "./geminiClient";
@@ -34,9 +35,9 @@ import {
 } from "./generationLiveness";
 import {
   claimPaymentAndCreateBookD1,
-  ensurePublicShareLinkD1,
   finalizeGeneratedBookD1,
   finalizeRegeneratedBookD1,
+  publishGeneratedBookD1,
   isD1Runtime,
 } from "./d1Atomic";
 
@@ -126,27 +127,6 @@ async function canPublishToShelf(
     );
     return false;
   }
-}
-
-async function ensurePublicShareLink(bookId: string): Promise<void> {
-  const createInput = buildPublicShareLinkCreateInput(bookId);
-  if (isD1Runtime()) {
-    await ensurePublicShareLinkD1(bookId, createInput.expiresAt);
-    return;
-  }
-
-  const existing = await prisma.shareLink.findFirst({
-    where: { bookId, isPublic: true },
-    select: { id: true },
-  });
-
-  if (existing) {
-    return;
-  }
-
-  await prisma.shareLink.create({
-    data: createInput,
-  });
 }
 
 export async function markBookGenerationFailed(
@@ -687,6 +667,7 @@ export async function finalizeGeneratedBook(params: {
         shelfId,
         status,
         publishToShelf,
+        reviewedContent: content,
         shareExpiresAt: buildPublicShareLinkCreateInput(bookId).expiresAt,
       });
       return;
@@ -707,8 +688,13 @@ export async function finalizeGeneratedBook(params: {
       return;
     }
 
-    if (claimGenerationStatus) {
-      await prisma.$transaction(async (tx) => {
+    if (isD1Runtime()) {
+      await publishGeneratedBookD1(bookId, shelfId, buildPublicShareLinkCreateInput(bookId).expiresAt, content);
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (claimGenerationStatus) {
         const claimed = await tx.book.updateMany({
           where: { id: bookId, status: "generating" },
           data: { status },
@@ -716,20 +702,21 @@ export async function finalizeGeneratedBook(params: {
         if (claimed.count !== 1) {
           throw new Error(`Book ${bookId} is no longer generating`);
         }
-        await tx.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
-        const existing = await tx.shareLink.findFirst({
-          where: { bookId, isPublic: true },
-          select: { id: true },
-        });
-        if (!existing) {
-          await tx.shareLink.create({ data: buildPublicShareLinkCreateInput(bookId) });
-        }
+      }
+      const current = await tx.book.findUnique({
+        where: { id: bookId },
+        include: { pages: { orderBy: { pageIndex: "asc" } } },
       });
-      return;
-    }
-
-    await prisma.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
-    await ensurePublicShareLink(bookId);
+      if (!matchesBookContent(current, content)) return;
+      await tx.shelfBook.upsert(buildShelfBookUpsertInput(shelfId, bookId));
+      const existing = await tx.shareLink.findFirst({
+        where: { bookId, isPublic: true },
+        select: { id: true },
+      });
+      if (!existing) {
+        await tx.shareLink.create({ data: buildPublicShareLinkCreateInput(bookId) });
+      }
+    });
     return;
   }
 
@@ -740,6 +727,7 @@ export async function finalizeGeneratedBook(params: {
       sourceBookId,
       shelfId,
       publishToShelf,
+      reviewedContent: content,
       shareExpiresAt: buildPublicShareLinkCreateInput(bookId).expiresAt,
       ...(claimGenerationStatus ? { generationStatus: status } : {}),
     });
@@ -781,6 +769,9 @@ export async function finalizeGeneratedBook(params: {
     if (!shelfId || !publishToShelf) {
       return;
     }
+
+    const current = await tx.book.findUnique({ where: { id: bookId }, include: { pages: { orderBy: { pageIndex: "asc" } } } });
+    if (!matchesBookContent(current, content)) return;
 
     await tx.shelfBook.deleteMany({
       where: {

@@ -341,4 +341,97 @@ describe("book recovery API (audit H-1)", () => {
     );
     expect(response.headers.get("set-cookie")).toBeNull();
   });
+
+  it("allows exactly one winner when two concurrent redemptions race with the same token (E-REC-001)", async () => {
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+    const spentHashes = new Set<string>();
+    mocks.recoveryTokenUpdateMany.mockImplementation(
+      async ({ where }: { where: { jtiHash: string; consumedAt: null } }) => {
+        if (spentHashes.has(where.jtiHash)) {
+          return { count: 0 };
+        }
+        spentHashes.add(where.jtiHash);
+        return { count: 1 };
+      }
+    );
+
+    const { createRecoveryToken } = await import("@/lib/bookRecovery");
+    const token = createRecoveryToken("user@example.com");
+    const { POST } = await import("@/app/api/books/recover/redeem/route");
+
+    const makeRedeem = () =>
+      POST(
+        new Request("http://localhost:3000/api/books/recover/redeem", {
+          method: "POST",
+          headers: {
+            origin: "http://localhost:3000",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ token }),
+        })
+      );
+
+    const [r1, r2] = await Promise.all([makeRedeem(), makeRedeem()]);
+    const locations = [
+      r1.headers.get("location"),
+      r2.headers.get("location"),
+    ].sort();
+
+    expect(locations).toEqual([
+      "http://localhost:3000/library?recovered=1",
+      "http://localhost:3000/recover?error=invalid",
+    ]);
+    const winner = r1.headers.get("location")?.includes("/library") ? r1 : r2;
+    const loser = winner === r1 ? r2 : r1;
+    expect(winner.headers.get("set-cookie")).toContain(
+      "ehon_owner_clxbookidvalidabcde12345="
+    );
+    expect(loser.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("allows separate tokens for the same email to be redeemed once each (E-REC-001)", async () => {
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+    const spentHashes = new Set<string>();
+    mocks.recoveryTokenUpdateMany.mockImplementation(
+      async ({ where }: { where: { jtiHash: string } }) => {
+        if (spentHashes.has(where.jtiHash)) {
+          return { count: 0 };
+        }
+        spentHashes.add(where.jtiHash);
+        return { count: 1 };
+      }
+    );
+
+    const { createRecoveryToken } = await import("@/lib/bookRecovery");
+    const token1 = createRecoveryToken("user@example.com");
+    const token2 = createRecoveryToken("user@example.com");
+    expect(token1).not.toBe(token2);
+
+    const { POST } = await import("@/app/api/books/recover/redeem/route");
+    const redeem = (token: string) =>
+      POST(
+        new Request("http://localhost:3000/api/books/recover/redeem", {
+          method: "POST",
+          headers: {
+            origin: "http://localhost:3000",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ token }),
+        })
+      );
+
+    const res1 = await redeem(token1);
+    const res2 = await redeem(token2);
+    const res1Replay = await redeem(token1);
+
+    expect(res1.headers.get("location")).toBe(
+      "http://localhost:3000/library?recovered=1"
+    );
+    expect(res2.headers.get("location")).toBe(
+      "http://localhost:3000/library?recovered=1"
+    );
+    expect(res1Replay.headers.get("location")).toBe(
+      "http://localhost:3000/recover?error=invalid"
+    );
+  });
 });
