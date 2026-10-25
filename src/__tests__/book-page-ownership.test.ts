@@ -162,6 +162,7 @@ describe("/book/[bookId] ownership gating", () => {
       expect(mocks.shelfReturnProps).toHaveBeenCalledWith({
         shelf: { shareUuid: shelf.shareUuid, name: shelf.name },
         onShelf: true,
+        prominent: true,
       });
     });
 

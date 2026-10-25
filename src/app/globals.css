@@ -11921,3 +11921,41 @@ body:has(.share-reader-shell) > footer {
     line-height: 1.5;
   }
 }
+
+/* Owner's book page: a scrollable document layout (reader, then share and
+   regenerate settings). It must not use .share-reader-shell, which locks the
+   viewport for shared readers and stacks everything behind the book. */
+.owner-book-shell {
+  width: min(1120px, 100%);
+  margin-inline: auto;
+}
+
+.shelf-return--prominent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 20px 16px;
+  border: 1px solid var(--app-accent);
+  border-radius: 20px;
+  background: var(--app-paper);
+  box-shadow: var(--app-shadow-1);
+  text-align: center;
+}
+
+.shelf-return--prominent .shelf-return__lead,
+.shelf-return--prominent .shelf-return__note {
+  margin: 0;
+  color: var(--app-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.shelf-return--prominent .shelf-return__link {
+  justify-content: center;
+  width: min(100%, 520px);
+  min-height: 56px;
+  padding: 14px 24px;
+  font-size: 1.1rem;
+}

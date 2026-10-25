@@ -32,6 +32,23 @@ describe("ShelfReturnLink (F-4+)", () => {
     expect(markup).toContain(`href="/shelf/${shelf.shareUuid}"`);
   });
 
+  it("shows a prominent completion card on the owner's book page", async () => {
+    const markup = renderToStaticMarkup(
+      await ShelfReturnLink({ shelf, onShelf: true, prominent: true })
+    );
+    expect(markup).toContain("shelf-return--prominent");
+    expect(markup).toContain("みんなの本棚に並んでいます");
+    expect(markup).toContain(`href="/shelf/${shelf.shareUuid}"`);
+  });
+
+  it("keeps the prominent card honest when the book is not on the shelf", async () => {
+    const markup = renderToStaticMarkup(
+      await ShelfReturnLink({ shelf, onShelf: false, prominent: true })
+    );
+    expect(markup).toContain("この本は本棚には並んでいません");
+    expect(markup).not.toContain("みんなの本棚に並んでいます");
+  });
+
   it("renders English copy", async () => {
     setServerTestLocale("en");
     const markup = await render(false);

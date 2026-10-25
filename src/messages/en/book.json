@@ -50,6 +50,7 @@
   "shelfReturn": {
     "aria": "Go to the shelf",
     "link": "See everyone's books on the “{name}” shelf →",
+    "onShelfLead": "Your picture book is ready and is now on the shelf.",
     "notOnShelf": "This book isn't displayed on the shelf."
   }
 }

@@ -80,10 +80,12 @@ export default async function BookPage({ params }: Props) {
     existingShareLink?.isPublic === true;
 
   return (
-    <div className="share-reader-shell py-4">
+    // 共有閲覧用の .share-reader-shell は 1 画面固定（スクロール不可）なので使わない。
+    // 持ち主のページは共有設定・再生成まで縦に読める文書型レイアウト。
+    <div className="owner-book-shell py-4">
       {shelf && (
-        <div className="mb-4 text-center">
-          <ShelfReturnLink shelf={shelf} onShelf={onShelf} />
+        <div className="mb-6">
+          <ShelfReturnLink shelf={shelf} onShelf={onShelf} prominent />
         </div>
       )}
       <BookViewer
