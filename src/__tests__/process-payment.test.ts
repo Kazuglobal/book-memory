@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   shareLinkCreate: vi.fn(),
   transaction: vi.fn(),
   txBookFindFirst: vi.fn(),
+  txBookFindUnique: vi.fn(),
   txBookUpdate: vi.fn(),
   txShelfBookDeleteMany: vi.fn(),
   txShelfBookUpsert: vi.fn(),
@@ -99,6 +100,7 @@ vi.mock("@/lib/refund", () => ({
 }));
 
 beforeEach(() => {
+  mocks.txBookFindUnique.mockResolvedValue({ title: "思い出の本", pages: [{ pageIndex: 0, text: "本文" }] });
   mocks.transaction.mockImplementation(async (callback) =>
     callback({
       payment: {
@@ -109,6 +111,7 @@ beforeEach(() => {
       book: {
         create: mocks.bookCreate,
         findFirst: mocks.txBookFindFirst,
+        findUnique: mocks.txBookFindUnique,
         update: mocks.txBookUpdate,
       },
       shelfBook: {
@@ -194,7 +197,7 @@ describe("processPaymentAndGenerateBook", () => {
         ],
       });
     });
-    expect(mocks.shareLinkCreate).toHaveBeenCalledWith({
+    expect(mocks.txShareLinkCreate).toHaveBeenCalledWith({
       data: {
         bookId: "book_new",
         isPublic: true,
@@ -276,7 +279,8 @@ describe("processPaymentAndGenerateBook", () => {
       });
     });
 
-    it("abandons a partial regenerate: original stays latest, new book fails, payment is refunded", async () => {
+    it("holds partial regeneration review across duplicate and terminal queue deliveries", async () => {
+      mocks.partialRefundAllowed.mockResolvedValueOnce(false);
       mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
       mocks.bookFindUnique.mockResolvedValue({
         id: "source_book",
@@ -300,7 +304,7 @@ describe("processPaymentAndGenerateBook", () => {
       mocks.generateBookImages.mockResolvedValue("partial");
       mocks.moderateBookContent.mockResolvedValue({ allowed: true });
 
-      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      const { processPaymentAndGenerateBook, processBookGenerationQueueJob, markBookGenerationFailed } = await import("@/lib/processPayment");
       await processPaymentAndGenerateBook({
         paymentId: "pay_2",
         stripePaymentIntentId: "pi_2",
@@ -313,12 +317,20 @@ describe("processPaymentAndGenerateBook", () => {
       });
 
       await vi.waitFor(() => {
-        expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_2");
+        expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+          where: { id: "book_regenerated" }, data: { status: "partial" },
+        });
       });
-      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
-        where: { id: "book_regenerated" },
-        data: { status: "failed" },
+      mocks.paymentFindUnique.mockResolvedValue({ status: "paid", bookId: "book_regenerated" });
+      mocks.bookFindUnique.mockResolvedValue({ id: "book_regenerated", status: "partial" });
+      mocks.bookUpdateMany.mockResolvedValue({ count: 0 });
+      await processBookGenerationQueueJob({
+        type: "generate", paymentId: "pay_2", bookId: "book_regenerated",
+        interviewId: "clxinterviewabcdefghij", illustrationStyle: "storybook", pageCount: 4,
+        sourceBookId: "source_book", shelfId: null, locale: "ja",
       });
+      await markBookGenerationFailed("pay_2", "book_regenerated");
+      expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
       // No isLatest swap and no shelf replacement: the complete original stays.
       expect(mocks.txBookUpdate).not.toHaveBeenCalled();
       expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
@@ -489,6 +501,7 @@ describe("processPaymentAndGenerateBook", () => {
       title: "テスト本",
       pages: [{ text: "本文", imagePrompt: "prompt" }],
     });
+    mocks.txBookFindUnique.mockResolvedValue({ title: "テスト本", pages: [{ pageIndex: 0, text: "本文" }] });
     mocks.bookCreate.mockResolvedValue({ id: "book_rollback" });
     mocks.paymentUpdate.mockResolvedValue({});
     mocks.bookUpdate.mockResolvedValue({});
@@ -498,7 +511,7 @@ describe("processPaymentAndGenerateBook", () => {
     mocks.generateBookImages.mockResolvedValue("completed");
     mocks.moderateBookContent.mockResolvedValue({ allowed: true });
     // finalizeGeneratedBook 内の shelfBook.upsert を失敗させる
-    mocks.shelfBookUpsert.mockRejectedValue(new Error("db error in finalize"));
+    mocks.txShelfBookUpsert.mockRejectedValueOnce(new Error("db error in finalize"));
 
     const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
     const bookId = await processPaymentAndGenerateBook({
@@ -580,10 +593,12 @@ describe("processPaymentAndGenerateBook", () => {
   });
 
   it("finalizes regenerate shelf replacement in processPayment helper", async () => {
+    mocks.txBookFindUnique.mockResolvedValue({ title: "改訂版", pages: [{ pageIndex: 0, text: "本文" }] });
     mocks.transaction.mockImplementation(async (callback) =>
       callback({
         book: {
           findFirst: mocks.txBookFindFirst,
+          findUnique: mocks.txBookFindUnique,
           update: mocks.txBookUpdate,
         },
         shelfBook: {
@@ -652,6 +667,26 @@ describe("processPaymentAndGenerateBook", () => {
         expiresAt: expect.any(Date),
       },
     });
+  });
+
+  it.each([false, true])("does not publish edited content after generation approval (regenerate=%s)", async regenerate => {
+    mocks.txBookFindUnique.mockResolvedValue({ title: "Private title", pages: [{ pageIndex: 0, text: "Private body" }] });
+    mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_edited", interviewId: "clxinterviewabcdefghij", shelfId: "shelf_1", status: "completed",
+      ...(regenerate ? { sourceBookId: "source_book" } : {}),
+      content: { title: "Approved title", pageTexts: ["Approved body"] },
+    });
+    expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
+    expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.txShareLinkCreate).not.toHaveBeenCalled();
+    expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    if (regenerate) {
+      expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(1, { where: { id: "source_book" }, data: { isLatest: false } });
+      expect(mocks.txBookUpdate).toHaveBeenNthCalledWith(2, { where: { id: "book_edited" }, data: { isLatest: true } });
+    }
   });
 
   it("does not auto-publish a shelf book when moderation blocks it (audit M-5)", async () => {

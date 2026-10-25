@@ -29,6 +29,10 @@
     "imageNotFound": "Image not found.",
     "editLockedWhileGenerating": "This book can't be edited while it is being generated.",
     "invalidTitle": "The title is not valid.",
+    "contentChanged": "The book or sharing settings changed during review. Please try again.",
+    "tooManyReviews": "Too many content checks. Please wait and try again.",
+    "moderationUnavailable": "Content review failed. No changes were saved. Please wait and try again.",
+    "contentRejected": "This content cannot be published. Please revise it and try again.",
     "generationRequiresCheckout": "Book generation is only available through the checkout flow.",
     "generationStartFailed": "We couldn't start generating your book. Please try again later."
   },

@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_PAGE_TEXT_LENGTH } from "@/lib/validation";
 
 const mocks = vi.hoisted(() => ({
   pageFindFirst: vi.fn(),
   pageUpdate: vi.fn(),
   assertCanEditBook: vi.fn(),
+  bookFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -13,6 +14,8 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.pageFindFirst,
       update: mocks.pageUpdate,
     },
+    book: { findUnique: mocks.bookFindUnique },
+    $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique }, page: { update: mocks.pageUpdate } }),
   },
 }));
 
@@ -47,6 +50,7 @@ function makeRequest(body: unknown) {
 }
 
 describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
+  beforeEach(() => mocks.bookFindUnique.mockResolvedValue({ ...completedBook, pages: [validPage], shareLinks: [] }));
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
@@ -181,7 +185,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
       id: VALID_PAGE_ID,
       pageIndex: 0,
       text: "新しいテキスト",
-      imagePath: undefined,
+      imagePath: null,
       imageStatus: undefined,
     });
   });

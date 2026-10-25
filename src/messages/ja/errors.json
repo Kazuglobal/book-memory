@@ -29,6 +29,10 @@
     "imageNotFound": "画像が見つかりません",
     "editLockedWhileGenerating": "生成中の絵本は編集できません",
     "invalidTitle": "タイトルが正しくありません",
+    "contentChanged": "審査中に絵本や公開設定が変更されました。もう一度お試しください",
+    "tooManyReviews": "内容チェックの回数が多すぎます。少し待ってから再度お試しください",
+    "moderationUnavailable": "内容チェックに失敗しました。変更は保存されていません。少し待ってから再度お試しください",
+    "contentRejected": "公開できない内容が含まれています。内容を見直してもう一度お試しください",
     "generationRequiresCheckout": "絵本生成は決済フローからのみ利用できます",
     "generationStartFailed": "絵本の生成を開始できませんでした。時間をおいて再度お試しください"
   },

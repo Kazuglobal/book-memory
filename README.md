@@ -8,14 +8,14 @@
 - Direct `/book/{bookId}` access is owner-only. Public reading should use `/share/{uuid}` links.
 - Public shelf pages only show books that currently have a live public share link.
 - If `BOOK_OWNER_SECRET` or `INTERVIEW_OWNER_SECRET` changes, previously issued owner cookies stop working.
-- Page images are revocation-aware (`SEC-007` fixed): storage-backed images are only served through `GET /api/books/{bookId}/pages/{pageId}/image`, which allows the book owner (cookie) or anyone while the book has a live public share link, and returns 404 once every share link is private or expired. Records that still carry only a legacy `imagePath` (pre-`imageStorageKey` data) remain statically served and are not gated.
+- Page images are revocation-aware (`SEC-007` fixed): storage-backed images are only served through `GET /api/books/{bookId}/pages/{pageId}/image`, which allows the book owner (cookie) or anyone while the book has a live public share link, and returns 404 once every share link is private or expired. Legacy `imagePath` values are hidden until migrated to canonical storage keys. Old `/books/` and `/interviews/` static URLs return 404.
 
 ## Book Asset Storage
 
 - Book page images persist a canonical `imageStorageKey`; display URLs always point at the access-checked image route above, never at the raw storage location.
-- Reads fall back to legacy `imagePath` values for older records.
+- Older records require canonical storage keys before their images are displayed.
 - `BOOK_STORAGE_DRIVER` supports:
-  - `local` (dev only) — writes under `storage/books/...` (outside `public/`), with read fallback to legacy `public/books/...` files.
+  - `local` (dev only) — writes under `storage/books/...` (outside `public/`), with read fallback to quarantined `storage/legacy-public/books/...` files.
   - `r2` (Cloudflare staging/production) — stores private objects through the `BOOK_ASSETS` binding. Images remain same-origin and are streamed only after the owner/share gate passes.
   - `remote` — generic HTTP origin (`PUT`/`GET`/`DELETE` with a bearer token); the image route streams bytes through the app.
 - Unsupported `BOOK_STORAGE_DRIVER` values fail fast so misconfigured deployments do not silently ship with broken image paths.

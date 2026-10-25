@@ -6,6 +6,7 @@ import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidId } from "@/lib/validation";
 import { PageEditSchema } from "@/lib/schemas";
 import { toPageResponse } from "@/lib/bookResponse";
+import { editBookPage, bookPublicationErrorResponse } from "@/lib/bookPublication";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -73,15 +74,12 @@ export async function PATCH(
     }
 
     const { text } = parsed.data;
-    const updatedPage = await prisma.page.update({
-      where: { id: pageId },
-      data: {
-        text,
-      },
-    });
+    const updatedPage = await editBookPage(bookId, pageId, text, locale);
 
     return NextResponse.json({ success: true, data: toPageResponse(updatedPage) });
   } catch (error) {
+    const publicationError = bookPublicationErrorResponse(error, locale);
+    if (publicationError) return publicationError;
     return internalServerError(error, "api.books.pages.PATCH", locale);
   }
 }

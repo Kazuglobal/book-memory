@@ -40,8 +40,8 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
   // Images intentionally live outside public/ so Next.js never serves them
   // statically; all reads must pass the access-checked image API route.
   const privateRoot = path.join(appRoot, "storage");
-  // Pre-gate images written before the SEC-007 fix remain under public/.
-  const legacyPublicRoot = path.join(appRoot, "public");
+  // Legacy files are quarantined outside public/ before builds/development.
+  const legacyPublicRoot = path.join(appRoot, "storage", "legacy-public");
 
   return {
     async savePageImage({
@@ -120,6 +120,7 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
         throw new Error("Invalid interview preview storage key");
       }
       await fs.rm(path.join(privateRoot, storageKey), { force: true });
+      await fs.rm(path.join(legacyPublicRoot, storageKey), { force: true });
     },
   };
 }

@@ -187,7 +187,7 @@ export default function RegenerateCheckoutCard({
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="your@email.com"
-          className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-white focus:outline-none focus:border-lavender"
+          className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-white focus:outline-hidden focus:border-lavender"
         />
         <p className="text-xs text-charcoal-light/80">{t("emailNote")}</p>
       </div>

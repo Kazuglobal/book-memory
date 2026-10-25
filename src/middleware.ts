@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, resolveCspMode } from "@/lib/csp";
+import { isPrivateAssetPath } from "@/lib/privateAssetPaths";
 import {
   LOCALE_COOKIE_MAX_AGE,
   LOCALE_COOKIE_NAME,
@@ -32,6 +33,12 @@ function isProductionLike(): boolean {
 }
 
 export function middleware(request: NextRequest) {
+  if (isPrivateAssetPath(request.url)) {
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   const cookieHeader = request.headers.get("cookie");
   const { pathname } = request.nextUrl;
 
@@ -100,6 +107,8 @@ export function middleware(request: NextRequest) {
 export const config = {
   // Run on document/API requests; skip static assets and images for performance.
   matcher: [
+    "/books/:path*",
+    "/interviews/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf|map)$).*)",
   ],
 };

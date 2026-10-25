@@ -1,6 +1,32 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@config "../../tailwind.config.mts";
+@source "../components";
+@source ".";
+
+/* Preserve the v3 scale used by existing components during the v4 migration. */
+@theme {
+  --radius-sm: 0.125rem;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --blur-sm: 4px;
+  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.1);
+  --default-ring-width: 3px;
+  --default-ring-color: #3b82f6;
+}
+
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: #e5e7eb;
+  }
+  input::placeholder, textarea::placeholder {
+    color: #9ca3af;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  dialog {
+    margin: auto;
+  }
+}
 
 :root {
   /* Shared warm-paper tokens (same system as the LP handoff) */
@@ -2326,7 +2352,7 @@ body:has(.generation-workshop) {
   @apply inline-flex items-center justify-center gap-2
     px-7 py-3.5 text-[15px] font-bold
     text-white rounded-full
-    focus-visible:outline-none
+    focus-visible:outline-hidden
     min-h-[46px] min-w-[44px];
   background: var(--app-ink);
   letter-spacing: 0.02em;
@@ -2346,7 +2372,7 @@ body:has(.generation-workshop) {
   @apply inline-flex items-center justify-center gap-2
     px-7 py-3.5 text-[15px] font-bold
     text-white rounded-full
-    focus-visible:outline-none
+    focus-visible:outline-hidden
     min-h-[46px] min-w-[44px];
   background: var(--app-accent);
   letter-spacing: 0.02em;
@@ -2364,7 +2390,7 @@ body:has(.generation-workshop) {
   @apply inline-flex items-center justify-center gap-2
     px-6 py-3 text-[15px] font-bold
     bg-transparent rounded-full
-    focus-visible:outline-none
+    focus-visible:outline-hidden
     min-h-[46px] min-w-[44px];
   color: var(--app-ink);
   border: 1px solid var(--app-line);

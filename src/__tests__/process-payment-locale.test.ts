@@ -102,7 +102,13 @@ beforeEach(() => {
       },
       book: {
         create: mocks.bookCreate,
+        findUnique: async () => {
+          const content = mocks.moderateBookContent.mock.calls.at(-1)?.[0];
+          return { title: content.title, pages: content.pageTexts.map((text: string, pageIndex: number) => ({ text, pageIndex })) };
+        },
       },
+      shelfBook: { upsert: mocks.shelfBookUpsert },
+      shareLink: { findFirst: mocks.shareLinkFindFirst, create: mocks.shareLinkCreate },
     })
   );
 });

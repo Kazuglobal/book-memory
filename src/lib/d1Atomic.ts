@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { getD1 } from "./cloudflare";
+import { bookContentCondition, type BookTextContent } from "./bookContentGuard";
 
 /** CUID-shaped, 96-bit random identifier for rows inserted by native D1 SQL. */
 export function createDatabaseId(): string {
@@ -170,6 +171,7 @@ export async function finalizeRegeneratedBookD1(input: {
   publishToShelf: boolean;
   shareExpiresAt: Date;
   generationStatus?: "completed" | "partial";
+  reviewedContent?: BookTextContent | null;
 }): Promise<void> {
   const db = getD1();
   if (!db) {
@@ -203,28 +205,30 @@ export async function finalizeRegeneratedBookD1(input: {
   ];
 
   if (input.shelfId && input.publishToShelf) {
+    const content = bookContentCondition(input.bookId, input.reviewedContent ?? null);
     statements.push(
       db
-        .prepare('DELETE FROM "ShelfBook" WHERE "shelfId" = ? AND "bookId" = ?')
-        .bind(input.shelfId, input.sourceBookId),
+        .prepare('DELETE FROM "ShelfBook" WHERE "shelfId" = ? AND "bookId" = ? AND ' + content.sql)
+        .bind(input.shelfId, input.sourceBookId, ...content.bindings),
       db
         .prepare(
           'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") ' +
-            "VALUES (?, ?, ?, ?)"
+            "SELECT ?, ?, ?, ? WHERE " + content.sql
         )
-        .bind(createDatabaseId(), input.shelfId, input.bookId, now),
+        .bind(createDatabaseId(), input.shelfId, input.bookId, now, ...content.bindings),
       db
         .prepare(
           'INSERT OR IGNORE INTO "ShareLink" ' +
             '("id", "bookId", "uuid", "isPublic", "expiresAt", "createdAt") ' +
-            "VALUES (?, ?, ?, 1, ?, ?)"
+            "SELECT ?, ?, ?, 1, ?, ? WHERE " + content.sql
         )
         .bind(
           createDatabaseId(),
           input.bookId,
           randomUUID(),
           input.shareExpiresAt.toISOString(),
-          now
+          now,
+          ...content.bindings
         )
     );
   }
@@ -275,6 +279,7 @@ export async function finalizeGeneratedBookD1(input: {
   status: "completed" | "partial";
   publishToShelf: boolean;
   shareExpiresAt: Date;
+  reviewedContent?: BookTextContent | null;
 }): Promise<void> {
   const db = getD1();
   if (!db) throw new Error("D1 is unavailable");
@@ -291,24 +296,26 @@ export async function finalizeGeneratedBookD1(input: {
   ];
 
   if (input.shelfId && input.publishToShelf) {
+    const content = bookContentCondition(input.bookId, input.reviewedContent ?? null);
     statements.push(
       db
         .prepare(
-          'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") VALUES (?, ?, ?, ?)'
+          'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") SELECT ?, ?, ?, ? WHERE ' + content.sql
         )
-        .bind(createDatabaseId(), input.shelfId, input.bookId, now),
+        .bind(createDatabaseId(), input.shelfId, input.bookId, now, ...content.bindings),
       db
         .prepare(
           'INSERT OR IGNORE INTO "ShareLink" ' +
             '("id", "bookId", "uuid", "isPublic", "expiresAt", "createdAt") ' +
-            'VALUES (?, ?, ?, 1, ?, ?)'
+            'SELECT ?, ?, ?, 1, ?, ? WHERE ' + content.sql
         )
         .bind(
           createDatabaseId(),
           input.bookId,
           randomUUID(),
           input.shareExpiresAt.toISOString(),
-          now
+          now,
+          ...content.bindings
         )
     );
   }
@@ -325,6 +332,20 @@ export async function finalizeGeneratedBookD1(input: {
   );
 
   await db.batch(statements);
+}
+
+/** Non-queue generation can finish image status before publication moderation.
+ * Compare the approved text at publication time without failing the purchase.
+ */
+export async function publishGeneratedBookD1(bookId: string, shelfId: string, expiresAt: Date, reviewedContent: BookTextContent | null) {
+  const db = getD1();
+  if (!db) throw new Error("D1 is unavailable");
+  const content = bookContentCondition(bookId, reviewedContent);
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") SELECT ?, ?, ?, ? WHERE ' + content.sql).bind(createDatabaseId(), shelfId, bookId, now, ...content.bindings),
+    db.prepare('INSERT OR IGNORE INTO "ShareLink" ("id", "bookId", "uuid", "isPublic", "expiresAt", "createdAt") SELECT ?, ?, ?, 1, ?, ? WHERE ' + content.sql).bind(createDatabaseId(), bookId, randomUUID(), expiresAt.toISOString(), now, ...content.bindings),
+  ]);
 }
 
 export async function ensurePublicShareLinkD1(

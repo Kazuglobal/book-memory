@@ -99,4 +99,53 @@ describe("generateTextWithJson response parsing", () => {
     await expect(pending).rejects.toThrow("Gemini応答のJSONパースに失敗しました");
     expect(mocks.generateContent).toHaveBeenCalledTimes(3);
   });
+
+  it("never leaks PRIVATE-CANARY-42 across fenced or overlong malformed responses (E-GEM-002)", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const overlongCanary = "```json\nPRIVATE-CANARY-42 " + "x".repeat(800) + "\n```";
+    mocks.generateContent.mockResolvedValue(textResponse(overlongCanary));
+
+    const { generateTextWithJson } = await import("@/lib/geminiClient");
+    const pending = generateTextWithJson("prompt");
+    pending.catch(() => {});
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(pending).rejects.toThrow("Gemini応答のJSONパースに失敗しました");
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(3);
+    for (const call of consoleErrorSpy.mock.calls) {
+      const serialized = JSON.stringify(call);
+      expect(serialized).not.toContain("PRIVATE-CANARY-42");
+      expect(serialized).toContain("Response length:");
+    }
+  });
+
+  it("charges one quota unit per provider attempt across timeout + JSON retries and stops when quota is exhausted (E-GEM-001)", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubEnv("GEMINI_DAILY_CALL_LIMIT", "5");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    // Each of the 3 JSON attempts first times out (AbortError) then returns invalid JSON = up to 6 provider attempts.
+    // With GEMINI_DAILY_CALL_LIMIT=5, the 6th provider attempt must be blocked before calling generateContent.
+    mocks.generateContent
+      .mockRejectedValueOnce(new DOMException("aborted", "AbortError"))
+      .mockResolvedValueOnce(textResponse("malformed-1"))
+      .mockRejectedValueOnce(new DOMException("aborted", "AbortError"))
+      .mockResolvedValueOnce(textResponse("malformed-2"))
+      .mockRejectedValueOnce(new DOMException("aborted", "AbortError"))
+      .mockResolvedValueOnce(textResponse("malformed-3"));
+
+    const { generateTextWithJson } = await import("@/lib/geminiClient");
+    const pending = generateTextWithJson("prompt");
+    pending.catch(() => {});
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(pending).rejects.toThrow("AI利用量が本日の上限に達しました");
+    // Only 5 provider calls were allowed; the 6th was rejected by consumeGeminiQuota before generateContent.
+    expect(mocks.generateContent).toHaveBeenCalledTimes(5);
+  });
 });

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   retryRefundForFailedPayment: vi.fn(),
   handleGenerationFailure: vi.fn(),
   isPartialRefundWithinLimit: vi.fn(async (_paymentId: string) => true),
-  paymentCount: vi.fn(async () => 0),
+  paymentCount: vi.fn(async (_args: { where: { status?: string } }) => 0),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -28,12 +28,29 @@ vi.mock("@/lib/refund", () => ({
 }));
 
 describe("runRefundSweep", () => {
+  it("keeps old held reviews visible without automatically refunding them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.paymentFindMany.mockResolvedValue([]);
+    mocks.paymentCount.mockImplementation(async (args: { where: { status?: string } }) =>
+      args.where.status === "paid" ? 2 : 0
+    );
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+    expect(result.manualRequired).toBe(2);
+    expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    const heldQuery = mocks.paymentCount.mock.calls.find(([args]) => args.where.status === "paid")?.[0];
+    expect(heldQuery?.where).not.toHaveProperty("createdAt");
+    expect(heldQuery?.where).toMatchObject({ book: { is: { status: { in: ["partial", "failed"] } } } });
+  });
   beforeEach(() => {
+    mocks.paymentCount.mockResolvedValue(0);
+    mocks.isPartialRefundWithinLimit.mockResolvedValue(true);
     mocks.paymentFindMany.mockResolvedValue([]);
     mocks.retryRefundForFailedPayment.mockResolvedValue("refunded");
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const mock of Object.values(mocks)) {
       mock.mockReset();
     }

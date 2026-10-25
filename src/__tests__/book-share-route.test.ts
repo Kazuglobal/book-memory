@@ -20,12 +20,15 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: mocks.shareLinkUpdateMany,
       update: mocks.shareLinkUpdate,
     },
+    $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique }, shareLink: { create: mocks.shareLinkCreate, update: mocks.shareLinkUpdate, updateMany: mocks.shareLinkUpdateMany } }),
   },
 }));
 
 vi.mock("@/lib/bookOwnership", () => ({
   assertCanEditBook: mocks.assertCanEditBook,
 }));
+vi.mock("@/lib/geminiText", () => ({ moderateBookContent: vi.fn(async () => ({ allowed: true })) }));
+vi.mock("@/lib/rateLimit", () => ({ checkBookPublicationRateLimit: vi.fn(async () => ({ allowed: true })) }));
 
 describe("/api/books/[bookId]/share", () => {
   afterEach(() => {
@@ -148,7 +151,7 @@ describe("/api/books/[bookId]/share", () => {
 
     function installStore(initial: Row[]) {
       rows = initial.map((r) => ({ ...r }));
-      mocks.bookFindUnique.mockResolvedValue({ id: BOOK_ID, ownerTokenSalt: "salt" });
+      mocks.bookFindUnique.mockImplementation(async () => ({ id: BOOK_ID, ownerTokenSalt: "salt", title: "Title", status: "completed", pages: [{ id: "page", pageIndex: 0, text: "Body" }], shareLinks: [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()) }));
       mocks.assertCanEditBook.mockResolvedValue(true);
       mocks.shareLinkFindFirst.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
         [...rows]
@@ -228,12 +231,14 @@ describe("/api/books/[bookId]/share", () => {
       expect(mocks.shareLinkCreate).not.toHaveBeenCalled();
     });
 
-    it("uses the link that won when a concurrent shelf publish inserted one first (10b-4)", async () => {
+    it("rejects a stale approval when concurrent shelf publication changes the links", async () => {
       installStore([row("link_a", false, 0)]);
       // 読んだ直後に、棚への自動公開が公開リンク B を入れる。
-      mocks.shareLinkUpdate.mockImplementationOnce(async () => {
-        rows = [...rows, row("link_b", true, 1)];
-        throw new Error("UNIQUE constraint failed: ShareLink.bookId (ShareLink_bookId_public_key)");
+      const original = mocks.bookFindUnique.getMockImplementation()!;
+      let reads = 0;
+      mocks.bookFindUnique.mockImplementation(async (...args) => {
+        if (++reads === 3) rows = [...rows, row("link_b", true, 1)];
+        return original(...args);
       });
 
       const { POST } = await import("@/app/api/books/[bookId]/share/route");
@@ -242,8 +247,9 @@ describe("/api/books/[bookId]/share", () => {
       });
       const json = await response.json();
 
-      expect(response.status).toBe(200);
-      expect(json.data.uuid).toBe("link_b-uuid");
+      expect(response.status).toBe(409);
+      expect(json.success).toBe(false);
+      expect(rows.filter(r => r.isPublic).map(r => r.id)).toEqual(["link_b"]);
     });
 
     it("still fails when the update fails and no public link exists", async () => {

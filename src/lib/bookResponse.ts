@@ -38,7 +38,9 @@ export function resolveImagePath(image: ImageLike): string | null {
     }
   }
 
-  return image.imagePath;
+  // Legacy static URLs bypass ownership/share revocation. Require migration
+  // to a canonical storage key before displaying these images.
+  return null;
 }
 
 /**

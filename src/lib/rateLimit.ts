@@ -43,7 +43,8 @@ type RateLimitScope =
   | "share:like"
   | "share:engagement"
   | "share:view"
-  | "book:recover";
+  | "book:recover"
+  | "book:publication";
 
 const attemptsByScope = new Map<RateLimitScope, Map<string, number[]>>();
 
@@ -317,6 +318,12 @@ export function checkBookRecoveryRateLimit(clientKey: string) {
     limit: BOOK_RECOVER_LIMIT,
     windowMs: BOOK_RECOVER_WINDOW_MS,
   });
+}
+
+// Only authenticated owners reach the content-review boundary. Bound review
+// spend per book as well as the existing shared provider-attempt daily quota.
+export function checkBookPublicationRateLimit(bookId: string) {
+  return checkRateLimit("book:publication", bookId, { limit: 10, windowMs: 5 * 60 * 1000 });
 }
 
 export function checkShareViewRateLimit(clientKey: string) {

@@ -1,5 +1,23 @@
 # External Release Evidence
 
+## Dependency advisory cleanup staging release — 2026-10-04
+
+- Active version: `1f1ceddb-e1e0-4032-93ab-3049e9e1da92` at https://omoide-ehon-staging.globalbunny.workers.dev/; rollback target: `455d1400-0b44-406e-8e0b-3fe896820cb6` (includes original security fixes). Existing secrets retained with --keep-vars.
+- npm audit: 0 vulnerabilities in all severity levels; Prisma generate and TypeScript passed; Vitest: 155 files / 1,315 tests passed with --maxWorkers=2.
+- Tailwind 4.3.3 / @tailwindcss/postcss 4.3.3, esbuild 0.28.2, scoped Prisma config deepmerge-ts 8.0.2 override. Minimum browsers: Safari 16.4 / Chrome 111 / Firefox 128.
+- Final staging Worker build, private asset check, and authenticated release preflight passed. HTTPS home/en/legal/privacy/support/shelf creation returned 200; legacy paths and encoded variants/internal bridge returned 404/no-store. Chrome 375px/1440px showed no horizontal overflow and input focus ring/border were verified; captures are in ignored .reports/dependency-upgrade/staging-375.png and staging-1440.png. No database migration or production deployment.
+
+## Security fix staging release — 2026-10-04
+
+- User chose staging completion; production credentials will be configured later.
+- Original security-fix staging version: `455d1400-0b44-406e-8e0b-3fe896820cb6` at `https://omoide-ehon-staging.globalbunny.workers.dev/`. Previous active version: `db03f4cf-7e37-4a88-b34b-7ee12d445619` (does not include the new security fixes).
+- Authenticated staging preflight passed: expected account, D1/R2 identities, required secret names, and no pending migrations. Deployment retained secrets with `--keep-vars`.
+- Full Vitest: 154 files / 1,313 tests passed. TypeScript and production/staging Worker builds passed. Source and built static assets contain no `books/` or `interviews/` private directories; 106 legacy local images were preserved in `storage/legacy-public/`.
+- HTTPS smoke passed: `/`, `/en`, `/legal`, `/legal/privacy`, `/support` returned 200 with security headers on the homepage. Synthetic legacy book/preview paths and percent-encoded variants returned 404 with `Cache-Control: no-store`; public internal bridge returned 404, unauthenticated refund cron returned 401, synthetic non-owner image API returned 404.
+- Individual partial-generation refunds require manual review. Incomplete regeneration remains terminal `partial`, preserving the original latest book and preventing duplicate/terminal queue deliveries from bypassing review. Full failure auto-refunds and per-pack seat returns remain supported.
+- No real payment or Gemini generation was performed on this release. See `docs/review/security-release-2026-10-04.md` for priorities, dependency advisory resolution, and production resume requirements.
+- Production preflight confirmed D1/R2 but stopped because Worker `omoide-ehon` is not registered. Local Stripe is test mode; production Resend/sender/monitoring settings need configuration. Production was not deployed.
+
 This file tracks release checks that cannot be proven by local code, tests, or the connected read-only Stripe checks alone.
 
 Do not mark an item complete until the evidence field includes a provider job ID, dashboard URL, screenshot path, or operator-reviewed ticket.

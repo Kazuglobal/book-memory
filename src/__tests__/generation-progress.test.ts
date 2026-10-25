@@ -98,7 +98,7 @@ describe("GenerationProgress", () => {
       bookId: "clxbookidvalidabcde12345",
     }));
 
-    expect(await screen.findByText(/お支払いは全額返金されます/)).toBeTruthy();
+    expect(await screen.findByText(/通常購入の返金は内容を確認して対応します/)).toBeTruthy();
     // The old behaviour redirected after 1.5s; wait past that.
     await new Promise((resolve) => setTimeout(resolve, 1800));
     expect(navigationMocks.push).not.toHaveBeenCalled();

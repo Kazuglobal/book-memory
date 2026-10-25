@@ -14,6 +14,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
+import { editBookTitle, bookPublicationErrorResponse } from "@/lib/bookPublication";
 
 export async function GET(
   request: Request,
@@ -123,13 +124,12 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.book.update({
-      where: { id: bookId },
-      data: { title: parsed.data.title },
-    });
+    const updated = await editBookTitle(bookId, parsed.data.title, locale);
 
     return NextResponse.json({ success: true, data: { title: updated.title } });
   } catch (error) {
+    const publicationError = bookPublicationErrorResponse(error, locale);
+    if (publicationError) return publicationError;
     return internalServerError(error, "api.books.book.PATCH", locale);
   }
 }

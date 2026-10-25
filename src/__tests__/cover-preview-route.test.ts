@@ -238,6 +238,173 @@ describe("POST /api/interviews/[interviewId]/preview", () => {
     expect(mocks.interviewUpdateMany).toHaveBeenCalledTimes(2);
     warnSpy.mockRestore();
   });
+
+  it("admits only one concurrent POST into Gemini and returns 409 for the losing racer (E-INT-001)", async () => {
+    mocks.checkInterviewPreviewRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
+    mocks.interviewFindUnique.mockResolvedValue(completedInterview());
+
+    let releaseProvider!: () => void;
+    const providerGate = new Promise<void>((resolve) => {
+      releaseProvider = resolve;
+    });
+    mocks.generateCoverPreview.mockImplementation(async () => {
+      await providerGate;
+      return { bytes: Buffer.from("png-bytes"), contentType: "image/png" };
+    });
+
+    let activeClaimAt: Date | null = null;
+    let persistedKey: string | null = null;
+    mocks.interviewUpdateMany.mockImplementation(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      if ("OR" in where) {
+        if (activeClaimAt === null && persistedKey === null) {
+          activeClaimAt = data.previewGeneratedAt as Date;
+          return { count: 1 };
+        }
+        return { count: 0 };
+      }
+      if (
+        activeClaimAt &&
+        where.previewGeneratedAt instanceof Date &&
+        where.previewGeneratedAt.getTime() === activeClaimAt.getTime() &&
+        persistedKey === null
+      ) {
+        persistedKey = data.previewStorageKey as string;
+        return { count: 1 };
+      }
+      return { count: 0 };
+    });
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/preview/route");
+    const cookie = await ownerCookieHeader();
+    const makeReq = () =>
+      POST(
+        new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview`, {
+          method: "POST",
+          headers: { cookie },
+          body: JSON.stringify({ style: "watercolor" }),
+        }),
+        { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+      );
+
+    const p1 = makeReq();
+    const p2 = makeReq();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseProvider();
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    const statuses = [r1.status, r2.status].sort();
+
+    expect(statuses).toEqual([200, 409]);
+    expect(mocks.generateCoverPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it("reclaims a stale lease older than 10 minutes when no image was stored (E-INT-001)", async () => {
+    mocks.checkInterviewPreviewRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
+    const staleDate = new Date(Date.now() - 11 * 60 * 1000);
+    mocks.interviewFindUnique.mockResolvedValue(
+      completedInterview({
+        previewGeneratedAt: staleDate,
+        previewStorageKey: null,
+      })
+    );
+    mocks.generateCoverPreview.mockResolvedValue({
+      bytes: Buffer.from("png-bytes"),
+      contentType: "image/png",
+    });
+    mocks.interviewUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/preview/route");
+    const response = await POST(
+      new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview`, {
+        method: "POST",
+        headers: { cookie: await ownerCookieHeader() },
+        body: JSON.stringify({ style: "watercolor" }),
+      }),
+      { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.generateCoverPreview).toHaveBeenCalledOnce();
+    const claimCall = mocks.interviewUpdateMany.mock.calls[0][0];
+    expect(claimCall.where.OR).toEqual([
+      { previewGeneratedAt: null },
+      { previewGeneratedAt: { lt: expect.any(Date) }, previewStorageKey: null },
+    ]);
+  });
+
+  it("cleans up a failed lease so a subsequent retry succeeds (E-INT-001)", async () => {
+    const warnSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.checkInterviewPreviewRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
+    mocks.interviewFindUnique.mockResolvedValue(completedInterview());
+    mocks.generateCoverPreview
+      .mockRejectedValueOnce(new Error("transient gemini failure"))
+      .mockResolvedValueOnce({
+        bytes: Buffer.from("png-bytes"),
+        contentType: "image/png",
+      });
+    mocks.interviewUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/preview/route");
+    const cookie = await ownerCookieHeader();
+
+    const first = await POST(
+      new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview`, {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ style: "watercolor" }),
+      }),
+      { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+    );
+    expect(first.status).toBe(502);
+    expect(mocks.interviewUpdateMany.mock.calls[1][0]).toEqual({
+      where: {
+        id: INTERVIEW_ID,
+        previewGeneratedAt: expect.any(Date),
+        previewStorageKey: null,
+      },
+      data: { previewGeneratedAt: null, previewStyle: null },
+    });
+
+    const second = await POST(
+      new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview`, {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ style: "watercolor" }),
+      }),
+      { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+    );
+    expect(second.status).toBe(200);
+    warnSpy.mockRestore();
+  });
+
+  it("deletes orphan image and does not overwrite when a late worker loses its lease (E-INT-001)", async () => {
+    mocks.checkInterviewPreviewRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
+    mocks.interviewFindUnique.mockResolvedValue(completedInterview());
+    mocks.generateCoverPreview.mockResolvedValue({
+      bytes: Buffer.from("png-bytes"),
+      contentType: "image/png",
+    });
+    mocks.interviewUpdateMany
+      .mockResolvedValueOnce({ count: 1 }) // initial claim succeeds
+      .mockResolvedValueOnce({ count: 0 }); // compare-on-claimAt store loses to newer claimant
+
+    const { POST } = await import("@/app/api/interviews/[interviewId]/preview/route");
+    const response = await POST(
+      new Request(`http://localhost/api/interviews/${INTERVIEW_ID}/preview`, {
+        method: "POST",
+        headers: { cookie: await ownerCookieHeader() },
+        body: JSON.stringify({ style: "watercolor" }),
+      }),
+      { params: Promise.resolve({ interviewId: INTERVIEW_ID }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data.alreadyGenerated).toBe(true);
+    expect(mocks.deleteInterviewPreviewImage).toHaveBeenCalledWith(
+      `interviews/${INTERVIEW_ID}/previews/preview.png`
+    );
+  });
 });
 
 describe("GET /api/interviews/[interviewId]/preview/image", () => {

@@ -36,10 +36,16 @@ async function main() {
 
   try {
     const stuck = await prisma.payment.findMany({
-      where: { status: "paid_generation_failed" },
+      where: {
+        OR: [
+          { status: "paid_generation_failed" },
+          { status: "paid", book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } } },
+        ],
+      },
       orderBy: { createdAt: "asc" },
       select: {
         id: true,
+        status: true,
         email: true,
         plan: true,
         amountYen: true,
@@ -51,10 +57,10 @@ async function main() {
 
     // No payment_intent on record => no automatic refund is possible; an
     // operator must refund the charge from the Stripe dashboard by session id.
-    const manual = stuck.filter((p) => !p.stripePaymentIntent);
+    const manual = stuck.filter((p) => p.status === "paid" || !p.stripePaymentIntent);
     // Has a payment_intent => the daily cron will keep retrying automatically;
     // listed so an operator can refund sooner if Stripe has been down a while.
-    const autoRetry = stuck.filter((p) => p.stripePaymentIntent);
+    const autoRetry = stuck.filter((p) => p.status === "paid_generation_failed" && p.stripePaymentIntent);
 
     if (args.json) {
       process.stdout.write(
@@ -67,10 +73,10 @@ async function main() {
       return;
     }
 
-    console.log(`Stuck refunds (status=paid_generation_failed): ${stuck.length}`);
+    console.log(`Refunds awaiting retry or review: ${stuck.length}`);
     console.log("");
 
-    console.log(`== Manual refund required (no payment_intent): ${manual.length} ==`);
+    console.log(`== Manual review required (partial or no payment_intent): ${manual.length} ==`);
     if (manual.length === 0) {
       console.log("  (none)");
     } else {

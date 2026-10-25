@@ -164,7 +164,7 @@ export default function ShelfManagePanel({
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={MAX_NAME_LENGTH}
-            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-hidden focus:border-lavender"
           />
         </div>
 
@@ -177,7 +177,7 @@ export default function ShelfManagePanel({
             type="date"
             value={eventDate}
             onChange={(e) => setEventDate(e.target.value)}
-            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-hidden focus:border-lavender"
           />
         </div>
 
@@ -193,7 +193,7 @@ export default function ShelfManagePanel({
             type="date"
             value={answerDeadline}
             onChange={(e) => setAnswerDeadline(e.target.value)}
-            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-hidden focus:border-lavender"
           />
         </div>
 
@@ -207,7 +207,7 @@ export default function ShelfManagePanel({
             onChange={(e) => setDescription(e.target.value)}
             maxLength={MAX_DESCRIPTION_LENGTH}
             rows={3}
-            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-none focus:border-lavender"
+            className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-hidden focus:border-lavender"
           />
         </div>
 

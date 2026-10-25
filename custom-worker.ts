@@ -7,6 +7,7 @@ import handler from "./.open-next/worker.js";
 import { runWithCloudflareRequestContext } from "./.open-next/cloudflare/init.js";
 import { assertCloudflareRuntimeConfig } from "./src/lib/cloudflareRuntimeConfig";
 import { isInternalOnlyPath } from "./src/lib/internalRoutes";
+import { isPrivateAssetPath } from "./src/lib/privateAssetPaths";
 import type { BookGenerationQueueJob } from "./src/lib/bookGenerationQueue";
 
 const CRON_ROUTES: Record<string, string> = {
@@ -38,7 +39,7 @@ export default {
     // Review 2026-09-02, A-1: the queue bridge is only ever invoked in-process
     // by queue() below via handler.fetch. Public traffic must never reach it,
     // so a leaked CRON_SECRET alone cannot fail books or trigger refunds.
-    if (isInternalOnlyPath(request.url)) {
+    if (isInternalOnlyPath(request.url) || isPrivateAssetPath(request.url)) {
       return new Response("Not found", {
         status: 404,
         headers: { "Cache-Control": "no-store" },

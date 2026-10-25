@@ -83,3 +83,11 @@ npm run release:preflight:production -- --account-id <cloudflare-account-id> --d
 The preflight rejects placeholder D1 IDs, a missing or mismatched production custom-domain route, wrong tier/resource names, missing private R2/D1 bindings, missing cron or observability configuration, and missing remote Worker secret names. It then binds `whoami`, live `d1 info`, live `r2 bucket info`, and the remote D1 migration list to the configured environment. A passing local build is not a substitute for this authenticated gate.
 
 Production rollback uses a previously uploaded Worker version. D1/R2 rollback restores one matching generation into new resources and rebinds only after reconciliation; never overwrite the only production database or bucket.
+
+## Security release gates (2026-10-04)
+
+Gitignore does not exclude public files from Next/OpenNext assets. Run assets:quarantine on workspaces containing legacy images; it preserves bytes and rejects conflicting copies or filesystem redirectors. Never upload storage/legacy-public/ as static assets. Local gated storage reads may use that private fallback. Hosted images must live in the private BOOK_ASSETS bucket with canonical database keys; legacy path-only records are concealed until migrated.
+
+Build/deploy/upload scripts inspect both public/ and the freshly built .open-next/assets/. Any books/ or interviews/ directory blocks release. The outer Worker rejects those static URLs before asset dispatch; run_worker_first=true must remain enabled. Smoke tests must include synthetic /books/security-probe.png and /interviews/security-probe.png requests (404 with no-store), encoded variants, and gated image routes with owner, non-owner, live share, revoked share, and expired share.
+
+Individual partial refunds now require manual review, including incomplete regenerations; full generation failures retain automatic refunds. Route [ALERT][partial_refund_review] and [ALERT][refund_sweep_unresolved] to support. Follow refund-recovery-runbook.md and partial-refund-staging-check.md. No schema migration is required for these security fixes.

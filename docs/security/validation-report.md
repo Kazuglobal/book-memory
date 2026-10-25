@@ -1,6 +1,26 @@
 # Security Validation Report
 
-Date: 2026-08-11
+Date: 2026-10-25
+
+## Security Scan Remediation & Publication Boundary Validation (2026-10-25)
+
+- Completed remediation, PoC verification, and regression test validation for the four reportable Codex Security findings (`E-INT-001`, `E-GEM-001`, `E-GEM-002`, `E-REC-001`), the preview pre-auth asset load candidate (`E-INT-002`), and the public book edit/publication moderation boundary (`SEC-008`):
+  - **E-INT-001 (Preview generation TOCTOU)**: Verified atomic pre-provider lease claim on `Interview.previewGeneratedAt`, 10-minute stale-lease reclamation, compare-on-claimAt storage commit, orphan preview asset deletion on lost lease, and lease cleanup on Gemini failure (`src/app/api/interviews/[interviewId]/preview/route.ts`, `src/__tests__/cover-preview-route.test.ts`).
+  - **E-INT-002 (Preview image pre-auth BLOB load)**: Verified `GET /api/interviews/[interviewId]/preview/image` checks `ownerTokenSalt` and `assertCanEditInterview` before querying `previewStorageKey` or reading bytes from `bookAssetStorage`.
+  - **E-GEM-001 (Gemini retry quota undercount)**: Verified `consumeGeminiQuota()` is charged immediately before every provider call across initial attempts, timeout retries, and JSON-parse retries (`src/lib/geminiClient.ts`, `src/lib/geminiImage.ts`, `src/__tests__/gemini-client-json.test.ts`).
+  - **E-GEM-002 (Gemini raw response logging)**: Verified malformed JSON responses log only attempt count and `Response length`, never raw model output or canary strings (`src/lib/geminiClient.ts`, `src/__tests__/gemini-client-json.test.ts`).
+  - **E-REC-001 (Recovery token replay)**: Verified v2 recovery tokens include a random `jti`, persist `jtiHash` in `RecoveryToken`, separate `GET /api/books/recover` confirmation redirect from `POST /api/books/recover/redeem` atomic one-time consumption (`consumedAt: null`), and reject concurrent/replayed redemptions (`src/lib/bookRecovery.ts`, `src/__tests__/book-recovery.test.ts`).
+  - **SEC-008 (Public book edit & publication moderation boundary)**: Verified `src/lib/bookPublication.ts` and `src/lib/bookContentGuard.ts` enforce full-book moderation and atomic D1/Prisma content-snapshot guards across `editBookTitle`, `editBookPage`, `setBookShareVisibility`, `publishGeneratedBookD1`, `finalizeGeneratedBookD1`, and `finalizeRegeneratedBookD1` (`src/__tests__/book-publication.test.ts`).
+- Offline PoC probes executed and passed:
+  - `node security-scan-output/findings/preview-generation-toctou/poc/race-poc.mjs` (`vulnerable: providerCalls=5`, `fixed: providerCalls=1`)
+  - `node security-scan-output/findings/gemini-retry-quota-undercount/poc/quota-retry-undercount.mjs` (`vulnerable quota units: 1`, `fixed quota units: 6`)
+  - `node security-scan-output/findings/gemini-raw-response-logging/poc/static_logging_check.mjs` (`fixed logger emits metadata only`)
+  - `node security-scan-output/findings/recovery-token-replay/poc/recovery-token-replay-probe.mjs` (`fixed: second redemption rejected (consumedAt enforced): true`)
+- Upgraded `next` to `^16.4.2`, `react` / `react-dom` to `^19.3.1`, and `@react-three/fiber` to `^9.8.2`.
+- Validation suite results:
+  - `npm run typecheck` (`tsc --noEmit`): passed with 0 errors.
+  - Focused security & publication Vitest suites (`cover-preview-route`, `gemini-client-json`, `book-recovery`, `book-publication`): 4 files, 60 tests passed.
+  - Full Vitest suite: 156 files, 1,336 tests passed.
 
 ## Cloudflare release security gate (2026-08-11)
 
