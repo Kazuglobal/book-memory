@@ -78,6 +78,62 @@ describe("ShelfJoinForm", () => {
     expect(mocks.push).toHaveBeenCalledWith("/interview/interview_1");
   });
 
+  // UX-04: the button used to come back while the interview page was still
+  // loading, so a second press created a second interview (and a Gemini call).
+  it("keeps the join button disabled while it moves to the interview", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ success: true, data: { interviewId: "interview_1" } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
+    const { container } = renderWithIntl(
+      <ShelfJoinForm
+        shelfName="同期会 2026"
+        joinToken="550e8400-e29b-41d4-a716-446655440000"
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("表示する名前"), {
+      target: { value: "山田太郎" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /本棚に公開される/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
+    const form = container.querySelector("form")!;
+
+    fireEvent.submit(form);
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/interview/interview_1"));
+
+    const submit = container.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.submit(form);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the reader try again after a failed join", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({ success: false, error: "参加できませんでした" }) })),
+    );
+
+    const ShelfJoinForm = (await import("@/components/ShelfJoinForm")).default;
+    const { container } = renderWithIntl(
+      <ShelfJoinForm
+        shelfName="同期会 2026"
+        joinToken="550e8400-e29b-41d4-a716-446655440000"
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("表示する名前"), {
+      target: { value: "山田太郎" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /本棚に公開される/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /18歳以上/ }));
+    fireEvent.submit(container.querySelector("form")!);
+
+    expect(await screen.findByText("参加できませんでした")).toBeTruthy();
+    const submit = container.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+  });
+
   it("requires explicit consent to shelf publication before joining (audit M-1)", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

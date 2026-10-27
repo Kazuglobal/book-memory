@@ -98,6 +98,16 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const paidPacks = packs.filter((pack) => pack.status === "paid");
   const totalYen = PRICING_PLANS[plan].priceYen * seats;
 
+  // Coming back from Stripe with the browser's back button restores this page
+  // from the back/forward cache, still showing "redirecting".
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setLoading(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const handlePurchase = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
@@ -114,6 +124,8 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
 
       if (!json.success || !json.data?.checkoutUrl) {
         setError(json.error || t("errors.checkoutStartFailed"));
+        // Give the button back so the organizer can fix the input and retry (UX-04).
+        setLoading(false);
         return;
       }
 

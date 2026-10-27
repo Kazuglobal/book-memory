@@ -73,6 +73,92 @@ describe("checkout success page", () => {
     expect(screen.getByText("まもなく生成画面へ移動します")).toBeTruthy();
   });
 
+  // UX-R08: opened without a session (bookmark, shared link, lost query) it
+  // used to claim "決済は完了しています" with only a reload button.
+  it("does not claim a payment it cannot see, and shows where the books are", async () => {
+    navigationMocks.searchParams = new URLSearchParams("");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { default: CheckoutSuccessClient } = await import(
+      "@/app/checkout/success/CheckoutSuccessClient"
+    );
+    renderWithIntl(React.createElement(CheckoutSuccessClient));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "決済の情報が見つかりませんでした" })
+    ).toBeTruthy();
+    expect(screen.queryByText(/決済は完了しています/)).toBeNull();
+    expect(screen.getByRole("link", { name: "マイライブラリを開く" }).getAttribute("href")).toBe(
+      "/library"
+    );
+    expect(
+      screen.getByRole("link", { name: "購入した絵本を復元する" }).getAttribute("href")
+    ).toBe("/recover");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("offers support and the library when the order needs a manual check", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
+          success: true,
+          data: { status: "paid_integrity_mismatch" },
+        }),
+      })
+    );
+
+    const { default: CheckoutSuccessClient } = await import(
+      "@/app/checkout/success/CheckoutSuccessClient"
+    );
+    renderWithIntl(React.createElement(CheckoutSuccessClient));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /内容の確認が必要です/ })
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "サポート・お問い合わせ" }).getAttribute("href")).toBe(
+      "/support"
+    );
+    expect(screen.getByRole("link", { name: "マイライブラリを開く" })).toBeTruthy();
+  });
+
+  // UX-04: leaving the page must stop the polling, or a late answer navigates
+  // the reader away from wherever they went next.
+  it("stops polling and never navigates after the page is left", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
+          success: true,
+          data: { status: "pending", paymentId: "pay_1" },
+        }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { default: CheckoutSuccessClient } = await import(
+        "@/app/checkout/success/CheckoutSuccessClient"
+      );
+      const { unmount } = renderWithIntl(React.createElement(CheckoutSuccessClient));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      unmount();
+      fetchMock.mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
+          success: true,
+          data: { status: "paid", bookId: "clpaidbook1234567890" },
+        }),
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(navigationMocks.push).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders the waiting stage in English for the en locale", async () => {
     vi.stubGlobal(
       "fetch",

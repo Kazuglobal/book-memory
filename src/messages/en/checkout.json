@@ -40,6 +40,15 @@
       "title": "Checking your payment details",
       "description": "Once your payment is confirmed, we'll take you to the book creation screen.",
       "estimatedRemaining": "Loading"
+    },
+    "missing": {
+      "title": "We couldn't find this payment",
+      "description": "This page appears after a payment. Books you've paid for are in My library, or you can restore them with the email address you used at purchase."
+    },
+    "links": {
+      "library": "Open My library",
+      "recover": "Restore a purchased book",
+      "support": "Support & contact"
     }
   },
   "cancel": {
