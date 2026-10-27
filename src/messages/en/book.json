@@ -42,6 +42,7 @@
     "customPlanName": "{label} plan",
     "pageRange": "{min}–{max} pages",
     "pagesSelected": "{count, plural, one {# page selected} other {# pages selected}}",
+    "customPagesAria": "Custom plan page count",
     "emailLabel": "Email address (for payment confirmation)",
     "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
     "proceed": "Continue to regeneration checkout",

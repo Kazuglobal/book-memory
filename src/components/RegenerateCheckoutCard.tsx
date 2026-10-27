@@ -105,8 +105,8 @@ export default function RegenerateCheckoutCard({
         <p className="text-sm text-charcoal-light">{t("description", { minPrice: minPriceYen.toLocaleString() })}</p>
       </div>
 
-      {/* 固定プラン */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* 固定プラン: 3 列は 390px で「スタンダー/ド」と単語の途中で折れるので、狭い画面では縦に並べる */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {(
           Object.entries(PRICING_PLANS) as [
             PricingPlan,
@@ -116,6 +116,7 @@ export default function RegenerateCheckoutCard({
           <button
             key={key}
             type="button"
+            aria-pressed={selected === key}
             onClick={() => setSelected(key)}
             className={`rounded-2xl border px-3 py-3 text-left transition-all ${
               selected === key
@@ -136,14 +137,17 @@ export default function RegenerateCheckoutCard({
         ))}
       </div>
 
-      {/* カスタムプラン */}
-      <button
-        type="button"
-        onClick={() => setSelected("custom")}
-        className={`w-full text-left p-4 rounded-2xl border-2 transition-all bg-candy/5
+      {/* カスタムプラン: 選ぶボタンとスライダーは兄弟にする（ボタンの中に操作を入れない） */}
+      <div
+        className={`w-full p-4 rounded-2xl border-2 transition-all bg-candy/5
           ${selected === "custom" ? "border-candy shadow-sm" : "border-charcoal/10"}`}
       >
-        <div className="flex items-center justify-between mb-3">
+        <button
+          type="button"
+          aria-pressed={selected === "custom"}
+          onClick={() => setSelected("custom")}
+          className="w-full text-left flex items-center justify-between mb-3"
+        >
           <div>
             <p className="text-sm font-bold text-charcoal">
               {t("customPlanName", {
@@ -166,14 +170,13 @@ export default function RegenerateCheckoutCard({
               {CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}p
             </p>
           </div>
-        </div>
+        </button>
 
-        <div
-          className="flex flex-col gap-1.5"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex flex-col gap-1.5">
+          {/* h-11: the 8px track was below the 24px minimum target (axe target-size). */}
           <input
             type="range"
+            aria-label={t("customPagesAria")}
             min={CUSTOM_PLAN_CONFIG.minPages}
             max={CUSTOM_PLAN_CONFIG.maxPages}
             value={customPageCount}
@@ -181,7 +184,7 @@ export default function RegenerateCheckoutCard({
               setCustomPageCount(Number(e.target.value));
               setSelected("custom");
             }}
-            className="w-full accent-candy h-2 cursor-pointer"
+            className="w-full accent-candy h-11 cursor-pointer"
           />
           <div className="flex justify-between text-xs text-charcoal-light">
             <span>{CUSTOM_PLAN_CONFIG.minPages}p</span>
@@ -191,7 +194,7 @@ export default function RegenerateCheckoutCard({
             <span>{CUSTOM_PLAN_CONFIG.maxPages}p</span>
           </div>
         </div>
-      </button>
+      </div>
 
       <div className="space-y-2">
         <label
@@ -212,7 +215,7 @@ export default function RegenerateCheckoutCard({
       </div>
 
       {error && (
-        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+        <div role="alert" className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
           {error}
         </div>
       )}

@@ -42,6 +42,7 @@
     "customPlanName": "{label}プラン",
     "pageRange": "{min}〜{max}ページ",
     "pagesSelected": "{count}ページ選択中",
+    "customPagesAria": "カスタムプランのページ数",
     "emailLabel": "メールアドレス（決済確認用）",
     "emailNote": "再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。",
     "proceed": "再生成の決済へ進む",
