@@ -118,7 +118,7 @@ export default async function RootLayout({
                 <a
                   href="/library"
                   aria-label={tCommon("myLibrary")}
-                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-bold text-ink-3 hover:text-ink transition-colors px-3 py-2 rounded-full"
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-bold text-ink-2 hover:text-ink transition-colors px-3 py-2 rounded-full"
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
