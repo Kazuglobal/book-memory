@@ -19,7 +19,7 @@
   },
   "cover": {
     "coverAria": "Cover of {title}",
-    "coverImageAlt": "Cover",
+    "titleInputAria": "Book title",
     "coverPreparing": "Preparing the cover illustration",
     "brand": "Omoidana",
     "editTitleTooltip": "Edit title",

@@ -30,8 +30,11 @@ export default function CoverFace({
   isSaving = false,
 }: CoverFaceProps) {
   const t = useTranslations("book.cover");
+  // Not role="img": that made the title and the owner's edit controls inside
+  // it invisible to screen readers (axe nested-interactive, UX-12). The art is
+  // the image; the title is real text.
   return (
-    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none" role="img" aria-label={t("coverAria", { title })}>
+    <div className="picture-book-cover w-full max-w-[420px] mx-auto aspect-[3/4.2] min-h-[300px] sm:min-h-[560px] relative overflow-hidden select-none">
       {/* 3D Spine and creasing */}
       <div className="realistic-book-card__spine" style={{ width: 20 }} />
       <div className="realistic-book-card__crease" style={{ left: 20 }} />
@@ -55,7 +58,7 @@ export default function CoverFace({
         {coverImagePath ? (
           <img
             src={coverImagePath}
-            alt={t("coverImageAlt")}
+            alt={t("coverAria", { title })}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-102"
           />
         ) : (
@@ -70,6 +73,7 @@ export default function CoverFace({
             <div className="flex flex-col gap-2">
               <input
                 type="text"
+                aria-label={t("titleInputAria")}
                 value={editTitleValue}
                 onChange={(e) => onChangeTitle?.(e.target.value)}
                 maxLength={MAX_TITLE_LENGTH}
@@ -82,17 +86,19 @@ export default function CoverFace({
                 </span>
                 <div className="flex gap-1">
                   <button
+                    type="button"
                     onClick={onSaveTitle}
                     disabled={isSaving || editTitleValue.trim().length === 0}
-                    className="rounded bg-lavender px-2 py-1 text-xs text-white hover:bg-lavender/80 disabled:opacity-40"
+                    className="min-h-8 rounded bg-lavender px-3 py-1 text-xs text-white hover:bg-lavender/80 disabled:opacity-40"
                     title={t("save")}
                   >
                     {t("save")}
                   </button>
                   <button
+                    type="button"
                     onClick={onCancelTitleEdit}
                     disabled={isSaving}
-                    className="rounded bg-charcoal-light/20 px-2 py-1 text-xs text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
+                    className="min-h-8 rounded bg-charcoal-light/20 px-3 py-1 text-xs text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
                     title={t("cancelTooltip")}
                   >
                     {t("cancelShort")}
@@ -105,6 +111,7 @@ export default function CoverFace({
               {editable && (
                 <div className="mb-1 flex justify-end">
                   <button
+                    type="button"
                     onClick={onStartTitleEdit}
                     className="edit-affordance scale-90"
                     title={t("editTitleTooltip")}
