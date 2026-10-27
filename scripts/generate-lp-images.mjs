@@ -60,7 +60,8 @@ const JOBS = [
   },
   {
     name: "og",
-    relPath: "public/og.png",
+    // Gemini returns JPEG bytes; the file is served as /og.jpg (UX-14).
+    relPath: "public/og.jpg",
     prompt: `A soft watercolor landscape illustration of an open picture book lying on a warm wooden table, with soft morning light, handwritten memory notes, dried flowers, and several small colorful picture books stacked beside it. Pastel cream, sky-blue and peach palette. Calm, warm, nostalgic Japanese children's book atmosphere. Wide landscape composition suitable for social sharing preview. ${SHARED_STYLE}. Landscape 1200x630.`,
   },
 ];

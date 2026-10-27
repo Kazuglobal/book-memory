@@ -55,11 +55,14 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: t("applicationName"),
       title,
       description,
+      // The image is a 1424x752 JPEG; it used to be served as /og.png and
+      // declared 1200x630, so crawlers saw a type and size that did not match.
       images: [
         {
-          url: "/og.png",
-          width: 1200,
-          height: 630,
+          url: "/og.jpg",
+          type: "image/jpeg",
+          width: 1424,
+          height: 752,
           alt: t("ogImageAlt"),
         },
       ],
@@ -68,7 +71,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og.png"],
+      images: ["/og.jpg"],
     },
     // noindex by default; public pages opt in with their own canonical and
     // hreflang via publicPageMetadata() (lib/seo.ts). A canonical here would be
