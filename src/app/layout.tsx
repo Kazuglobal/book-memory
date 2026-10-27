@@ -99,6 +99,13 @@ export default async function RootLayout({
     >
       <body className="font-sans antialiased bg-paper text-ink min-h-screen">
         <NextIntlClientProvider messages={clientMessages}>
+          {/* Lets keyboard users jump past the header on every page (UX-12). */}
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-paper"
+          >
+            {t("skipToContent")}
+          </a>
           <header className="sticky top-0 z-50 header-glass">
             <div className="app-header__inner max-w-6xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
               <a href={localizedPathname("/", locale)} className="app-header__brand flex min-h-11 items-center gap-2.5">
@@ -135,57 +142,59 @@ export default async function RootLayout({
               </div>
             </div>
           </header>
-          <main className="app-main max-w-3xl mx-auto px-4 py-8">{children}</main>
+          <main id="main" tabIndex={-1} className="app-main max-w-3xl mx-auto px-4 py-8 outline-none">
+            {children}
+          </main>
           <footer className="mt-20 border-t border-line">
             <div className="max-w-6xl mx-auto px-5 py-10 flex flex-col gap-6 sm:flex-row sm:justify-between sm:items-start">
               <div className="flex flex-col gap-1.5">
                 <p className="app-display text-[15px] text-ink tracking-[0.06em]">{t("brand")}</p>
-                <p className="text-xs text-ink-3">{t("footer.tagline")}</p>
+                <p className="text-xs text-ink-2">{t("footer.tagline")}</p>
               </div>
               <nav
                 aria-label={t("footer.menuLabel")}
-                className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-3"
+                className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-2"
               >
                 <a
                   href={localizedPathname("/legal", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.legal")}
                 </a>
                 <a
                   href={localizedPathname("/legal/terms", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.terms")}
                 </a>
                 <a
                   href={localizedPathname("/legal/privacy", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.privacy")}
                 </a>
                 <a
                   href={`mailto:${legalDisclosure.contactEmail}`}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.contact")}
                 </a>
                 <a
                   href={localizedPathname("/support", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.support")}
                 </a>
                 <a
                   href="/library"
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {tCommon("myLibrary")}
                 </a>
               </nav>
             </div>
             <div className="max-w-6xl mx-auto px-5 pb-8">
-              <p className="text-xs text-ink-3/70">
+              <p className="text-xs text-ink-2">
                 {t("footer.copyright", { year: String(new Date().getFullYear()) })}
               </p>
             </div>

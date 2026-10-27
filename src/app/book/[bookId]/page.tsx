@@ -85,6 +85,8 @@ export default async function BookPage({ params }: Props) {
     // 共有閲覧用の .share-reader-shell は 1 画面固定（スクロール不可）なので使わない。
     // 持ち主のページは共有設定・再生成まで縦に読める文書型レイアウト。
     <div className="owner-book-shell py-4">
+      {/* The page had no h1; the visible title sits on the cover (UX-12). */}
+      <h1 className="sr-only">{book.title}</h1>
       {shelf && (
         <div className="mb-6">
           <ShelfReturnLink shelf={shelf} onShelf={onShelf} prominent />
