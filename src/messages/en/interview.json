@@ -14,6 +14,7 @@
     "remaining": "Just {recommended} basic questions — about 3 minutes. {remaining, plural, one {# more question} other {# more questions}} to go, and a one-line answer is perfectly fine"
   },
   "thinking": "Thinking",
+  "threadLabel": "Interview conversation",
   "errors": {
     "notFound": "We couldn't find your interview. Please start again from the join page.",
     "networkShort": "A network error occurred.",
@@ -35,6 +36,7 @@
   "finishNow": "Make my book from here",
   "composer": {
     "placeholder": "A single line is fine. Just write about your life since graduation…",
-    "sendLabel": "Send your answer"
+    "sendLabel": "Send your answer",
+    "inputLabel": "Your answer"
   }
 }

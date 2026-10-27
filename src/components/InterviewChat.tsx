@@ -7,6 +7,11 @@ import {
   INTERVIEW_RECOMMENDED_TURNS,
   INTERVIEW_MAX_TURNS,
 } from "@/lib/constants";
+import {
+  safeGetSessionStorage,
+  safeRemoveSessionStorage,
+  safeSetSessionStorage,
+} from "@/lib/browserStorage";
 import type { TurnData } from "@/types";
 
 interface Props {
@@ -49,6 +54,34 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const confirmPrimaryRef = useRef<HTMLButtonElement>(null);
+  const completeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const wasCompleteRef = useRef(initialStatus === "completed");
+  const draftKey = `ehon_interview_draft_${interviewId}`;
+
+  // UX-19: an answer of up to 500 characters was lost when the browser
+  // discarded the tab (iOS does this when the reader switches to LINE).
+  useEffect(() => {
+    const draft = safeGetSessionStorage(draftKey);
+    if (draft) setInput(draft);
+  }, [draftKey]);
+
+  // Focus follows the content that replaced the input, so keyboard and
+  // screen-reader users are not left on a control that disappeared (UX-12).
+  useEffect(() => {
+    if (showConfirm) confirmPrimaryRef.current?.focus();
+  }, [showConfirm]);
+
+  useEffect(() => {
+    if (isComplete && !wasCompleteRef.current) completeHeadingRef.current?.focus();
+    wasCompleteRef.current = isComplete;
+  }, [isComplete]);
+
+  const updateInput = (value: string) => {
+    setInput(value);
+    if (value) safeSetSessionStorage(draftKey, value);
+    else safeRemoveSessionStorage(draftKey);
+  };
 
   // Scroll only the thread container — scrolling the window here made the
   // sticky header float mid-viewport while smooth-scroll was in flight.
@@ -91,7 +124,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         if (assistantTurn) next.push(assistantTurn);
         return next;
       });
-      setInput("");
+      updateInput("");
       setIsComplete(Boolean(done));
     } catch {
       setError(tCommon("errors.networkRetry"));
@@ -169,7 +202,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         </p>
       )}
 
-      <div className="interview-thread" ref={threadRef}>
+      {/* role="log" announces each new question; tabIndex lets keyboard users
+          scroll the conversation (axe scrollable-region-focusable). */}
+      <div
+        className="interview-thread"
+        ref={threadRef}
+        role="log"
+        aria-label={t("threadLabel")}
+        tabIndex={0}
+      >
         {turns.map((turn) => (
           <div
             key={turn.id}
@@ -237,12 +278,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
           </p>
           <div className="interview-confirm__actions">
             <button
+              ref={confirmPrimaryRef}
+              type="button"
               onClick={handleManualComplete}
               className="interview-button interview-button--primary"
             >
               {t("confirm.makeBook")}
             </button>
             <button
+              type="button"
               onClick={() => setShowConfirm(false)}
               className="interview-button interview-button--ghost"
             >
@@ -264,7 +308,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
             </svg>
           </div>
           <p className="interview-complete-card__eyebrow">{t("complete.eyebrow")}</p>
-          <h2>{t("complete.title")}</h2>
+          <h2 ref={completeHeadingRef} tabIndex={-1} className="outline-none">
+            {t("complete.title")}
+          </h2>
           <p className="interview-complete-card__body">
             {t("complete.body")}
           </p>
@@ -280,7 +326,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
           {/* Manual complete button */}
           {canComplete && !showConfirm && (
             <button
+              type="button"
               onClick={() => setShowConfirm(true)}
+              disabled={sending}
               className="interview-finish-link"
             >
               {t("finishNow")}
@@ -289,8 +337,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
 
           <div className="interview-composer">
             <textarea
+              aria-label={t("composer.inputLabel")}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => updateInput(e.target.value)}
               onKeyDown={(e) => {
                 // 日本語 IME の変換確定 Enter では送信しない（keyCode 229 は旧ブラウザ向け）
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -300,11 +349,13 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
                 }
               }}
               placeholder={t("composer.placeholder")}
-              rows={2}
+              // 3 rows: with 2 the placeholder was cut off on phones (UX-R07).
+              rows={3}
               className="interview-composer__input"
               readOnly={sending}
             />
             <button
+              type="button"
               onClick={handleSend}
               disabled={sending || !input.trim()}
               className="interview-composer__send"
