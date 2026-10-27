@@ -104,8 +104,13 @@ describe("InterviewChat Enter handling (IME)", () => {
     expect(textarea.readOnly).toBe(true);
     expect(textarea.disabled).toBe(false);
     expect(document.activeElement).toBe(textarea);
-    finish?.(new Response(JSON.stringify({ success: false, error: "送信できませんでした" }), { status: 400 }));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("もう一度お試しください"));
+    finish?.(
+      new Response(JSON.stringify({ success: false, error: "送信できませんでした" }), {
+        status: 400,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("送信できませんでした"));
     expect(textarea.readOnly).toBe(false);
   });
 });

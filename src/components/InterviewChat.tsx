@@ -12,6 +12,7 @@ import {
   safeRemoveSessionStorage,
   safeSetSessionStorage,
 } from "@/lib/browserStorage";
+import { readApiResponse } from "@/lib/clientApi";
 import type { TurnData } from "@/types";
 
 interface Props {
@@ -20,28 +21,10 @@ interface Props {
   initialStatus: string;
 }
 
-async function readApiResponse(
-  response: Response,
-  t: (key: "errors.notFound") => string,
-  tCommon: (key: "errors.networkRetry") => string
-): Promise<{
-  success: boolean;
-  error?: string;
-  data?: {
-    userTurn?: TurnData;
-    assistantTurn?: TurnData | null;
-    isComplete?: boolean;
-  };
-}> {
-  const contentType = response.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    return response.json();
-  }
-
-  return {
-    success: false,
-    error: response.status === 404 ? t("errors.notFound") : tCommon("errors.networkRetry"),
-  };
+interface TurnResponse {
+  userTurn?: TurnData;
+  assistantTurn?: TurnData | null;
+  isComplete?: boolean;
 }
 
 export default function InterviewChat({ interviewId, initialTurns, initialStatus }: Props) {
@@ -63,8 +46,16 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   // discarded the tab (iOS does this when the reader switches to LINE).
   useEffect(() => {
     const draft = safeGetSessionStorage(draftKey);
-    if (draft) setInput(draft);
-  }, [draftKey]);
+    if (!draft) return;
+    // The server may already hold it: the answer was saved but the reply
+    // never arrived. Restoring it would invite sending it a second time.
+    const lastAnswer = [...initialTurns].reverse().find((turn) => turn.role === "user");
+    if (lastAnswer && lastAnswer.content.trim() === draft.trim()) {
+      safeRemoveSessionStorage(draftKey);
+      return;
+    }
+    setInput(draft);
+  }, [draftKey, initialTurns]);
 
   // Focus follows the content that replaced the input, so keyboard and
   // screen-reader users are not left on a control that disappeared (UX-12).
@@ -104,9 +95,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         body: JSON.stringify({ content: input.trim() }),
       });
 
-      const json = await readApiResponse(res, t, tCommon);
+      const json = await readApiResponse<TurnResponse>(res);
       if (!json.success) {
-        setError(json.error || t("errors.sendFailed"));
+        setError(json.error || (res.status === 404 ? t("errors.notFound") : t("errors.sendFailed")));
         setSending(false);
         return;
       }
@@ -144,9 +135,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         credentials: "same-origin",
       });
 
-      const json = await readApiResponse(res, t, tCommon);
+      const json = await readApiResponse(res);
       if (!json.success) {
-        setError(json.error || t("errors.completeFailed"));
+        setError(json.error || (res.status === 404 ? t("errors.notFound") : t("errors.completeFailed")));
         setSending(false);
         return;
       }

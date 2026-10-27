@@ -105,4 +105,36 @@ describe("InterviewChat accessibility and drafts", () => {
     });
     expect(window.sessionStorage.getItem(DRAFT_KEY)).toBe("途中まで");
   });
+
+  // Adversarial review (2026-10-27): when the server saved the answer but the
+  // reply never arrived, the reloaded page restored it as a draft and the
+  // reader sent the same answer twice.
+  it("does not restore a draft the server already holds as the last answer", () => {
+    window.sessionStorage.setItem(DRAFT_KEY, " 回答3 ");
+    renderChat();
+    expect(
+      (screen.getByRole("textbox", { name: "あなたの回答" }) as HTMLTextAreaElement).value
+    ).toBe("");
+    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  // The interview screen kept its own reader that called an HTML error page
+  // a network error (UX-06 fixed every other screen).
+  it("reports a server error page as a failed send, not as a network problem", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>502</html>", { status: 502, headers: { "content-type": "text/html" } }))
+    );
+    renderChat();
+    fireEvent.change(screen.getByRole("textbox", { name: "あなたの回答" }), {
+      target: { value: "四つ目の回答" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "回答を送信" }));
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("送信に失敗しました");
+    expect(alert.textContent).not.toContain("通信");
+  });
 });
