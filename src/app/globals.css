@@ -1293,16 +1293,6 @@ button.share-engagement-action:focus-visible .share-engagement-action__icon {
   opacity: 0.5;
 }
 
-.share-comment__meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 9px;
-  color: rgba(17, 17, 17, 0.62);
-  font-size: 13px;
-  font-weight: 800;
-}
-
 @media (max-width: 960px) {
   .share-reader-layout {
     grid-template-columns: 1fr;
@@ -11731,6 +11721,9 @@ body:has(.share-reader-shell) > footer {
 .share-reader-shell .share-engagement-status,
 .share-reader-shell .share-engagement-message {
   position: fixed;
+  /* Above the comment sheet (z-index 3) and the swipe buttons (30), which used
+     to hide "comment sent" / "could not send" on phones (UX-11). */
+  z-index: 40;
   right: 14px;
   bottom: 18px;
   width: min(286px, calc(100vw - 28px));

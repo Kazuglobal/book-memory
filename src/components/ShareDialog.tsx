@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
@@ -22,11 +23,25 @@ export default function ShareDialog({
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read after mount: using window.location during render made the server
+  // HTML ("/share/…") and the first client render ("https://…") disagree,
+  // a hydration mismatch (UX-11).
+  const [origin, setOrigin] = useState("");
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
-  const shareUrl =
-    uuid && isPublic
-      ? `${typeof window !== "undefined" ? window.location.origin : ""}/share/${uuid}`
-      : null;
+  const shareUrl = uuid && isPublic ? `${origin}/share/${uuid}` : null;
+
+  const copyShareUrl = async (url: string) => {
+    setError(null);
+    if (await copyTextToClipboard(url)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      setError(t("errors.copyFailed"));
+    }
+  };
 
   const createShareLink = async () => {
     setLoading(true);
@@ -86,9 +101,11 @@ export default function ShareDialog({
             <input
               value={shareUrl}
               readOnly
-              className="flex-1 px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark"
+              aria-label={t("urlLabel")}
+              onFocus={(event) => event.currentTarget.select()}
+              className="flex-1 min-w-0 px-4 py-3 bg-washi rounded-xl text-sm text-sumi border border-washi-dark"
             />
-            <button onClick={copyUrlFactory(shareUrl, setCopied)} className="btn-secondary text-sm">
+            <button type="button" onClick={() => copyShareUrl(shareUrl)} className="btn-secondary text-sm">
               {copied ? t("copied") : t("copy")}
             </button>
           </div>
@@ -126,31 +143,8 @@ export default function ShareDialog({
       )}
 
       {error && (
-        <p className="text-shu text-sm mt-2">{error}</p>
+        <p role="alert" className="text-shu text-sm mt-2">{error}</p>
       )}
     </div>
   );
-}
-
-function copyUrlFactory(
-  shareUrl: string,
-  setCopied: (value: boolean) => void
-) {
-  return async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback for older browsers
-      const input = document.createElement("input");
-      input.value = shareUrl;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand("copy");
-      document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
 }

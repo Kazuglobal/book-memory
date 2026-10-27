@@ -71,10 +71,20 @@ export default function ShareBookView() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      // Only the page itself flips books. Arrow keys inside the comment panel,
+      // a dialog, a form field or on a focused control keep their own meaning
+      // (scrolling the comments, moving within a control) — the same areas the
+      // wheel and swipe handlers below already leave alone (UX-11).
       const target = event.target;
       if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement
+        target instanceof Element &&
+        target.closest(
+          "input, textarea, select, [contenteditable='true'], button, a, [role='dialog'], " +
+            ".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body"
+        )
       ) {
         return;
       }
