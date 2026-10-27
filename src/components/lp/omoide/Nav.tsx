@@ -92,7 +92,7 @@ export function LPNav({
       <a href={lang === "en" ? "/en" : "/"} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--ink)" }}>
         <Logo />
         <div style={{ fontFamily: "var(--font-display)", fontSize: 18, letterSpacing: ".02em" }}>
-          omoide<span style={{ color: "var(--accent)" }}>·</span>ehon
+          {copy.brand}
         </div>
       </a>
       <div className="omoide-lp-language"><LangSwitch lang={lang} setLang={setLang} /></div>

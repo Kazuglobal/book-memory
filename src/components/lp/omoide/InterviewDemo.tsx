@@ -151,7 +151,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
         >
           <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--line-2)", display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--leaf)", animation: paused ? "none" : "float-y 1.4s ease-in-out infinite" }} />
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>omoide.ai · interview</div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>{copy.brand} · {isJa ? "インタビュー" : "interview"}</div>
             <div style={{ marginLeft: "auto", fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
               {progressN}/{total}
             </div>

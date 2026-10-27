@@ -8,7 +8,16 @@ import { useEffect, useRef } from "react";
 import type { AnimationItem } from "lottie-web";
 import animationData from "./book-open.json";
 
-export function HeroLottie({ size = 168, className }: { size?: number; className?: string }) {
+export function HeroLottie({
+  size = 168,
+  className,
+  label,
+}: {
+  size?: number;
+  className?: string;
+  /** Accessible name in the page language (UX-07). */
+  label: string;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -47,7 +56,7 @@ export function HeroLottie({ size = 168, className }: { size?: number; className
       ref={containerRef}
       className={className}
       role="img"
-      aria-label="絵本が開くアニメーション"
+      aria-label={label}
       style={{ width: size, height: size, margin: "0 auto" }}
     />
   );

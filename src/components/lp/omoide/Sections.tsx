@@ -241,9 +241,7 @@ export function Footer({ copy }: { copy: Copy }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <Logo />
           <div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 16 }}>
-              omoide<span style={{ color: "var(--accent)" }}>·</span>ehon
-            </div>
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 16 }}>{copy.brand}</div>
             <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2 }}>{copy.foot.tag}</div>
           </div>
         </div>
@@ -264,7 +262,7 @@ export function Footer({ copy }: { copy: Copy }) {
             {ja ? "サポート" : "Support"}
           </a>
         </nav>
-        <div style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>© 2026 {ja ? "おもいだな" : "Omoidana"}</div>
+        <div style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>© {new Date().getFullYear()} {copy.brand}</div>
       </div>
     </footer>
   );

@@ -30,8 +30,9 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
 
       <section className="omoide-pad omoide-hero-section" style={{ padding: "20px 56px 40px", position: "relative" }}>
         <div className="omoide-hero-inner" style={{ maxWidth: 1180, margin: "0 auto", textAlign: "center", padding: "12px 40px 0", position: "relative" }}>
-          <HeroLottie size={172} className="omoide-hero-lottie" />
-          <div className="omoide-hero-pill" style={{ display: "inline-block", marginBottom: 8, fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 14, color: "var(--ink-3)" }}>
+          <HeroLottie size={172} className="omoide-hero-lottie" label={copy.heroAnimationLabel} />
+          {/* ink-2: 14px text needs 4.5:1; ink-3 measured below that (UX-07). */}
+          <div className="omoide-hero-pill" style={{ display: "inline-block", marginBottom: 8, fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 14, color: "var(--ink-2)" }}>
             <span style={{ borderTop: "1px solid var(--ink-3)", borderBottom: "1px solid var(--ink-3)", padding: "8px 16px" }}>{ja ? "あの頃は、そして今は" : "The years between, finally written down"}</span>
           </div>
           <h1 className="omoide-h1" style={{ fontSize: 56, margin: "0 0 10px", lineHeight: 1.15, fontStyle: "italic", fontWeight: 500 }}>

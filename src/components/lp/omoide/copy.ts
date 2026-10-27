@@ -42,6 +42,10 @@ export interface TestimonialItem {
 
 export interface Copy {
   locale: Locale;
+  /** The service name as the app header shows it (UX-07: no "omoide·ehon"). */
+  brand: string;
+  /** Accessible name of the opening-book animation in the hero. */
+  heroAnimationLabel: string;
   nav: { howItWorks: string; plans: string; samples: string; faq: string; start: string };
   hero: {
     pill: string;
@@ -102,6 +106,8 @@ export interface Copy {
 export const OMOIDE_COPY: Record<Locale, Copy> = {
   ja: {
     locale: "ja",
+    brand: "おもいだな",
+    heroAnimationLabel: "絵本が開くアニメーション",
     nav: { howItWorks: "つくりかた", plans: "料金", samples: "見本", faq: "よくある質問", start: "本棚をつくる" },
     hero: {
       pill: "同窓会の前に、みんなの“今”を絵本に。",
@@ -119,7 +125,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       steps: [
         { n: "01", t: "本棚をつくる", d: "幹事が本棚名を入力し、参加URLを配るだけ。アカウント登録はいりません。" },
         { n: "02", t: "AIがインタビュー", d: "基本5問・約3分。旧友に話すように、いまの近況を答えるだけ。" },
-        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後すぐ読めて、共有リンクで仲間にも届きます。" },
+        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後、数分で読めるようになり、共有リンクで仲間にも届きます。" },
       ],
     },
     demo: {
@@ -162,7 +168,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     progress: {
       eyebrow: "生成中",
       title: "絵本ができていきます",
-      sub: "本文 → 下書き → 配色 → イラスト。完成までおよそ2〜4分。",
+      sub: "本文 → 下書き → 配色 → イラスト。完成までおよそ2〜5分。",
       stages: ["回答の要約", "本文の生成", "ページ割り", "イラスト下絵", "彩色と仕上げ"],
     },
     share: {
@@ -211,6 +217,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
   },
   en: {
     locale: "en",
+    brand: "Omoidana",
+    heroAnimationLabel: "Animation of a picture book opening",
     nav: { howItWorks: "How it works", plans: "Pricing", samples: "See a sample", faq: "FAQ", start: "Start for free" },
     hero: {
       pill: "Catch up before the reunion.",
@@ -228,7 +236,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       steps: [
         { n: "01", t: "Create your shelf", d: "Name the shelf and share the invite link. No account needed — anyone with the URL can join." },
         { n: "02", t: "Answer a few questions", d: "Five quick prompts, about three minutes. Feels like catching up over coffee." },
-        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready right after checkout — share the link whenever you're ready." },
+        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready a few minutes after checkout — share the link whenever you like." },
       ],
     },
     demo: {
@@ -271,7 +279,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     progress: {
       eyebrow: "Generating",
       title: "Your book is taking shape",
-      sub: "Draft → text → palette → illustrations. About 2–4 minutes.",
+      sub: "Draft → text → palette → illustrations. About 2–5 minutes.",
       stages: ["Reading your answers", "Writing your story", "Laying out the pages", "Sketching illustrations", "Adding color and polish"],
     },
     share: {

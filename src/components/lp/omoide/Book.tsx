@@ -62,7 +62,15 @@ function getSamplePages(locale: Locale, style: string): SamplePage[] {
   return base.map((p) => ({ ...p, style }));
 }
 
-function CoverFace({ page, accent }: { page: Extract<SamplePage, { kind: "cover" }>; accent?: string }) {
+function CoverFace({
+  page,
+  accent,
+  brand,
+}: {
+  page: Extract<SamplePage, { kind: "cover" }>;
+  accent?: string;
+  brand: string;
+}) {
   return (
     <div
       className="paper-tex"
@@ -78,7 +86,7 @@ function CoverFace({ page, accent }: { page: Extract<SamplePage, { kind: "cover"
       }}
     >
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", opacity: 0.55 }}>
-        omoide · ehon
+        {brand}
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
         {page.img ? (
@@ -236,11 +244,16 @@ interface Leaf {
   back: ReactNode | null;
 }
 
-function buildLeaves(pages: SamplePage[], accentColor: string | undefined, style: string): Leaf[] {
+function buildLeaves(
+  pages: SamplePage[],
+  accentColor: string | undefined,
+  style: string,
+  brand: string
+): Leaf[] {
   const faces: ReactNode[] = [];
   pages.forEach((p, i) => {
     if (p.kind === "cover") {
-      faces.push(<CoverFace page={p} accent={accentColor} />);
+      faces.push(<CoverFace page={p} accent={accentColor} brand={brand} />);
     } else if (p.kind === "back") {
       faces.push(<BackFace page={p} />);
     } else {
@@ -277,7 +290,11 @@ export function Book({
   initialLeaf = 0,
 }: BookProps) {
   const pages = useMemo(() => getSamplePages(locale, style), [locale, style]);
-  const leaves = useMemo(() => buildLeaves(pages, accentColor, style), [pages, accentColor, style]);
+  const brand = locale === "en" ? "Omoidana" : "おもいだな";
+  const leaves = useMemo(
+    () => buildLeaves(pages, accentColor, style, brand),
+    [pages, accentColor, style, brand]
+  );
   const [flipped, setFlipped] = useState(initialLeaf);
   const max = leaves.length;
 

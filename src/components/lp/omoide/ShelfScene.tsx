@@ -403,7 +403,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
             </svg>
             <div>
               <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600 }}>
-                omoide<span style={{ color: "var(--accent)" }}>·</span>ehon
+                {locale === "en" ? "Omoidana" : "おもいだな"}
               </div>
               <div style={{ fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)", letterSpacing: ".15em", marginTop: 2 }}>SHARED BOOKSHELF · 1998 REUNION</div>
             </div>
