@@ -25,6 +25,13 @@ const messageLoaders: Record<SupportedLocale, () => Promise<{ default: Record<st
     en: () => import("../messages/en"),
   };
 
+// Dates are rendered on Cloudflare Workers (UTC) and again in the reader's
+// browser. Without a fixed zone the two disagree after 15:00 UTC (a book
+// "made yesterday") and React reports a hydration mismatch (UX-18). The
+// service runs in Japan, and the shelf countdowns already use Asia/Tokyo.
+// Event dates stored as UTC midnight keep passing timeZone: "UTC" explicitly.
+const TIME_ZONE = "Asia/Tokyo";
+
 async function resolveRequestLocale(): Promise<SupportedLocale> {
   const headerList = await headers();
 
@@ -51,6 +58,7 @@ export default getRequestConfig(async ({ locale }) => {
 
   return {
     locale: resolved,
+    timeZone: TIME_ZONE,
     messages: (await messageLoaders[resolved]()).default,
   };
 });
