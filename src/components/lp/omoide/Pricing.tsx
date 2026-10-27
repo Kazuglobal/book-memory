@@ -88,7 +88,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
               <div style={{ fontSize: 13, opacity: 0.7 }}>
                 {customPages} {copy.plans.pagesLabel}
               </div>
-              {!isCustom && <div style={{ fontSize: 11, paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.5 }}>{copy.plans.customDesc}</div>}
+              {!isCustom && <div style={{ fontSize: 11, paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{copy.plans.customDesc}</div>}
             </button>
             {isCustom && (
               <input
