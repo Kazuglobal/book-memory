@@ -29,6 +29,7 @@
     "imageNotFound": "Image not found.",
     "editLockedWhileGenerating": "This book can't be edited while it is being generated.",
     "deleteLockedWhileGenerating": "A book can't be deleted while it is still being made. Please delete it once it's ready.",
+    "deleteLockedWhileRegenerating": "This book can't be deleted while its new version is being made. Please delete it once the new version is ready.",
     "invalidTitle": "The title is not valid.",
     "contentChanged": "The book or sharing settings changed during review. Please try again.",
     "tooManyReviews": "Too many content checks. Please wait and try again.",

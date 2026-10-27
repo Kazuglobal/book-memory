@@ -347,10 +347,13 @@ describe("peekCompletedCheckout", () => {
     expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
   });
 
-  it("keeps refusing when Stripe cannot be read", async () => {
+  // Third review: refusing here hid the reader's live book behind "busy".
+  // The destructive step reads Stripe again, so nothing is risked.
+  it("leaves the decision for later when Stripe cannot be read", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const stripe = sessions([new Error("network down")]);
-    await expect(peekCompletedCheckout(pending, stripe as never)).resolves.toEqual({ kind: "busy" });
+    await expect(peekCompletedCheckout(pending, stripe as never)).resolves.toBeNull();
+    expect(stripe.expire).not.toHaveBeenCalled();
     error.mockRestore();
   });
 });

@@ -70,8 +70,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
     const draft = parseDraft(stored);
     // More answers than when it was typed: the server already saved it (the
     // reply was lost) — restoring it would invite sending it a second time.
-    // Comparing the text instead dropped real drafts that repeat an answer.
-    if (draft.answered !== null && countAnswers(initialTurns) > draft.answered) {
+    // Comparing the text instead dropped real drafts that repeat an answer;
+    // only a plain-text draft from the previous version, which has no count,
+    // falls back to it.
+    const lastAnswer = [...initialTurns].reverse().find((turn) => turn.role === "user");
+    const alreadySaved =
+      draft.answered !== null
+        ? countAnswers(initialTurns) > draft.answered
+        : lastAnswer !== undefined && lastAnswer.content.trim() === draft.text.trim();
+    if (alreadySaved) {
       safeRemoveSessionStorage(draftKey);
       return;
     }

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   paymentCreate: vi.fn(),
   paymentUpdateMany: vi.fn(),
   bookFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   checkoutCreate: vi.fn(),
   checkoutRetrieve: vi.fn(),
   checkoutExpire: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     book: {
       findUnique: mocks.bookFindUnique,
+      findFirst: mocks.bookFindFirst,
     },
   },
 }));
@@ -427,8 +429,93 @@ describe("checkout route regenerate flow", () => {
   // Second review (2026-10-27): the screens only offer regeneration on the
   // latest finished book, but the API sold it for any owned book — a purchase
   // that the regeneration guard always fails and refunds.
+  // Third review (2026-10-27): an old tab of the previous version used to get
+  // the new version's bookId (the card then links to it); keep that.
+  it("sends a regeneration request from an older version to the latest book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      isLatest: false,
+      status: "completed",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.bookFindFirst.mockResolvedValueOnce({ id: "clxnewversionabcdefghij" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect(await response.json()).toEqual({ success: true, data: { bookId: "clxnewversionabcdefghij" } });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
+  // Third review: a card regeneration that ended partial keeps its payment
+  // "paid" while the refund is reviewed; it must not lock the book forever.
+  it("lets the owner regenerate again after a regeneration that ended partial", async () => {
+    mocks.bookFindUnique
+      .mockResolvedValueOnce({
+        id: "clxsourcebookabcdefghijk",
+        interviewId: "clxinterviewabcdefghij",
+        ownerTokenSalt: "salt_123",
+        isLatest: true,
+        status: "completed",
+      })
+      .mockResolvedValueOnce({ isLatest: false, status: "partial" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue({
+      id: "pay_regen_partial",
+      status: "paid",
+      bookId: "clxpartialregenabcdefghi",
+      stripeSessionId: "cs_test_regen_partial",
+      shelfPackId: null,
+      ownerClaimToken: "claim",
+      email: "regen@example.com",
+      type: "regenerate",
+      illustrationStyle: "storybook",
+      plan: "premium",
+      pageCount: 12,
+      amountYen: 3980,
+      sourceBookId: "clxsourcebookabcdefghijk",
+    });
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
+    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_regen_2", url: "https://checkout.stripe.com/regen2" });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen_2",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect((await response.json()).data).toEqual({ checkoutUrl: "https://checkout.stripe.com/regen2" });
+    expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
-    ["an older version", { isLatest: false, status: "completed" }],
+    ["an older version with no live latest book", { isLatest: false, status: "completed" }],
     ["a book that failed", { isLatest: true, status: "failed" }],
     ["a book still being made", { isLatest: true, status: "generating" }],
   ])("refuses to sell a regeneration of %s", async (_label, state) => {

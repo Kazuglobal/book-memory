@@ -29,6 +29,7 @@
     "imageNotFound": "画像が見つかりません",
     "editLockedWhileGenerating": "生成中の絵本は編集できません",
     "deleteLockedWhileGenerating": "作っている途中の絵本は削除できません。できあがってから削除してください。",
+    "deleteLockedWhileRegenerating": "新しい版を作っている間は、この絵本を削除できません。できあがってから削除してください。",
     "invalidTitle": "タイトルが正しくありません",
     "contentChanged": "審査中に絵本や公開設定が変更されました。もう一度お試しください",
     "tooManyReviews": "内容チェックの回数が多すぎます。少し待ってから再度お試しください",

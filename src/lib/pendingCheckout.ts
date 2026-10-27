@@ -235,8 +235,9 @@ export async function resolveBlockingPayment(input: {
  * Read-only first look at a pending card checkout, for callers that must run
  * other checks before giving it up (seat redemption). When Stripe already
  * completed it, the answer (verify, or busy for an unpaid async method) needs
- * nothing else; null means it is still open or expired and the caller decides
- * later. Never expires anything.
+ * nothing else; null means it is still open or expired — or unreadable right
+ * now — and the caller decides later: resolveBlockingPayment reads Stripe again
+ * before it expires anything. Never expires anything.
  */
 export async function peekCompletedCheckout(
   payment: BlockingPayment,
@@ -247,7 +248,7 @@ export async function peekCompletedCheckout(
     session = await sessions.retrieve(payment.stripeSessionId);
   } catch (error) {
     console.error(`[pendingCheckout] could not read Stripe session for payment ${payment.id}:`, error);
-    return { kind: "busy" };
+    return null;
   }
   return session.status === "complete" ? resolveCompletedSession(session, payment) : null;
 }

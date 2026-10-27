@@ -104,6 +104,23 @@ function respondToBlockingPayment(
   }
 }
 
+/**
+ * A paid regeneration whose book ended partial (refund held for review, so the
+ * payment stays "paid") or failed never replaced the source book: it must not
+ * block making that book again.
+ */
+async function regenerationEndedWithoutReplacing(payment: {
+  status: string;
+  bookId: string | null;
+}): Promise<boolean> {
+  if (payment.status !== "paid" || !payment.bookId) return false;
+  const book = await prisma.book.findUnique({
+    where: { id: payment.bookId },
+    select: { isLatest: true, status: true },
+  });
+  return Boolean(book && !book.isLatest && (book.status === "partial" || book.status === "failed"));
+}
+
 function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): string {
   const message = error instanceof Error ? error.message : "Unknown error";
 
@@ -234,6 +251,15 @@ export async function POST(request: Request) {
         );
       }
 
+      // An old tab of a version that has since been replaced: the latest book
+      // answers it (the regenerate card links to it instead of moving there).
+      if (!sourceBook.isLatest) {
+        const latestBookId = await findActiveBookId(sourceBook.interviewId);
+        if (latestBookId) {
+          return NextResponse.json({ success: true, data: { bookId: latestBookId } });
+        }
+      }
+
       // The screens offer regeneration only on the latest finished book; any
       // other source fails the regeneration guard after payment and is refunded.
       if (!sourceBook.isLatest || !["completed", "partial"].includes(sourceBook.status)) {
@@ -255,7 +281,7 @@ export async function POST(request: Request) {
         },
       });
 
-      if (existingPayment) {
+      if (existingPayment && !(await regenerationEndedWithoutReplacing(existingPayment))) {
         const blocked = respondToBlockingPayment(
           await resolveBlockingPayment({
             payment: existingPayment,

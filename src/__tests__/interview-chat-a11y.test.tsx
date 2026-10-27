@@ -138,6 +138,16 @@ describe("InterviewChat accessibility and drafts", () => {
     await waitFor(() => expect(box.value).toBe("前の形式の下書き"));
   });
 
+  // A plain-text draft has no answer count: fall back to the text check.
+  it("drops a previous-version draft that the server already holds as the last answer", () => {
+    window.sessionStorage.setItem(DRAFT_KEY, " 回答3 ");
+    renderChat();
+    expect(
+      (screen.getByRole("textbox", { name: "あなたの回答" }) as HTMLTextAreaElement).value
+    ).toBe("");
+    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
   // The interview screen kept its own reader that called an HTML error page
   // a network error (UX-06 fixed every other screen).
   it("reports a server error page as a failed send, not as a network problem", async () => {
