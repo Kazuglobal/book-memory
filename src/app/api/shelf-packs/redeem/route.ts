@@ -249,6 +249,25 @@ export async function POST(request: Request) {
       });
     }
 
+    // One prepaid seat per interview, whatever card checkout came after it:
+    // a seat spent here (its book deleted) or still in flight is not handed
+    // out again. Only the newest payment is examined above, so ask directly.
+    const seatPayment = await prisma.payment.findFirst({
+      where: { interviewId, shelfPackId: { not: null }, status: { in: ["pending", "paid"] } },
+      select: { status: true },
+    });
+    if (seatPayment) {
+      return seatPayment.status === "pending"
+        ? NextResponse.json(
+            { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
+            { status: 400 }
+          )
+        : NextResponse.json(
+            { success: false, error: apiErrorText(locale, "shelfPack.seatAlreadyUsed") },
+            { status: 409 }
+          );
+    }
+
     if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
       return NextResponse.json(
         {
