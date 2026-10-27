@@ -55,6 +55,31 @@ describe("BookCard", () => {
     expect(screen.getByText("Delete")).toBeTruthy();
   });
 
+  // UX-05: the card used to be a click-only <div>; the only control a keyboard
+  // or screen-reader user could reach was "削除".
+  it("is a real link to the book, with delete kept outside it", () => {
+    renderWithIntl(<BookCard book={baseBook} />);
+
+    const link = screen.getByRole("link", { name: /思い出の絵本/ });
+    expect(link.getAttribute("href")).toBe(`/book/${baseBook.id}`);
+    expect(link.contains(screen.getByRole("button", { name: "削除" }))).toBe(false);
+  });
+
+  it("sends a generating book to its progress screen", () => {
+    renderWithIntl(<BookCard book={{ ...baseBook, status: "generating" }} />);
+    expect(screen.getByRole("link", { name: /思い出の絵本/ }).getAttribute("href")).toBe(
+      `/generate/${baseBook.id}`
+    );
+  });
+
+  it("lists a failed book with a way to make it again", () => {
+    renderWithIntl(<BookCard book={{ ...baseBook, status: "failed" }} />);
+    expect(screen.getByText("生成に失敗しました。開くと、もう一度作れます。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /思い出の絵本/ }).getAttribute("href")).toBe(
+      `/generate/${baseBook.id}`
+    );
+  });
+
   it("explains deletion and lets the owner cancel without calling the API", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

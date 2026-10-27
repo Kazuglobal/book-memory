@@ -19,6 +19,7 @@
   "card": {
     "brand": "おもいだな",
     "generating": "✨ 作成中...",
+    "failed": "生成に失敗しました。開くと、もう一度作れます。",
     "author": "作者: {name}",
     "delete": "削除",
     "deleting": "削除中...",

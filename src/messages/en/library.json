@@ -19,6 +19,7 @@
   "card": {
     "brand": "Omoidana",
     "generating": "✨ Creating...",
+    "failed": "This book couldn't be finished. Open it to make it again.",
     "author": "By {name}",
     "delete": "Delete",
     "deleting": "Deleting...",
