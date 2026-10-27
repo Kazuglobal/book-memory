@@ -130,12 +130,25 @@ function ownershipClaims(s: Seeds): string[] {
   ];
 }
 
+interface AxeNodeDetail {
+  target: string;
+  /** color-contrast only: "fg on bg = ratio (size weight)". */
+  contrast?: string;
+}
+
 interface RouteResult {
   route: string;
   url: string;
   status: number | null;
   metrics: UxMetrics;
-  axe: Array<{ id: string; impact: string | null; nodes: number; target: string }>;
+  axe: Array<{
+    id: string;
+    impact: string | null;
+    nodes: number;
+    target: string;
+    /** The first few failing nodes, so an audit can be acted on without re-running. */
+    details: AxeNodeDetail[];
+  }>;
   /** console.error and uncaught page errors — asserted to be empty. */
   errors: string[];
   /** console.warn — recorded for the audit only. */
@@ -188,6 +201,19 @@ async function auditRoute(
         impact: violation.impact ?? null,
         nodes: violation.nodes.length,
         target: String(violation.nodes[0]?.target ?? ""),
+        details: violation.nodes.slice(0, 60).map((node) => {
+          const data = node.any.find((check) => check.id === "color-contrast")?.data as
+            | { fgColor?: string; bgColor?: string; contrastRatio?: number; fontSize?: string; fontWeight?: string }
+            | undefined;
+          return {
+            target: String(node.target),
+            ...(data?.contrastRatio
+              ? {
+                  contrast: `${data.fgColor} on ${data.bgColor} = ${data.contrastRatio} (${data.fontSize} ${data.fontWeight})`,
+                }
+              : {}),
+          };
+        }),
       })),
       errors: errors.filter(
         (line) =>

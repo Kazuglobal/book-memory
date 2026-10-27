@@ -59,6 +59,9 @@ export async function measureUx(page: Page): Promise<UxMetrics> {
         el.closest("[inert], [aria-hidden='true']") !== null
       );
     };
+    // `sr-only` content (e.g. the skip link before it is focused) is clipped
+    // to a 1px box: it is not a visible target or visible text.
+    const isVisuallyHidden = (rect: DOMRect) => rect.width <= 1 && rect.height <= 1;
 
     const overflowPx = document.documentElement.scrollWidth - viewportWidth;
     const overflowOffenders: ElementSample[] = [];
@@ -80,7 +83,7 @@ export async function measureUx(page: Page): Promise<UxMetrics> {
     let targetsUnder44Count = 0;
     for (const el of Array.from(interactive)) {
       const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0 || isHidden(el)) continue;
+      if (rect.width === 0 || rect.height === 0 || isVisuallyHidden(rect) || isHidden(el)) continue;
       const style = getComputedStyle(el);
       // 2.5.8 exempts links inside a sentence of running text.
       const parentText = el.parentElement?.textContent ?? "";
@@ -112,8 +115,10 @@ export async function measureUx(page: Page): Promise<UxMetrics> {
       const parent = node.parentElement;
       if (!text || !parent || parent.closest("svg, canvas, script, style, noscript")) continue;
       if (isHidden(parent) || parent.getClientRects().length === 0) continue;
+      if (isVisuallyHidden(parent.getBoundingClientRect())) continue;
       const px = parseFloat(getComputedStyle(parent).fontSize);
-      if (px < 12) textUnder12.push({ sel: selectorOf(parent), text: text.slice(0, 30), px });
+      // font-size: 0 is the icon-only pattern (the name comes from aria-label).
+      if (px > 0 && px < 12) textUnder12.push({ sel: selectorOf(parent), text: text.slice(0, 30), px });
     }
 
     return {
