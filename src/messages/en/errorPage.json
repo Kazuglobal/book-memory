@@ -1,0 +1,9 @@
+{
+  "title": "We couldn't show this page",
+  "description": "Something went wrong for a moment. Please wait a little and try again. Your purchased or created books are safe.",
+  "reference": "Reference: {digest}",
+  "retry": "Try again",
+  "home": "Back to home",
+  "library": "Open My library",
+  "support": "Support & contact"
+}

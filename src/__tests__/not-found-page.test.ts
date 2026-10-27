@@ -36,6 +36,9 @@ describe("global not-found page", () => {
     expect(markup).toContain("トップに戻る");
     expect(markup).toContain('href="/recover"');
     expect(markup).toContain('href="/library"');
+    // UX-14: unpaid answers cannot be restored by email; say so instead of
+    // sending the reader to a recovery that will not find anything.
+    expect(markup).toContain("お支払い前の回答は、回答したブラウザでのみ続けられます。");
   });
 
   it("renders the English copy in the en locale", async () => {
@@ -45,5 +48,7 @@ describe("global not-found page", () => {
     expect(markup).toContain("Page not found");
     expect(markup).toContain("Restore a purchased book");
     expect(markup).toContain("Open My library");
+    // UX-14: "Back to home" leads English readers to the English home.
+    expect(markup).toMatch(/<a[^>]*href="\/en"[^>]*>Back to home<\/a>/);
   });
 });
