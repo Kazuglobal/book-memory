@@ -19,7 +19,8 @@
   },
   "invite": {
     "title": "Your memories belong on this shelf too",
-    "description": "Enter your name and start the interview — your finished book will join this shelf."
+    "description": "Enter your name and start the interview — your finished book will join this shelf.",
+    "organizerHint": "For the organizer: the management menu (edit, renew the join link, bulk payment) appears in the browser where this shelf was created."
   },
   "sort": {
     "label": "Sort books",

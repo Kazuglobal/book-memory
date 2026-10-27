@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { readApiResponse } from "@/lib/clientApi";
 
@@ -48,6 +49,10 @@ export default function ShelfManagePanel({
 }: Props) {
   const t = useTranslations("shelfManage");
   const tCommon = useTranslations("common");
+  // The shelf page around this panel (title, dates, join buttons, reminder
+  // text) is server-rendered: refresh it after a change, or it keeps showing
+  // the old values — including a join link that no longer works (UX-09).
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [eventDate, setEventDate] = useState(initialEventDate ?? "");
@@ -95,6 +100,7 @@ export default function ShelfManagePanel({
       }
 
       setSuccessMessage(t("panel.saved"));
+      router.refresh();
     } catch {
       setError(tCommon("errors.network"));
     } finally {
@@ -123,6 +129,7 @@ export default function ShelfManagePanel({
       setJoinToken(json.data.shelf.joinToken);
       setConfirmRotate(false);
       setSuccessMessage(t("panel.rotateSuccess"));
+      router.refresh();
     } catch {
       setError(tCommon("errors.network"));
     } finally {

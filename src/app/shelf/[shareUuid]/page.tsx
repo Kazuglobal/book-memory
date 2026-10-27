@@ -10,7 +10,11 @@ import ShelfReminderCard from "@/components/ShelfReminderCard";
 import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
-import { getEventCountdown, selectInProgressAuthorNames } from "@/lib/shelfView";
+import {
+  countShelfParticipants,
+  getEventCountdown,
+  selectInProgressAuthorNames,
+} from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
 
@@ -99,6 +103,7 @@ export default async function ShelfPage({
         select: {
           authorName: true,
           status: true,
+          updatedAt: true,
           books: {
             where: { isLatest: true },
             select: { id: true, status: true },
@@ -175,14 +180,15 @@ export default async function ShelfPage({
     interviewStatus: interview.status,
     latestBookId: interview.books[0]?.id ?? null,
     latestBookStatus: interview.books[0]?.status ?? null,
+    interviewUpdatedAt: interview.updatedAt,
   }));
+  const staleness = { now, answerDeadline: shelf.answerDeadline };
   const inProgressAuthors = selectInProgressAuthorNames(
     participants,
-    visibleBookIds
+    visibleBookIds,
+    staleness
   );
-  const participantCount = participants.filter(
-    (participant) => (participant.authorName?.trim().length ?? 0) > 0
-  ).length;
+  const participantCount = countShelfParticipants(participants, staleness);
 
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
   const canManage = await isShelfOwner(shelf.id, shelf.ownerTokenSalt);
@@ -336,6 +342,12 @@ export default async function ShelfPage({
           {t("cta.joinAndCreate")}
         </ShelfJoinCta>
       </section>
+
+      {/* An organizer opening the shelf on another phone or browser saw no
+          management menu and no reason why (UX-09). Ownership is per browser. */}
+      {!canManage && (
+        <p className="text-center text-xs leading-relaxed text-ink-2">{t("invite.organizerHint")}</p>
+      )}
     </div>
   );
 }
