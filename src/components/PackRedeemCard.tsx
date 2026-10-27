@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
+import { getCheckoutRedirectTarget } from "@/lib/checkout";
 
 type Props = {
   interviewId: string;
@@ -45,6 +46,15 @@ export default function PackRedeemCard({
         body: JSON.stringify({ interviewId, illustrationStyle }),
       });
       const json = await res.json();
+
+      // The reader already paid on Stripe for this interview: finish that
+      // order instead of using a seat (UX-01).
+      if (json.success && json.data?.verifySessionId) {
+        router.push(
+          getCheckoutRedirectTarget({ verifySessionId: json.data.verifySessionId }) ?? "/library"
+        );
+        return;
+      }
 
       if (!json.success || !json.data?.bookId) {
         setError(json.error || t("errors.redeemStartFailed"));

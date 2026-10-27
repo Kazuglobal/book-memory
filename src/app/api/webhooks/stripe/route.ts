@@ -9,6 +9,7 @@ import {
   processShelfPackExpiredSession,
 } from "@/lib/shelfPack";
 import { alertPaymentIntegrityMismatch } from "@/lib/paymentIntegrity";
+import { failExpiredCheckoutPayment } from "@/lib/pendingCheckout";
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from "@/lib/i18n";
 
 // 決済経路の locale 伝播: checkout セッション作成時に埋めた Stripe 署名付き
@@ -58,6 +59,9 @@ export async function POST(request: Request) {
     const session = event.data.object;
     if (session.metadata?.type === "shelf_pack") {
       await processShelfPackExpiredSession(session);
+    } else {
+      // UX-01: an abandoned book purchase must stop blocking the next attempt.
+      await failExpiredCheckoutPayment(session.id);
     }
     return NextResponse.json({ received: true });
   }

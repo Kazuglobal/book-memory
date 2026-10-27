@@ -28,6 +28,8 @@ import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { isD1Runtime } from "@/lib/d1Atomic";
 import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { PRICING_PLANS } from "@/lib/constants";
+import { getStripe } from "@/lib/stripe";
+import { resolveBlockingPayment } from "@/lib/pendingCheckout";
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -170,16 +172,32 @@ export async function POST(request: Request) {
     });
 
     if (existingPayment) {
-      if (existingPayment.status === "paid" && existingPayment.bookId) {
+      // UX-01: a Stripe checkout the participant abandoned must not keep the
+      // prepaid seat out of reach. It is expired (never resumed) before the
+      // seat is used, so it can no longer be paid on top of the seat.
+      const resolution = await resolveBlockingPayment({
+        payment: existingPayment,
+        requested: null,
+        sessions: getStripe().checkout.sessions,
+      });
+      if (resolution.kind === "bookReady") {
         return NextResponse.json({
           success: true,
-          data: { bookId: existingPayment.bookId },
+          data: { bookId: resolution.bookId },
         });
       }
-      return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
-        { status: 400 }
-      );
+      if (resolution.kind === "verify") {
+        return NextResponse.json({
+          success: true,
+          data: { verifySessionId: resolution.sessionId },
+        });
+      }
+      if (resolution.kind !== "proceed") {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
+          { status: 400 }
+        );
+      }
     }
 
     // A partial book is refunded (the seat comes back) but is still the reader's

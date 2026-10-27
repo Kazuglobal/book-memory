@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import {
@@ -40,7 +40,24 @@ export default function RegenerateCheckoutCard({
   // 「有料です」の金額の目安。料金表の最安値から求めるので、価格を変えても文言はずれない。
   const minPriceYen = Math.min(...Object.values(PRICING_PLANS).map((plan) => plan.priceYen));
 
+  // Set synchronously so a second press cannot start a second checkout.
+  const submittingRef = useRef(false);
+
+  // Coming back from Stripe with the browser's back button restores this page
+  // from the back/forward cache, still showing "redirecting" (UX-01).
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      submittingRef.current = false;
+      setLoading(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const handleCheckout = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -63,9 +80,10 @@ export default function RegenerateCheckoutCard({
         body: JSON.stringify(body),
       });
       const json = await response.json();
-      const redirectTarget = getCheckoutRedirectTarget(json.data);
+      const redirectTarget = getCheckoutRedirectTarget(json.data, { regenerate: true });
 
       if (redirectTarget) {
+        // Stay disabled while the browser leaves for Stripe.
         window.location.href = redirectTarget;
         return;
       }
@@ -73,9 +91,9 @@ export default function RegenerateCheckoutCard({
       setError(json.error || t("startFailed"));
     } catch {
       setError(tCommon("errors.network"));
-    } finally {
-      setLoading(false);
     }
+    submittingRef.current = false;
+    setLoading(false);
   };
 
   return (

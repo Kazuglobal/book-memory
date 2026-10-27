@@ -102,12 +102,23 @@ export function recommendPlan(answerCount: number): PricingPlan {
   return "premium";
 }
 
-export function getCheckoutRedirectTarget(data?: {
-  bookId?: string;
-  checkoutUrl?: string;
-}): string | null {
+export function getCheckoutRedirectTarget(
+  data?: {
+    bookId?: string;
+    checkoutUrl?: string;
+    /** Stripe already took the money: /checkout/success finishes the order. */
+    verifySessionId?: string;
+  },
+  options: { regenerate?: boolean } = {}
+): string | null {
   if (data?.bookId) {
     return `/book/${data.bookId}`;
+  }
+
+  if (data?.verifySessionId) {
+    const query = new URLSearchParams({ session_id: data.verifySessionId });
+    if (options.regenerate) query.set("regen", "true");
+    return `/checkout/success?${query.toString()}`;
   }
 
   return data?.checkoutUrl ?? null;

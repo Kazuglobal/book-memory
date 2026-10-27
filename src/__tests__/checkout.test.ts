@@ -464,15 +464,31 @@ describe("Plan recommendation", () => {
 });
 
 describe("Checkout redirect target", () => {
-  async function getCheckoutRedirectTarget(data?: {
-    bookId?: string;
-    checkoutUrl?: string;
-  }): Promise<string | null> {
+  async function getCheckoutRedirectTarget(
+    data?: {
+      bookId?: string;
+      checkoutUrl?: string;
+      verifySessionId?: string;
+    },
+    options?: { regenerate?: boolean }
+  ): Promise<string | null> {
     const { getCheckoutRedirectTarget: getTarget } = await import(
       "@/lib/checkout"
     );
-    return getTarget(data);
+    return getTarget(data, options);
   }
+
+  it("sends an already-paid order to the success page to finish it (UX-01)", async () => {
+    expect(await getCheckoutRedirectTarget({ verifySessionId: "cs_test_paid" })).toBe(
+      "/checkout/success?session_id=cs_test_paid"
+    );
+    expect(
+      await getCheckoutRedirectTarget(
+        { verifySessionId: "cs_test_paid" },
+        { regenerate: true }
+      )
+    ).toBe("/checkout/success?session_id=cs_test_paid&regen=true");
+  });
 
   it("should prioritize an existing generated book over a checkout URL", async () => {
     expect(

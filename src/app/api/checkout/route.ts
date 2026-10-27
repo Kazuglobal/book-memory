@@ -24,6 +24,10 @@ import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import {
+  resolveBlockingPayment,
+  type BlockingPaymentResolution,
+} from "@/lib/pendingCheckout";
+import {
   DEFAULT_LOCALE,
   pickText,
   type LocalizedText,
@@ -59,6 +63,42 @@ function getCustomPlanProductData(
     name: pickText(name, locale),
     description: pickText(description, locale),
   };
+}
+
+// UX-01: answers a request that is blocked by an earlier pending/paid Payment
+// for the same interview or source book (see lib/pendingCheckout.ts). Returns
+// null when the blocker is gone and a new Stripe session may be created.
+function respondToBlockingPayment(
+  resolution: BlockingPaymentResolution,
+  busyError: string
+): NextResponse | null {
+  switch (resolution.kind) {
+    case "proceed":
+      return null;
+    case "bookReady":
+      return NextResponse.json({ success: true, data: { bookId: resolution.bookId } });
+    case "verify":
+      return NextResponse.json({
+        success: true,
+        data: { verifySessionId: resolution.sessionId },
+      });
+    case "resume": {
+      const response = NextResponse.json({
+        success: true,
+        data: { checkoutUrl: resolution.checkoutUrl },
+      });
+      // Re-issued only after the ownership check above, so /checkout/success
+      // can still hand the finished book to this buyer.
+      const claimCookie = createCheckoutClaimCookie(
+        resolution.sessionId,
+        resolution.ownerClaimToken
+      );
+      response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
+      return response;
+    }
+    case "busy":
+      return NextResponse.json({ success: false, error: busyError }, { status: 400 });
+  }
 }
 
 function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): string {
@@ -204,13 +244,23 @@ export async function POST(request: Request) {
       });
 
       if (existingPayment) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: apiErrorText(locale, "checkout.regenerateAlreadyInProgress"),
-          },
-          { status: 400 }
+        const blocked = respondToBlockingPayment(
+          await resolveBlockingPayment({
+            payment: existingPayment,
+            requested: {
+              email,
+              type: "regenerate",
+              illustrationStyle,
+              plan,
+              pageCount,
+              amountYen,
+              sourceBookId,
+            },
+            sessions: stripe.checkout.sessions,
+          }),
+          apiErrorText(locale, "checkout.regenerateAlreadyInProgress")
         );
+        if (blocked) return blocked;
       }
 
       sessionMetadata = {
@@ -268,19 +318,23 @@ export async function POST(request: Request) {
       });
 
       if (existingPayment) {
-        if (existingPayment.status === "paid" && existingPayment.bookId) {
-          return NextResponse.json({
-            success: true,
-            data: { bookId: existingPayment.bookId },
-          });
-        }
-        return NextResponse.json(
-          {
-            success: false,
-            error: apiErrorText(locale, "checkout.alreadyInProgress"),
-          },
-          { status: 400 }
+        const blocked = respondToBlockingPayment(
+          await resolveBlockingPayment({
+            payment: existingPayment,
+            requested: {
+              email,
+              type: "initial",
+              illustrationStyle,
+              plan,
+              pageCount,
+              amountYen,
+              sourceBookId: null,
+            },
+            sessions: stripe.checkout.sessions,
+          }),
+          apiErrorText(locale, "checkout.alreadyInProgress")
         );
+        if (blocked) return blocked;
       }
 
       sessionMetadata = {

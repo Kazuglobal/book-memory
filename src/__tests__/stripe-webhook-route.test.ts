@@ -108,6 +108,37 @@ describe("stripe webhook route", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.processShelfPackExpiredSession).toHaveBeenCalledWith(session);
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("frees an abandoned book purchase when Stripe expires its session (UX-01)", async () => {
+    const session = makeSession({
+      id: "cs_book_expired",
+      payment_status: "unpaid",
+      status: "expired",
+    });
+    mocks.constructEvent.mockReturnValue({
+      type: "checkout.session.expired",
+      data: { object: session },
+    });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "sig_test" },
+        body: JSON.stringify({ fake: true }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    // Only a still-pending, non-pack row moves: a paid row is never touched.
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { stripeSessionId: "cs_book_expired", status: "pending", shelfPackId: null },
+      data: { status: "failed" },
+    });
+    expect(mocks.processShelfPackExpiredSession).not.toHaveBeenCalled();
   });
 
   it("processes initial payment when all checks pass", async () => {

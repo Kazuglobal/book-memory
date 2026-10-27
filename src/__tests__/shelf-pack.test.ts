@@ -439,6 +439,56 @@ describe("POST /api/shelf-packs/redeem", () => {
     expect(response.headers.get("set-cookie")).toContain("ehon_owner_book_1=");
   });
 
+  it("uses the seat after expiring a Stripe checkout the reader abandoned (UX-01)", async () => {
+    mockRedeemHappyPath();
+    mocks.paymentFindFirst.mockResolvedValue({
+      id: "pay_stripe",
+      status: "pending",
+      bookId: null,
+      stripeSessionId: "cs_test_abandoned",
+      shelfPackId: null,
+      ownerClaimToken: "claim-token",
+      email: "reader@example.com",
+      type: "initial",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: 6,
+      amountYen: 2480,
+      sourceBookId: null,
+    });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    const retrieve = vi.fn().mockResolvedValue({
+      id: "cs_test_abandoned",
+      status: "open",
+      payment_status: "unpaid",
+      url: "https://checkout.stripe.com/c/abandoned",
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const expire = vi.fn().mockResolvedValue({ id: "cs_test_abandoned", status: "expired" });
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({ checkout: { sessions: { retrieve, expire } } }),
+    }));
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    // The abandoned session can no longer be paid on top of the prepaid seat.
+    expect(expire).toHaveBeenCalledWith("cs_test_abandoned");
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_stripe", status: "pending" },
+      data: { status: "failed" },
+    });
+    expect(json.data.bookId).toBe("book_1");
+  });
+
   it("generates in the requester's locale when redeeming a seat", async () => {
     // Redeem is the one production payment path with no Stripe session, so
     // purchase-time == request-time and the request locale drives generation.
