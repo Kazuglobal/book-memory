@@ -36,6 +36,9 @@ export default function RegenerateCheckoutCard({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This book was already made again (the API answers with that book):
+  // said here with a link, rather than jumping to another book unannounced.
+  const [regeneratedBookId, setRegeneratedBookId] = useState<string | null>(null);
 
   const customPrice = calculateCustomPriceYen(customPageCount);
   // 「有料です」の金額の目安。料金表の最安値から求めるので、価格を変えても文言はずれない。
@@ -61,6 +64,7 @@ export default function RegenerateCheckoutCard({
     submittingRef.current = true;
     setLoading(true);
     setError(null);
+    setRegeneratedBookId(null);
 
     try {
       const body: Record<string, unknown> = {
@@ -81,6 +85,13 @@ export default function RegenerateCheckoutCard({
         body: JSON.stringify(body),
       });
       const json = await readApiResponse(response);
+      const existingBookId = (json.data as { bookId?: string } | undefined)?.bookId;
+      if (json.success && existingBookId) {
+        setRegeneratedBookId(existingBookId);
+        submittingRef.current = false;
+        setLoading(false);
+        return;
+      }
       const redirectTarget = getCheckoutRedirectTarget(json.data, { regenerate: true });
 
       if (redirectTarget) {
@@ -217,6 +228,15 @@ export default function RegenerateCheckoutCard({
       {error && (
         <div role="alert" className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
           {error}
+        </div>
+      )}
+
+      {regeneratedBookId && (
+        <div role="status" className="rounded-2xl border border-line bg-paper-card px-4 py-3 text-sm text-ink-2">
+          {t("alreadyRegenerated")}{" "}
+          <a href={`/book/${regeneratedBookId}`} className="inline-flex min-h-11 items-center font-bold text-ink underline">
+            {t("openRegenerated")}
+          </a>
         </div>
       )}
 

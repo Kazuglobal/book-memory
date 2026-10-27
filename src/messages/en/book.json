@@ -46,7 +46,9 @@
     "emailLabel": "Email address (for payment confirmation)",
     "emailNote": "You can keep editing in this browser after regenerating. To share with readers, use the share link issued once the book is ready.",
     "proceed": "Continue to regeneration checkout",
-    "startFailed": "Could not start the regeneration checkout"
+    "startFailed": "Could not start the regeneration checkout",
+    "alreadyRegenerated": "A new version of this book has already been ordered.",
+    "openRegenerated": "See the new version"
   },
   "shelfReturn": {
     "aria": "Go to the shelf",

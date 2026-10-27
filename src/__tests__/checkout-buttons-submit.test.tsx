@@ -99,4 +99,30 @@ describe("checkout buttons", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "再生成の決済へ進む" })).toBeNull();
   });
+
+  // Adversarial review (2026-10-27): when this book had already been made
+  // again, the card jumped to the other book without a word.
+  it("RegenerateCheckoutCard says the book was already made again and links to it, instead of jumping there", async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ success: true, data: { bookId: "clxnewversionabcdefghijk" } }), {
+        headers: { "content-type": "application/json" },
+      })
+    );
+    const before = window.location.href;
+    renderWithIntl(<RegenerateCheckoutCard bookId="clxbookabcdefghijklmnop" illustrationStyle="watercolor" />);
+    fireEvent.change(screen.getByLabelText(/メールアドレス/), {
+      target: { value: "reader@example.com" },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "再生成の決済へ進む" }));
+    });
+
+    expect(window.location.href).toBe(before);
+    expect(screen.getByRole("status").textContent).toContain("すでに作り直しの注文があります");
+    expect(screen.getByRole("link", { name: "作り直した絵本を見る" }).getAttribute("href")).toBe(
+      "/book/clxnewversionabcdefghijk"
+    );
+    expect(screen.getByRole("button", { name: "再生成の決済へ進む" })).toBeTruthy();
+  });
 });
