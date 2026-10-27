@@ -153,6 +153,35 @@ describe("GenerationProgress", () => {
     }
   });
 
+  // Adversarial review (2026-10-27, PLAUSIBLE): stopping on every 4xx also
+  // gave up on answers that pass — a rate limit, or an HTML 403 from the
+  // edge — and the page never recovered on its own.
+  it.each([
+    ["a rate limit (429)", { status: 429, json: { success: false, error: "混み合っています" } }],
+    ["an HTML 403 from the edge", { status: 403, json: null }],
+  ])("keeps asking through %s", async (_label, answer) => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: answer.status,
+        headers: new Headers({ "content-type": answer.json ? "application/json" : "text/html" }),
+        json: answer.json ? vi.fn().mockResolvedValue(answer.json) : vi.fn().mockRejectedValue(new Error("not json")),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      renderWithIntl(React.createElement(GenerationProgress, {
+        bookId: "clxbookidvalidabcde12345",
+        retryHref: "/style-select/clxinterviewabcdefghij",
+      }));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // B-6: 一部生成（全額返金）は説明を読ませるため自動で遷移せず、ボタンで開く。
   it("keeps a partial book on the refund explanation until the reader opens it", async () => {
     stubStatus({ status: "partial", phase: "done" });

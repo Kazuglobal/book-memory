@@ -20,6 +20,9 @@ interface Props {
 
 type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
 
+/** The status API's answers that mean the book is gone or not this browser's. */
+const PERMANENT_STATUS_CODES = new Set([401, 403, 404, 410]);
+
 function initialGenerationStatus(
   initialStatus: "generating" | "failed"
 ): GenerationStatusPayload {
@@ -74,9 +77,10 @@ export default function GenerationProgress({
 
         if (!json.success) {
           setError(json.error ?? t("errors.statusCheck"));
-          // A 4xx (missing, or no longer this browser's book) will not fix
-          // itself; asking every 2.5s forever only burns requests.
-          if (res.status >= 400 && res.status < 500) {
+          // Our API saying the book is missing or not this browser's will not
+          // fix itself; asking every 2.5s forever only burns requests. A rate
+          // limit or an edge's HTML error page (no `error` from us) can pass.
+          if (PERMANENT_STATUS_CODES.has(res.status) && typeof json.error === "string") {
             stopPolling();
           }
           return;
