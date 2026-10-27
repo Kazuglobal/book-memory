@@ -8,6 +8,7 @@ import ShelfJoinCta from "@/components/ShelfJoinCta";
 import RemoveBookButton from "@/components/RemoveBookButton";
 import { getReadBookIds } from "@/lib/readBooks";
 import { sortShelfBooks, type ShelfSortKey } from "@/lib/shelfSort";
+import { readApiResponse } from "@/lib/clientApi";
 
 type ShelfBookCard = BookSummary & {
   publicShareUuid?: string | null;
@@ -113,7 +114,7 @@ export default function ShelfBookGrid({
       const response = await fetch(`/api/shelves/${shelfId}/books/${bookId}`, {
         method: "DELETE",
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setRemovedBookIds((prev) => {

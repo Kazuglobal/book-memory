@@ -15,6 +15,7 @@ import ShelfSelectionDetails from "./ShelfSelectionDetails";
 import type { ReaderControls } from "./OpenBook";
 import type { ShelfControls } from "./ShelfScene";
 import type { PageSource } from "./usePageFaces";
+import { readApiResponse } from "@/lib/clientApi";
 
 // three.js は初回ロードが重く、window 前提のコードを含むので
 // クライアント側でだけ読む。棚ページはLINEから携帯で開かれるので
@@ -291,9 +292,10 @@ export default function Shelf3DExperience({
           nextPages = await loadPages(book);
         } else {
           const response = await fetch(`/api/share/${book.publicShareUuid}`);
-          const json = (await response.json()) as ApiResponse<ShareData>;
+          const json = (await readApiResponse(response)) as ApiResponse<ShareData>;
           if (!json.success) {
-            setError(json.error);
+            // An HTML error page carries no message: never fail silently.
+            setError(json.error ?? t("card.loadFailed"));
             return;
           }
           nextPages = json.data.book.pages.map((page) => ({
@@ -374,7 +376,7 @@ export default function Shelf3DExperience({
       const response = await fetch(`/api/shelves/${shelfId}/books/${bookId}`, {
         method: "DELETE",
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
       if (!json.success) {
         setRemoveError(json.error || t("remove.failed"));
         return;

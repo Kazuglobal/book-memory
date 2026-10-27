@@ -24,6 +24,7 @@ import { localizedPathname } from "@/lib/localeResolution";
 import { safeGetLocalStorage, safeSetLocalStorage } from "@/lib/browserStorage";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import type { BookCommentData, BookEngagementData } from "@/types";
+import { readApiResponse } from "@/lib/clientApi";
 
 const VISITOR_ID_STORAGE_KEY = "ehon_engagement_visitor_id";
 
@@ -121,7 +122,7 @@ export default function ShareEngagementPanel({
       const res = await fetch(
         `/api/share/${shareUuid}/engagement?visitorId=${encodeURIComponent(visitorId)}`,
       );
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setMessage(json.error ?? t("messages.loadFailed"));
         return;
@@ -162,7 +163,7 @@ export default function ShareEngagementPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visitorId, liked: nextLiked }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setEngagement(previous);
         setMessage(json.error ?? t("messages.likeFailed"));
@@ -210,7 +211,7 @@ export default function ShareEngagementPanel({
           body,
         }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setMessage(json.error ?? t("messages.commentFailed"));
         return;
@@ -249,7 +250,7 @@ export default function ShareEngagementPanel({
       const res = await fetch(`/api/share/${shareUuid}/comments/${commentId}`, {
         method: "DELETE",
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         // 404: already deleted elsewhere (another tab or moderator). Resync
         // instead of leaving the stale comment in the list; fetchEngagement
@@ -310,7 +311,7 @@ export default function ShareEngagementPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       setMessage(
         json.success
           ? (json.data?.message ?? t("reportThanks"))

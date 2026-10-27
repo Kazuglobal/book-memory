@@ -41,7 +41,8 @@
     "unread": "Unread",
     "partial": "Partially created",
     "anonymous": "Anonymous",
-    "sharePreparing": "Share link coming soon"
+    "sharePreparing": "Share link coming soon",
+    "loadFailed": "We couldn't open this book. Please try again in a moment."
   },
   "remove": {
     "confirmTitle": "Remove {authorName}'s book \"{title}\" from this shelf?",

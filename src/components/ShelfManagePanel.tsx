@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 const MAX_NAME_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -86,7 +87,7 @@ export default function ShelfManagePanel({
           description: description.trim() || null,
         }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("panel.errors.saveFailed"));
@@ -112,7 +113,7 @@ export default function ShelfManagePanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rotateJoinToken: true }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("panel.errors.rotateFailed"));

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 type Props = {
   interviewId: string;
@@ -35,7 +36,7 @@ export default function CoverPreviewCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ style: illustrationStyle }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("errors.generateFailed"));

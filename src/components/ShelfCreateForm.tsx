@@ -16,6 +16,7 @@ import {
   PencilIcon,
   ShareIcon,
 } from "@/components/Icons";
+import { readApiResponse } from "@/lib/clientApi";
 
 type CreatedShelf = {
   id: string;
@@ -274,7 +275,7 @@ export default function ShelfCreateForm() {
           description: description.trim() || undefined,
         }),
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setError(json.error || t("errors.createFailed"));

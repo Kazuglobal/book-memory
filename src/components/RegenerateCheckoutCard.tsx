@@ -11,6 +11,7 @@ import {
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
+import { readApiResponse } from "@/lib/clientApi";
 
 const PLAN_COLORS: Record<PricingPlan, string> = {
   light: "border-mint bg-mint/10",
@@ -79,7 +80,7 @@ export default function RegenerateCheckoutCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
       const redirectTarget = getCheckoutRedirectTarget(json.data, { regenerate: true });
 
       if (redirectTarget) {

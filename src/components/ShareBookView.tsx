@@ -8,6 +8,7 @@ import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
+import { readApiResponse } from "@/lib/clientApi";
 
 export default function ShareBookView() {
   const t = useTranslations("share");
@@ -32,7 +33,7 @@ export default function ShareBookView() {
       setShelf(null);
       try {
         const res = await fetch(`/api/share/${uuid}`);
-        const json = await res.json();
+        const json = await readApiResponse(res);
         if (!json.success) {
           setError(json.error || t("fetchError"));
         } else {

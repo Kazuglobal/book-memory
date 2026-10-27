@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
   bookId: string;
@@ -35,7 +36,7 @@ export default function ShareDialog({
       const res = await fetch(`/api/books/${bookId}/share`, {
         method: "POST",
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setError(json.error || t("errors.createFailed"));
         setLoading(false);
@@ -60,7 +61,7 @@ export default function ShareDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPublic: nextIsPublic }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setError(json.error || t("errors.updateFailed"));
         setLoading(false);

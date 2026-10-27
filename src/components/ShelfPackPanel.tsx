@@ -7,6 +7,7 @@ import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
+import { readApiResponse } from "@/lib/clientApi";
 
 export type ShelfPackSummary = {
   id: string;
@@ -120,7 +121,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan, seats, email }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success || !json.data?.checkoutUrl) {
         setError(json.error || t("errors.checkoutStartFailed"));

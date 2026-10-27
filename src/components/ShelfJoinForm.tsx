@@ -7,6 +7,7 @@ import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import { localizedPathname } from "@/lib/localeResolution";
 import TermsAgeConsent from "@/components/TermsAgeConsent";
+import { readApiResponse } from "@/lib/clientApi";
 
 const STEP_KEYS = [
   "steps.name",
@@ -60,7 +61,7 @@ export default function ShelfJoinForm({
           authorName,
         }),
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setError(json.error || t("errors.joinFailed"));

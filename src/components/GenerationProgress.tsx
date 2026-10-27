@@ -8,6 +8,7 @@ import GenerationBookStage from "@/components/GenerationBookStage";
 import { localizedPathname } from "@/lib/localeResolution";
 import type { SupportedLocale } from "@/lib/i18n";
 import type { GenerationStatusPayload } from "@/lib/generationStatus";
+import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
   bookId: string;
@@ -66,7 +67,7 @@ export default function GenerationProgress({
         const res = await fetch(`/api/books/${bookId}/status`, {
           cache: "no-store",
         });
-        const json = await res.json();
+        const json = await readApiResponse(res);
         if (cancelled) {
           return;
         }

@@ -12,6 +12,7 @@ import { safeSetLocalStorage } from "@/lib/browserStorage";
 import { pickText } from "@/lib/i18n";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
+import { readApiResponse } from "@/lib/clientApi";
 
 const PLAN_ORDER: CheckoutPlan[] = [...Object.keys(PRICING_PLANS) as PricingPlan[], "custom"];
 
@@ -90,7 +91,7 @@ export default function PlanSelector({
         body: JSON.stringify(body),
       });
 
-      const json = await res.json();
+      const json = await readApiResponse(res);
       const redirectTarget = getCheckoutRedirectTarget(json.data);
 
       if (redirectTarget) {

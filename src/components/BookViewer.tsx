@@ -34,6 +34,7 @@ import {
   storeReaderFontSize,
   type ReaderFontSize,
 } from "@/lib/readerFontSize";
+import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
   title: string;
@@ -231,7 +232,7 @@ export default function BookViewer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: editText }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (json.success) {
         setLocalPages((prev) =>
           prev.map((p) => (p.id === pageId ? { ...p, text: editText } : p))
@@ -272,7 +273,7 @@ export default function BookViewer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: editTitleValue }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (json.success) {
         setLocalTitle(json.data.title);
         setEditingTitle(false);
