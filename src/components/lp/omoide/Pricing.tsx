@@ -57,7 +57,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 <div style={{ fontSize: 13, opacity: 0.7 }}>
                   {p.pages} {copy.plans.pagesLabel}
                 </div>
-                {!p.featured && <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.5 }}>{p.tag}</div>}
+                {!p.featured && <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{p.tag}</div>}
               </button>
             );
           })}

@@ -20,6 +20,10 @@ import {
 
 type Size = "sm" | "md" | "lg";
 
+// Ink for the small subtitle / page count on a sample cover's page colour
+// (COVER_PALETTES[i][2]); design-token-contrast.test.ts checks it on each.
+export const COVER_META_INK = "rgba(31,27,22,.7)";
+
 function BookCover({
   title,
   subtitle,
@@ -97,8 +101,8 @@ function BookCover({
             minHeight: dims.subFs + 14,
           }}
         >
-          {subtitle ? <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: dims.subFs, color: "rgba(31,27,22,.55)" }}>{subtitle}</span> : <span />}
-          {pages != null && <span style={{ fontFamily: "var(--font-mono)", fontSize: dims.subFs - 1, color: "rgba(31,27,22,.55)", letterSpacing: ".05em" }}>{pages}p</span>}
+          {subtitle ? <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: dims.subFs, color: COVER_META_INK }}>{subtitle}</span> : <span />}
+          {pages != null && <span style={{ fontFamily: "var(--font-mono)", fontSize: dims.subFs - 1, color: COVER_META_INK, letterSpacing: ".05em" }}>{pages}p</span>}
         </div>
       </div>
       <div style={{ position: "absolute", left: dims.spine, right: 0, bottom: 0, height: 3, pointerEvents: "none", background: `repeating-linear-gradient(90deg, ${p[2]} 0 2px, rgba(31,27,22,.08) 2px 3px)` }} />
