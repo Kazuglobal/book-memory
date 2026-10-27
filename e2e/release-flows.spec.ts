@@ -126,8 +126,24 @@ test.describe("release flows (local D1)", () => {
       await slowExpect(page).toHaveURL(new RegExp(`/generate/${seeded.bookId}$`));
 
       await slowExpect(page.getByText(/お支払いは自動で返金されます/)).toBeVisible();
+      // UX-02 / UX-R02: a way to make the book again, and no promise of progress.
+      await expect(page.getByRole("link", { name: "もう一度作る" })).toHaveAttribute(
+        "href",
+        `/style-select/${seeded.interviewId}`
+      );
+      await expect(page.getByText("完成すると、自動で絵本を表示します")).toHaveCount(0);
+      await expect(page.getByRole("progressbar")).toHaveCount(0);
       await page.getByRole("link", { name: "マイライブラリへ" }).click();
       await slowExpect(page).toHaveURL(/\/library$/);
+    });
+
+    test("the owner opening the failed book's page lands on the failure screen, not a 404", async ({
+      page,
+    }) => {
+      await page.goto(`/api/dev/simulate-payment?claim=${seeded.bookId}`);
+      await page.goto(`/book/${seeded.bookId}`);
+      await slowExpect(page).toHaveURL(new RegExp(`/generate/${seeded.bookId}$`));
+      await slowExpect(page.getByRole("link", { name: "もう一度作る" })).toBeVisible();
     });
   });
 

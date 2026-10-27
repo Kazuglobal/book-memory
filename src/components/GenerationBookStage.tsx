@@ -14,6 +14,11 @@ type Props = {
   title?: string;
   description?: string;
   estimatedRemainingLabel?: string;
+  /**
+   * True while the book is still being made and this page will open it by
+   * itself. A failed or partial book must not promise that.
+   */
+  waiting?: boolean;
 };
 
 type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
@@ -30,6 +35,7 @@ export default function GenerationBookStage({
   title,
   description,
   estimatedRemainingLabel,
+  waiting = phase !== "done" && phase !== "failed",
 }: Props) {
   const t = useTranslations("generation");
   const safeProgress = Math.max(0, Math.min(100, progressPercent));
@@ -40,12 +46,10 @@ export default function GenerationBookStage({
   } as CSSProperties;
 
   return (
-    <section
-      className={`generation-workshop generation-workshop--${phase}`}
-      aria-live="polite"
-      style={style}
-    >
-      <header className="generation-workshop__header">
+    <section className={`generation-workshop generation-workshop--${phase}`} style={style}>
+      {/* Only the header is live: the rest of the stage re-renders on every
+          poll and would otherwise be read out again and again. */}
+      <header className="generation-workshop__header" aria-live="polite">
         <h1>
           {phase === "done"
             ? t("header.done")
@@ -90,41 +94,46 @@ export default function GenerationBookStage({
         })}
       </ol>
 
-      <div className="generation-workshop__meter" aria-label={t("meter.ariaLabel")}>
-        <div
-          className="generation-workshop__meter-track"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={safeProgress}
-          aria-label={t("meter.valueAriaLabel", { percent: safeProgress })}
-        >
-          <div className="generation-workshop__meter-fill" />
+      {/* A stopped book has no meaningful percentage (the API reports 100). */}
+      {phase !== "failed" && (
+        <div className="generation-workshop__meter" aria-label={t("meter.ariaLabel")}>
+          <div
+            className="generation-workshop__meter-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={safeProgress}
+            aria-label={t("meter.valueAriaLabel", { percent: safeProgress })}
+          >
+            <div className="generation-workshop__meter-fill" />
+          </div>
+          <div className="generation-workshop__meter-row">
+            <span>{safeProgress}%</span>
+            <span>{title ?? t(`phaseLabels.${phase}`)}</span>
+          </div>
+          {failedPages > 0 && (
+            <p className="generation-workshop__page-note">
+              {t("meter.failedPagesNote", { count: failedPages })}
+            </p>
+          )}
         </div>
-        <div className="generation-workshop__meter-row">
-          <span>{safeProgress}%</span>
-          <span>{title ?? t(`phaseLabels.${phase}`)}</span>
-        </div>
-        {failedPages > 0 && phase !== "failed" && (
-          <p className="generation-workshop__page-note">
-            {t("meter.failedPagesNote", { count: failedPages })}
-          </p>
-        )}
-      </div>
+      )}
 
-      <div className="generation-workshop__reassurance">
-        <span className="generation-workshop__sprig" aria-hidden="true">
-          <Image
-            src="/generated/generation-sprig.png"
-            width={1536}
-            height={1024}
-            sizes="140px"
-            alt=""
-          />
-        </span>
-        <p>{t("reassurance.progressVisible")}</p>
-        <p>{t("reassurance.autoOpen")}</p>
-      </div>
+      {waiting && (
+        <div className="generation-workshop__reassurance">
+          <span className="generation-workshop__sprig" aria-hidden="true">
+            <Image
+              src="/generated/generation-sprig.png"
+              width={1536}
+              height={1024}
+              sizes="140px"
+              alt=""
+            />
+          </span>
+          <p>{t("reassurance.progressVisible")}</p>
+          <p>{t("reassurance.autoOpen")}</p>
+        </div>
+      )}
     </section>
   );
 }

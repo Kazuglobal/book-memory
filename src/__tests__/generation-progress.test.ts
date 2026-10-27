@@ -49,6 +49,7 @@ describe("GenerationProgress", () => {
 
     renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
+      retryHref: "/style-select/clxinterviewabcdefghij",
     }));
 
     expect(await screen.findByText("ページに絵を描いています")).toBeTruthy();
@@ -80,14 +81,76 @@ describe("GenerationProgress", () => {
 
     renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
+      retryHref: "/style-select/clxinterviewabcdefghij",
     }));
 
     expect(
       await screen.findByRole("heading", { name: "絵本の生成に失敗しました" })
     ).toBeTruthy();
-    expect(screen.getByText("もう一度確認する")).toBeTruthy();
-    expect(screen.getByText("サポートを見る")).toBeTruthy();
+    // UX-02: the failure screen offers a way to make the book again.
+    expect(
+      screen.getByRole("link", { name: "もう一度作る" }).getAttribute("href")
+    ).toBe("/style-select/clxinterviewabcdefghij");
+    expect(screen.getByRole("link", { name: "サポートを見る" }).getAttribute("href")).toBe(
+      "/support"
+    );
+    // UX-R02: nothing on a failed book may still promise progress.
+    expect(screen.queryByText("もう一度確認する")).toBeNull();
+    expect(screen.queryByText("完成すると、自動で絵本を表示します")).toBeNull();
+    expect(screen.queryByText("100%")).toBeNull();
     expect(navigationMocks.push).not.toHaveBeenCalled();
+  });
+
+  it("links English readers to the English support page", async () => {
+    stubStatus({ status: "failed", phase: "failed" });
+
+    renderWithIntl(
+      React.createElement(GenerationProgress, {
+        bookId: "clxbookidvalidabcde12345",
+        retryHref: "/style-select/clxinterviewabcdefghij",
+      }),
+      { locale: "en" }
+    );
+
+    expect(
+      (await screen.findByRole("link", { name: "Visit support" })).getAttribute("href")
+    ).toBe("/en/support");
+  });
+
+  it("shows the failure right away when the server already knows the book failed", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+
+    renderWithIntl(React.createElement(GenerationProgress, {
+      bookId: "clxbookidvalidabcde12345",
+      retryHref: "/style-select/clxinterviewabcdefghij",
+      initialStatus: "failed",
+    }));
+
+    expect(screen.getByRole("heading", { name: "絵本の生成に失敗しました" })).toBeTruthy();
+    expect(screen.queryByText("10%")).toBeNull();
+  });
+
+  it("stops asking for the status once the server answers 4xx", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: vi.fn().mockResolvedValue({ success: false, error: "絵本が見つかりません" }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      renderWithIntl(React.createElement(GenerationProgress, {
+        bookId: "clxbookidvalidabcde12345",
+        retryHref: "/style-select/clxinterviewabcdefghij",
+      }));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("絵本が見つかりません")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // B-6: 一部生成（全額返金）は説明を読ませるため自動で遷移せず、ボタンで開く。
@@ -96,6 +159,7 @@ describe("GenerationProgress", () => {
 
     renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
+      retryHref: "/style-select/clxinterviewabcdefghij",
     }));
 
     expect(await screen.findByText(/通常購入の返金は内容を確認して対応します/)).toBeTruthy();
@@ -112,6 +176,7 @@ describe("GenerationProgress", () => {
 
     renderWithIntl(React.createElement(GenerationProgress, {
       bookId: "clxbookidvalidabcde12345",
+      retryHref: "/style-select/clxinterviewabcdefghij",
     }));
 
     await waitFor(

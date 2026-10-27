@@ -103,6 +103,36 @@ describe("/book/[bookId] ownership gating", () => {
     expect(mocks.regenerateCardProps).not.toHaveBeenCalled();
   });
 
+  it("sends the owner of a failed book to the failure screen instead of a 404 (UX-02)", async () => {
+    mocks.bookFindUnique.mockResolvedValue({ ...completedBook, status: "failed" });
+    mocks.canEditBookById.mockResolvedValue(true);
+    mocks.redirect.mockImplementation(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    const BookPage = (await import("@/app/book/[bookId]/page")).default;
+    await expect(
+      BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
+    ).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(mocks.redirect).toHaveBeenCalledWith(`/generate/${completedBook.id}`);
+    expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+
+  it("still hides a failed book from anyone who does not own it", async () => {
+    mocks.bookFindUnique.mockResolvedValue({ ...completedBook, status: "failed" });
+    mocks.canEditBookById.mockResolvedValue(false);
+    mocks.notFound.mockImplementation(() => {
+      throw new Error("NEXT_NOT_FOUND");
+    });
+
+    const BookPage = (await import("@/app/book/[bookId]/page")).default;
+    await expect(
+      BookPage({ params: Promise.resolve({ bookId: completedBook.id }) })
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   it("renders the viewer as editable for the owner", async () => {
     mocks.bookFindUnique.mockResolvedValue(completedBook);
     mocks.canEditBookById.mockResolvedValue(true);

@@ -48,8 +48,10 @@ export default async function BookPage({ params }: Props) {
     return null;
   }
 
+  // UX-02: the owner of a failed book gets the failure screen (refund note and
+  // "make it again"), not a 404 that blames their cookies.
   if (book.status === "failed") {
-    notFound();
+    redirect(`/generate/${bookId}`);
     return null;
   }
 

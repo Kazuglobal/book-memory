@@ -61,7 +61,28 @@ describe("GenerationBookStage", () => {
     expect(container.querySelectorAll("[data-memory]")).toHaveLength(0);
     expect(screen.getByTestId("memory-flow-still").textContent).toBe(text);
     expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+  });
+
+  it("keeps the progress meter for a finished book", () => {
+    renderWithIntl(React.createElement(GenerationBookStage, { phase: "done", progressPercent: 100 }));
     expect(screen.getByRole("progressbar")).toBeTruthy();
+  });
+
+  // UX-R02: a stopped book must not show "100%" or promise to open by itself.
+  it("drops the meter and the waiting promises once generation has failed", () => {
+    renderWithIntl(React.createElement(GenerationBookStage, {
+      phase: "failed", progressPercent: 100, waiting: false,
+    }));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText("100%")).toBeNull();
+    expect(screen.queryByText("完成すると、自動で絵本を表示します")).toBeNull();
+  });
+
+  it("promises to open the book automatically only while it is being made", () => {
+    renderWithIntl(React.createElement(GenerationBookStage, {
+      phase: "illustrating", progressPercent: 40, waiting: true,
+    }));
+    expect(screen.getByText("完成すると、自動で絵本を表示します")).toBeTruthy();
   });
 
   it("renders English memories and progress", () => {
