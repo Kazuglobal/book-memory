@@ -2,11 +2,12 @@
 
 // FAQ accordion. Ported from the handoff (sections.jsx).
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Copy } from "./copy";
 
 export function Faq({ copy }: { copy: Copy }) {
   const [open, setOpen] = useState(0);
+  const id = useId();
   return (
     <section id="faq" className="omoide-pad" style={{ padding: "88px 56px", background: "var(--paper)" }}>
       <div style={{ maxWidth: 880, margin: "0 auto" }}>
@@ -34,11 +35,12 @@ export function Faq({ copy }: { copy: Copy }) {
                   color: "var(--ink)",
                 }}
                 aria-expanded={open === i}
+                aria-controls={`${id}-${i}`}
               >
                 <span>{it.q}</span>
                 <span style={{ color: "var(--ink-3)", fontSize: 22, transform: open === i ? "rotate(45deg)" : "rotate(0)", transition: "transform .2s" }}>+</span>
               </button>
-              <div style={{ maxHeight: open === i ? 200 : 0, overflow: "hidden", transition: "max-height .25s ease", fontSize: 14, color: "var(--ink-2)", lineHeight: 1.7, marginTop: open === i ? 10 : 0 }}>
+              <div id={`${id}-${i}`} hidden={open !== i} style={{ fontSize: 14, color: "var(--ink-2)", lineHeight: 1.7, marginTop: 10 }}>
                 {it.a}
               </div>
             </div>

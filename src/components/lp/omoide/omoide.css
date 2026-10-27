@@ -462,7 +462,28 @@ body:has(.omoide-root) > main {
 }
 
 /* responsive: collapse the desktop grids on small screens */
+.omoide .omoide-lp-header { gap: 20px; }
+.omoide .omoide-hero-pill > span { display: block; }
+.omoide .omoide-lp-language { order: 2; }
+.omoide .omoide-lp-nav { margin-left: auto; }
+.omoide :is(a, button, input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.omoide .btn:disabled { opacity: .45; cursor: not-allowed; }
+.omoide .omoide-plans > * { min-width: 0; }
+.omoide .omoide-custom-plan[data-selected="true"] :focus-visible { outline-color: var(--paper); }
+
 @media (max-width: 880px) {
+  .omoide .omoide-lp-header { flex-wrap: wrap; gap: 12px; }
+  .omoide .omoide-lp-language { order: 0; margin-left: auto; }
+  .omoide .omoide-lp-nav {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px 20px !important;
+    margin-left: 0;
+  }
+  .omoide .omoide-lp-nav > a { min-height: 44px; display: inline-flex; align-items: center; }
   .omoide .omoide-grid-2,
   .omoide .omoide-grid-2r,
   .omoide .omoide-grid-3,
@@ -555,6 +576,7 @@ body:has(.omoide-root) > main {
    which overflow/wrap awkwardly on narrow screens. !important is required to
    win over the inline styles. */
 @media (max-width: 540px) {
+  .omoide .omoide-plans { grid-template-columns: minmax(0, 1fr) !important; }
   .omoide section h2 {
     font-size: clamp(1.75rem, 9vw, 2.25rem) !important;
   }

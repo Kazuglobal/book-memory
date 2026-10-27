@@ -43,6 +43,7 @@ export function ShareSection({ copy }: { copy: Copy }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", gap: 12 }}>
               <button
+                aria-pressed={liked}
                 onClick={() => {
                   setLiked(!liked);
                   setLikes((l) => l + (liked ? -1 : 1));
@@ -63,12 +64,13 @@ export function ShareSection({ copy }: { copy: Copy }) {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") submit();
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) submit();
                 }}
+                aria-label={copy.share.input}
                 placeholder={copy.share.input}
-                style={{ flex: 1, padding: "12px 16px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--paper)", fontSize: 13, fontFamily: "inherit", outline: "none", color: "var(--ink)" }}
+                style={{ flex: 1, minWidth: 0, padding: "12px 16px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--paper)", fontSize: 16, fontFamily: "inherit", color: "var(--ink)" }}
               />
-              <button className="btn btn-primary" onClick={submit} style={{ padding: "10px 18px", fontSize: 13 }}>
+              <button className="btn btn-primary" aria-label={copy.share.send} disabled={!input.trim()} onClick={submit} style={{ padding: "10px 18px", fontSize: 13 }}>
                 ↑
               </button>
             </div>
@@ -92,7 +94,7 @@ export function ShareSection({ copy }: { copy: Copy }) {
                   >
                     {c.who[0]}
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                     <div style={{ display: "flex", gap: 8, alignItems: "baseline", marginBottom: 2 }}>
                       <span style={{ fontWeight: 600, fontSize: 13 }}>{c.who}</span>
                       <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>{c.when}</span>

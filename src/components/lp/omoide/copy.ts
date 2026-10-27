@@ -85,6 +85,7 @@ export interface Copy {
     reactions: { like: string; comment: string };
     comments: ShareComment[];
     input: string;
+    send: string;
     // F-6: 見本の絵本・いいね・コメントはデモ。実データと誤認させない。
     sampleNote: string;
   };
@@ -175,6 +176,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "ミカ", when: "1時間前", txt: "文化祭のジャージ姿でだいたい合ってる気がする🐕" },
       ],
       input: "コメントを書く…",
+      send: "コメントを送信",
       sampleNote: "※ 見本はイメージです。いいね・コメントは操作を試せるデモで、実際には保存・公開されません。",
     },
     faq: {
@@ -283,6 +285,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "Mika", when: "1h ago", txt: "Pretty sure we were all wearing that ugly track jacket 🐕" },
       ],
       input: "Leave a comment…",
+      send: "Send comment",
       sampleNote: "* This is a sample for illustration. The likes and comments here are a demo you can try; nothing is saved or published.",
     },
     faq: {

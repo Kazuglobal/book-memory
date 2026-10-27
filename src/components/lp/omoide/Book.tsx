@@ -307,10 +307,10 @@ export function Book({
     <div className="book-stage" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
       {controls && (
         <>
-          <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label="前のページ">
+          <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label={locale === "ja" ? "前のページ" : "Previous page"}>
             ‹
           </button>
-          <button className="book-nav next" onClick={next} disabled={flipped === max} aria-label="次のページ">
+          <button className="book-nav next" onClick={next} disabled={flipped === max} aria-label={locale === "ja" ? "次のページ" : "Next page"}>
             ›
           </button>
         </>
@@ -352,7 +352,8 @@ export function Book({
                 background: i < flipped ? "var(--ink)" : "var(--line)",
                 transition: "background .15s",
               }}
-              aria-label={`leaf ${i}`}
+              aria-label={locale === "ja" ? `見開き${i + 1}へ` : `Go to spread ${i + 1}`}
+              aria-pressed={flipped === i}
             />
           ))}
         </div>
