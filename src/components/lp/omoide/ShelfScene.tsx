@@ -157,7 +157,14 @@ function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: 
           ))}
         </span>
       </div>
-      <div style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 4 }}>
+      {/* Scrolls sideways: focusable and named so keyboards can reach it (UX-08). */}
+      <div
+        data-scroll-shelf
+        role="region"
+        tabIndex={0}
+        aria-label={locale === "en" ? "Shared bookshelf" : "みんなの本棚"}
+        style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 4 }}
+      >
         {books.map((b, i) => {
           const placed = i < filledCount;
           const isNewest = i === filledCount - 1;
@@ -184,7 +191,13 @@ function ClassRow({ title, count, books, locale = "ja" }: { title: string; count
         <h4 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)", fontWeight: 600 }}>{title}</h4>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".08em" }}>{count}{en ? " books" : "冊"}</span>
       </div>
-      <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}>
+      <div
+        data-scroll-shelf
+        role="region"
+        tabIndex={0}
+        aria-label={title}
+        style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}
+      >
         {books.map((b, i) => (
           <div key={i}>
             <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="sm" pages={b.pages} cover={b.cover} />

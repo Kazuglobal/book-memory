@@ -82,7 +82,7 @@ export function StylesSection({ copy, variant = "light" }: { copy: Copy; variant
             ))}
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
+        <div className="omoide-style-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
           {copy.styles.items.slice(0, 6).map((s, i) => (
             <div
               key={i}

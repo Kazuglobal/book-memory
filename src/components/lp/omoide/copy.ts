@@ -79,6 +79,8 @@ export interface Copy {
     includes: string;
     bullets: string[];
     cta: string;
+    /** The plan is chosen by each participant after their interview (UX-08). */
+    ctaNote: string;
   };
   styles: { eyebrow: string; title: string; items: string[] };
   progress: { eyebrow: string; title: string; sub: string; stages: string[] };
@@ -158,7 +160,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       pagesLabel: "ページ数",
       includes: "ふくまれるもの",
       bullets: ["本文 + イラスト生成", "共有リンク（無期限）", "いいね・コメント機能", "再生成（再決済）にも対応"],
-      cta: "このプランで作る",
+      cta: "本棚をつくって始める",
+      ctaNote: "プランは、参加者がインタビューのあとに選びます。料金はそのときにお支払いください。",
     },
     styles: {
       eyebrow: "イラストスタイル",
@@ -269,7 +272,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       pagesLabel: "Pages",
       includes: "Everything included",
       bullets: ["Text + illustration generation", "Shareable link, no expiry", "Reactions & comments", "Regenerate anytime"],
-      cta: "Start with this plan",
+      cta: "Start a shelf",
+      ctaNote: "Each participant picks a plan after their interview and pays then.",
     },
     styles: {
       eyebrow: "Illustration styles",

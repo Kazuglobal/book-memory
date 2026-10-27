@@ -354,18 +354,21 @@ export function Book({
         })}
       </div>
       {controls && (
-        <div style={{ position: "absolute", bottom: -28, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 6 }}>
+        <div style={{ position: "absolute", bottom: -34, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 0 }}>
           {leaves.map((_, i) => (
             <button
               key={i}
               onClick={() => setFlipped(i)}
+              // A 24px target (WCAG 2.5.8) that still draws the 6px dot: the
+              // padding is clickable, the background is clipped to the content box.
               style={{
-                width: 6,
-                height: 6,
+                width: 24,
+                height: 24,
                 borderRadius: "50%",
-                padding: 0,
+                padding: 9,
                 border: 0,
                 cursor: "pointer",
+                backgroundClip: "content-box",
                 background: i < flipped ? "var(--ink)" : "var(--line)",
                 transition: "background .15s",
               }}

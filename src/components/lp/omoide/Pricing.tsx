@@ -126,9 +126,14 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             </div>
             <div style={{ fontFamily: "var(--font-display)", fontSize: 44, lineHeight: 1 }}>¥{selectedPlan.price.toLocaleString()}</div>
           </div>
-          <a className="btn btn-accent" href={ctaHref} style={{ padding: "16px 28px", textDecoration: "none" }}>
-            {copy.plans.cta} →
-          </a>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+            <a className="btn btn-accent" href={ctaHref} style={{ padding: "16px 28px", textDecoration: "none" }}>
+              {copy.plans.cta} →
+            </a>
+            <p style={{ margin: 0, fontSize: 12, color: "var(--ink-2)", maxWidth: 320, lineHeight: 1.6 }}>
+              {copy.plans.ctaNote}
+            </p>
+          </div>
         </div>
       </div>
     </section>
