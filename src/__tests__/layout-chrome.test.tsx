@@ -126,6 +126,19 @@ describe("global app chrome", () => {
     expect(footer).not.toContain("text-ink-3");
   });
 
+  // UX sweep after-run: on desktop the footer links collapsed to 16px tall.
+  it("keeps every footer link at least 24px tall on desktop and 44px on phones", async () => {
+    const markup = await renderChrome("ja");
+    const footer = markup.slice(markup.indexOf("<footer"));
+    const links = footer.match(/<a [^>]*>/g) ?? [];
+    expect(links.length).toBeGreaterThanOrEqual(6);
+    for (const link of links) {
+      expect(link).toContain("min-h-11");
+      expect(link).toContain("sm:min-h-6");
+    }
+    expect(footer).not.toContain("sm:min-h-0");
+  });
+
   it("localizes document metadata", async () => {
     mocks.locale.current = "en";
     const { generateMetadata } = await import("@/app/layout");

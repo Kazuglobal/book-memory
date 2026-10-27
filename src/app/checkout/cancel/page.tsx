@@ -23,7 +23,7 @@ export default async function CheckoutCancelPage() {
         <Link href="/library" className="btn-primary">
           {t("openLibrary")}
         </Link>
-        <Link href="/" className="underline text-sm text-ink-2">
+        <Link href="/" className="inline-flex min-h-11 items-center underline text-sm text-ink-2">
           {t("backToTop")}
         </Link>
       </div>

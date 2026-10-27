@@ -704,7 +704,7 @@ export default function Shelf3DExperience({
         </p>
       )}
 
-      {!demo && <p className="text-xs text-ink-3/80">{t("shelfLabel", { shelfName })}</p>}
+      {!demo && <p className="text-xs text-ink-3">{t("shelfLabel", { shelfName })}</p>}
     </div>
   );
 }

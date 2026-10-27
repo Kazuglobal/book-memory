@@ -27,7 +27,7 @@ function SupportJa() {
           <p className="text-sm">
             <a
               href={`mailto:${support.contactEmail}`}
-              className="text-[#707072] underline hover:text-[#111111]"
+              className="inline-flex min-h-11 items-center text-[#707072] underline hover:text-[#111111]"
             >
               {support.contactEmail}
             </a>
@@ -75,7 +75,7 @@ function SupportEn() {
         <section>
           <h2 className="text-sm font-bold text-[#707072]">Contact</h2>
           <p className="mt-2 text-sm leading-7 text-[#111111]">
-            <a href={`mailto:${support.contactEmail}`} className="underline">
+            <a href={`mailto:${support.contactEmail}`} className="inline-flex min-h-11 items-center underline">
               {support.contactEmail}
             </a>
           </p>

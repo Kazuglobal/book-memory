@@ -335,11 +335,11 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = 
           const cur = i === stage;
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: done ? "var(--ink-3)" : cur ? "var(--ink)" : "var(--ink-3)" }}>
-              <span style={{ width: 16, height: 16, borderRadius: "50%", background: done ? "var(--accent)" : cur ? "var(--paper)" : "var(--paper-2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, border: cur ? "1.5px solid var(--accent)" : "none" }}>
+              <span style={{ width: 16, height: 16, borderRadius: "50%", background: done ? "var(--accent-strong)" : cur ? "var(--paper)" : "var(--paper-2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, border: cur ? "1.5px solid var(--accent)" : "none" }}>
                 {done ? "✓" : cur ? <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--accent)", animation: "float-y .8s ease-in-out infinite" }} /> : ""}
               </span>
               <span style={{ flex: 1 }}>{s}</span>
-              {cur && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent)", letterSpacing: ".1em" }}>...</span>}
+              {cur && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent-2)", letterSpacing: ".1em" }}>...</span>}
             </div>
           );
         })}
@@ -431,7 +431,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
               <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>3</strong>
               <span style={{ marginLeft: 6 }}>{en ? "classes" : "クラス"}</span>
             </div>
-            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent-strong)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
               {en ? "+ Make a book" : "＋ 絵本をつくる"}
             </button>
           </div>

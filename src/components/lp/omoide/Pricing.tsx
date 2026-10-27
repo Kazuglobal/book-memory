@@ -48,7 +48,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 }}
               >
                 {p.featured && (
-                  <div style={{ position: "absolute", top: -10, left: 20, padding: "3px 10px", background: "var(--accent)", color: "#fff", fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: ".05em" }}>
+                  <div style={{ position: "absolute", top: -10, left: 20, padding: "3px 10px", background: "var(--accent-strong)", color: "#fff", fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: ".05em" }}>
                     {p.tag}
                   </div>
                 )}
@@ -115,7 +115,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px" }}>
               {copy.plans.bullets.map((b, i) => (
                 <li key={i} style={{ fontSize: 13, color: "var(--ink-2)", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "var(--accent)" }}>✓</span> {b}
+                  <span aria-hidden="true" style={{ color: "var(--accent-2)" }}>✓</span> {b}
                 </li>
               ))}
             </ul>

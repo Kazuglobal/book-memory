@@ -8,11 +8,12 @@
   --paper-2: #f5efe3;
   --ink: #1f1b16;
   --ink-2: #4a4239;
-  --ink-3: #847a6e;
+  --ink-3: #6f6557; /* 4.5:1 or more on bg / paper / paper-2 */
   --line: rgba(31, 27, 22, 0.1);
   --line-2: rgba(31, 27, 22, 0.06);
-  --accent: oklch(0.66 0.13 40); /* warm coral */
-  --accent-2: oklch(0.55 0.15 40); /* deeper */
+  --accent: oklch(0.66 0.13 40); /* warm coral — decoration; text on it is under 4.5:1 */
+  --accent-strong: #b6522d; /* = oklch(0.56 0.14 40): coral that carries white text (5:1) */
+  --accent-2: oklch(0.55 0.15 40); /* deeper; also small coral text on paper */
   --accent-soft: oklch(0.93 0.04 40);
   --leaf: oklch(0.62 0.1 150); /* sage hint */
   --gold: oklch(0.78 0.1 80); /* warm gold */
@@ -80,7 +81,7 @@
   background: var(--accent-2);
 }
 .omoide .btn-accent {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   box-shadow: 0 6px 20px -6px var(--accent-2);
 }
@@ -466,6 +467,8 @@ body:has(.omoide-root) > main {
 .omoide .omoide-hero-pill > span { display: block; }
 .omoide .omoide-lp-language { order: 2; }
 .omoide .omoide-lp-nav { margin-left: auto; }
+/* Desktop nav links: at least 24px tall (WCAG 2.5.8); 44px under 880px below. */
+.omoide .omoide-lp-nav > a { min-height: 32px; display: inline-flex; align-items: center; }
 .omoide :is(a, button, input):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 4px;

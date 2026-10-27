@@ -3,7 +3,7 @@
 // Presentational LP sections: HowItWorks, StylesSection, Testimonials, CtaBand,
 // Footer. Ported from the handoff (sections.jsx / lp-variants.jsx).
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { localizedPathname } from "@/lib/localeResolution";
 import type { Copy } from "./copy";
 import { Logo } from "./Nav";
@@ -19,7 +19,7 @@ export function HowItWorks({ copy }: { copy: Copy }) {
         <div className="omoide-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 32 }}>
           {copy.how.steps.map((s, i) => (
             <div key={i} style={{ padding: 28, borderRadius: 16, background: "var(--bg)", border: "1px solid var(--line-2)", position: "relative" }}>
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)", letterSpacing: ".2em", marginBottom: 20, fontWeight: 600 }}>{s.n}</div>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent-2)", letterSpacing: ".2em", marginBottom: 20, fontWeight: 600 }}>{s.n}</div>
               <h3 style={{ fontSize: 22, margin: "0 0 12px" }}>{s.t}</h3>
               <p style={{ fontSize: 14, color: "var(--ink-2)", margin: 0, lineHeight: 1.7 }}>{s.d}</p>
             </div>
@@ -226,6 +226,15 @@ export function CtaBand({ copy, variant = "default", primaryHref }: { copy: Copy
   );
 }
 
+// 44px tall tap targets; the row gap is dropped so wrapped rows stay compact.
+const footerLinkStyle: CSSProperties = {
+  color: "inherit",
+  textDecoration: "none",
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 44,
+};
+
 export function Footer({ copy }: { copy: Copy }) {
   // Localized legal/support routes: the app ships dedicated /en/* pages, so EN
   // visitors must land on the English versions rather than the Japanese ones.
@@ -245,20 +254,20 @@ export function Footer({ copy }: { copy: Copy }) {
             <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2 }}>{copy.foot.tag}</div>
           </div>
         </div>
-        <nav style={{ display: "flex", gap: 18, fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-mono)", flexWrap: "wrap" }}>
-          <a href={localized("/library")} style={{ color: "inherit", textDecoration: "none" }}>
+        <nav style={{ display: "flex", columnGap: 18, fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-mono)", flexWrap: "wrap" }}>
+          <a href={localized("/library")} style={footerLinkStyle}>
             {ja ? "マイライブラリ" : "My Library"}
           </a>
-          <a href={localized("/legal/privacy")} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/legal/privacy")} style={footerLinkStyle}>
             {ja ? "プライバシー" : "Privacy"}
           </a>
-          <a href={localized("/legal")} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/legal")} style={footerLinkStyle}>
             {ja ? "特定商取引法" : "Commerce law"}
           </a>
-          <a href={localized("/legal/terms")} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/legal/terms")} style={footerLinkStyle}>
             {ja ? "利用規約" : "Terms"}
           </a>
-          <a href={localized("/support")} style={{ color: "inherit", textDecoration: "none" }}>
+          <a href={localized("/support")} style={footerLinkStyle}>
             {ja ? "サポート" : "Support"}
           </a>
         </nav>

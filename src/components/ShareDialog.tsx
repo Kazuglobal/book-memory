@@ -112,7 +112,7 @@ export default function ShareDialog({
           <button
             onClick={() => updateVisibility(false)}
             disabled={loading}
-            className="self-start text-sm text-sumi-light underline disabled:opacity-50"
+            className="inline-flex min-h-11 items-center self-start text-sm text-sumi-light underline disabled:opacity-50"
           >
             {t("makePrivate")}
           </button>

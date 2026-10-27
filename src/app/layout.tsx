@@ -160,37 +160,37 @@ export default async function RootLayout({
               >
                 <a
                   href={localizedPathname("/legal", locale)}
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.legal")}
                 </a>
                 <a
                   href={localizedPathname("/legal/terms", locale)}
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.terms")}
                 </a>
                 <a
                   href={localizedPathname("/legal/privacy", locale)}
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.privacy")}
                 </a>
                 <a
                   href={`mailto:${legalDisclosure.contactEmail}`}
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.contact")}
                 </a>
                 <a
                   href={localizedPathname("/support", locale)}
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.support")}
                 </a>
                 <a
                   href="/library"
-                  className="inline-flex min-h-11 items-center sm:min-h-0 hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {tCommon("myLibrary")}
                 </a>

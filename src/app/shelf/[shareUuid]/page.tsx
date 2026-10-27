@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 function CountdownBadge({ label }: { label: string }) {
   return (
-    <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
+    <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-accent-deep">
       {label}
     </p>
   );

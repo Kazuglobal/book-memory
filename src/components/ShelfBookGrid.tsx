@@ -175,7 +175,7 @@ export default function ShelfBookGrid({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SortToggle sortKey={sortKey} onChange={setSortKey} />
         {readBookIds !== null && unreadCount > 0 && (
-          <p className="text-sm font-bold text-coral" role="status">
+          <p className="text-sm font-bold text-accent-deep" role="status">
             {t("unreadNotice", { count: unreadCount })}
           </p>
         )}
@@ -244,7 +244,7 @@ export default function ShelfBookGrid({
               </div>
 
               {isUnread && (
-                <span className="absolute top-3 right-3 z-[25] rounded-full bg-coral px-2.5 py-1 text-xs font-bold text-white shadow-md">
+                <span className="absolute top-3 right-3 z-[25] rounded-full bg-accent-strong px-2.5 py-1 text-xs font-bold text-white shadow-md">
                   {t("card.unread")}
                 </span>
               )}

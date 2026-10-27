@@ -185,8 +185,9 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
             <div style={{ flex: 1, padding: "10px 14px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--bg)", fontSize: 13, color: "var(--ink-3)", fontStyle: "italic" }}>
               {phase === "a-typing" ? (isJa ? "入力中…" : "Typing…") : copy.demo.placeholder}
             </div>
-            {/* Decoration of the demo's input bar, not a working control. */}
-            <span className="btn btn-primary" aria-hidden="true" style={{ padding: "10px 18px", fontSize: 13, opacity: 0.55 }}>
+            {/* Decoration of the demo's input bar, not a working control. Muted
+                with a lighter fill rather than opacity, so its text keeps 4.5:1. */}
+            <span className="btn btn-primary" aria-hidden="true" style={{ padding: "10px 18px", fontSize: 13, background: "var(--ink-3)" }}>
               {copy.demo.send}
             </span>
           </div>

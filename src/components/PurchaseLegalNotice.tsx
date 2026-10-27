@@ -18,11 +18,13 @@ export default function PurchaseLegalNotice({
 }) {
   const t = useTranslations("common.legal");
   const locale = useLocale() as SupportedLocale;
-  const link = (path: string) => {
+  // Links inside the agreement sentence stay inline (WCAG 2.5.8 exempts them);
+  // the tokusho link stands alone on its line, so it gets a full tap target.
+  const link = (path: string, className = "underline") => {
     const LegalLink = (chunks: ReactNode) => (
       <a
         href={localizedPathname(path, locale)}
-        className="underline"
+        className={className}
         target="_blank"
         rel="noreferrer"
       >
@@ -42,7 +44,7 @@ export default function PurchaseLegalNotice({
           privacyLink: link("/legal/privacy"),
         })}
       </p>
-      <p>{link("/legal/tokusho")(t("tokusho"))}</p>
+      <p>{link("/legal/tokusho", "inline-flex min-h-11 items-center underline")(t("tokusho"))}</p>
     </div>
   );
 }
