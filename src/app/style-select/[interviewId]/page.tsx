@@ -5,6 +5,7 @@ import StyleSelector from "@/components/StyleSelector";
 import FunnelSteps from "@/components/FunnelSteps";
 import FunnelBackLink from "@/components/FunnelBackLink";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
+import { findActiveBookId } from "@/lib/funnelGate";
 import { isValidIllustrationStyle } from "@/lib/validation";
 
 interface Props {
@@ -36,18 +37,9 @@ export default async function StyleSelectPage({ params, searchParams }: Props) {
     return null;
   }
 
-  // Check if book already exists for this interview
-  const existingBook = await prisma.book.findFirst({
-    where: {
-      interviewId,
-      isLatest: true,
-      status: { in: ["generating", "completed", "partial"] },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  if (existingBook) {
-    redirect(`/generate/${existingBook.id}`);
+  const existingBookId = await findActiveBookId(interviewId);
+  if (existingBookId) {
+    redirect(`/generate/${existingBookId}`);
   }
 
   const t = await getTranslations("styleSelect");
