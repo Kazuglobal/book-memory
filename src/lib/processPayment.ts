@@ -39,6 +39,7 @@ import {
   finalizeRegeneratedBookD1,
   publishGeneratedBookD1,
   isD1Runtime,
+  LatestBookConflictError,
 } from "./d1Atomic";
 
 // 生成完了までの間 Book.title としてユーザーに見えるプレースホルダ。
@@ -605,17 +606,35 @@ async function claimPaymentAndCreateBook(input: {
         throw new Error("Payment claim failed without an existing linked book");
       }
 
-      const book = await tx.book.create({
-        data: {
-          interviewId: input.interviewId,
-          title: input.title,
-          authorName: input.authorName,
-          ownerTokenSalt: input.ownerTokenSalt,
-          isLatest: input.isLatest,
-          illustrationStyle: input.illustrationStyle,
-          status: "generating",
-        },
-      });
+      // Same rule as claimPaymentAndCreateBookD1: a new initial purchase
+      // replaces a failed first book; any other latest book makes the create
+      // below fail and the transaction roll back.
+      if (input.isLatest) {
+        await tx.book.updateMany({
+          where: { interviewId: input.interviewId, isLatest: true, status: "failed" },
+          data: { isLatest: false },
+        });
+      }
+
+      let book: { id: string };
+      try {
+        book = await tx.book.create({
+          data: {
+            interviewId: input.interviewId,
+            title: input.title,
+            authorName: input.authorName,
+            ownerTokenSalt: input.ownerTokenSalt,
+            isLatest: input.isLatest,
+            illustrationStyle: input.illustrationStyle,
+            status: "generating",
+          },
+        });
+      } catch (error) {
+        if ((error as { code?: unknown }).code === "P2002") {
+          throw new LatestBookConflictError(input.interviewId);
+        }
+        throw error;
+      }
       await tx.payment.update({
         where: { id: input.paymentId },
         data: { bookId: book.id },
@@ -1034,6 +1053,11 @@ export async function processPaymentAndGenerateBook(params: {
     console.error("[PROCESS_PAYMENT] Book generation failed:", error);
     if (createdBookId) {
       await markBookGenerationFailed(paymentId, createdBookId);
+    } else if (error instanceof LatestBookConflictError) {
+      // Retrying can never create this book, and the Payment is still
+      // `pending` (handleGenerationFailure only refunds `paid`), so it would
+      // stay charged with nothing to show for it. Refund it now.
+      await failPaymentPreparation(paymentId, stripePaymentIntentId);
     } else {
       await handleGenerationFailure(paymentId);
     }

@@ -171,6 +171,36 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
     expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
   });
 
+  // Adversarial review (2026-10-27): the lookup had no type, so a pending
+  // regeneration could be expired to make way for a second first purchase.
+  it("only an initial checkout of this interview can block a new one, newest first", async () => {
+    givenAbandonedCheckout({});
+    const { POST } = await import("@/app/api/checkout/route");
+
+    await POST(checkoutRequest());
+
+    expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
+      where: { interviewId: INTERVIEW_ID, type: "initial", status: { in: ["pending", "paid"] } },
+      orderBy: { createdAt: "desc" },
+    });
+  });
+
+  it("does not send a buyer who switched to English back to the Japanese session", async () => {
+    givenAbandonedCheckout({ metadata: {} });
+    const { POST } = await import("@/app/api/checkout/route");
+
+    const request = checkoutRequest();
+    request.headers.set("x-locale", "en");
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(json.data).toEqual({ checkoutUrl: "https://checkout.stripe.com/c/new" });
+    expect(mocks.checkoutExpire).toHaveBeenCalledWith("cs_test_old");
+    expect(mocks.checkoutCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: expect.objectContaining({ locale: "en" }) })
+    );
+  });
+
   it("starts a new session after Stripe expired the abandoned one", async () => {
     givenAbandonedCheckout({ status: "expired", url: null });
     const { POST } = await import("@/app/api/checkout/route");

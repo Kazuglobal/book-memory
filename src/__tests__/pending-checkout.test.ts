@@ -47,6 +47,7 @@ const samePurchase: RequestedCheckout = {
   pageCount: 6,
   amountYen: 2480,
   sourceBookId: null,
+  locale: "ja",
 };
 
 function session(overrides: Record<string, unknown>) {
@@ -89,14 +90,56 @@ describe("resolveBlockingPayment", () => {
     expect(stripe.retrieve).not.toHaveBeenCalled();
   });
 
-  it("lets /checkout/success finish a paid order whose book is not created yet", async () => {
+  // A claim links the Book in the same transaction, so a paid row only loses
+  // its bookId when the owner deleted the book (Payment.bookId is ON DELETE
+  // SET NULL). Sending that buyer to /checkout/success polled for 60 seconds
+  // and then failed (adversarial review 2026-10-27).
+  it("no longer blocks a new purchase once the paid order's book was deleted", async () => {
+    const stripe = sessions([]);
     const result = await resolveBlockingPayment({
       payment: { ...pending, status: "paid" },
       requested: samePurchase,
+      sessions: stripe as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "proceed" });
+    expect(stripe.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("does not hand out a second prepaid pack seat after the seat's book was deleted", async () => {
+    const result = await resolveBlockingPayment({
+      payment: { ...pending, status: "paid", shelfPackId: "pack_1", amountYen: 0 },
+      requested: null,
       sessions: sessions([]) as never,
       now: NOW,
     });
-    expect(result).toEqual({ kind: "verify", sessionId: "cs_test_old" });
+    expect(result).toEqual({ kind: "busy" });
+  });
+
+  // The generation language travels only in the Stripe session's metadata.
+  it("does not resume a session opened in another language: it is replaced", async () => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    const stripe = sessions([session({ metadata: {} })]);
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: { ...samePurchase, locale: "en" },
+      sessions: stripe as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "proceed" });
+    expect(stripe.expire).toHaveBeenCalledWith("cs_test_old");
+  });
+
+  it("resumes an English session for an English buyer", async () => {
+    const stripe = sessions([session({ metadata: { locale: "en" } })]);
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: { ...samePurchase, locale: "en" },
+      sessions: stripe as never,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ kind: "resume", sessionId: "cs_test_old" });
+    expect(stripe.expire).not.toHaveBeenCalled();
   });
 
   it("never touches a pack seat's ¥0 payment", async () => {

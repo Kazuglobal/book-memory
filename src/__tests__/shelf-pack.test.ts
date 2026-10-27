@@ -489,6 +489,88 @@ describe("POST /api/shelf-packs/redeem", () => {
     expect(json.data.bookId).toBe("book_1");
   });
 
+  // Adversarial review (2026-10-27): the open Stripe checkout used to be
+  // expired before anything checked that a seat could actually be used.
+  describe("leaves the reader's open Stripe checkout alone when the seat cannot be used", () => {
+    function givenOpenStripeCheckout() {
+      mockRedeemHappyPath();
+      mocks.paymentFindFirst.mockResolvedValue({
+        id: "pay_stripe",
+        status: "pending",
+        bookId: null,
+        stripeSessionId: "cs_test_open",
+        shelfPackId: null,
+        ownerClaimToken: "claim-token",
+        email: "reader@example.com",
+        type: "initial",
+        illustrationStyle: "watercolor",
+        plan: "standard",
+        pageCount: 6,
+        amountYen: 2480,
+        sourceBookId: null,
+      });
+      const retrieve = vi.fn().mockResolvedValue({
+        id: "cs_test_open",
+        status: "open",
+        payment_status: "unpaid",
+        url: "https://checkout.stripe.com/c/open",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+      });
+      const expire = vi.fn().mockResolvedValue({ id: "cs_test_open", status: "expired" });
+      vi.doMock("@/lib/stripe", () => ({
+        getStripe: () => ({ checkout: { sessions: { retrieve, expire } } }),
+      }));
+      return { retrieve, expire };
+    }
+
+    async function redeem() {
+      const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+      return POST(
+        new Request("http://localhost/api/shelf-packs/redeem", {
+          method: "POST",
+          headers: { cookie: await interviewOwnerCookieHeader() },
+          body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+        })
+      );
+    }
+
+    it("when no seat is left", async () => {
+      const stripe = givenOpenStripeCheckout();
+      mocks.shelfPackFindMany.mockResolvedValue([]);
+
+      const response = await redeem();
+
+      expect(response.status).toBe(409);
+      expect(stripe.expire).not.toHaveBeenCalled();
+      expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it("when this participant already used a seat on the shelf", async () => {
+      const stripe = givenOpenStripeCheckout();
+      // The browser owns another interview on this shelf that consumed a seat.
+      const { createInterviewOwnerCookie } = await import("@/lib/interviewOwnership");
+      const other = createInterviewOwnerCookie("clxotherinterviewabcde12", "salt-other");
+      mocks.interviewFindMany.mockResolvedValue([
+        { id: "clxotherinterviewabcde12", ownerTokenSalt: "salt-other" },
+      ]);
+
+      const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+      const response = await POST(
+        new Request("http://localhost/api/shelf-packs/redeem", {
+          method: "POST",
+          headers: {
+            cookie: `${await interviewOwnerCookieHeader()}; ${other.name}=${other.value}`,
+          },
+          body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+        })
+      );
+
+      expect(response.status).toBe(409);
+      expect(stripe.expire).not.toHaveBeenCalled();
+      expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    });
+  });
+
   it("generates in the requester's locale when redeeming a seat", async () => {
     // Redeem is the one production payment path with no Stripe session, so
     // purchase-time == request-time and the request locale drives generation.

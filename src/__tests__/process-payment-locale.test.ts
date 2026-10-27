@@ -102,6 +102,8 @@ beforeEach(() => {
       },
       book: {
         create: mocks.bookCreate,
+        // An initial claim first steps a failed latest book down.
+        updateMany: async () => ({ count: 0 }),
         findUnique: async () => {
           const content = mocks.moderateBookContent.mock.calls.at(-1)?.[0];
           return { title: content.title, pages: content.pageTexts.map((text: string, pageIndex: number) => ({ text, pageIndex })) };

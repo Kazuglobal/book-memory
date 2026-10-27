@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { prisma } from "./prisma";
 
 // An abandoned Stripe Checkout (the buyer pressed "back" on Stripe) leaves its
@@ -40,6 +41,8 @@ export interface RequestedCheckout {
   pageCount: number;
   amountYen: number;
   sourceBookId: string | null;
+  /** The book is generated in the language stored on the Stripe session. */
+  locale: SupportedLocale;
 }
 
 export type BlockingPaymentResolution =
@@ -64,7 +67,15 @@ interface CheckoutSessions {
   expire(id: string): Promise<Stripe.Checkout.Session>;
 }
 
-function isSamePurchase(payment: BlockingPayment, requested: RequestedCheckout): boolean {
+function isSamePurchase(
+  payment: BlockingPayment,
+  session: Stripe.Checkout.Session,
+  requested: RequestedCheckout
+): boolean {
+  // The Payment row has no locale; webhook/verify read it from the session
+  // metadata (absent = DEFAULT_LOCALE). Resuming across a language switch
+  // would generate the book in the previous language.
+  const sessionLocale = session.metadata?.locale ?? DEFAULT_LOCALE;
   return (
     payment.email === requested.email &&
     payment.type === requested.type &&
@@ -72,7 +83,8 @@ function isSamePurchase(payment: BlockingPayment, requested: RequestedCheckout):
     payment.plan === requested.plan &&
     payment.pageCount === requested.pageCount &&
     payment.amountYen === requested.amountYen &&
-    (payment.sourceBookId ?? null) === (requested.sourceBookId ?? null)
+    (payment.sourceBookId ?? null) === (requested.sourceBookId ?? null) &&
+    sessionLocale === requested.locale
   );
 }
 
@@ -135,9 +147,12 @@ export async function resolveBlockingPayment(input: {
   const now = input.now ?? Date.now();
 
   if (payment.status === "paid") {
-    return payment.bookId
-      ? { kind: "bookReady", bookId: payment.bookId }
-      : { kind: "verify", sessionId: payment.stripeSessionId };
+    if (payment.bookId) return { kind: "bookReady", bookId: payment.bookId };
+    // A claim links its Book in the same transaction, so a paid row without
+    // one means the owner deleted the book (Payment.bookId is ON DELETE SET
+    // NULL). That purchase is spent: it no longer blocks buying again — but a
+    // prepaid pack seat is not handed out a second time.
+    return payment.shelfPackId ? { kind: "busy" } : { kind: "proceed" };
   }
   // A pack seat's ¥0 payment has no Stripe session: never touch it here.
   if (payment.status !== "pending" || payment.shelfPackId) {
@@ -163,7 +178,7 @@ export async function resolveBlockingPayment(input: {
       session.url &&
       payment.ownerClaimToken &&
       remainingMs > RESUME_MIN_REMAINING_MS &&
-      isSamePurchase(payment, requested)
+      isSamePurchase(payment, session, requested)
     ) {
       return {
         kind: "resume",
@@ -187,9 +202,18 @@ export async function resolveBlockingPayment(input: {
         return { kind: "busy" };
       }
     }
+    return failAbandonedPayment(payment);
   }
 
-  return failAbandonedPayment(payment);
+  if (session.status === "expired") {
+    return failAbandonedPayment(payment);
+  }
+
+  // The safety rule above, made explicit: only "expired" frees the slot.
+  console.error(
+    `[pendingCheckout] unexpected Stripe session status "${String(session.status)}" for payment ${payment.id}`
+  );
+  return { kind: "busy" };
 }
 
 /**

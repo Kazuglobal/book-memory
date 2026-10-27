@@ -255,6 +255,7 @@ export async function POST(request: Request) {
               pageCount,
               amountYen,
               sourceBookId,
+              locale,
             },
             sessions: stripe.checkout.sessions,
           }),
@@ -310,11 +311,16 @@ export async function POST(request: Request) {
         );
       }
 
+      // Only this interview's own first purchase can block another one: a
+      // regeneration's checkout must never be expired from here. Newest first,
+      // so a spent order (its book deleted) cannot hide a live pending one.
       const existingPayment = await prisma.payment.findFirst({
         where: {
           interviewId,
+          type: "initial",
           status: { in: ["pending", "paid"] },
         },
+        orderBy: { createdAt: "desc" },
       });
 
       if (existingPayment) {
@@ -329,6 +335,7 @@ export async function POST(request: Request) {
               pageCount,
               amountYen,
               sourceBookId: null,
+              locale,
             },
             sessions: stripe.checkout.sessions,
           }),
