@@ -14,6 +14,7 @@ import {
   countShelfParticipants,
   getEventCountdown,
   selectInProgressAuthorNames,
+  toShelfParticipant,
 } from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
@@ -109,6 +110,12 @@ export default async function ShelfPage({
             select: { id: true, status: true },
             take: 1,
           },
+          // The newest answer is the participant's last activity (UX-09).
+          turns: {
+            select: { createdAt: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
         },
       },
       books: {
@@ -175,13 +182,7 @@ export default async function ShelfPage({
   }));
 
   const visibleBookIds = books.map((book) => book.id);
-  const participants = shelf.interviews.map((interview) => ({
-    authorName: interview.authorName,
-    interviewStatus: interview.status,
-    latestBookId: interview.books[0]?.id ?? null,
-    latestBookStatus: interview.books[0]?.status ?? null,
-    interviewUpdatedAt: interview.updatedAt,
-  }));
+  const participants = shelf.interviews.map(toShelfParticipant);
   const staleness = { now, answerDeadline: shelf.answerDeadline };
   const inProgressAuthors = selectInProgressAuthorNames(
     participants,

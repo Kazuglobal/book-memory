@@ -35,7 +35,31 @@ export interface ShelfParticipant {
   latestBookId: string | null;
   latestBookStatus: string | null;
   /** Last activity of the interview; used to retire stale "作成中" entries. */
-  interviewUpdatedAt?: Date;
+  lastActivityAt?: Date;
+}
+
+/** The shelf page's interview row (Prisma select) for one participant. */
+export interface ShelfInterviewRow {
+  authorName: string | null;
+  status: string;
+  updatedAt: Date;
+  /** isLatest books, at most one. */
+  books: Array<{ id: string; status: string }>;
+  /** Newest turn first, at most one. */
+  turns: Array<{ createdAt: Date }>;
+}
+
+export function toShelfParticipant(row: ShelfInterviewRow): ShelfParticipant {
+  // Answering only inserts InterviewTurn rows; Interview.updatedAt moves on
+  // joining, finishing and preview, not on each answer.
+  const lastTurnAt = row.turns[0]?.createdAt;
+  return {
+    authorName: row.authorName,
+    interviewStatus: row.status,
+    latestBookId: row.books[0]?.id ?? null,
+    latestBookStatus: row.books[0]?.status ?? null,
+    lastActivityAt: lastTurnAt && lastTurnAt > row.updatedAt ? lastTurnAt : row.updatedAt,
+  };
 }
 
 const DAY_MS = 86_400_000;
@@ -55,8 +79,8 @@ function isStaleWithoutBook(
     return true;
   }
   return Boolean(
-    participant.interviewUpdatedAt &&
-      now.getTime() - participant.interviewUpdatedAt.getTime() > STALE_AFTER_MS
+    participant.lastActivityAt &&
+      now.getTime() - participant.lastActivityAt.getTime() > STALE_AFTER_MS
   );
 }
 

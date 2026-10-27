@@ -3,6 +3,7 @@ import {
   countShelfParticipants,
   getEventCountdown,
   selectInProgressAuthorNames,
+  toShelfParticipant,
 } from "@/lib/shelfView";
 
 describe("getEventCountdown", () => {
@@ -49,7 +50,7 @@ describe("selectInProgressAuthorNames staleness (UX-09)", () => {
     interviewStatus: "completed",
     latestBookId: null,
     latestBookStatus: null,
-    interviewUpdatedAt: new Date(updatedAt),
+    lastActivityAt: new Date(updatedAt),
   });
 
   it("stops showing someone who left without a book for 14 days", () => {
@@ -78,13 +79,51 @@ describe("selectInProgressAuthorNames staleness (UX-09)", () => {
           interviewStatus: "completed",
           latestBookId: "book_1",
           latestBookStatus: "generating",
-          interviewUpdatedAt: new Date("2026-09-01T00:00:00Z"),
+          lastActivityAt: new Date("2026-09-01T00:00:00Z"),
         },
       ],
       [],
       { now, answerDeadline: new Date("2026-10-01T00:00:00Z") }
     );
     expect(names).toEqual(["生成中の人"]);
+  });
+});
+
+// Adversarial review (2026-10-27): answering adds InterviewTurn rows and never
+// touches Interview.updatedAt, so judging by updatedAt alone retired people
+// who were still answering, 14 days after they joined.
+describe("toShelfParticipant: an answer counts as activity", () => {
+  const now = new Date("2026-10-27T00:00:00Z");
+  const joinedLongAgo = {
+    authorName: "回答中の人",
+    status: "active",
+    updatedAt: new Date("2026-10-07T00:00:00Z"),
+    books: [],
+  };
+
+  it("keeps someone who joined 20 days ago but answered yesterday", () => {
+    const participant = toShelfParticipant({
+      ...joinedLongAgo,
+      turns: [{ createdAt: new Date("2026-10-26T00:00:00Z") }],
+    });
+    expect(selectInProgressAuthorNames([participant], [], { now, answerDeadline: null })).toEqual([
+      "回答中の人",
+    ]);
+    expect(countShelfParticipants([participant], { now, answerDeadline: null })).toBe(1);
+  });
+
+  it("still retires someone whose last answer was more than 14 days ago", () => {
+    const participant = toShelfParticipant({
+      ...joinedLongAgo,
+      turns: [{ createdAt: new Date("2026-10-08T00:00:00Z") }],
+    });
+    expect(selectInProgressAuthorNames([participant], [], { now, answerDeadline: null })).toEqual([]);
+  });
+
+  it("maps the latest book", () => {
+    expect(
+      toShelfParticipant({ ...joinedLongAgo, books: [{ id: "b1", status: "generating" }], turns: [] })
+    ).toMatchObject({ latestBookId: "b1", latestBookStatus: "generating", interviewStatus: "active" });
   });
 });
 
@@ -95,7 +134,7 @@ describe("countShelfParticipants (UX-09)", () => {
     interviewStatus: "completed",
     latestBookId,
     latestBookStatus: latestBookId ? "completed" : null,
-    interviewUpdatedAt: new Date(updatedAt),
+    lastActivityAt: new Date(updatedAt),
   });
 
   it("counts every named interview (two people may share a name)", () => {
