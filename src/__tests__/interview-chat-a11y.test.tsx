@@ -70,7 +70,7 @@ describe("InterviewChat accessibility and drafts", () => {
   });
 
   it("restores a typed draft and forgets it once the answer is sent", async () => {
-    window.sessionStorage.setItem(DRAFT_KEY, "書きかけの回答");
+    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answered: 3, text: "書きかけの回答" }));
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -98,24 +98,44 @@ describe("InterviewChat accessibility and drafts", () => {
     await waitFor(() => expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull());
   });
 
-  it("saves the draft as the reader types", () => {
+  it("saves the draft as the reader types, with the question it answers", () => {
     renderChat();
     fireEvent.change(screen.getByRole("textbox", { name: "あなたの回答" }), {
       target: { value: "途中まで" },
     });
-    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBe("途中まで");
+    expect(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? "null")).toEqual({
+      answered: 3,
+      text: "途中まで",
+    });
   });
 
   // Adversarial review (2026-10-27): when the server saved the answer but the
   // reply never arrived, the reloaded page restored it as a draft and the
   // reader sent the same answer twice.
-  it("does not restore a draft the server already holds as the last answer", () => {
-    window.sessionStorage.setItem(DRAFT_KEY, " 回答3 ");
+  it("does not restore a draft whose answer the server already holds", () => {
+    // Typed while 2 answers existed; the server now has the third.
+    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answered: 2, text: "回答3" }));
     renderChat();
     expect(
       (screen.getByRole("textbox", { name: "あなたの回答" }) as HTMLTextAreaElement).value
     ).toBe("");
     expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  // Second review (2026-10-27): comparing the text dropped a real draft that
+  // happened to repeat the previous answer ("はい" twice).
+  it("restores a draft for the next question even when it repeats the previous answer", async () => {
+    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ answered: 3, text: "回答3" }));
+    renderChat();
+    const box = screen.getByRole("textbox", { name: "あなたの回答" }) as HTMLTextAreaElement;
+    await waitFor(() => expect(box.value).toBe("回答3"));
+  });
+
+  it("still restores a draft saved by the previous version (plain text)", async () => {
+    window.sessionStorage.setItem(DRAFT_KEY, "前の形式の下書き");
+    renderChat();
+    const box = screen.getByRole("textbox", { name: "あなたの回答" }) as HTMLTextAreaElement;
+    await waitFor(() => expect(box.value).toBe("前の形式の下書き"));
   });
 
   // The interview screen kept its own reader that called an HTML error page

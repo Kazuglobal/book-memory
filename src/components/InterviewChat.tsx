@@ -27,6 +27,26 @@ interface TurnResponse {
   isComplete?: boolean;
 }
 
+/** A saved draft and how many answers existed when it was typed. */
+interface Draft {
+  answered: number | null;
+  text: string;
+}
+
+const countAnswers = (turns: TurnData[]) => turns.filter((turn) => turn.role === "user").length;
+
+function parseDraft(stored: string): Draft {
+  try {
+    const value = JSON.parse(stored) as Partial<Draft>;
+    if (typeof value.text === "string" && typeof value.answered === "number") {
+      return { answered: value.answered, text: value.text };
+    }
+  } catch {
+    // A draft saved as plain text by the previous version.
+  }
+  return { answered: null, text: stored };
+}
+
 export default function InterviewChat({ interviewId, initialTurns, initialStatus }: Props) {
   const t = useTranslations("interview");
   const tCommon = useTranslations("common");
@@ -45,16 +65,17 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   // UX-19: an answer of up to 500 characters was lost when the browser
   // discarded the tab (iOS does this when the reader switches to LINE).
   useEffect(() => {
-    const draft = safeGetSessionStorage(draftKey);
-    if (!draft) return;
-    // The server may already hold it: the answer was saved but the reply
-    // never arrived. Restoring it would invite sending it a second time.
-    const lastAnswer = [...initialTurns].reverse().find((turn) => turn.role === "user");
-    if (lastAnswer && lastAnswer.content.trim() === draft.trim()) {
+    const stored = safeGetSessionStorage(draftKey);
+    if (!stored) return;
+    const draft = parseDraft(stored);
+    // More answers than when it was typed: the server already saved it (the
+    // reply was lost) — restoring it would invite sending it a second time.
+    // Comparing the text instead dropped real drafts that repeat an answer.
+    if (draft.answered !== null && countAnswers(initialTurns) > draft.answered) {
       safeRemoveSessionStorage(draftKey);
       return;
     }
-    setInput(draft);
+    setInput(draft.text);
   }, [draftKey, initialTurns]);
 
   // Focus follows the content that replaced the input, so keyboard and
@@ -70,8 +91,12 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
 
   const updateInput = (value: string) => {
     setInput(value);
-    if (value) safeSetSessionStorage(draftKey, value);
-    else safeRemoveSessionStorage(draftKey);
+    if (value) {
+      const draft: Draft = { answered: countAnswers(turns), text: value };
+      safeSetSessionStorage(draftKey, JSON.stringify(draft));
+    } else {
+      safeRemoveSessionStorage(draftKey);
+    }
   };
 
   // Scroll only the thread container — scrolling the window here made the
@@ -150,7 +175,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
     }
   };
 
-  const answerCount = turns.filter((t) => t.role === "user").length;
+  const answerCount = countAnswers(turns);
   const canComplete = answerCount >= INTERVIEW_MIN_TURNS;
   const inExtraRound = answerCount >= INTERVIEW_RECOMMENDED_TURNS;
   const remaining = Math.max(0, INTERVIEW_RECOMMENDED_TURNS - answerCount);
