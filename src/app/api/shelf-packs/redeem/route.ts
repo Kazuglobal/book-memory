@@ -31,9 +31,11 @@ import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { PRICING_PLANS } from "@/lib/constants";
 import { getStripe } from "@/lib/stripe";
 import {
+  peekCompletedCheckout,
   resolveBlockingPayment,
   type BlockingPaymentResolution,
 } from "@/lib/pendingCheckout";
+import { findActiveBookId } from "@/lib/funnelGate";
 
 // The earlier order's state decides the answer (redeem never resumes a
 // Stripe session, so "resume" cannot occur and counts as busy).
@@ -51,6 +53,11 @@ function respondToBlockingPayment(
         success: true,
         data: { verifySessionId: resolution.sessionId },
       });
+    case "seatUsed":
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "shelfPack.seatAlreadyUsed") },
+        { status: 409 }
+      );
     default:
       return NextResponse.json(
         { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
@@ -220,16 +227,25 @@ export async function POST(request: Request) {
       if (blocked) return blocked;
     }
 
-    // A partial book is refunded (the seat comes back) but is still the reader's
-    // book: send them to it instead of letting the same interview burn seats.
-    const partialBook = await prisma.book.findFirst({
-      where: { interviewId, isLatest: true, status: "partial" },
-      select: { id: true },
-    });
-    if (partialBook) {
+    if (abandonedStripeCheckout) {
+      // Stripe may already have taken this card payment (the webhook just has
+      // not run yet): that buyer belongs on the success page, before any seat
+      // check could tell them something untrue. Read-only.
+      const completed = await peekCompletedCheckout(
+        abandonedStripeCheckout,
+        getStripe().checkout.sessions
+      );
+      const blocked = completed && respondToBlockingPayment(completed, locale);
+      if (blocked) return blocked;
+    }
+
+    // The reader's live book (being made, done, or a refunded partial book)
+    // is where they belong, instead of letting the same interview burn seats.
+    const activeBookId = await findActiveBookId(interviewId);
+    if (activeBookId) {
       return NextResponse.json({
         success: true,
-        data: { bookId: partialBook.id },
+        data: { bookId: activeBookId },
       });
     }
 
@@ -263,6 +279,8 @@ export async function POST(request: Request) {
         );
       }
       // Expired, never resumed, so it can no longer be paid on top of the seat.
+      // The partial unique index (one pending first purchase) means it must go
+      // before the seat's ¥0 payment can be created.
       const blocked = respondToBlockingPayment(
         await resolveBlockingPayment({
           payment: abandonedStripeCheckout,
@@ -320,8 +338,17 @@ export async function POST(request: Request) {
     }
 
     if (!claimed) {
+      // Another participant took the last seat after the check above. When the
+      // reader's own checkout was already given up for it, say so: they have
+      // to start the payment again.
       return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "shelfPack.noSeatsLeft") },
+        {
+          success: false,
+          error: apiErrorText(
+            locale,
+            abandonedStripeCheckout ? "shelfPack.seatTakenCheckoutClosed" : "shelfPack.noSeatsLeft"
+          ),
+        },
         { status: 409 }
       );
     }

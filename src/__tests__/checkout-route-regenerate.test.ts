@@ -83,6 +83,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -116,7 +117,7 @@ describe("checkout route regenerate flow", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookFindUnique).toHaveBeenCalledWith({
       where: { id: "clxsourcebookabcdefghijk" },
-      select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
+      select: { id: true, interviewId: true, status: true, isLatest: true, ownerTokenSalt: true },
     });
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
       where: {
@@ -170,6 +171,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -214,6 +216,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -262,6 +265,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -323,6 +327,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -368,6 +373,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -418,6 +424,43 @@ describe("checkout route regenerate flow", () => {
     expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
   });
 
+  // Second review (2026-10-27): the screens only offer regeneration on the
+  // latest finished book, but the API sold it for any owned book — a purchase
+  // that the regeneration guard always fails and refunds.
+  it.each([
+    ["an older version", { isLatest: false, status: "completed" }],
+    ["a book that failed", { isLatest: true, status: "failed" }],
+    ["a book still being made", { isLatest: true, status: "generating" }],
+  ])("refuses to sell a regeneration of %s", async (_label, state) => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      ...state,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("この絵本は作り直しの対象ではありません。最新の絵本のページから作り直してください。");
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentFindFirst).not.toHaveBeenCalled();
+  });
+
   it("rejects regenerate when the source book does not exist", async () => {
     mocks.bookFindUnique.mockResolvedValue(null);
 
@@ -449,6 +492,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(false);
@@ -492,6 +536,7 @@ describe("checkout route - regenerate custom plan", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);

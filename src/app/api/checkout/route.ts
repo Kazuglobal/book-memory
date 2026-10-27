@@ -7,6 +7,7 @@ import {
   createCheckoutClaimToken,
 } from "@/lib/bookOwnership";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
+import { findActiveBookId } from "@/lib/funnelGate";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { isCustomPlan } from "@/lib/constants";
 import {
@@ -96,6 +97,8 @@ function respondToBlockingPayment(
       response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
       return response;
     }
+    // A card purchase is never refused for a spent seat; kept for exhaustiveness.
+    case "seatUsed":
     case "busy":
       return NextResponse.json({ success: false, error: busyError }, { status: 400 });
   }
@@ -205,7 +208,7 @@ export async function POST(request: Request) {
       const sourceBookId = body.bookId!;
       const sourceBook = await prisma.book.findUnique({
         where: { id: sourceBookId },
-        select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
+        select: { id: true, interviewId: true, status: true, isLatest: true, ownerTokenSalt: true },
       });
 
       if (!sourceBook) {
@@ -228,6 +231,15 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, error: apiErrorText(locale, "book.notFound") },
           { status: 404 }
+        );
+      }
+
+      // The screens offer regeneration only on the latest finished book; any
+      // other source fails the regeneration guard after payment and is refunded.
+      if (!sourceBook.isLatest || !["completed", "partial"].includes(sourceBook.status)) {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "checkout.regenerateNotAvailable") },
+          { status: 400 }
         );
       }
 
@@ -309,6 +321,14 @@ export async function POST(request: Request) {
           { success: false, error: apiErrorText(locale, "interview.notFound") },
           { status: 404 }
         );
+      }
+
+      // A live book (being made, done, or partial) already answers this
+      // interview. A second first purchase could only fail and be refunded,
+      // e.g. from a stale tab after a partial book's refund freed the payment.
+      const activeBookId = await findActiveBookId(interviewId);
+      if (activeBookId) {
+        return NextResponse.json({ success: true, data: { bookId: activeBookId } });
       }
 
       // Only this interview's own first purchase can block another one: a

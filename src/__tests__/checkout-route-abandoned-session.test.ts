@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   bookFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   paymentFindFirst: vi.fn(),
   paymentFindUnique: vi.fn(),
   paymentCreate: vi.fn(),
@@ -21,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     interview: { findUnique: mocks.interviewFindUnique },
-    book: { findUnique: mocks.bookFindUnique },
+    book: { findUnique: mocks.bookFindUnique, findFirst: mocks.bookFindFirst },
     payment: {
       findFirst: mocks.paymentFindFirst,
       findUnique: mocks.paymentFindUnique,
@@ -169,6 +170,23 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
       data: { status: "failed" },
     });
     expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
+  });
+
+  // Second review (2026-10-27): with no payment left blocking (e.g. a partial
+  // book is refunded), a stale tab could still buy a book that could only fail
+  // and be refunded. The interview's live book answers instead.
+  it("sends a buyer whose interview already has a live book to it, without starting a checkout", async () => {
+    givenAbandonedCheckout({});
+    mocks.bookFindFirst.mockResolvedValueOnce({ id: "clxlivebookabcdefghijkl" });
+    const { POST } = await import("@/app/api/checkout/route");
+
+    const response = await POST(checkoutRequest());
+    const json = await response.json();
+
+    expect(json).toEqual({ success: true, data: { bookId: "clxlivebookabcdefghijkl" } });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.checkoutExpire).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 
   // Adversarial review (2026-10-27): the lookup had no type, so a pending

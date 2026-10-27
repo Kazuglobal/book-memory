@@ -175,6 +175,15 @@ export async function DELETE(
       );
     }
 
+    // Deleting mid-generation stranded the paid Payment (no book, no refund:
+    // the queue job just stops). Once it finishes or fails, deleting is fine.
+    if (book.status === "generating") {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.deleteLockedWhileGenerating") },
+        { status: 409 }
+      );
+    }
+
     await bookAssetStorage.deleteBookAssets(bookId);
     await prisma.book.delete({ where: { id: bookId } });
     await purgeInterviewPreview(book.interviewId);

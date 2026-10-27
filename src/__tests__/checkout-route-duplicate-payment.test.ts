@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     interview: { findUnique: mocks.interviewFindUnique },
-    book: { findUnique: mocks.bookFindUnique },
+    book: { findUnique: mocks.bookFindUnique, findFirst: vi.fn(async () => null) },
     payment: {
       findFirst: mocks.paymentFindFirst,
       create: mocks.paymentCreate,

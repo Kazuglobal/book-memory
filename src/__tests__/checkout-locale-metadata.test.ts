@@ -30,6 +30,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     book: {
       findUnique: mocks.bookFindUnique,
+      findFirst: vi.fn(async () => null),
     },
   },
 }));
@@ -172,6 +173,7 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
       id: SOURCE_BOOK_ID,
       interviewId: INTERVIEW_ID,
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);

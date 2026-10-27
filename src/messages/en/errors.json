@@ -28,6 +28,7 @@
     "pageNotFound": "Page not found.",
     "imageNotFound": "Image not found.",
     "editLockedWhileGenerating": "This book can't be edited while it is being generated.",
+    "deleteLockedWhileGenerating": "A book can't be deleted while it is still being made. Please delete it once it's ready.",
     "invalidTitle": "The title is not valid.",
     "contentChanged": "The book or sharing settings changed during review. Please try again.",
     "tooManyReviews": "Too many content checks. Please wait and try again.",
@@ -42,6 +43,7 @@
     "priceCalculationFailed": "We couldn't calculate the price.",
     "regenerateSourceNotFound": "The original book for regeneration was not found.",
     "regenerateAlreadyInProgress": "A regeneration payment is already in progress.",
+    "regenerateNotAvailable": "This version of the book can't be regenerated. Please start from the latest version.",
     "alreadyInProgress": "A payment is already in progress.",
     "stripeModeMismatch": "There is a problem with our payment setup, so we can't start your payment right now. Please try again a little later.",
     "startFailed": "We couldn't start the checkout. Please try again later.",
@@ -68,6 +70,7 @@
     "notEligible": "This book is not covered by the shelf pack.",
     "seatAlreadyUsed": "You have already used your shelf pack seat for one book on this shelf. To create another book, please purchase a plan.",
     "noSeatsLeft": "No shelf pack seats are left.",
+    "seatTakenCheckoutClosed": "The last prepaid seat was just taken, so it couldn't be used. Your open checkout was closed—please choose a plan and pay again.",
     "seatsRange": "Please choose between {min} and {max} people."
   },
   "share": {

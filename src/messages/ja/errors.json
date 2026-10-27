@@ -28,6 +28,7 @@
     "pageNotFound": "ページが見つかりません",
     "imageNotFound": "画像が見つかりません",
     "editLockedWhileGenerating": "生成中の絵本は編集できません",
+    "deleteLockedWhileGenerating": "作っている途中の絵本は削除できません。できあがってから削除してください。",
     "invalidTitle": "タイトルが正しくありません",
     "contentChanged": "審査中に絵本や公開設定が変更されました。もう一度お試しください",
     "tooManyReviews": "内容チェックの回数が多すぎます。少し待ってから再度お試しください",
@@ -42,6 +43,7 @@
     "priceCalculationFailed": "料金の計算に失敗しました",
     "regenerateSourceNotFound": "再生成元の絵本が見つかりません",
     "regenerateAlreadyInProgress": "すでに再生成の決済処理中です",
+    "regenerateNotAvailable": "この絵本は作り直しの対象ではありません。最新の絵本のページから作り直してください。",
     "alreadyInProgress": "すでに決済処理中です",
     "stripeModeMismatch": "決済の設定に問題があり、いまお支払いを始められません。お手数ですが、時間をおいてもう一度お試しください。",
     "startFailed": "決済処理を開始できませんでした。時間をおいて再度お試しください。",
@@ -68,6 +70,7 @@
     "notEligible": "この絵本はまとめ払いの対象ではありません",
     "seatAlreadyUsed": "この本棚では、すでに1冊分のまとめ払い枠をご利用済みです。追加で作る場合はプランをご購入ください。",
     "noSeatsLeft": "利用できるまとめ払いの残り枠がありません",
+    "seatTakenCheckoutClosed": "直前に枠がうまり、まとめ払いを使えませんでした。開いていたお支払い画面は閉じたので、もう一度プランを選んでお支払いください。",
     "seatsRange": "人数は{min}〜{max}人で指定してください"
   },
   "share": {

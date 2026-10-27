@@ -72,6 +72,12 @@ describe("BookCard", () => {
     );
   });
 
+  // The API refuses it (a paid book mid-generation would lose its payment).
+  it("offers no delete while the book is being made", () => {
+    renderWithIntl(<BookCard book={{ ...baseBook, status: "generating" }} />);
+    expect(screen.queryByRole("button", { name: "削除" })).toBeNull();
+  });
+
   it("lists a failed book with a way to make it again", () => {
     renderWithIntl(<BookCard book={{ ...baseBook, status: "failed" }} />);
     expect(screen.getByText("生成に失敗しました。開くと、もう一度作れます。")).toBeTruthy();

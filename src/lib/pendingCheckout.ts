@@ -54,6 +54,8 @@ export type BlockingPaymentResolution =
   | { kind: "verify"; sessionId: string }
   /** The order is complete and its book exists. */
   | { kind: "bookReady"; bookId: string }
+  /** A prepaid pack seat was already spent on this interview (its book deleted). */
+  | { kind: "seatUsed" }
   /** Cannot decide safely: keep refusing. */
   | { kind: "busy" };
 
@@ -86,6 +88,21 @@ function isSamePurchase(
     (payment.sourceBookId ?? null) === (requested.sourceBookId ?? null) &&
     sessionLocale === requested.locale
   );
+}
+
+/**
+ * A paid order. A claim links its Book in the same transaction, so a paid row
+ * without one means the owner deleted the book (Payment.bookId is ON DELETE
+ * SET NULL). That purchase is spent: it never blocks buying again by card —
+ * but a prepaid pack seat is not handed out twice (`requested: null` is the
+ * seat redemption).
+ */
+function resolvePaidPayment(
+  payment: Pick<BlockingPayment, "bookId" | "shelfPackId">,
+  requested: RequestedCheckout | null
+): BlockingPaymentResolution {
+  if (payment.bookId) return { kind: "bookReady", bookId: payment.bookId };
+  return requested === null && payment.shelfPackId ? { kind: "seatUsed" } : { kind: "proceed" };
 }
 
 function resolveCompletedSession(
@@ -123,6 +140,9 @@ async function failAbandonedPayment(payment: BlockingPayment): Promise<BlockingP
     select: { status: true, bookId: true },
   });
   if (latest?.status === "paid") {
+    // The row changed under us a moment ago. A claim links its book at once;
+    // anything else paid is left to the success page — a race never starts a
+    // second checkout (unlike resolvePaidPayment's deleted-book case).
     return latest.bookId
       ? { kind: "bookReady", bookId: latest.bookId }
       : { kind: "verify", sessionId: payment.stripeSessionId };
@@ -147,12 +167,7 @@ export async function resolveBlockingPayment(input: {
   const now = input.now ?? Date.now();
 
   if (payment.status === "paid") {
-    if (payment.bookId) return { kind: "bookReady", bookId: payment.bookId };
-    // A claim links its Book in the same transaction, so a paid row without
-    // one means the owner deleted the book (Payment.bookId is ON DELETE SET
-    // NULL). That purchase is spent: it no longer blocks buying again — but a
-    // prepaid pack seat is not handed out a second time.
-    return payment.shelfPackId ? { kind: "busy" } : { kind: "proceed" };
+    return resolvePaidPayment(payment, requested);
   }
   // A pack seat's ¥0 payment has no Stripe session: never touch it here.
   if (payment.status !== "pending" || payment.shelfPackId) {
@@ -214,6 +229,27 @@ export async function resolveBlockingPayment(input: {
     `[pendingCheckout] unexpected Stripe session status "${String(session.status)}" for payment ${payment.id}`
   );
   return { kind: "busy" };
+}
+
+/**
+ * Read-only first look at a pending card checkout, for callers that must run
+ * other checks before giving it up (seat redemption). When Stripe already
+ * completed it, the answer (verify, or busy for an unpaid async method) needs
+ * nothing else; null means it is still open or expired and the caller decides
+ * later. Never expires anything.
+ */
+export async function peekCompletedCheckout(
+  payment: BlockingPayment,
+  sessions: CheckoutSessions
+): Promise<BlockingPaymentResolution | null> {
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await sessions.retrieve(payment.stripeSessionId);
+  } catch (error) {
+    console.error(`[pendingCheckout] could not read Stripe session for payment ${payment.id}:`, error);
+    return { kind: "busy" };
+  }
+  return session.status === "complete" ? resolveCompletedSession(session, payment) : null;
 }
 
 /**

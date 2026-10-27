@@ -411,6 +411,33 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
   });
 
+  // Second review (2026-10-27): deleting a book mid-generation left its paid
+  // Payment with no book and no refund (the queue job just stops), and the
+  // reader could then pay again.
+  it("refuses to delete a book that is still being made, and the owner keeps it", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxgeneratingbookabcdef",
+      ownerTokenSalt: "salt_123",
+      status: "generating",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxgeneratingbookabcdef" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(json.error).toBe("作っている途中の絵本は削除できません。できあがってから削除してください。");
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
   it("deletes book assets through the storage driver before deleting the book", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxcompletedbookabcdef",

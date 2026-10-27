@@ -143,32 +143,35 @@ export default function BookCard({ book }: Props) {
         </div>
       </Link>
 
-      {/* Deleting stays outside the link: a control inside a link is not reachable on its own. */}
-      <div className="px-4 pb-3">
-        {confirmingDelete ? (
-          <div role="group" aria-label={t("card.delete")} className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3">
-            <p className="text-xs text-red-800">{t("card.deleteConfirm")}</p>
-            {deleteError && <p role="alert" className="mt-2 text-xs text-red-800">{t("card.deleteFailed")}</p>}
-            <div className="mt-1 flex gap-3">
-              <button type="button" onClick={handleDelete} disabled={deleting} className="inline-flex min-h-11 items-center text-xs font-bold text-red-800 disabled:opacity-50">
-                {deleting ? t("card.deleting") : t("card.delete")}
-              </button>
-              <button type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting} className="inline-flex min-h-11 items-center text-xs text-charcoal-light">
-                {t("card.cancel")}
-              </button>
+      {/* Deleting stays outside the link: a control inside a link is not reachable on its own.
+          A book still being made cannot be deleted (the API refuses it). */}
+      {book.status !== "generating" && (
+        <div className="px-4 pb-3">
+          {confirmingDelete ? (
+            <div role="group" aria-label={t("card.delete")} className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3">
+              <p className="text-xs text-red-800">{t("card.deleteConfirm")}</p>
+              {deleteError && <p role="alert" className="mt-2 text-xs text-red-800">{t("card.deleteFailed")}</p>}
+              <div className="mt-1 flex gap-3">
+                <button type="button" onClick={handleDelete} disabled={deleting} className="inline-flex min-h-11 items-center text-xs font-bold text-red-800 disabled:opacity-50">
+                  {deleting ? t("card.deleting") : t("card.delete")}
+                </button>
+                <button type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting} className="inline-flex min-h-11 items-center text-xs text-charcoal-light">
+                  {t("card.cancel")}
+                </button>
+              </div>
             </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => { setDeleteError(false); setConfirmingDelete(true); }}
-            className="inline-flex min-h-11 items-center gap-1 text-xs text-charcoal-light hover:text-candy transition-colors"
-          >
-            <TrashIcon className="w-3.5 h-3.5" />
-            {t("card.delete")}
-          </button>
-        )}
-      </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setDeleteError(false); setConfirmingDelete(true); }}
+              className="inline-flex min-h-11 items-center gap-1 text-xs text-charcoal-light hover:text-candy transition-colors"
+            >
+              <TrashIcon className="w-3.5 h-3.5" />
+              {t("card.delete")}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

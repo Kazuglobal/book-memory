@@ -16,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import {
   failExpiredCheckoutPayment,
+  peekCompletedCheckout,
   resolveBlockingPayment,
   type BlockingPayment,
   type RequestedCheckout,
@@ -113,7 +114,19 @@ describe("resolveBlockingPayment", () => {
       sessions: sessions([]) as never,
       now: NOW,
     });
-    expect(result).toEqual({ kind: "busy" });
+    expect(result).toEqual({ kind: "seatUsed" });
+  });
+
+  // Second review (2026-10-27): "busy" here also blocked buying with a card,
+  // so the reader could never make the book again.
+  it("lets the reader buy with a card after deleting the book their seat paid for", async () => {
+    const result = await resolveBlockingPayment({
+      payment: { ...pending, status: "paid", shelfPackId: "pack_1", amountYen: 0 },
+      requested: samePurchase,
+      sessions: sessions([]) as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "proceed" });
   });
 
   // The generation language travels only in the Stripe session's metadata.
@@ -308,6 +321,37 @@ describe("resolveBlockingPayment", () => {
       now: NOW,
     });
     expect(result).toEqual({ kind: "proceed" });
+  });
+});
+
+// Second review (2026-10-27): seat redemption must answer a buyer whose card
+// payment already went through before it runs any seat check.
+describe("peekCompletedCheckout", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sends a completed, paid checkout to the success page", async () => {
+    const stripe = sessions([session({ status: "complete", payment_status: "paid", url: null })]);
+    await expect(peekCompletedCheckout(pending, stripe as never)).resolves.toEqual({
+      kind: "verify",
+      sessionId: "cs_test_old",
+    });
+    expect(stripe.expire).not.toHaveBeenCalled();
+  });
+
+  it("leaves an open checkout for later and never expires it", async () => {
+    const stripe = sessions([session({})]);
+    await expect(peekCompletedCheckout(pending, stripe as never)).resolves.toBeNull();
+    expect(stripe.expire).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps refusing when Stripe cannot be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const stripe = sessions([new Error("network down")]);
+    await expect(peekCompletedCheckout(pending, stripe as never)).resolves.toEqual({ kind: "busy" });
+    error.mockRestore();
   });
 });
 
