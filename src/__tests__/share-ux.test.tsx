@@ -137,4 +137,50 @@ describe("ShareBookView keyboard", () => {
     fireEvent.keyDown(document.body, { key: "ArrowDown" });
     expect(nav.push).toHaveBeenCalledWith("/share/uuid-next");
   });
+
+  // Adversarial review (2026-10-27, PLAUSIBLE): excluding every button and
+  // link meant that after clicking e.g. the text-size buttons, ↓ scrolled
+  // instead of opening the next book. Buttons have no arrow-key behaviour.
+  it("keeps flipping books with arrow keys while a reader button has focus", async () => {
+    vi.doMock("@/components/BookViewer", () => ({
+      default: () => (
+        <div data-testid="book-viewer">
+          <button type="button">大</button>
+          <input type="range" aria-label="位置" />
+        </div>
+      ),
+    }));
+    vi.doMock("@/components/ShareEngagementPanel", () => ({ default: () => null }));
+    vi.doMock("@/lib/readBooks", () => ({ markBookAsRead: vi.fn() }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          success: true,
+          data: {
+            book: { id: "book_1", title: "なつのぼうけん", authorName: "花子", pages: [] },
+            navigation: {
+              previous: null,
+              next: { uuid: "uuid-next", title: "ふゆのおはなし" },
+              position: { current: 1, total: 3 },
+            },
+            shelf: null,
+          },
+        })
+      )
+    );
+    vi.resetModules();
+    const { default: ShareBookView } = await import("@/components/ShareBookView");
+    renderWithIntl(<ShareBookView />);
+
+    // A slider still keeps its own arrow keys.
+    const slider = await screen.findByRole("slider", { name: "位置" });
+    fireEvent.keyDown(slider, { key: "ArrowDown" });
+    expect(nav.push).not.toHaveBeenCalled();
+
+    const sizeButton = screen.getByRole("button", { name: "大" });
+    sizeButton.focus();
+    fireEvent.keyDown(sizeButton, { key: "ArrowDown" });
+    expect(nav.push).toHaveBeenCalledWith("/share/uuid-next");
+  });
 });
