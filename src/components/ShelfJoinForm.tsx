@@ -198,7 +198,7 @@ export default function ShelfJoinForm({
       </fieldset>
 
       {error && (
-        <div className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
+        <div role="alert" className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
           {error}
         </div>
       )}

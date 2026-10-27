@@ -32,6 +32,23 @@ describe("ShelfBookGrid — remove book interaction", () => {
     vi.clearAllMocks();
   });
 
+  // UX-12: the organizer's remove button sat inside the card's <a>, which is
+  // invalid HTML and makes the button unreachable on its own.
+  it("keeps the remove button outside the link to the book", () => {
+    renderWithIntl(
+      React.createElement(ShelfBookGrid, {
+        shelfName: "同期会 2026",
+        books: [makeBook("book_9")],
+        isOwner: true,
+        shelfId: SHELF_ID,
+      })
+    );
+
+    const link = screen.getByRole("link", { name: /絵本book_9/ });
+    expect(link.contains(screen.getByTestId("remove-book-book_9"))).toBe(false);
+    expect(link.querySelector("button")).toBeNull();
+  });
+
   it("calls DELETE /api/shelves/{shelfId}/books/{bookId} when remove button is clicked", async () => {
     fetchMock.mockResolvedValue({
       json: vi.fn().mockResolvedValue({ success: true, data: { removed: true } }),

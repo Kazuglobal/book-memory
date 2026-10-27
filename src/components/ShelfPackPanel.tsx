@@ -233,7 +233,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
         </div>
 
         {error && (
-          <p className="rounded-2xl border border-candy/20 bg-candy/10 px-4 py-3 text-sm text-candy-dark">
+          <p role="alert" className="rounded-2xl border border-candy/20 bg-candy/10 px-4 py-3 text-sm text-candy-dark">
             {error}
           </p>
         )}

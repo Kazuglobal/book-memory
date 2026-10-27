@@ -291,7 +291,7 @@ export default function PlanSelector({
           </p>
         )}
 
-        {error && <div className="plan-checkout__error">{error}</div>}
+        {error && <div role="alert" className="plan-checkout__error">{error}</div>}
 
         <button
           type="button"

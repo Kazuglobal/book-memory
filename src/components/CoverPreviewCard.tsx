@@ -82,7 +82,7 @@ export default function CoverPreviewCard({
       )}
 
       {error && (
-        <p className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]">
+        <p role="alert" className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]">
           {error}
         </p>
       )}

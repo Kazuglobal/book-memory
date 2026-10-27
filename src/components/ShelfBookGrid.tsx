@@ -271,35 +271,34 @@ export default function ShelfBookGrid({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-3">
+              <p className="text-xs text-ink-2">
                 {book.authorName || t("card.anonymous")}
               </p>
               {!publicShareHref && (
-                <p className="text-xs font-bold text-ink-3/80">
+                <p className="text-xs font-bold text-ink-2">
                   {t("card.sharePreparing")}
                 </p>
               )}
             </div>
-            {removeButton}
             </>
           );
 
-          if (!publicShareHref) {
-            return (
-              <div key={book.id} className={cardClassName}>
-                {cardContent}
-              </div>
-            );
-          }
-
+          // The organizer's remove control sits next to the link, never inside
+          // it: a button inside an <a> is invalid and not reachable on its own (UX-12).
           return (
-            <a
-              key={book.id}
-              href={publicShareHref}
-              className={cardClassName}
-            >
-              {cardContent}
-            </a>
+            <div key={book.id} className={cardClassName}>
+              {publicShareHref ? (
+                <a
+                  href={publicShareHref}
+                  className="block rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink"
+                >
+                  {cardContent}
+                </a>
+              ) : (
+                cardContent
+              )}
+              {removeButton}
+            </div>
           );
         })}
 

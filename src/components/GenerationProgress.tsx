@@ -186,7 +186,7 @@ export default function GenerationProgress({
       )}
 
       {error && (
-        <div className="rounded-lg border border-candy/20 bg-candy/10 px-4 py-3 text-base text-candy-dark">
+        <div role="alert" className="rounded-lg border border-candy/20 bg-candy/10 px-4 py-3 text-base text-candy-dark">
           {error}
         </div>
       )}

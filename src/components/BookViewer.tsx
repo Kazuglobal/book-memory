@@ -447,7 +447,7 @@ export default function BookViewer({
       </div>
 
       {errorMessage && (
-        <p className="text-center text-sm text-red-500">{errorMessage}</p>
+        <p role="alert" className="text-center text-sm text-red-700">{errorMessage}</p>
       )}
 
       <div className="flex items-center justify-between gap-3">

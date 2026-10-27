@@ -225,7 +225,7 @@ export default function ShelfManagePanel({
           </p>
         )}
         {error && (
-          <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+          <div role="alert" className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
             {error}
           </div>
         )}
