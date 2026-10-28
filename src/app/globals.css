@@ -409,6 +409,11 @@ body {
   outline-offset: 2px;
 }
 
+/* タブの枠は overflow: hidden なので、外側に描いた輪は 3 辺が切れる。内側に描く。 */
+.shelf-success-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
 .shelf-success-panel {
   padding: 20px 2px 0;
 }
