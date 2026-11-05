@@ -229,4 +229,72 @@ describe("Cloudflare release readiness", () => {
       })
     ).toThrow(/test-mode Stripe/);
   });
+
+  describe("production bootstrap secret payload", () => {
+    function productionSource(overrides: Record<string, string> = {}) {
+      return {
+        GEMINI_API_KEY: "gemini-secret",
+        STRIPE_SECRET_KEY: "sk_live_secret",
+        STRIPE_WEBHOOK_SECRET: "whsec_secret",
+        STRIPE_PRICE_LIGHT: "price_light",
+        STRIPE_PRICE_STANDARD: "price_standard",
+        STRIPE_PRICE_PREMIUM: "price_premium",
+        LEGAL_SELLER_NAME: "販売者",
+        LEGAL_OPERATOR_NAME: "運営者",
+        LEGAL_ADDRESS: "東京都",
+        LEGAL_CONTACT_EMAIL: "support@omoidana.com",
+        RESEND_API_KEY: "re_secret",
+        EMAIL_FROM: "おもいだな <noreply@omoidana.com>",
+        OPENAI_API_KEY: "must-not-upload",
+        ...overrides,
+      };
+    }
+    const uniqueSecret = (name: string) => `${name}-`.padEnd(48, "x");
+
+    it("builds every production secret with the custom-domain origin and fresh owner secrets", () => {
+      const payload = readiness.buildProductionSecretPayload(productionSource(), {
+        domain: "https://omoidana.com",
+        randomSecret: uniqueSecret,
+      });
+
+      expect(payload.NEXT_PUBLIC_BASE_URL).toBe("https://omoidana.com");
+      expect(payload.NEXT_PUBLIC_SITE_URL).toBe("https://omoidana.com");
+      expect(payload.SUPPORT_MONITORING_OWNER).toBe("support@omoidana.com");
+      expect(payload.CRON_SECRET).toHaveLength(48);
+      expect(payload).not.toHaveProperty("OPENAI_API_KEY");
+      expect(readiness.missingRemoteSecrets(Object.keys(payload), "production")).toEqual([]);
+      expect(Object.keys(payload)).toHaveLength(21);
+    });
+
+    it("rejects test Stripe keys, workers.dev origins, placeholders, and reused secrets", () => {
+      const options = { domain: "https://omoidana.com", randomSecret: uniqueSecret };
+      expect(() =>
+        readiness.buildProductionSecretPayload(
+          productionSource({ STRIPE_SECRET_KEY: "sk_test_secret" }),
+          options
+        )
+      ).toThrow(/live-mode Stripe/);
+      expect(() =>
+        readiness.buildProductionSecretPayload(productionSource(), {
+          ...options,
+          domain: "https://omoide-ehon-staging.globalbunny.workers.dev",
+        })
+      ).toThrow(/custom-domain/);
+      expect(() =>
+        readiness.buildProductionSecretPayload(
+          productionSource({ EMAIL_FROM: "noreply@example.com" }),
+          options
+        )
+      ).toThrow(/placeholder/);
+      expect(() =>
+        readiness.buildProductionSecretPayload(productionSource({ RESEND_API_KEY: "" }), options)
+      ).toThrow(/RESEND_API_KEY/);
+      expect(() =>
+        readiness.buildProductionSecretPayload(productionSource(), {
+          ...options,
+          randomSecret: () => "x".repeat(48),
+        })
+      ).toThrow(/independent/);
+    });
+  });
 });

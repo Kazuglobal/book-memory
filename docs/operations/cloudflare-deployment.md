@@ -73,6 +73,26 @@ Before `npm run deploy:production`:
 4. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
 5. Run the production Worker build and final security/diff scans.
 
+### First production deploy (bootstrap)
+
+The production Worker `omoide-ehon` does not exist until its first deploy, so the remote preflight cannot pass beforehand (it needs the Worker's secret names). Use the bootstrap script for that first deploy only:
+
+```bash
+# Production values live in an untracked file outside git (.env* is ignored).
+npm run release:bootstrap:production -- --domain https://omoidana.com --env-file .env.production.local --account-id <cloudflare-account-id> --check-only
+npm run release:bootstrap:production -- --domain https://omoidana.com --env-file .env.production.local --account-id <cloudflare-account-id>
+```
+
+The env file must contain `GEMINI_API_KEY`, live `STRIPE_SECRET_KEY` (`sk_live_`/`rk_live_`), the production `STRIPE_WEBHOOK_SECRET`, the three `STRIPE_PRICE_*` live Price IDs, the four `LEGAL_*` values, `RESEND_API_KEY`, and `EMAIL_FROM` (optionally `SUPPORT_MONITORING_OWNER`). The script:
+
+1. Validates `wrangler.jsonc` against the production gate and checks that `--domain` matches the single custom-domain route.
+2. Rejects test Stripe keys, `workers.dev` origins, and placeholder values. It sets both `NEXT_PUBLIC_*` URLs to the domain and generates fresh, independent owner/recovery/shelf/engagement/cron secrets.
+3. Refuses to run if the production Worker already has secrets, so ownership tokens are never rotated, and refuses if remote D1 has pending migrations.
+4. Asks you to type the hostname (skip with `--yes`). It then builds with the production `NEXT_PUBLIC_*` values, checks for private assets, and deploys with `--keep-vars --secrets-file`. The secrets file is a temporary 0600 file that is deleted afterwards.
+5. Runs `release:preflight:production` against the new Worker.
+
+Every later release uses `npm run deploy:production` with `NEXT_PUBLIC_BASE_URL`/`NEXT_PUBLIC_SITE_URL` set to the domain.
+
 Run the authenticated fail-closed preflight immediately before either deploy:
 
 ```bash

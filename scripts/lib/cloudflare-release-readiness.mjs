@@ -363,3 +363,79 @@ export function buildStagingSecretPayload(source, options = {}) {
   }
   return payload;
 }
+
+const PRODUCTION_SOURCE_SECRETS = [
+  ...STAGING_SOURCE_SECRETS,
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+];
+const PLACEHOLDER_PATTERN = /replace|placeholder|example|changeme|your[-_ ]/i;
+
+/**
+ * Builds the complete first-deploy secret payload for the production Worker.
+ * Ownership/cron secrets are always freshly generated so production never
+ * reuses a staging or local value.
+ */
+export function buildProductionSecretPayload(source, options = {}) {
+  const domain = normalizeDomain(options.domain);
+  if (!domain || domain.endsWith(".workers.dev")) {
+    throw new Error("production domain must be the approved HTTPS custom-domain origin");
+  }
+  const baseUrl = `https://${domain}`;
+
+  /** @type {Record<string, string>} */
+  const payload = {};
+  for (const name of PRODUCTION_SOURCE_SECRETS) {
+    const value = String(source?.[name] ?? "").trim();
+    if (!value) throw new Error(`production env file is missing ${name}`);
+    if (PLACEHOLDER_PATTERN.test(value)) {
+      throw new Error(`${name} still looks like a placeholder value`);
+    }
+    payload[name] = value;
+  }
+  if (!/^(sk|rk)_live_/.test(payload.STRIPE_SECRET_KEY)) {
+    throw new Error("production requires a live-mode Stripe secret key (sk_live_ or rk_live_)");
+  }
+  if (!payload.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")) {
+    throw new Error("production requires a Stripe webhook signing secret");
+  }
+  for (const name of ["STRIPE_PRICE_LIGHT", "STRIPE_PRICE_STANDARD", "STRIPE_PRICE_PREMIUM"]) {
+    if (!payload[name].startsWith("price_")) {
+      throw new Error(`production requires a Stripe Price ID for ${name}`);
+    }
+  }
+  if (!payload.LEGAL_CONTACT_EMAIL.includes("@")) {
+    throw new Error("LEGAL_CONTACT_EMAIL must be an email address");
+  }
+  if (!payload.EMAIL_FROM.includes("@")) {
+    throw new Error("EMAIL_FROM must contain a sender email address");
+  }
+
+  const randomSecret = options.randomSecret;
+  if (typeof randomSecret !== "function") {
+    throw new Error("randomSecret generator is required");
+  }
+  const generated = new Set();
+  for (const name of STAGING_GENERATED_SECRETS) {
+    const value = String(randomSecret(name));
+    if (value.length < 32) throw new Error(`${name} must be at least 32 characters`);
+    if (generated.has(value)) throw new Error(`${name} must be independent of other secrets`);
+    generated.add(value);
+    payload[name] = value;
+  }
+
+  payload.NEXT_PUBLIC_BASE_URL = baseUrl;
+  payload.NEXT_PUBLIC_SITE_URL = baseUrl;
+  payload.SUPPORT_MONITORING_OWNER = String(
+    options.monitoringOwner ?? source?.SUPPORT_MONITORING_OWNER ?? payload.LEGAL_CONTACT_EMAIL
+  ).trim();
+  if (!payload.SUPPORT_MONITORING_OWNER || PLACEHOLDER_PATTERN.test(payload.SUPPORT_MONITORING_OWNER)) {
+    throw new Error("SUPPORT_MONITORING_OWNER is required");
+  }
+
+  const missing = requiredSecretNames("production").filter((name) => !(name in payload));
+  if (missing.length > 0) {
+    throw new Error(`production payload is missing ${missing.join(", ")}`);
+  }
+  return payload;
+}
