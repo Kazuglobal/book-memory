@@ -26,6 +26,15 @@
   dialog {
     margin: auto;
   }
+  /* 日本語の見出しと本棚へ戻るボタンを、語の途中（「歩/み」「み/んな」）で折り返さない。
+     この値を知らないブラウザは読み飛ばす。
+     - 行数を制限した題名は外す: 語の切れ目で早めに改行するぶん行が増え、末尾が隠れる。
+     - overflow-wrap: anywhere: 中身の幅で決まる箱（ライブラリの本棚ボタンなど）で、
+       長い 1 語が箱を画面の外まで広げないように。収まる語の切れ目が優先される。 */
+  :lang(ja) :is(h1, h2, h3, .shelf-return__link):not([class*="line-clamp"]) {
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+  }
 }
 
 :root {
@@ -398,6 +407,11 @@ body {
 .shelf-success-tool:focus-visible {
   outline: 3px solid var(--app-accent-soft);
   outline-offset: 2px;
+}
+
+/* タブの枠は overflow: hidden なので、外側に描いた輪は 3 辺が切れる。内側に描く。 */
+.shelf-success-tabs button:focus-visible {
+  outline-offset: -3px;
 }
 
 .shelf-success-panel {
@@ -11473,6 +11487,8 @@ body:has(.booklp) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* 数字や英字の長い連なりも、カードの幅で折り返す */
+  overflow-wrap: anywhere;
 }
 
 /* Custom 3D opened cover page style */

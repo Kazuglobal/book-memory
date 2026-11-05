@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import BookViewer from "@/components/BookViewer";
@@ -79,7 +79,11 @@ export default function ShareBookView() {
     [navigation, router]
   );
 
-  useEffect(() => {
+  // A layout effect, so the listener moves to the loaded book's neighbours in
+  // the same commit that shows the book. As a passive effect it ran a moment
+  // later, and a key pressed in between did nothing (a test that pressed ↓
+  // right after the book appeared failed under CPU load).
+  useLayoutEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return;

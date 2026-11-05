@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React from "react";
+// Imported once; the vi.mock calls below are hoisted above these imports.
+// Re-importing per test (vi.resetModules + dynamic import) re-evaluated the
+// status route's dependencies (the Stripe SDK among them) inside every test's
+// 15 s budget, and under CPU load that alone took 21–31 s.
+import GeneratePage from "@/app/generate/[bookId]/page";
+import { GET } from "@/app/api/books/[bookId]/status/route";
 
 const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
@@ -39,7 +45,7 @@ describe("book generation access", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
-    vi.resetModules();
+    vi.restoreAllMocks();
   });
 
   it("hides /generate/[bookId] when the requester does not own the book", async () => {
@@ -51,8 +57,6 @@ describe("book generation access", () => {
     mocks.notFound.mockImplementation(() => {
       throw new Error("NEXT_NOT_FOUND");
     });
-
-    const GeneratePage = (await import("@/app/generate/[bookId]/page")).default;
     await expect(
       GeneratePage({
         params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
@@ -77,8 +81,6 @@ describe("book generation access", () => {
     });
     mocks.canEditBookById.mockResolvedValue(true);
     mocks.paymentFindUnique.mockResolvedValue(payment);
-
-    const GeneratePage = (await import("@/app/generate/[bookId]/page")).default;
     const element = (await GeneratePage({
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     })) as React.ReactElement<{ retryHref: string; initialStatus: string }>;
@@ -95,8 +97,6 @@ describe("book generation access", () => {
       pages: [{ pageIndex: 0, imageStatus: "generating" }],
     });
     mocks.assertCanEditBook.mockResolvedValue(false);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(
       new Request("http://localhost", {
         headers: { cookie: "ehon_owner_clxbookidvalidabcde12345=invalid" },
@@ -123,8 +123,6 @@ describe("book generation access", () => {
       pages: [],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
@@ -153,8 +151,6 @@ describe("book generation access", () => {
       pages: [],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
@@ -170,11 +166,16 @@ describe("book generation access", () => {
   it("returns illustrating progress while images are being generated", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-14T00:05:00.000Z"));
+    // Review (2026-10-29): five idle minutes is the requeue threshold, so the
+    // route went on to the stalled-generation check, threw on the queue read
+    // and logged [ALERT]; the test still passed. The book is alive here.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxbookidvalidabcde12345",
       ownerTokenSalt: "salt_123",
       status: "generating",
       createdAt: new Date("2026-05-14T00:00:00.000Z"),
+      generationHeartbeatAt: new Date("2026-05-14T00:04:00.000Z"),
       pages: [
         { pageIndex: 0, imageStatus: "completed" },
         { pageIndex: 1, imageStatus: "generating" },
@@ -182,8 +183,6 @@ describe("book generation access", () => {
       ],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
@@ -197,6 +196,7 @@ describe("book generation access", () => {
       activePages: 1,
       progressPercent: 30,
     });
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("returns done progress for completed books", async () => {
@@ -208,8 +208,6 @@ describe("book generation access", () => {
       pages: [{ pageIndex: 0, imageStatus: "completed" }],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
@@ -231,8 +229,6 @@ describe("book generation access", () => {
       pages: [],
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-
-    const { GET } = await import("@/app/api/books/[bookId]/status/route");
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
     });
