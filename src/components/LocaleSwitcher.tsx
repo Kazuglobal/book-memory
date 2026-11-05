@@ -52,7 +52,8 @@ export default function LocaleSwitcher() {
             disabled={isPending}
             onClick={() => selectLocale(locale)}
             className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-1.5 text-xs font-bold uppercase tracking-[0.05em] transition-colors ${
-              isActive ? "bg-ink text-paper" : "text-ink-3 hover:text-ink"
+              // ink-2, not ink-3: 12px text needs 4.5:1 on the paper header (UX-R01).
+              isActive ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"
             }`}
           >
             {locale}

@@ -34,20 +34,70 @@ export interface ShelfParticipant {
   interviewStatus: string;
   latestBookId: string | null;
   latestBookStatus: string | null;
+  /** Last activity of the interview; used to retire stale "作成中" entries. */
+  lastActivityAt?: Date;
+}
+
+/** The shelf page's interview row (Prisma select) for one participant. */
+export interface ShelfInterviewRow {
+  authorName: string | null;
+  status: string;
+  updatedAt: Date;
+  /** isLatest books, at most one. */
+  books: Array<{ id: string; status: string }>;
+  /** Newest turn first, at most one. */
+  turns: Array<{ createdAt: Date }>;
+}
+
+export function toShelfParticipant(row: ShelfInterviewRow): ShelfParticipant {
+  // Answering only inserts InterviewTurn rows; Interview.updatedAt moves on
+  // joining, finishing and preview, not on each answer.
+  const lastTurnAt = row.turns[0]?.createdAt;
+  return {
+    authorName: row.authorName,
+    interviewStatus: row.status,
+    latestBookId: row.books[0]?.id ?? null,
+    latestBookStatus: row.books[0]?.status ?? null,
+    lastActivityAt: lastTurnAt && lastTurnAt > row.updatedAt ? lastTurnAt : row.updatedAt,
+  };
+}
+
+const DAY_MS = 86_400_000;
+// UX-09: nothing ever marks an interview "abandoned", so someone who joined and
+// never paid stayed "作成中" forever. Retire them at display time instead
+// (no DB write): after 14 quiet days, or 3 days past the answer deadline.
+const STALE_AFTER_MS = 14 * DAY_MS;
+const DEADLINE_GRACE_MS = 3 * DAY_MS;
+
+function isStaleWithoutBook(
+  participant: ShelfParticipant,
+  now: Date,
+  answerDeadline: Date | null
+): boolean {
+  if (participant.latestBookId !== null) return false;
+  if (answerDeadline && now.getTime() > answerDeadline.getTime() + DEADLINE_GRACE_MS) {
+    return true;
+  }
+  return Boolean(
+    participant.lastActivityAt &&
+      now.getTime() - participant.lastActivityAt.getTime() > STALE_AFTER_MS
+  );
 }
 
 // Participants who are still interviewing or whose latest book is actively
-// generating are shown as "作成中". Finished, failed, private, removed, and
-// abandoned entries must not leave permanent placeholders.
+// generating are shown as "作成中". Finished, failed, private, removed,
+// abandoned and stale entries must not leave permanent placeholders.
 export function selectInProgressAuthorNames(
   participants: ShelfParticipant[],
-  visibleBookIds: string[]
+  visibleBookIds: string[],
+  staleness?: { now: Date; answerDeadline: Date | null }
 ): string[] {
   const visible = new Set(visibleBookIds);
   const names = participants
     .filter(
       (participant) =>
         participant.interviewStatus !== "abandoned" &&
+        !(staleness && isStaleWithoutBook(participant, staleness.now, staleness.answerDeadline)) &&
         (participant.latestBookId === null ||
           (participant.latestBookStatus === "generating" &&
             !visible.has(participant.latestBookId)))
@@ -56,4 +106,21 @@ export function selectInProgressAuthorNames(
     .filter((name) => name.length > 0);
 
   return [...new Set(names)];
+}
+
+/**
+ * How many people joined the shelf. Each named interview counts (two people
+ * may share a display name), but someone who left without a book — the same
+ * staleness rule as "作成中" — no longer keeps the count from settling (UX-09).
+ */
+export function countShelfParticipants(
+  participants: ShelfParticipant[],
+  staleness: { now: Date; answerDeadline: Date | null }
+): number {
+  return participants.filter(
+    (participant) =>
+      (participant.authorName?.trim().length ?? 0) > 0 &&
+      participant.interviewStatus !== "abandoned" &&
+      !isStaleWithoutBook(participant, staleness.now, staleness.answerDeadline)
+  ).length;
 }

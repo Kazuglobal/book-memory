@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 const MAX_NAME_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -47,6 +49,10 @@ export default function ShelfManagePanel({
 }: Props) {
   const t = useTranslations("shelfManage");
   const tCommon = useTranslations("common");
+  // The shelf page around this panel (title, dates, join buttons, reminder
+  // text) is server-rendered: refresh it after a change, or it keeps showing
+  // the old values — including a join link that no longer works (UX-09).
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [eventDate, setEventDate] = useState(initialEventDate ?? "");
@@ -86,7 +92,7 @@ export default function ShelfManagePanel({
           description: description.trim() || null,
         }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("panel.errors.saveFailed"));
@@ -94,6 +100,7 @@ export default function ShelfManagePanel({
       }
 
       setSuccessMessage(t("panel.saved"));
+      router.refresh();
     } catch {
       setError(tCommon("errors.network"));
     } finally {
@@ -112,7 +119,7 @@ export default function ShelfManagePanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rotateJoinToken: true }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("panel.errors.rotateFailed"));
@@ -122,6 +129,7 @@ export default function ShelfManagePanel({
       setJoinToken(json.data.shelf.joinToken);
       setConfirmRotate(false);
       setSuccessMessage(t("panel.rotateSuccess"));
+      router.refresh();
     } catch {
       setError(tCommon("errors.network"));
     } finally {
@@ -217,7 +225,7 @@ export default function ShelfManagePanel({
           </p>
         )}
         {error && (
-          <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+          <div role="alert" className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
             {error}
           </div>
         )}

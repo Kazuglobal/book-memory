@@ -3,34 +3,53 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import GenerationBookStage from "@/components/GenerationBookStage";
+import { localizedPathname } from "@/lib/localeResolution";
+import type { SupportedLocale } from "@/lib/i18n";
 import type { GenerationStatusPayload } from "@/lib/generationStatus";
+import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
   bookId: string;
+  /** Where "make it again" leads when generation fails (UX-02). */
+  retryHref: string;
+  /** What the server already knows, so a failed book never flashes "writing". */
+  initialStatus?: "generating" | "failed";
 }
 
 type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
 
-const INITIAL_GENERATION_STATUS: GenerationStatusPayload = {
-  status: "generating",
-  phase: "writing",
-  totalPages: 0,
-  completedPages: 0,
-  failedPages: 0,
-  activePages: 0,
-  progressPercent: 10,
-  startedAt: "",
-  pages: [],
-};
+/** The status API's answers that mean the book is gone or not this browser's. */
+const PERMANENT_STATUS_CODES = new Set([401, 403, 404, 410]);
 
-export default function GenerationProgress({ bookId }: Props) {
+function initialGenerationStatus(
+  initialStatus: "generating" | "failed"
+): GenerationStatusPayload {
+  return {
+    status: initialStatus,
+    phase: initialStatus === "failed" ? "failed" : "writing",
+    totalPages: 0,
+    completedPages: 0,
+    failedPages: 0,
+    activePages: 0,
+    progressPercent: 0,
+    startedAt: "",
+    pages: [],
+  };
+}
+
+export default function GenerationProgress({
+  bookId,
+  retryHref,
+  initialStatus = "generating",
+}: Props) {
   const t = useTranslations("generation");
   const tCommon = useTranslations("common");
+  const locale = useLocale() as SupportedLocale;
   const router = useRouter();
-  const [generation, setGeneration] = useState<GenerationStatusPayload>(
-    INITIAL_GENERATION_STATUS
+  const [generation, setGeneration] = useState<GenerationStatusPayload>(() =>
+    initialGenerationStatus(initialStatus)
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -51,13 +70,19 @@ export default function GenerationProgress({ bookId }: Props) {
         const res = await fetch(`/api/books/${bookId}/status`, {
           cache: "no-store",
         });
-        const json = await res.json();
+        const json = await readApiResponse(res);
         if (cancelled) {
           return;
         }
 
         if (!json.success) {
           setError(json.error ?? t("errors.statusCheck"));
+          // Our API saying the book is missing or not this browser's will not
+          // fix itself; asking every 2.5s forever only burns requests. A rate
+          // limit or an edge's HTML error page (no `error` from us) can pass.
+          if (PERMANENT_STATUS_CODES.has(res.status) && typeof json.error === "string") {
+            stopPolling();
+          }
           return;
         }
 
@@ -115,6 +140,7 @@ export default function GenerationProgress({ bookId }: Props) {
         title={getStageTitle(t, generation)}
         description={getStageDescription(t, generation)}
         estimatedRemainingLabel={estimatedRemainingLabel}
+        waiting={generation.status === "generating" && generation.phase !== "failed"}
       />
 
       {generation.status === "generating" && generation.phase !== "failed" && (
@@ -149,17 +175,14 @@ export default function GenerationProgress({ bookId }: Props) {
           <p className="text-base font-bold text-candy-dark">
             {t("failedNotice")}
           </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link href="/library" className="btn-primary">
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+            <Link href={retryHref} className="btn-primary">
+              {t("retry")}
+            </Link>
+            <Link href="/library" className="btn-secondary">
               {t("goLibrary")}
             </Link>
-            <button
-              onClick={() => window.location.reload()}
-              className="btn-secondary"
-            >
-              {t("checkAgain")}
-            </button>
-            <Link href="/support" className="btn-secondary">
+            <Link href={localizedPathname("/support", locale)} className="btn-secondary">
               {t("viewSupport")}
             </Link>
           </div>
@@ -167,7 +190,7 @@ export default function GenerationProgress({ bookId }: Props) {
       )}
 
       {error && (
-        <div className="rounded-lg border border-candy/20 bg-candy/10 px-4 py-3 text-base text-candy-dark">
+        <div role="alert" className="rounded-lg border border-candy/20 bg-candy/10 px-4 py-3 text-base text-candy-dark">
           {error}
         </div>
       )}

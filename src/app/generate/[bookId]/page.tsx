@@ -23,5 +23,24 @@ export default async function GeneratePage({ params }: Props) {
     redirect(`/book/${bookId}`);
   }
 
-  return <GenerationProgress bookId={bookId} />;
+  // UX-02: where "make it again" leads if this generation fails. A failed
+  // regeneration goes back to the original book (its regenerate card); a
+  // failed first book goes back to the style choice, which never redirects
+  // away to a failed book.
+  const payment = await prisma.payment.findUnique({
+    where: { bookId },
+    select: { type: true, sourceBookId: true },
+  });
+  const retryHref =
+    payment?.type === "regenerate" && payment.sourceBookId
+      ? `/book/${payment.sourceBookId}`
+      : `/style-select/${book.interviewId}`;
+
+  return (
+    <GenerationProgress
+      bookId={bookId}
+      retryHref={retryHref}
+      initialStatus={book.status === "failed" ? "failed" : "generating"}
+    />
+  );
 }

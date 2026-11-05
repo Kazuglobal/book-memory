@@ -221,3 +221,9 @@ Chrome 拡張未接続のためブラウザ操作は不可 → dev サーバー�
       ローカル Supabase（127.0.0.1:54322）が停止・Docker Desktop 未起動のため不可。
       `supabase start` 後に scratchpad/e2e-en.mjs の後半（API funnel）が通る想定。
 - [E2E-2] 実ブラウザでの見た目確認・CSP enforce 実測（[Q2]）: Chrome 拡張接続後に実施可。
+
+# UX 総点検と改善（2026-10-27）
+
+計画・契約・キュー・逸脱ログは `docs/review/ux-audit-2026-10-27.md` に集約する（ここには要点だけを残す）。
+- 実行環境はローカル D1 と dev（3100）。上の E2E-1 は、Supabase ではなくローカル D1 のシードで実施できるようになった。E2E-2 は Playwright で実ブラウザ確認を行う。
+- Deviations の要点: 決済の再購入は「同じ条件なら再開、違えば失効させて新規」にする。Payment の `failed` は schema コメント上の正規値だが、書き込む既存コードは無い。タップ領域は 24px（AA）を必須、44px を目標とする。

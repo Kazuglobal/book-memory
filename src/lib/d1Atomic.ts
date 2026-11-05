@@ -11,6 +11,22 @@ export function isD1Runtime(): boolean {
   return getD1() !== null;
 }
 
+/**
+ * The interview already has a latest book that is not failed (one isLatest
+ * book per interview is a partial unique index), so this payment can never be
+ * turned into a book. Callers refund it instead of leaving it `pending`.
+ */
+export class LatestBookConflictError extends Error {
+  constructor(interviewId: string) {
+    super(`Interview ${interviewId} already has a latest book that has not failed`);
+    this.name = "LatestBookConflictError";
+  }
+}
+
+export function isLatestBookUniqueViolation(error: unknown): boolean {
+  return error instanceof Error && /UNIQUE constraint failed: Book\.interviewId/.test(error.message);
+}
+
 export async function claimPaymentAndCreateBookD1(input: {
   paymentId: string;
   stripePaymentIntentId: string | null;
@@ -28,6 +44,24 @@ export async function claimPaymentAndCreateBookD1(input: {
   const guardId = randomUUID();
   const now = new Date().toISOString();
 
+  // A first book whose generation failed stays isLatest (its owner reaches
+  // "make it again" from it). A new initial purchase replaces it, so it steps
+  // down in the same batch — only while this payment is still unclaimed, so a
+  // losing concurrent claim changes nothing. Completed/partial/generating
+  // books are never demoted: that INSERT fails and the batch rolls back.
+  const replaceFailedLatest = input.isLatest
+    ? [
+        db
+          .prepare(
+            'UPDATE "Book" SET "isLatest" = 0, "updatedAt" = ? ' +
+              'WHERE "interviewId" = ? AND "isLatest" = 1 AND "status" = \'failed\' ' +
+              'AND EXISTS (SELECT 1 FROM "Payment" WHERE "id" = ? AND "status" = \'pending\' ' +
+              'AND "bookId" IS NULL)'
+          )
+          .bind(now, input.interviewId, input.paymentId),
+      ]
+    : [];
+
   try {
     // D1 batch() is transactional. The Book insert is conditional on the
     // Payment still being pending, the Payment update links that exact Book,
@@ -35,6 +69,7 @@ export async function claimPaymentAndCreateBookD1(input: {
     // present in their final state. A competing batch therefore commits all
     // three facts or none of them.
     await db.batch([
+      ...replaceFailedLatest,
       db
         .prepare(
           'INSERT INTO "Book" ' +
@@ -85,6 +120,7 @@ export async function claimPaymentAndCreateBookD1(input: {
       .bind(input.paymentId)
       .first<{ bookId: string | null; status: string }>();
     if (existing?.bookId) return { claimed: false, bookId: existing.bookId };
+    if (isLatestBookUniqueViolation(error)) throw new LatestBookConflictError(input.interviewId);
     throw error;
   }
 }

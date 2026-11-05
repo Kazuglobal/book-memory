@@ -8,6 +8,11 @@ import ShelfManagePanel from "@/components/ShelfManagePanel";
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.stubGlobal("fetch", fetchMock);
 
+const routerMocks = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: routerMocks.refresh }),
+}));
+
 const DEFAULT_PROPS = {
   shelfId: "clxshelfidvalidabcde1234",
   initialName: "同期会 2026",
@@ -133,6 +138,9 @@ describe("ShelfManagePanel", () => {
 
     const urlInput = screen.getByLabelText("現在の参加URL") as HTMLInputElement;
     expect(urlInput.value).toContain(newToken);
+    // UX-09: the page's own join buttons and reminder text are server-rendered;
+    // without a refresh they kept handing out the now-dead token.
+    expect(routerMocks.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("shows an error message when the save API fails", async () => {

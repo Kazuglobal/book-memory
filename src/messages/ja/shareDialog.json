@@ -8,8 +8,10 @@
   "makePublic": "ふたたび公開する",
   "create": "共有リンクをつくる",
   "creating": "作成中...",
+  "urlLabel": "共有URL",
   "errors": {
     "createFailed": "共有リンクの作成に失敗しました",
-    "updateFailed": "公開設定の変更に失敗しました"
+    "updateFailed": "公開設定の変更に失敗しました",
+    "copyFailed": "コピーできませんでした。URL を選んで手動でコピーしてください。"
   }
 }

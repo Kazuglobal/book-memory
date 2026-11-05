@@ -19,7 +19,7 @@
   },
   "cover": {
     "coverAria": "{title} の表紙",
-    "coverImageAlt": "表紙",
+    "titleInputAria": "絵本のタイトル",
     "coverPreparing": "表紙イラストを準備中",
     "brand": "おもいだな",
     "editTitleTooltip": "タイトルを編集",
@@ -42,10 +42,13 @@
     "customPlanName": "{label}プラン",
     "pageRange": "{min}〜{max}ページ",
     "pagesSelected": "{count}ページ選択中",
+    "customPagesAria": "カスタムプランのページ数",
     "emailLabel": "メールアドレス（決済確認用）",
     "emailNote": "再生成後の編集は、このブラウザのまま続きます。読む相手には、完成後に発行する共有リンクを使ってください。",
     "proceed": "再生成の決済へ進む",
-    "startFailed": "再生成の決済開始に失敗しました"
+    "startFailed": "再生成の決済開始に失敗しました",
+    "alreadyRegenerated": "この絵本には、すでに作り直しの注文があります。",
+    "openRegenerated": "作り直した絵本を見る"
   },
   "shelfReturn": {
     "aria": "本棚への移動",

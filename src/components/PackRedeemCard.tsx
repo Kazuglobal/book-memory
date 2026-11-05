@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { PRICING_PLANS } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
+import { getCheckoutRedirectTarget } from "@/lib/checkout";
+import { readApiResponse } from "@/lib/clientApi";
 
 type Props = {
   interviewId: string;
@@ -44,7 +46,16 @@ export default function PackRedeemCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ interviewId, illustrationStyle }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
+
+      // The reader already paid on Stripe for this interview: finish that
+      // order instead of using a seat (UX-01).
+      if (json.success && json.data?.verifySessionId) {
+        router.push(
+          getCheckoutRedirectTarget({ verifySessionId: json.data.verifySessionId }) ?? "/library"
+        );
+        return;
+      }
 
       if (!json.success || !json.data?.bookId) {
         setError(json.error || t("errors.redeemStartFailed"));
@@ -71,7 +82,7 @@ export default function PackRedeemCard({
         })}
       </p>
       {error && (
-        <p className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]">
+        <p role="alert" className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]">
           {error}
         </p>
       )}

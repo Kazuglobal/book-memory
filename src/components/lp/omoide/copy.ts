@@ -42,6 +42,10 @@ export interface TestimonialItem {
 
 export interface Copy {
   locale: Locale;
+  /** The service name as the app header shows it (UX-07: no "omoide·ehon"). */
+  brand: string;
+  /** Accessible name of the opening-book animation in the hero. */
+  heroAnimationLabel: string;
   nav: { howItWorks: string; plans: string; samples: string; faq: string; start: string };
   hero: {
     pill: string;
@@ -75,6 +79,8 @@ export interface Copy {
     includes: string;
     bullets: string[];
     cta: string;
+    /** The plan is chosen by each participant after their interview (UX-08). */
+    ctaNote: string;
   };
   styles: { eyebrow: string; title: string; items: string[] };
   progress: { eyebrow: string; title: string; sub: string; stages: string[] };
@@ -85,6 +91,7 @@ export interface Copy {
     reactions: { like: string; comment: string };
     comments: ShareComment[];
     input: string;
+    send: string;
     // F-6: 見本の絵本・いいね・コメントはデモ。実データと誤認させない。
     sampleNote: string;
   };
@@ -101,6 +108,8 @@ export interface Copy {
 export const OMOIDE_COPY: Record<Locale, Copy> = {
   ja: {
     locale: "ja",
+    brand: "おもいだな",
+    heroAnimationLabel: "絵本が開くアニメーション",
     nav: { howItWorks: "つくりかた", plans: "料金", samples: "見本", faq: "よくある質問", start: "本棚をつくる" },
     hero: {
       pill: "同窓会の前に、みんなの“今”を絵本に。",
@@ -118,7 +127,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       steps: [
         { n: "01", t: "本棚をつくる", d: "幹事が本棚名を入力し、参加URLを配るだけ。アカウント登録はいりません。" },
         { n: "02", t: "AIがインタビュー", d: "基本5問・約3分。旧友に話すように、いまの近況を答えるだけ。" },
-        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後すぐ読めて、共有リンクで仲間にも届きます。" },
+        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後、数分で読めるようになり、共有リンクで仲間にも届きます。" },
       ],
     },
     demo: {
@@ -151,7 +160,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       pagesLabel: "ページ数",
       includes: "ふくまれるもの",
       bullets: ["本文 + イラスト生成", "共有リンク（無期限）", "いいね・コメント機能", "再生成（再決済）にも対応"],
-      cta: "このプランで作る",
+      cta: "本棚をつくって始める",
+      ctaNote: "プランは、参加者がインタビューのあとに選びます。料金はそのときにお支払いください。",
     },
     styles: {
       eyebrow: "イラストスタイル",
@@ -161,7 +171,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     progress: {
       eyebrow: "生成中",
       title: "絵本ができていきます",
-      sub: "本文 → 下書き → 配色 → イラスト。完成までおよそ2〜4分。",
+      sub: "本文 → 下書き → 配色 → イラスト。完成までおよそ2〜5分。",
       stages: ["回答の要約", "本文の生成", "ページ割り", "イラスト下絵", "彩色と仕上げ"],
     },
     share: {
@@ -175,6 +185,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "ミカ", when: "1時間前", txt: "文化祭のジャージ姿でだいたい合ってる気がする🐕" },
       ],
       input: "コメントを書く…",
+      send: "コメントを送信",
       sampleNote: "※ 見本はイメージです。いいね・コメントは操作を試せるデモで、実際には保存・公開されません。",
     },
     faq: {
@@ -209,6 +220,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
   },
   en: {
     locale: "en",
+    brand: "Omoidana",
+    heroAnimationLabel: "Animation of a picture book opening",
     nav: { howItWorks: "How it works", plans: "Pricing", samples: "See a sample", faq: "FAQ", start: "Start for free" },
     hero: {
       pill: "Catch up before the reunion.",
@@ -226,7 +239,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       steps: [
         { n: "01", t: "Create your shelf", d: "Name the shelf and share the invite link. No account needed — anyone with the URL can join." },
         { n: "02", t: "Answer a few questions", d: "Five quick prompts, about three minutes. Feels like catching up over coffee." },
-        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready right after checkout — share the link whenever you're ready." },
+        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready a few minutes after checkout — share the link whenever you like." },
       ],
     },
     demo: {
@@ -259,7 +272,8 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       pagesLabel: "Pages",
       includes: "Everything included",
       bullets: ["Text + illustration generation", "Shareable link, no expiry", "Reactions & comments", "Regenerate anytime"],
-      cta: "Start with this plan",
+      cta: "Start a shelf",
+      ctaNote: "Each participant picks a plan after their interview and pays then.",
     },
     styles: {
       eyebrow: "Illustration styles",
@@ -269,7 +283,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     progress: {
       eyebrow: "Generating",
       title: "Your book is taking shape",
-      sub: "Draft → text → palette → illustrations. About 2–4 minutes.",
+      sub: "Draft → text → palette → illustrations. About 2–5 minutes.",
       stages: ["Reading your answers", "Writing your story", "Laying out the pages", "Sketching illustrations", "Adding color and polish"],
     },
     share: {
@@ -283,6 +297,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { who: "Mika", when: "1h ago", txt: "Pretty sure we were all wearing that ugly track jacket 🐕" },
       ],
       input: "Leave a comment…",
+      send: "Send comment",
       sampleNote: "* This is a sample for illustration. The likes and comments here are a demo you can try; nothing is saved or published.",
     },
     faq: {

@@ -10,7 +10,12 @@ import ShelfReminderCard from "@/components/ShelfReminderCard";
 import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
-import { getEventCountdown, selectInProgressAuthorNames } from "@/lib/shelfView";
+import {
+  countShelfParticipants,
+  getEventCountdown,
+  selectInProgressAuthorNames,
+  toShelfParticipant,
+} from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
 import type { BookSummary } from "@/types";
 
@@ -23,7 +28,7 @@ export const metadata: Metadata = {
 
 function CountdownBadge({ label }: { label: string }) {
   return (
-    <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
+    <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-accent-deep">
       {label}
     </p>
   );
@@ -99,9 +104,16 @@ export default async function ShelfPage({
         select: {
           authorName: true,
           status: true,
+          updatedAt: true,
           books: {
             where: { isLatest: true },
             select: { id: true, status: true },
+            take: 1,
+          },
+          // The newest answer is the participant's last activity (UX-09).
+          turns: {
+            select: { createdAt: true },
+            orderBy: { createdAt: "desc" },
             take: 1,
           },
         },
@@ -170,19 +182,14 @@ export default async function ShelfPage({
   }));
 
   const visibleBookIds = books.map((book) => book.id);
-  const participants = shelf.interviews.map((interview) => ({
-    authorName: interview.authorName,
-    interviewStatus: interview.status,
-    latestBookId: interview.books[0]?.id ?? null,
-    latestBookStatus: interview.books[0]?.status ?? null,
-  }));
+  const participants = shelf.interviews.map(toShelfParticipant);
+  const staleness = { now, answerDeadline: shelf.answerDeadline };
   const inProgressAuthors = selectInProgressAuthorNames(
     participants,
-    visibleBookIds
+    visibleBookIds,
+    staleness
   );
-  const participantCount = participants.filter(
-    (participant) => (participant.authorName?.trim().length ?? 0) > 0
-  ).length;
+  const participantCount = countShelfParticipants(participants, staleness);
 
   const joinHref = `/join/${shelf.joinToken}?from=shelf`;
   const canManage = await isShelfOwner(shelf.id, shelf.ownerTokenSalt);
@@ -336,6 +343,12 @@ export default async function ShelfPage({
           {t("cta.joinAndCreate")}
         </ShelfJoinCta>
       </section>
+
+      {/* An organizer opening the shelf on another phone or browser saw no
+          management menu and no reason why (UX-09). Ownership is per browser. */}
+      {!canManage && (
+        <p className="text-center text-xs leading-relaxed text-ink-2">{t("invite.organizerHint")}</p>
+      )}
     </div>
   );
 }

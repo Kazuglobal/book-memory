@@ -62,7 +62,7 @@ export default async function JoinShelfPage({
         </h1>
         <p className="text-base text-ink-2 max-w-2xl leading-loose">{t("lead")}</p>
         {deadlineLabel && (
-          <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-coral">
+          <p className="inline-flex items-center gap-2 rounded-full bg-coral/10 px-4 py-2 text-sm font-bold text-accent-deep">
             {t("deadline", { deadline: deadlineLabel })}
           </p>
         )}
@@ -78,7 +78,7 @@ export default async function JoinShelfPage({
 
       {/* F-4+: 作る前でも、作ったあとでも、みんなの本棚をのぞける。 */}
       <p className="text-center text-sm">
-        <a href={`/shelf/${shelf.shareUuid}`} className="font-bold text-ink-2 underline">
+        <a href={`/shelf/${shelf.shareUuid}`} className="inline-flex min-h-11 items-center font-bold text-ink-2 underline">
           {t("shelfLink", { name: shelf.name })}
         </a>
       </p>

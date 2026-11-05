@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 export default function BookRecoveryForm() {
   const t = useTranslations("recover.form");
@@ -23,7 +24,7 @@ export default function BookRecoveryForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
 
       if (!json.success) {
         setError(json.error || t("sendFailed"));

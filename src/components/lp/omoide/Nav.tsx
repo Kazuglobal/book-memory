@@ -28,6 +28,9 @@ export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Local
       {(["ja", "en"] as const).map((l) => (
         <button
           key={l}
+          type="button"
+          aria-label={l === "ja" ? "日本語" : "English"}
+          aria-pressed={lang === l}
           onClick={() => {
             if (l === lang) return;
             setLang(l);
@@ -38,7 +41,7 @@ export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Local
             window.location.assign(l === "en" ? "/en" : "/");
           }}
           style={{
-            padding: "5px 12px",
+            padding: "10px 12px",
             borderRadius: 999,
             border: 0,
             cursor: "pointer",
@@ -72,7 +75,7 @@ export function LPNav({
 }) {
   return (
     <header
-      className="omoide-pad"
+      className="omoide-pad omoide-lp-header"
       style={{
         display: "flex",
         alignItems: "center",
@@ -89,10 +92,11 @@ export function LPNav({
       <a href={lang === "en" ? "/en" : "/"} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--ink)" }}>
         <Logo />
         <div style={{ fontFamily: "var(--font-display)", fontSize: 18, letterSpacing: ".02em" }}>
-          omoide<span style={{ color: "var(--accent)" }}>·</span>ehon
+          {copy.brand}
         </div>
       </a>
-      <nav className="omoide-hide-sm" style={{ display: "flex", gap: 28, alignItems: "center", fontSize: 13, color: "var(--ink-2)" }}>
+      <div className="omoide-lp-language"><LangSwitch lang={lang} setLang={setLang} /></div>
+      <nav className="omoide-lp-nav" aria-label={lang === "ja" ? "メインナビゲーション" : "Main navigation"} style={{ display: "flex", gap: 28, alignItems: "center", fontSize: 13, color: "var(--ink-2)" }}>
         <a href="#how" style={navLinkStyle}>
           {copy.nav.howItWorks}
         </a>
@@ -105,7 +109,6 @@ export function LPNav({
         <a href="#faq" style={navLinkStyle}>
           {copy.nav.faq}
         </a>
-        <LangSwitch lang={lang} setLang={setLang} />
         <a className="btn btn-primary" href={SHELF_NEW_HREF} style={{ padding: "10px 18px", fontSize: 13, textDecoration: "none" }}>
           {copy.nav.start}
         </a>

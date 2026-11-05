@@ -99,10 +99,11 @@ test.describe("shelf organizer moderates share comments (local D1)", () => {
       await page.goto(`/share/${shareUuid}`);
       await page.getByTitle("コメント").click();
       await slowExpect(page.getByText("消されるべきコメント")).toBeVisible();
-      page.once("dialog", (dialog) => dialog.accept());
+      // Deleting asks in the page first (UX queue C-5 replaced window.confirm).
       await page
         .getByRole("button", { name: "荒らしさんのコメントを削除" })
         .click();
+      await page.getByRole("group", { name: "削除" }).getByRole("button", { name: "削除" }).click();
       await slowExpect(page.getByText("コメントを削除しました")).toBeVisible();
       await slowExpect(page.getByText("消されるべきコメント")).toHaveCount(0);
 

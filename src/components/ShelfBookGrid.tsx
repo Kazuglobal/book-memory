@@ -8,6 +8,7 @@ import ShelfJoinCta from "@/components/ShelfJoinCta";
 import RemoveBookButton from "@/components/RemoveBookButton";
 import { getReadBookIds } from "@/lib/readBooks";
 import { sortShelfBooks, type ShelfSortKey } from "@/lib/shelfSort";
+import { readApiResponse } from "@/lib/clientApi";
 
 type ShelfBookCard = BookSummary & {
   publicShareUuid?: string | null;
@@ -113,7 +114,7 @@ export default function ShelfBookGrid({
       const response = await fetch(`/api/shelves/${shelfId}/books/${bookId}`, {
         method: "DELETE",
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setRemovedBookIds((prev) => {
@@ -174,7 +175,7 @@ export default function ShelfBookGrid({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SortToggle sortKey={sortKey} onChange={setSortKey} />
         {readBookIds !== null && unreadCount > 0 && (
-          <p className="text-sm font-bold text-coral" role="status">
+          <p className="text-sm font-bold text-accent-deep" role="status">
             {t("unreadNotice", { count: unreadCount })}
           </p>
         )}
@@ -243,7 +244,7 @@ export default function ShelfBookGrid({
               </div>
 
               {isUnread && (
-                <span className="absolute top-3 right-3 z-[25] rounded-full bg-coral px-2.5 py-1 text-xs font-bold text-white shadow-md">
+                <span className="absolute top-3 right-3 z-[25] rounded-full bg-accent-strong px-2.5 py-1 text-xs font-bold text-white shadow-md">
                   {t("card.unread")}
                 </span>
               )}
@@ -270,35 +271,34 @@ export default function ShelfBookGrid({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-3">
+              <p className="text-xs text-ink-2">
                 {book.authorName || t("card.anonymous")}
               </p>
               {!publicShareHref && (
-                <p className="text-xs font-bold text-ink-3/80">
+                <p className="text-xs font-bold text-ink-2">
                   {t("card.sharePreparing")}
                 </p>
               )}
             </div>
-            {removeButton}
             </>
           );
 
-          if (!publicShareHref) {
-            return (
-              <div key={book.id} className={cardClassName}>
-                {cardContent}
-              </div>
-            );
-          }
-
+          // The organizer's remove control sits next to the link, never inside
+          // it: a button inside an <a> is invalid and not reachable on its own (UX-12).
           return (
-            <a
-              key={book.id}
-              href={publicShareHref}
-              className={cardClassName}
-            >
-              {cardContent}
-            </a>
+            <div key={book.id} className={cardClassName}>
+              {publicShareHref ? (
+                <a
+                  href={publicShareHref}
+                  className="block rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink"
+                >
+                  {cardContent}
+                </a>
+              ) : (
+                cardContent
+              )}
+              {removeButton}
+            </div>
           );
         })}
 

@@ -46,8 +46,10 @@ describe("i18n", () => {
     const { default: EnglishHomePage } = await import("@/app/en/page");
     const markup = renderToStaticMarkup(EnglishHomePage());
 
-    expect(markup).toContain("omoide");
-    expect(markup).toContain("ehon");
+    // The service was renamed (2026-09-28); the old "omoide·ehon" wordmark must
+    // not come back (UX-07). Class names still contain "omoide", so match the mark.
+    expect(markup).toContain("Omoidana");
+    expect(markup).not.toMatch(/omoide<span[^>]*>·<\/span>ehon/);
     expect(markup).toContain("Start your shelf");
     expect(markup).toContain("/en/legal/privacy");
   });

@@ -19,7 +19,8 @@
   },
   "invite": {
     "title": "Your memories belong on this shelf too",
-    "description": "Enter your name and start the interview — your finished book will join this shelf."
+    "description": "Enter your name and start the interview — your finished book will join this shelf.",
+    "organizerHint": "For the organizer: the management menu (edit, renew the join link, bulk payment) appears in the browser where this shelf was created."
   },
   "sort": {
     "label": "Sort books",
@@ -41,7 +42,8 @@
     "unread": "Unread",
     "partial": "Partially created",
     "anonymous": "Anonymous",
-    "sharePreparing": "Share link coming soon"
+    "sharePreparing": "Share link coming soon",
+    "loadFailed": "We couldn't open this book. Please try again in a moment."
   },
   "remove": {
     "confirmTitle": "Remove {authorName}'s book \"{title}\" from this shelf?",

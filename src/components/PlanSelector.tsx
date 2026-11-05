@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   PRICING_PLANS,
@@ -12,6 +12,7 @@ import { safeSetLocalStorage } from "@/lib/browserStorage";
 import { pickText } from "@/lib/i18n";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
+import { readApiResponse } from "@/lib/clientApi";
 
 const PLAN_ORDER: CheckoutPlan[] = [...Object.keys(PRICING_PLANS) as PricingPlan[], "custom"];
 
@@ -50,8 +51,25 @@ export default function PlanSelector({
     event.currentTarget.closest('[role="radiogroup"]')?.querySelector<HTMLElement>(`[data-plan-key="${next}"]`)?.focus();
   };
 
+  // Set synchronously so a second press in the same frame cannot start a
+  // second checkout before React re-renders the disabled button.
+  const submittingRef = useRef(false);
+
+  // Coming back from Stripe with the browser's back button restores this page
+  // from the back/forward cache, still showing "redirecting" (UX-01).
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      submittingRef.current = false;
+      setLoading(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const handleCheckout = async () => {
-    if (!selected || !email.trim()) return;
+    if (!selected || !email.trim() || submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -73,7 +91,7 @@ export default function PlanSelector({
         body: JSON.stringify(body),
       });
 
-      const json = await res.json();
+      const json = await readApiResponse(res);
       const redirectTarget = getCheckoutRedirectTarget(json.data);
 
       if (redirectTarget) {
@@ -83,6 +101,7 @@ export default function PlanSelector({
 
       if (!json.success) {
         setError(json.error || t("errors.checkoutStartFailed"));
+        submittingRef.current = false;
         setLoading(false);
         return;
       }
@@ -98,9 +117,11 @@ export default function PlanSelector({
       );
 
       setError(t("errors.checkoutUrlMissing"));
+      submittingRef.current = false;
       setLoading(false);
     } catch {
       setError(tCommon("errors.network"));
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -270,7 +291,7 @@ export default function PlanSelector({
           </p>
         )}
 
-        {error && <div className="plan-checkout__error">{error}</div>}
+        {error && <div role="alert" className="plan-checkout__error">{error}</div>}
 
         <button
           type="button"

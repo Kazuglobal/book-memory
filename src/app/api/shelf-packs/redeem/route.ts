@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
 import {
   assertCanEditInterview,
   readOwnedInterviewCookies,
@@ -14,6 +14,7 @@ import {
   alertOnRapidShelfPackConsumption,
   claimShelfPackSeat,
   claimShelfPackSeatAndCreatePayment,
+  getAvailableShelfPackSeat,
   type ClaimedShelfPackSeat,
 } from "@/lib/shelfPack";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
@@ -28,6 +29,42 @@ import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { isD1Runtime } from "@/lib/d1Atomic";
 import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { PRICING_PLANS } from "@/lib/constants";
+import { getStripe } from "@/lib/stripe";
+import {
+  peekCompletedCheckout,
+  resolveBlockingPayment,
+  type BlockingPaymentResolution,
+} from "@/lib/pendingCheckout";
+import { findActiveBookId } from "@/lib/funnelGate";
+
+// The earlier order's state decides the answer (redeem never resumes a
+// Stripe session, so "resume" cannot occur and counts as busy).
+function respondToBlockingPayment(
+  resolution: BlockingPaymentResolution,
+  locale: SupportedLocale
+): NextResponse | null {
+  switch (resolution.kind) {
+    case "proceed":
+      return null;
+    case "bookReady":
+      return NextResponse.json({ success: true, data: { bookId: resolution.bookId } });
+    case "verify":
+      return NextResponse.json({
+        success: true,
+        data: { verifySessionId: resolution.sessionId },
+      });
+    case "seatUsed":
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "shelfPack.seatAlreadyUsed") },
+        { status: 409 }
+      );
+    default:
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
+        { status: 400 }
+      );
+  }
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -166,33 +203,69 @@ export async function POST(request: Request) {
     const shelfId = interview.shelfId;
 
     const existingPayment = await prisma.payment.findFirst({
-      where: { interviewId, status: { in: ["pending", "paid"] } },
+      where: { interviewId, type: "initial", status: { in: ["pending", "paid"] } },
+      orderBy: { createdAt: "desc" },
     });
+    // UX-01: a Stripe checkout the participant abandoned must not keep the
+    // prepaid seat out of reach. Expiring it is destructive, so it waits until
+    // every check below says the seat can really be used.
+    const abandonedStripeCheckout =
+      existingPayment?.status === "pending" && !existingPayment.shelfPackId
+        ? existingPayment
+        : null;
 
-    if (existingPayment) {
-      if (existingPayment.status === "paid" && existingPayment.bookId) {
-        return NextResponse.json({
-          success: true,
-          data: { bookId: existingPayment.bookId },
-        });
-      }
-      return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
-        { status: 400 }
+    if (existingPayment && !abandonedStripeCheckout) {
+      // A paid order or a seat already in flight: answered without Stripe.
+      const blocked = respondToBlockingPayment(
+        await resolveBlockingPayment({
+          payment: existingPayment,
+          requested: null,
+          sessions: getStripe().checkout.sessions,
+        }),
+        locale
       );
+      if (blocked) return blocked;
     }
 
-    // A partial book is refunded (the seat comes back) but is still the reader's
-    // book: send them to it instead of letting the same interview burn seats.
-    const partialBook = await prisma.book.findFirst({
-      where: { interviewId, isLatest: true, status: "partial" },
-      select: { id: true },
-    });
-    if (partialBook) {
+    if (abandonedStripeCheckout) {
+      // Stripe may already have taken this card payment (the webhook just has
+      // not run yet): that buyer belongs on the success page, before any seat
+      // check could tell them something untrue. Read-only.
+      const completed = await peekCompletedCheckout(
+        abandonedStripeCheckout,
+        getStripe().checkout.sessions
+      );
+      const blocked = completed && respondToBlockingPayment(completed, locale);
+      if (blocked) return blocked;
+    }
+
+    // The reader's live book (being made, done, or a refunded partial book)
+    // is where they belong, instead of letting the same interview burn seats.
+    const activeBookId = await findActiveBookId(interviewId);
+    if (activeBookId) {
       return NextResponse.json({
         success: true,
-        data: { bookId: partialBook.id },
+        data: { bookId: activeBookId },
       });
+    }
+
+    // One prepaid seat per interview, whatever card checkout came after it:
+    // a seat spent here (its book deleted) or still in flight is not handed
+    // out again. Only the newest payment is examined above, so ask directly.
+    const seatPayment = await prisma.payment.findFirst({
+      where: { interviewId, shelfPackId: { not: null }, status: { in: ["pending", "paid"] } },
+      select: { status: true },
+    });
+    if (seatPayment) {
+      return seatPayment.status === "pending"
+        ? NextResponse.json(
+            { success: false, error: apiErrorText(locale, "checkout.alreadyInProgress") },
+            { status: 400 }
+          )
+        : NextResponse.json(
+            { success: false, error: apiErrorText(locale, "shelfPack.seatAlreadyUsed") },
+            { status: 409 }
+          );
     }
 
     if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
@@ -213,6 +286,29 @@ export async function POST(request: Request) {
         { success: false, error: apiErrorText(locale, "common.aiQuotaExceeded") },
         { status: 503, headers: { "Retry-After": "3600" } }
       );
+    }
+
+    if (abandonedStripeCheckout) {
+      // Read-only first: with no seat left there is nothing to switch to, and
+      // the participant's own checkout stays usable.
+      if (!(await getAvailableShelfPackSeat(shelfId))) {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "shelfPack.noSeatsLeft") },
+          { status: 409 }
+        );
+      }
+      // Expired, never resumed, so it can no longer be paid on top of the seat.
+      // The partial unique index (one pending first purchase) means it must go
+      // before the seat's ¥0 payment can be created.
+      const blocked = respondToBlockingPayment(
+        await resolveBlockingPayment({
+          payment: abandonedStripeCheckout,
+          requested: null,
+          sessions: getStripe().checkout.sessions,
+        }),
+        locale
+      );
+      if (blocked) return blocked;
     }
 
     // S-L7: claim a seat and create the ¥0 Payment atomically. A crash between
@@ -261,8 +357,17 @@ export async function POST(request: Request) {
     }
 
     if (!claimed) {
+      // Another participant took the last seat after the check above. When the
+      // reader's own checkout was already given up for it, say so: they have
+      // to start the payment again.
       return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "shelfPack.noSeatsLeft") },
+        {
+          success: false,
+          error: apiErrorText(
+            locale,
+            abandonedStripeCheckout ? "shelfPack.seatTakenCheckoutClosed" : "shelfPack.noSeatsLeft"
+          ),
+        },
         { status: 409 }
       );
     }

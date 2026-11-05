@@ -3,9 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   paymentFindFirst: vi.fn(),
+  paymentFindUnique: vi.fn(),
   paymentCreate: vi.fn(),
+  paymentUpdateMany: vi.fn(),
   bookFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   checkoutCreate: vi.fn(),
+  checkoutRetrieve: vi.fn(),
+  checkoutExpire: vi.fn(),
   assertCanEditBook: vi.fn(),
   createCheckoutClaimToken: vi.fn(),
   createCheckoutClaimCookie: vi.fn(),
@@ -29,10 +34,13 @@ vi.mock("@/lib/prisma", () => ({
     },
     payment: {
       findFirst: mocks.paymentFindFirst,
+      findUnique: mocks.paymentFindUnique,
       create: mocks.paymentCreate,
+      updateMany: mocks.paymentUpdateMany,
     },
     book: {
       findUnique: mocks.bookFindUnique,
+      findFirst: mocks.bookFindFirst,
     },
   },
 }));
@@ -53,6 +61,8 @@ vi.mock("@/lib/stripe", () => ({
     checkout: {
       sessions: {
         create: mocks.checkoutCreate,
+        retrieve: mocks.checkoutRetrieve,
+        expire: mocks.checkoutExpire,
       },
     },
   }),
@@ -75,6 +85,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -108,7 +119,7 @@ describe("checkout route regenerate flow", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookFindUnique).toHaveBeenCalledWith({
       where: { id: "clxsourcebookabcdefghijk" },
-      select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
+      select: { id: true, interviewId: true, status: true, isLatest: true, ownerTokenSalt: true },
     });
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
       where: {
@@ -162,6 +173,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -206,6 +218,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -254,6 +267,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
@@ -294,18 +308,41 @@ describe("checkout route regenerate flow", () => {
     );
   });
 
-  it("blocks duplicate regenerate payments for the same source book", async () => {
+  const pendingRegenerate = {
+    id: "pay_existing",
+    status: "pending",
+    bookId: null,
+    stripeSessionId: "cs_test_regen_old",
+    shelfPackId: null,
+    ownerClaimToken: "claim-old",
+    email: "regen@example.com",
+    type: "regenerate",
+    illustrationStyle: "storybook",
+    plan: "premium",
+    pageCount: 12,
+    amountYen: 3980,
+    sourceBookId: "clxsourcebookabcdefghijk",
+  };
+
+  it("keeps blocking a duplicate regenerate while the earlier Stripe payment is still being processed", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);
-    mocks.paymentFindFirst.mockResolvedValue({
-      id: "pay_existing",
-      status: "pending",
+    mocks.paymentFindFirst.mockResolvedValue(pendingRegenerate);
+    // Completed but unpaid: an asynchronous payment method is still in flight.
+    mocks.checkoutRetrieve.mockResolvedValue({
+      id: "cs_test_regen_old",
+      status: "complete",
+      payment_status: "unpaid",
+      url: null,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
     });
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(
@@ -325,10 +362,190 @@ describe("checkout route regenerate flow", () => {
     expect(response.status).toBe(400);
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
     expect(json).toEqual({
       success: false,
       error: "すでに再生成の決済処理中です",
     });
+    error.mockRestore();
+  });
+
+  it("lets the owner retry a regenerate abandoned on Stripe (UX-01)", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      status: "completed",
+      isLatest: true,
+      ownerTokenSalt: "salt_123",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(pendingRegenerate);
+    mocks.checkoutRetrieve.mockResolvedValue({
+      id: "cs_test_regen_old",
+      status: "expired",
+      payment_status: "unpaid",
+      url: null,
+      expires_at: Math.floor(Date.now() / 1000) - 60,
+    });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_regen_new",
+      url: "https://checkout.stripe.com/regenerate-new",
+    });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen_new",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      data: { checkoutUrl: "https://checkout.stripe.com/regenerate-new" },
+    });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_existing", status: "pending" },
+      data: { status: "failed" },
+    });
+    expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
+  });
+
+  // Second review (2026-10-27): the screens only offer regeneration on the
+  // latest finished book, but the API sold it for any owned book — a purchase
+  // that the regeneration guard always fails and refunds.
+  // Third review (2026-10-27): an old tab of the previous version used to get
+  // the new version's bookId (the card then links to it); keep that.
+  it("sends a regeneration request from an older version to the latest book", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      isLatest: false,
+      status: "completed",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.bookFindFirst.mockResolvedValueOnce({ id: "clxnewversionabcdefghij" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect(await response.json()).toEqual({ success: true, data: { bookId: "clxnewversionabcdefghij" } });
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+  });
+
+  // Third review: a card regeneration that ended partial keeps its payment
+  // "paid" while the refund is reviewed; it must not lock the book forever.
+  it("lets the owner regenerate again after a regeneration that ended partial", async () => {
+    mocks.bookFindUnique
+      .mockResolvedValueOnce({
+        id: "clxsourcebookabcdefghijk",
+        interviewId: "clxinterviewabcdefghij",
+        ownerTokenSalt: "salt_123",
+        isLatest: true,
+        status: "completed",
+      })
+      .mockResolvedValueOnce({ isLatest: false, status: "partial" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue({
+      id: "pay_regen_partial",
+      status: "paid",
+      bookId: "clxpartialregenabcdefghi",
+      stripeSessionId: "cs_test_regen_partial",
+      shelfPackId: null,
+      ownerClaimToken: "claim",
+      email: "regen@example.com",
+      type: "regenerate",
+      illustrationStyle: "storybook",
+      plan: "premium",
+      pageCount: 12,
+      amountYen: 3980,
+      sourceBookId: "clxsourcebookabcdefghijk",
+    });
+    mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
+    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_regen_2", url: "https://checkout.stripe.com/regen2" });
+    mocks.createCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_test_regen_2",
+      value: "claim-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/" },
+    });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+
+    expect((await response.json()).data).toEqual({ checkoutUrl: "https://checkout.stripe.com/regen2" });
+    expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["an older version with no live latest book", { isLatest: false, status: "completed" }],
+    ["a book that failed", { isLatest: true, status: "failed" }],
+    ["a book still being made", { isLatest: true, status: "generating" }],
+  ])("refuses to sell a regeneration of %s", async (_label, state) => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxsourcebookabcdefghijk",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      ...state,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "regenerate",
+          bookId: "clxsourcebookabcdefghijk",
+          illustrationStyle: "storybook",
+          plan: "premium",
+          email: "regen@example.com",
+        }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("この絵本は作り直しの対象ではありません。最新の絵本のページから作り直してください。");
+    expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+    expect(mocks.paymentFindFirst).not.toHaveBeenCalled();
   });
 
   it("rejects regenerate when the source book does not exist", async () => {
@@ -362,6 +579,7 @@ describe("checkout route regenerate flow", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt_123",
     });
     mocks.assertCanEditBook.mockResolvedValue(false);
@@ -405,6 +623,7 @@ describe("checkout route - regenerate custom plan", () => {
       id: "clxsourcebookabcdefghijk",
       interviewId: "clxinterviewabcdefghij",
       status: "completed",
+      isLatest: true,
       ownerTokenSalt: "salt",
     });
     mocks.assertCanEditBook.mockResolvedValue(true);

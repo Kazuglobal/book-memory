@@ -20,6 +20,10 @@ import {
 
 type Size = "sm" | "md" | "lg";
 
+// Ink for the small subtitle / page count on a sample cover's page colour
+// (COVER_PALETTES[i][2]); design-token-contrast.test.ts checks it on each.
+export const COVER_META_INK = "rgba(31,27,22,.7)";
+
 function BookCover({
   title,
   subtitle,
@@ -97,8 +101,8 @@ function BookCover({
             minHeight: dims.subFs + 14,
           }}
         >
-          {subtitle ? <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: dims.subFs, color: "rgba(31,27,22,.55)" }}>{subtitle}</span> : <span />}
-          {pages != null && <span style={{ fontFamily: "var(--font-mono)", fontSize: dims.subFs - 1, color: "rgba(31,27,22,.55)", letterSpacing: ".05em" }}>{pages}p</span>}
+          {subtitle ? <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: dims.subFs, color: COVER_META_INK }}>{subtitle}</span> : <span />}
+          {pages != null && <span style={{ fontFamily: "var(--font-mono)", fontSize: dims.subFs - 1, color: COVER_META_INK, letterSpacing: ".05em" }}>{pages}p</span>}
         </div>
       </div>
       <div style={{ position: "absolute", left: dims.spine, right: 0, bottom: 0, height: 3, pointerEvents: "none", background: `repeating-linear-gradient(90deg, ${p[2]} 0 2px, rgba(31,27,22,.08) 2px 3px)` }} />
@@ -157,7 +161,14 @@ function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: 
           ))}
         </span>
       </div>
-      <div style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 4 }}>
+      {/* Scrolls sideways: focusable and named so keyboards can reach it (UX-08). */}
+      <div
+        data-scroll-shelf
+        role="region"
+        tabIndex={0}
+        aria-label={locale === "en" ? "Shared bookshelf" : "みんなの本棚"}
+        style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 4 }}
+      >
         {books.map((b, i) => {
           const placed = i < filledCount;
           const isNewest = i === filledCount - 1;
@@ -184,7 +195,13 @@ function ClassRow({ title, count, books, locale = "ja" }: { title: string; count
         <h4 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)", fontWeight: 600 }}>{title}</h4>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".08em" }}>{count}{en ? " books" : "冊"}</span>
       </div>
-      <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}>
+      <div
+        data-scroll-shelf
+        role="region"
+        tabIndex={0}
+        aria-label={title}
+        style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}
+      >
         {books.map((b, i) => (
           <div key={i}>
             <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="sm" pages={b.pages} cover={b.cover} />
@@ -322,11 +339,11 @@ function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = 
           const cur = i === stage;
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: done ? "var(--ink-3)" : cur ? "var(--ink)" : "var(--ink-3)" }}>
-              <span style={{ width: 16, height: 16, borderRadius: "50%", background: done ? "var(--accent)" : cur ? "var(--paper)" : "var(--paper-2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, border: cur ? "1.5px solid var(--accent)" : "none" }}>
+              <span style={{ width: 16, height: 16, borderRadius: "50%", background: done ? "var(--accent-strong)" : cur ? "var(--paper)" : "var(--paper-2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, border: cur ? "1.5px solid var(--accent)" : "none" }}>
                 {done ? "✓" : cur ? <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--accent)", animation: "float-y .8s ease-in-out infinite" }} /> : ""}
               </span>
               <span style={{ flex: 1 }}>{s}</span>
-              {cur && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent)", letterSpacing: ".1em" }}>...</span>}
+              {cur && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent-2)", letterSpacing: ".1em" }}>...</span>}
             </div>
           );
         })}
@@ -403,7 +420,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
             </svg>
             <div>
               <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600 }}>
-                omoide<span style={{ color: "var(--accent)" }}>·</span>ehon
+                {locale === "en" ? "Omoidana" : "おもいだな"}
               </div>
               <div style={{ fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)", letterSpacing: ".15em", marginTop: 2 }}>SHARED BOOKSHELF · 1998 REUNION</div>
             </div>
@@ -418,7 +435,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
               <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>3</strong>
               <span style={{ marginLeft: 6 }}>{en ? "classes" : "クラス"}</span>
             </div>
-            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent-strong)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
               {en ? "+ Make a book" : "＋ 絵本をつくる"}
             </button>
           </div>

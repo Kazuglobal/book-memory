@@ -74,7 +74,7 @@
   },
   "keepOpenNotice": "It's okay to close this screen. Your book will keep generating, and you can open it later from <library>My library</library>. If generation fails, you'll be refunded automatically.",
   "failedNotice": "We couldn't finish creating your book. Your payment will be refunded automatically (it can take a few days to appear on your statement). If you used a shelf-pack seat, the seat goes back to the shelf. If this was a regeneration, your original book is still in My library.",
-  "checkAgain": "Check again",
+  "retry": "Make it again",
   "viewSupport": "Visit support",
   "errors": {
     "statusCheck": "We couldn't check the generation status"

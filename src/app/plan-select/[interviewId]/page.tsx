@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import PlanSelector from "@/components/PlanSelector";
 import FunnelSteps from "@/components/FunnelSteps";
@@ -8,6 +8,8 @@ import CoverPreviewCard from "@/components/CoverPreviewCard";
 import PackRedeemCard from "@/components/PackRedeemCard";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 import { getAvailableShelfPackSeat } from "@/lib/shelfPack";
+import { findActiveBookId } from "@/lib/funnelGate";
+import { isValidIllustrationStyle } from "@/lib/validation";
 
 interface Props {
   params: Promise<{ interviewId: string }>;
@@ -29,12 +31,30 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
     include: { turns: true },
   });
 
-  if (!interview || interview.status !== "completed") {
+  if (!interview) {
     notFound();
     return null;
   }
 
-  const style = requestedStyle || "watercolor";
+  // UX-10: the same guards as the style step, so no URL lands on a dead end.
+  if (interview.status !== "completed") {
+    redirect(`/interview/${interviewId}`);
+    return null;
+  }
+
+  const existingBookId = await findActiveBookId(interviewId);
+  if (existingBookId) {
+    redirect(`/generate/${existingBookId}`);
+    return null;
+  }
+
+  // A missing or tampered style used to fall back to watercolor silently (or
+  // fail only at checkout): ask for it on the style step instead.
+  if (!requestedStyle || !isValidIllustrationStyle(requestedStyle)) {
+    redirect(`/style-select/${interviewId}`);
+    return null;
+  }
+  const style = requestedStyle;
   const answerCount = interview.turns.filter((turn) => turn.role === "user").length;
   const packSeat = interview.shelfId
     ? await getAvailableShelfPackSeat(interview.shelfId)

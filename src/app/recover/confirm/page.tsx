@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import RecoverConfirmForm from "@/components/RecoverConfirmForm";
 
 interface Props {
   searchParams: Promise<{ token?: string }>;
@@ -14,12 +15,7 @@ export default async function RecoveryConfirmPage({ searchParams }: Props) {
         <h1 className="text-2xl font-bold text-sumi mb-2">{t("title")}</h1>
         <p className="text-sm text-sumi-light">{t("description")}</p>
       </div>
-      <form method="post" action="/api/books/recover/redeem">
-        <input type="hidden" name="token" value={token} />
-        <button type="submit" className="w-full rounded-xl bg-sumi text-washi px-4 py-3 font-semibold">
-          {t("submit")}
-        </button>
-      </form>
+      <RecoverConfirmForm token={token} label={t("submit")} />
     </div>
   );
 }

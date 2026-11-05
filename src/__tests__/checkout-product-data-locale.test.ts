@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     book: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(async () => null),
     },
   },
 }));

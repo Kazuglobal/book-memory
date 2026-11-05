@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import {
@@ -11,6 +11,7 @@ import {
 import { getCheckoutRedirectTarget } from "@/lib/checkout";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
+import { readApiResponse } from "@/lib/clientApi";
 
 const PLAN_COLORS: Record<PricingPlan, string> = {
   light: "border-mint bg-mint/10",
@@ -35,14 +36,35 @@ export default function RegenerateCheckoutCard({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This book was already made again (the API answers with that book):
+  // said here with a link, rather than jumping to another book unannounced.
+  const [regeneratedBookId, setRegeneratedBookId] = useState<string | null>(null);
 
   const customPrice = calculateCustomPriceYen(customPageCount);
   // 「有料です」の金額の目安。料金表の最安値から求めるので、価格を変えても文言はずれない。
   const minPriceYen = Math.min(...Object.values(PRICING_PLANS).map((plan) => plan.priceYen));
 
+  // Set synchronously so a second press cannot start a second checkout.
+  const submittingRef = useRef(false);
+
+  // Coming back from Stripe with the browser's back button restores this page
+  // from the back/forward cache, still showing "redirecting" (UX-01).
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      submittingRef.current = false;
+      setLoading(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const handleCheckout = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
     setError(null);
+    setRegeneratedBookId(null);
 
     try {
       const body: Record<string, unknown> = {
@@ -62,10 +84,18 @@ export default function RegenerateCheckoutCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = await response.json();
-      const redirectTarget = getCheckoutRedirectTarget(json.data);
+      const json = await readApiResponse(response);
+      const existingBookId = (json.data as { bookId?: string } | undefined)?.bookId;
+      if (json.success && existingBookId) {
+        setRegeneratedBookId(existingBookId);
+        submittingRef.current = false;
+        setLoading(false);
+        return;
+      }
+      const redirectTarget = getCheckoutRedirectTarget(json.data, { regenerate: true });
 
       if (redirectTarget) {
+        // Stay disabled while the browser leaves for Stripe.
         window.location.href = redirectTarget;
         return;
       }
@@ -73,9 +103,9 @@ export default function RegenerateCheckoutCard({
       setError(json.error || t("startFailed"));
     } catch {
       setError(tCommon("errors.network"));
-    } finally {
-      setLoading(false);
     }
+    submittingRef.current = false;
+    setLoading(false);
   };
 
   return (
@@ -86,8 +116,8 @@ export default function RegenerateCheckoutCard({
         <p className="text-sm text-charcoal-light">{t("description", { minPrice: minPriceYen.toLocaleString() })}</p>
       </div>
 
-      {/* 固定プラン */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* 固定プラン: 3 列は 390px で「スタンダー/ド」と単語の途中で折れるので、狭い画面では縦に並べる */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {(
           Object.entries(PRICING_PLANS) as [
             PricingPlan,
@@ -97,6 +127,7 @@ export default function RegenerateCheckoutCard({
           <button
             key={key}
             type="button"
+            aria-pressed={selected === key}
             onClick={() => setSelected(key)}
             className={`rounded-2xl border px-3 py-3 text-left transition-all ${
               selected === key
@@ -117,14 +148,17 @@ export default function RegenerateCheckoutCard({
         ))}
       </div>
 
-      {/* カスタムプラン */}
-      <button
-        type="button"
-        onClick={() => setSelected("custom")}
-        className={`w-full text-left p-4 rounded-2xl border-2 transition-all bg-candy/5
+      {/* カスタムプラン: 選ぶボタンとスライダーは兄弟にする（ボタンの中に操作を入れない） */}
+      <div
+        className={`w-full p-4 rounded-2xl border-2 transition-all bg-candy/5
           ${selected === "custom" ? "border-candy shadow-sm" : "border-charcoal/10"}`}
       >
-        <div className="flex items-center justify-between mb-3">
+        <button
+          type="button"
+          aria-pressed={selected === "custom"}
+          onClick={() => setSelected("custom")}
+          className="w-full text-left flex items-center justify-between mb-3"
+        >
           <div>
             <p className="text-sm font-bold text-charcoal">
               {t("customPlanName", {
@@ -147,14 +181,13 @@ export default function RegenerateCheckoutCard({
               {CUSTOM_PLAN_CONFIG.perPagePriceYen} × {customPageCount}p
             </p>
           </div>
-        </div>
+        </button>
 
-        <div
-          className="flex flex-col gap-1.5"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex flex-col gap-1.5">
+          {/* h-11: the 8px track was below the 24px minimum target (axe target-size). */}
           <input
             type="range"
+            aria-label={t("customPagesAria")}
             min={CUSTOM_PLAN_CONFIG.minPages}
             max={CUSTOM_PLAN_CONFIG.maxPages}
             value={customPageCount}
@@ -162,7 +195,7 @@ export default function RegenerateCheckoutCard({
               setCustomPageCount(Number(e.target.value));
               setSelected("custom");
             }}
-            className="w-full accent-candy h-2 cursor-pointer"
+            className="w-full accent-candy h-11 cursor-pointer"
           />
           <div className="flex justify-between text-xs text-charcoal-light">
             <span>{CUSTOM_PLAN_CONFIG.minPages}p</span>
@@ -172,7 +205,7 @@ export default function RegenerateCheckoutCard({
             <span>{CUSTOM_PLAN_CONFIG.maxPages}p</span>
           </div>
         </div>
-      </button>
+      </div>
 
       <div className="space-y-2">
         <label
@@ -193,8 +226,17 @@ export default function RegenerateCheckoutCard({
       </div>
 
       {error && (
-        <div className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
+        <div role="alert" className="bg-candy/10 text-candy-dark px-4 py-3 rounded-2xl text-sm border border-candy/20">
           {error}
+        </div>
+      )}
+
+      {regeneratedBookId && (
+        <div role="status" className="rounded-2xl border border-line bg-paper-card px-4 py-3 text-sm text-ink-2">
+          {t("alreadyRegenerated")}{" "}
+          <a href={`/book/${regeneratedBookId}`} className="inline-flex min-h-11 items-center font-bold text-ink underline">
+            {t("openRegenerated")}
+          </a>
         </div>
       )}
 

@@ -358,6 +358,14 @@ describe("POST /api/shelf-packs/redeem", () => {
     return `${cookie.name}=${cookie.value}`;
   }
 
+  // The route asks payment.findFirst twice: for the newest first purchase, and
+  // for a seat payment of this interview (where.shelfPackId set).
+  function givenNewestPayment(payment: Record<string, unknown> | null) {
+    mocks.paymentFindFirst.mockImplementation(async (args: { where?: { shelfPackId?: unknown } }) =>
+      args?.where?.shelfPackId ? null : payment
+    );
+  }
+
   function mockRedeemHappyPath() {
     mocks.interviewFindUnique.mockResolvedValue({
       id: INTERVIEW_ID,
@@ -396,9 +404,15 @@ describe("POST /api/shelf-packs/redeem", () => {
 
     expect(response.status).toBe(200);
     expect(json.data.bookId).toBe("book_partial");
+    // The same "live book" rule as the style/plan steps (funnelGate): a
+    // refunded partial book counts, a failed one does not.
     expect(mocks.bookFindFirst).toHaveBeenCalledWith({
-      where: { interviewId: INTERVIEW_ID, isLatest: true, status: "partial" },
-      select: { id: true },
+      where: {
+        interviewId: INTERVIEW_ID,
+        isLatest: true,
+        status: { in: ["generating", "completed", "partial"] },
+      },
+      orderBy: { createdAt: "desc" },
     });
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
@@ -437,6 +451,263 @@ describe("POST /api/shelf-packs/redeem", () => {
       "locale"
     );
     expect(response.headers.get("set-cookie")).toContain("ehon_owner_book_1=");
+  });
+
+  it("uses the seat after expiring a Stripe checkout the reader abandoned (UX-01)", async () => {
+    mockRedeemHappyPath();
+    givenNewestPayment({
+      id: "pay_stripe",
+      status: "pending",
+      bookId: null,
+      stripeSessionId: "cs_test_abandoned",
+      shelfPackId: null,
+      ownerClaimToken: "claim-token",
+      email: "reader@example.com",
+      type: "initial",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: 6,
+      amountYen: 2480,
+      sourceBookId: null,
+    });
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    const retrieve = vi.fn().mockResolvedValue({
+      id: "cs_test_abandoned",
+      status: "open",
+      payment_status: "unpaid",
+      url: "https://checkout.stripe.com/c/abandoned",
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const expire = vi.fn().mockResolvedValue({ id: "cs_test_abandoned", status: "expired" });
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({ checkout: { sessions: { retrieve, expire } } }),
+    }));
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    // The abandoned session can no longer be paid on top of the prepaid seat.
+    expect(expire).toHaveBeenCalledWith("cs_test_abandoned");
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_stripe", status: "pending" },
+      data: { status: "failed" },
+    });
+    expect(json.data.bookId).toBe("book_1");
+  });
+
+  // Adversarial review (2026-10-27): the open Stripe checkout used to be
+  // expired before anything checked that a seat could actually be used.
+  describe("leaves the reader's open Stripe checkout alone when the seat cannot be used", () => {
+    function givenOpenStripeCheckout() {
+      mockRedeemHappyPath();
+      givenNewestPayment({
+        id: "pay_stripe",
+        status: "pending",
+        bookId: null,
+        stripeSessionId: "cs_test_open",
+        shelfPackId: null,
+        ownerClaimToken: "claim-token",
+        email: "reader@example.com",
+        type: "initial",
+        illustrationStyle: "watercolor",
+        plan: "standard",
+        pageCount: 6,
+        amountYen: 2480,
+        sourceBookId: null,
+      });
+      const retrieve = vi.fn().mockResolvedValue({
+        id: "cs_test_open",
+        status: "open",
+        payment_status: "unpaid",
+        url: "https://checkout.stripe.com/c/open",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+      });
+      const expire = vi.fn().mockResolvedValue({ id: "cs_test_open", status: "expired" });
+      vi.doMock("@/lib/stripe", () => ({
+        getStripe: () => ({ checkout: { sessions: { retrieve, expire } } }),
+      }));
+      return { retrieve, expire };
+    }
+
+    async function redeem() {
+      const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+      return POST(
+        new Request("http://localhost/api/shelf-packs/redeem", {
+          method: "POST",
+          headers: { cookie: await interviewOwnerCookieHeader() },
+          body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+        })
+      );
+    }
+
+    it("when no seat is left", async () => {
+      const stripe = givenOpenStripeCheckout();
+      mocks.shelfPackFindMany.mockResolvedValue([]);
+
+      const response = await redeem();
+
+      expect(response.status).toBe(409);
+      expect(stripe.expire).not.toHaveBeenCalled();
+      expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    });
+
+    // Second review (2026-10-27): a reader who already paid by card (the
+    // webhook not yet processed) was told "no seats left" etc. instead.
+    it("and sends a reader whose card payment already went through to the success page first", async () => {
+      const stripe = givenOpenStripeCheckout();
+      stripe.retrieve.mockResolvedValue({
+        id: "cs_test_open",
+        status: "complete",
+        payment_status: "paid",
+        url: null,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+      });
+      mocks.shelfPackFindMany.mockResolvedValue([]);
+
+      const response = await redeem();
+      const json = await response.json();
+
+      expect(json).toEqual({ success: true, data: { verifySessionId: "cs_test_open" } });
+      expect(stripe.expire).not.toHaveBeenCalled();
+      expect(mocks.paymentCreate).not.toHaveBeenCalled();
+    });
+
+    it("explains a lost race for the last seat once the reader's checkout was already closed", async () => {
+      const stripe = givenOpenStripeCheckout();
+      mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+      // A seat looks free, but another participant takes it first.
+      mocks.shelfPackUpdateMany.mockResolvedValue({ count: 0 });
+
+      const response = await redeem();
+      const json = await response.json();
+
+      expect(stripe.expire).toHaveBeenCalledWith("cs_test_open");
+      expect(response.status).toBe(409);
+      expect(json.error).toBe(
+        "直前に枠がうまり、まとめ払いを使えませんでした。開いていたお支払い画面は閉じたので、もう一度プランを選んでお支払いください。"
+      );
+    });
+
+    it("when this participant already used a seat on the shelf", async () => {
+      const stripe = givenOpenStripeCheckout();
+      // The browser owns another interview on this shelf that consumed a seat.
+      const { createInterviewOwnerCookie } = await import("@/lib/interviewOwnership");
+      const other = createInterviewOwnerCookie("clxotherinterviewabcde12", "salt-other");
+      mocks.interviewFindMany.mockResolvedValue([
+        { id: "clxotherinterviewabcde12", ownerTokenSalt: "salt-other" },
+      ]);
+
+      const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+      const response = await POST(
+        new Request("http://localhost/api/shelf-packs/redeem", {
+          method: "POST",
+          headers: {
+            cookie: `${await interviewOwnerCookieHeader()}; ${other.name}=${other.value}`,
+          },
+          body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+        })
+      );
+
+      expect(response.status).toBe(409);
+      expect(stripe.expire).not.toHaveBeenCalled();
+      expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  // Security review (2026-10-27): only the newest first purchase was examined,
+  // so "use a seat → delete the book → open and abandon a card checkout" let
+  // the same interview take a second prepaid seat.
+  it("never hands this interview a second seat, even when a later card checkout is the newest payment", async () => {
+    mockRedeemHappyPath();
+    const abandonedCard = {
+      id: "pay_card",
+      status: "pending",
+      bookId: null,
+      stripeSessionId: "cs_test_card",
+      shelfPackId: null,
+      ownerClaimToken: "claim-card",
+      email: "reader@example.com",
+      type: "initial",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: 6,
+      amountYen: 2480,
+      sourceBookId: null,
+    };
+    mocks.paymentFindFirst.mockImplementation(async (args: { where: { shelfPackId?: unknown } }) =>
+      args.where.shelfPackId ? { status: "paid" } : abandonedCard
+    );
+    const retrieve = vi.fn().mockResolvedValue({
+      id: "cs_test_card",
+      status: "open",
+      payment_status: "unpaid",
+      url: "https://checkout.stripe.com/c/card",
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const expire = vi.fn();
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({ checkout: { sessions: { retrieve, expire } } }),
+    }));
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(json.error).toContain("すでに1冊分のまとめ払い枠をご利用済みです");
+    expect(expire).not.toHaveBeenCalled();
+    expect(mocks.shelfPackUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("tells a reader whose seat-funded book was deleted that the seat is already used", async () => {
+    mockRedeemHappyPath();
+    mocks.paymentFindFirst.mockResolvedValue({
+      id: "pay_seat",
+      status: "paid",
+      bookId: null,
+      stripeSessionId: "shelfpack_used",
+      shelfPackId: "pack_1",
+      ownerClaimToken: null,
+      email: "kanji@example.com",
+      type: "initial",
+      illustrationStyle: "watercolor",
+      plan: "standard",
+      pageCount: 6,
+      amountYen: 0,
+      sourceBookId: null,
+    });
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({ checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn() } } }),
+    }));
+
+    const { POST } = await import("@/app/api/shelf-packs/redeem/route");
+    const response = await POST(
+      new Request("http://localhost/api/shelf-packs/redeem", {
+        method: "POST",
+        headers: { cookie: await interviewOwnerCookieHeader() },
+        body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor" }),
+      })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(json.error).toContain("すでに1冊分のまとめ払い枠をご利用済みです");
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 
   it("generates in the requester's locale when redeeming a seat", async () => {

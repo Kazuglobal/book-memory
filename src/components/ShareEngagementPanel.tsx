@@ -24,6 +24,8 @@ import { localizedPathname } from "@/lib/localeResolution";
 import { safeGetLocalStorage, safeSetLocalStorage } from "@/lib/browserStorage";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import type { BookCommentData, BookEngagementData } from "@/types";
+import { readApiResponse } from "@/lib/clientApi";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 const VISITOR_ID_STORAGE_KEY = "ehon_engagement_visitor_id";
 
@@ -121,7 +123,7 @@ export default function ShareEngagementPanel({
       const res = await fetch(
         `/api/share/${shareUuid}/engagement?visitorId=${encodeURIComponent(visitorId)}`,
       );
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setMessage(json.error ?? t("messages.loadFailed"));
         return;
@@ -162,7 +164,7 @@ export default function ShareEngagementPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visitorId, liked: nextLiked }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setEngagement(previous);
         setMessage(json.error ?? t("messages.likeFailed"));
@@ -210,7 +212,7 @@ export default function ShareEngagementPanel({
           body,
         }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         setMessage(json.error ?? t("messages.commentFailed"));
         return;
@@ -249,7 +251,7 @@ export default function ShareEngagementPanel({
       const res = await fetch(`/api/share/${shareUuid}/comments/${commentId}`, {
         method: "DELETE",
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (!json.success) {
         // 404: already deleted elsewhere (another tab or moderator). Resync
         // instead of leaving the stale comment in the list; fetchEngagement
@@ -284,17 +286,18 @@ export default function ShareEngagementPanel({
   const shareCurrentPage = async () => {
     setMessage(null);
     const shareUrl = window.location.href;
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({ title: t("shareTitle"), url: shareUrl });
         return;
+      } catch (error) {
+        // Closing the share sheet is the reader's choice, not a failure (UX-11).
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
-
-      await navigator.clipboard?.writeText(shareUrl);
-      setMessage(t("messages.shareCopied"));
-    } catch {
-      setMessage(t("messages.shareCopyFailed"));
     }
+    // Only say "copied" when the copy really happened.
+    const copied = await copyTextToClipboard(shareUrl);
+    setMessage(t(copied ? "messages.shareCopied" : "messages.shareCopyFailed"));
   };
 
   const [reporting, setReporting] = useState(false);
@@ -310,7 +313,7 @@ export default function ShareEngagementPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       setMessage(
         json.success
           ? (json.data?.message ?? t("reportThanks"))
@@ -490,10 +493,6 @@ export default function ShareEngagementPanel({
                       </div>
                     </div>
                   )}
-                  <div className="share-comment__meta" aria-hidden="true">
-                    <span>♡</span>
-                    <span>Reply</span>
-                  </div>
                 </div>
               </article>
             ))
@@ -553,7 +552,11 @@ export default function ShareEngagementPanel({
           {t("loadingReactions")}
         </p>
       )}
-      {message && <p className="share-engagement-message">{message}</p>}
+      {message && (
+        <p className="share-engagement-message" role="status">
+          {message}
+        </p>
+      )}
     </aside>
   );
 }

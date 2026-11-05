@@ -14,6 +14,7 @@
     "remaining": "基本は{recommended}問・約3分。あと{remaining}問、一言の答えでも大丈夫です"
   },
   "thinking": "考えています",
+  "threadLabel": "インタビューのやりとり",
   "errors": {
     "notFound": "インタビューが見つかりません。参加ページからもう一度開始してください。",
     "networkShort": "通信エラーが発生しました。",
@@ -35,6 +36,7 @@
   "finishNow": "このへんで絵本にする",
   "composer": {
     "placeholder": "一言でもOK。卒業してから今までのことを、そのまま書いてください…",
-    "sendLabel": "回答を送信"
+    "sendLabel": "回答を送信",
+    "inputLabel": "あなたの回答"
   }
 }

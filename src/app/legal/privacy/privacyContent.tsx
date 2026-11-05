@@ -68,7 +68,7 @@ function PrivacyJa() {
         </a>
       </p>
       <p className="text-sm">
-        <a href="/" className="text-[#707072] underline hover:text-[#111111]">
+        <a href="/" className="inline-flex min-h-11 items-center text-[#707072] underline hover:text-[#111111]">
           ← トップに戻る
         </a>
       </p>

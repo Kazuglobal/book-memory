@@ -30,6 +30,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             return (
               <button
                 key={p.id}
+                aria-pressed={sel}
                 onClick={() => setSelected(p.id)}
                 style={{
                   textAlign: "left",
@@ -47,7 +48,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 }}
               >
                 {p.featured && (
-                  <div style={{ position: "absolute", top: -10, left: 20, padding: "3px 10px", background: "var(--accent)", color: "#fff", fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: ".05em" }}>
+                  <div style={{ position: "absolute", top: -10, left: 20, padding: "3px 10px", background: "var(--accent-strong)", color: "#fff", fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: ".05em" }}>
                     {p.tag}
                   </div>
                 )}
@@ -56,17 +57,17 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 <div style={{ fontSize: 13, opacity: 0.7 }}>
                   {p.pages} {copy.plans.pagesLabel}
                 </div>
-                {!p.featured && <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.5 }}>{p.tag}</div>}
+                {!p.featured && <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{p.tag}</div>}
               </button>
             );
           })}
-          <button
-            onClick={() => setSelected("custom")}
+          <div
+            className="omoide-custom-plan"
+            data-selected={isCustom}
             style={{
               textAlign: "left",
               padding: 24,
               borderRadius: 18,
-              cursor: "pointer",
               background: isCustom ? "var(--ink)" : "var(--bg)",
               color: isCustom ? "var(--paper)" : "var(--ink)",
               border: "1px dashed " + (isCustom ? "var(--ink)" : "var(--line)"),
@@ -76,12 +77,20 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
               gap: 6,
             }}
           >
-            <div style={{ fontSize: 14, opacity: 0.7 }}>{copy.plans.customLabel}</div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 36, lineHeight: 1, margin: "8px 0" }}>¥{customPrice.toLocaleString()}</div>
-            <div style={{ fontSize: 13, opacity: 0.7 }}>
-              {customPages} {copy.plans.pagesLabel}
-            </div>
-            {isCustom ? (
+            <button
+              type="button"
+              aria-pressed={isCustom}
+              onClick={() => setSelected("custom")}
+              style={{ background: "none", border: 0, color: "inherit", padding: 0, textAlign: "left", cursor: "pointer", width: "100%" }}
+            >
+              <div style={{ fontSize: 14, opacity: 0.7 }}>{copy.plans.customLabel}</div>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 36, lineHeight: 1, margin: "8px 0" }}>¥{customPrice.toLocaleString()}</div>
+              <div style={{ fontSize: 13, opacity: 0.7 }}>
+                {customPages} {copy.plans.pagesLabel}
+              </div>
+              {!isCustom && <div style={{ fontSize: 11, paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{copy.plans.customDesc}</div>}
+            </button>
+            {isCustom && (
               <input
                 type="range"
                 aria-label={copy.plans.pagesLabel}
@@ -89,13 +98,10 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 max={CUSTOM_PLAN_CONFIG.maxPages}
                 value={customPages}
                 onChange={(e) => setCustomPages(parseInt(e.target.value))}
-                onClick={(e) => e.stopPropagation()}
-                style={{ marginTop: 12, accentColor: "var(--accent)" }}
+                style={{ marginTop: 12, width: "100%", accentColor: "var(--accent)" }}
               />
-            ) : (
-              <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.5 }}>{copy.plans.customDesc}</div>
             )}
-          </button>
+          </div>
         </div>
 
         <div
@@ -109,7 +115,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px" }}>
               {copy.plans.bullets.map((b, i) => (
                 <li key={i} style={{ fontSize: 13, color: "var(--ink-2)", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "var(--accent)" }}>✓</span> {b}
+                  <span aria-hidden="true" style={{ color: "var(--accent-2)" }}>✓</span> {b}
                 </li>
               ))}
             </ul>
@@ -120,9 +126,14 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
             </div>
             <div style={{ fontFamily: "var(--font-display)", fontSize: 44, lineHeight: 1 }}>¥{selectedPlan.price.toLocaleString()}</div>
           </div>
-          <a className="btn btn-accent" href={ctaHref} style={{ padding: "16px 28px", textDecoration: "none" }}>
-            {copy.plans.cta} →
-          </a>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+            <a className="btn btn-accent" href={ctaHref} style={{ padding: "16px 28px", textDecoration: "none" }}>
+              {copy.plans.cta} →
+            </a>
+            <p style={{ margin: 0, fontSize: 12, color: "var(--ink-2)", maxWidth: 320, lineHeight: 1.6 }}>
+              {copy.plans.ctaNote}
+            </p>
+          </div>
         </div>
       </div>
     </section>

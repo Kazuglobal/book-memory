@@ -8,8 +8,10 @@
   "makePublic": "Make it public again",
   "create": "Create a share link",
   "creating": "Creating...",
+  "urlLabel": "Share URL",
   "errors": {
     "createFailed": "Couldn't create the share link",
-    "updateFailed": "Couldn't change the sharing setting"
+    "updateFailed": "Couldn't change the sharing setting",
+    "copyFailed": "Couldn't copy. Select the URL and copy it manually."
   }
 }

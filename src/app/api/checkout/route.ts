@@ -7,6 +7,7 @@ import {
   createCheckoutClaimToken,
 } from "@/lib/bookOwnership";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
+import { findActiveBookId } from "@/lib/funnelGate";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { isCustomPlan } from "@/lib/constants";
 import {
@@ -23,6 +24,10 @@ import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
+import {
+  resolveBlockingPayment,
+  type BlockingPaymentResolution,
+} from "@/lib/pendingCheckout";
 import {
   DEFAULT_LOCALE,
   pickText,
@@ -59,6 +64,61 @@ function getCustomPlanProductData(
     name: pickText(name, locale),
     description: pickText(description, locale),
   };
+}
+
+// UX-01: answers a request that is blocked by an earlier pending/paid Payment
+// for the same interview or source book (see lib/pendingCheckout.ts). Returns
+// null when the blocker is gone and a new Stripe session may be created.
+function respondToBlockingPayment(
+  resolution: BlockingPaymentResolution,
+  busyError: string
+): NextResponse | null {
+  switch (resolution.kind) {
+    case "proceed":
+      return null;
+    case "bookReady":
+      return NextResponse.json({ success: true, data: { bookId: resolution.bookId } });
+    case "verify":
+      return NextResponse.json({
+        success: true,
+        data: { verifySessionId: resolution.sessionId },
+      });
+    case "resume": {
+      const response = NextResponse.json({
+        success: true,
+        data: { checkoutUrl: resolution.checkoutUrl },
+      });
+      // Re-issued only after the ownership check above, so /checkout/success
+      // can still hand the finished book to this buyer.
+      const claimCookie = createCheckoutClaimCookie(
+        resolution.sessionId,
+        resolution.ownerClaimToken
+      );
+      response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
+      return response;
+    }
+    // A card purchase is never refused for a spent seat; kept for exhaustiveness.
+    case "seatUsed":
+    case "busy":
+      return NextResponse.json({ success: false, error: busyError }, { status: 400 });
+  }
+}
+
+/**
+ * A paid regeneration whose book ended partial (refund held for review, so the
+ * payment stays "paid") or failed never replaced the source book: it must not
+ * block making that book again.
+ */
+async function regenerationEndedWithoutReplacing(payment: {
+  status: string;
+  bookId: string | null;
+}): Promise<boolean> {
+  if (payment.status !== "paid" || !payment.bookId) return false;
+  const book = await prisma.book.findUnique({
+    where: { id: payment.bookId },
+    select: { isLatest: true, status: true },
+  });
+  return Boolean(book && !book.isLatest && (book.status === "partial" || book.status === "failed"));
 }
 
 function getCheckoutErrorMessage(error: unknown, locale: SupportedLocale): string {
@@ -165,7 +225,7 @@ export async function POST(request: Request) {
       const sourceBookId = body.bookId!;
       const sourceBook = await prisma.book.findUnique({
         where: { id: sourceBookId },
-        select: { id: true, interviewId: true, status: true, ownerTokenSalt: true },
+        select: { id: true, interviewId: true, status: true, isLatest: true, ownerTokenSalt: true },
       });
 
       if (!sourceBook) {
@@ -191,6 +251,24 @@ export async function POST(request: Request) {
         );
       }
 
+      // An old tab of a version that has since been replaced: the latest book
+      // answers it (the regenerate card links to it instead of moving there).
+      if (!sourceBook.isLatest) {
+        const latestBookId = await findActiveBookId(sourceBook.interviewId);
+        if (latestBookId) {
+          return NextResponse.json({ success: true, data: { bookId: latestBookId } });
+        }
+      }
+
+      // The screens offer regeneration only on the latest finished book; any
+      // other source fails the regeneration guard after payment and is refunded.
+      if (!sourceBook.isLatest || !["completed", "partial"].includes(sourceBook.status)) {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "checkout.regenerateNotAvailable") },
+          { status: 400 }
+        );
+      }
+
       interviewId = sourceBook.interviewId;
       cancelUrl = `${baseUrl}/book/${sourceBookId}`;
       successUrl = `${successUrl}&regen=true`;
@@ -203,14 +281,25 @@ export async function POST(request: Request) {
         },
       });
 
-      if (existingPayment) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: apiErrorText(locale, "checkout.regenerateAlreadyInProgress"),
-          },
-          { status: 400 }
+      if (existingPayment && !(await regenerationEndedWithoutReplacing(existingPayment))) {
+        const blocked = respondToBlockingPayment(
+          await resolveBlockingPayment({
+            payment: existingPayment,
+            requested: {
+              email,
+              type: "regenerate",
+              illustrationStyle,
+              plan,
+              pageCount,
+              amountYen,
+              sourceBookId,
+              locale,
+            },
+            sessions: stripe.checkout.sessions,
+          }),
+          apiErrorText(locale, "checkout.regenerateAlreadyInProgress")
         );
+        if (blocked) return blocked;
       }
 
       sessionMetadata = {
@@ -260,27 +349,45 @@ export async function POST(request: Request) {
         );
       }
 
+      // A live book (being made, done, or partial) already answers this
+      // interview. A second first purchase could only fail and be refunded,
+      // e.g. from a stale tab after a partial book's refund freed the payment.
+      const activeBookId = await findActiveBookId(interviewId);
+      if (activeBookId) {
+        return NextResponse.json({ success: true, data: { bookId: activeBookId } });
+      }
+
+      // Only this interview's own first purchase can block another one: a
+      // regeneration's checkout must never be expired from here. Newest first,
+      // so a spent order (its book deleted) cannot hide a live pending one.
       const existingPayment = await prisma.payment.findFirst({
         where: {
           interviewId,
+          type: "initial",
           status: { in: ["pending", "paid"] },
         },
+        orderBy: { createdAt: "desc" },
       });
 
       if (existingPayment) {
-        if (existingPayment.status === "paid" && existingPayment.bookId) {
-          return NextResponse.json({
-            success: true,
-            data: { bookId: existingPayment.bookId },
-          });
-        }
-        return NextResponse.json(
-          {
-            success: false,
-            error: apiErrorText(locale, "checkout.alreadyInProgress"),
-          },
-          { status: 400 }
+        const blocked = respondToBlockingPayment(
+          await resolveBlockingPayment({
+            payment: existingPayment,
+            requested: {
+              email,
+              type: "initial",
+              illustrationStyle,
+              plan,
+              pageCount,
+              amountYen,
+              sourceBookId: null,
+              locale,
+            },
+            sessions: stripe.checkout.sessions,
+          }),
+          apiErrorText(locale, "checkout.alreadyInProgress")
         );
+        if (blocked) return blocked;
       }
 
       sessionMetadata = {

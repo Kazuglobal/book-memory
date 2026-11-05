@@ -197,13 +197,15 @@ describe("/shelf/[shareUuid] page", () => {
           authorName: "山田太郎",
           status: "completed",
           books: [{ id: "book_1", status: "completed" }],
+          turns: [],
         },
         {
           authorName: "佐藤花子",
           status: "completed",
           books: [{ id: "book_2", status: "generating" }],
+          turns: [],
         },
-        { authorName: "鈴木一郎", status: "active", books: [] },
+        { authorName: "鈴木一郎", status: "active", books: [], turns: [] },
       ],
       books: [
         {
@@ -256,11 +258,13 @@ describe("/shelf/[shareUuid] page", () => {
           authorName: "同じ名前",
           status: "completed",
           books: [{ id: "book_1", status: "completed" }],
+          turns: [],
         },
         {
           authorName: "同じ名前",
           status: "completed",
           books: [{ id: "book_2", status: "completed" }],
+          turns: [],
         },
       ],
       books: [

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { localizedPathname } from "@/lib/localeResolution";
+import { isSupportedLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
 // Global 404 boundary. Also catches every notFound() thrown by the owner-gated
 // pages (/interview, /style-select, /plan-select, /book, /generate) when the
@@ -9,6 +11,8 @@ import { getTranslations } from "next-intl/server";
 // with the recovery route.
 export default async function NotFound() {
   const t = await getTranslations("notFound");
+  const requestLocale = await getLocale();
+  const locale = isSupportedLocale(requestLocale) ? requestLocale : DEFAULT_LOCALE;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-4">
@@ -41,12 +45,15 @@ export default async function NotFound() {
         <Link href="/library" className="btn-primary">
           {t("openLibrary")}
         </Link>
-        <Link href="/recover" className="underline text-sm text-ink-2">
+        <Link href="/recover" className="inline-flex min-h-11 items-center underline text-sm text-ink-2">
           {t("recoverBooks")}
         </Link>
       </div>
 
-      <Link href="/" className="underline text-sm text-ink-3 mt-1">
+      <Link
+        href={localizedPathname("/", locale)}
+        className="inline-flex min-h-11 items-center underline text-sm text-ink-2"
+      >
         {t("backToTop")}
       </Link>
     </div>

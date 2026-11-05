@@ -40,7 +40,10 @@ describe("library page", () => {
     vi.resetModules();
   });
 
-  it("filters out failed books from the latest shelf query", async () => {
+  // UX-05: a failed first book stays listed so its owner can reach the
+  // failure screen and make it again. A failed regeneration is never isLatest,
+  // so the original book stays the one on the shelf.
+  it("lists the latest books including failed ones", async () => {
     mocks.getOwnedBookIdsFromCookies.mockResolvedValue(["clxownedbookabcdefghijk1"]);
     mocks.bookFindMany.mockResolvedValue([]);
 
@@ -51,7 +54,7 @@ describe("library page", () => {
       where: {
         id: { in: ["clxownedbookabcdefghijk1"] },
         isLatest: true,
-        status: { in: ["completed", "partial", "generating"] },
+        status: { in: ["completed", "partial", "generating", "failed"] },
       },
       orderBy: { createdAt: "desc" },
       include: {

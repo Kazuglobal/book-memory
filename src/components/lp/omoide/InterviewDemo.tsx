@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Copy } from "./copy";
 import { EhonAvatar } from "./Book";
+import { useReducedMotion } from "./useReducedMotion";
 
 function TypingDots({ dark = false }: { dark?: boolean }) {
   return (
@@ -38,6 +39,11 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<Phase>("q-typing");
   const [paused, setPaused] = useState(false);
+  // "Reduce motion" readers get a still demo they can start themselves (UX-08).
+  const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    if (reducedMotion) setPaused(true);
+  }, [reducedMotion]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const typingMs = (s: string, base = 700) => Math.min(2400, base + Math.min(s.length, 80) * 14);
@@ -151,7 +157,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
         >
           <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--line-2)", display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--leaf)", animation: paused ? "none" : "float-y 1.4s ease-in-out infinite" }} />
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>omoide.ai · interview</div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>{copy.brand} · {isJa ? "インタビュー" : "interview"}</div>
             <div style={{ marginLeft: "auto", fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
               {progressN}/{total}
             </div>
@@ -179,9 +185,11 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
             <div style={{ flex: 1, padding: "10px 14px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--bg)", fontSize: 13, color: "var(--ink-3)", fontStyle: "italic" }}>
               {phase === "a-typing" ? (isJa ? "入力中…" : "Typing…") : copy.demo.placeholder}
             </div>
-            <button className="btn btn-primary" style={{ padding: "10px 18px", fontSize: 13, opacity: 0.55 }}>
+            {/* Decoration of the demo's input bar, not a working control. Muted
+                with a lighter fill rather than opacity, so its text keeps 4.5:1. */}
+            <span className="btn btn-primary" aria-hidden="true" style={{ padding: "10px 18px", fontSize: 13, background: "var(--ink-3)" }}>
               {copy.demo.send}
-            </button>
+            </span>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import book from "./en/book.json";
 import checkout from "./en/checkout.json";
 import common from "./en/common.json";
 import coverPreview from "./en/coverPreview.json";
+import errorPage from "./en/errorPage.json";
 import errors from "./en/errors.json";
 import funnel from "./en/funnel.json";
 import generation from "./en/generation.json";
@@ -29,6 +30,7 @@ const messages = {
   checkout,
   common,
   coverPreview,
+  errorPage,
   errors,
   funnel,
   generation,

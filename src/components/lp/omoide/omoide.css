@@ -8,13 +8,15 @@
   --paper-2: #f5efe3;
   --ink: #1f1b16;
   --ink-2: #4a4239;
-  --ink-3: #847a6e;
+  --ink-3: #6f6557; /* 4.5:1 or more on bg / paper / paper-2 */
   --line: rgba(31, 27, 22, 0.1);
   --line-2: rgba(31, 27, 22, 0.06);
-  --accent: oklch(0.66 0.13 40); /* warm coral */
-  --accent-2: oklch(0.55 0.15 40); /* deeper */
+  --accent: oklch(0.66 0.13 40); /* warm coral — decoration; text on it is under 4.5:1 */
+  --accent-strong: #b6522d; /* = oklch(0.56 0.14 40): coral that carries white text (5:1) */
+  --accent-2: oklch(0.55 0.15 40); /* deeper; also small coral text on paper */
   --accent-soft: oklch(0.93 0.04 40);
   --leaf: oklch(0.62 0.1 150); /* sage hint */
+  --leaf-strong: oklch(0.52 0.1 150); /* sage that carries white text (5.2:1) */
   --gold: oklch(0.78 0.1 80); /* warm gold */
   --shadow-1: 0 1px 2px rgba(31, 27, 22, 0.04), 0 4px 16px rgba(31, 27, 22, 0.05);
   --shadow-2: 0 10px 40px rgba(31, 27, 22, 0.08), 0 2px 6px rgba(31, 27, 22, 0.04);
@@ -80,7 +82,7 @@
   background: var(--accent-2);
 }
 .omoide .btn-accent {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   box-shadow: 0 6px 20px -6px var(--accent-2);
 }
@@ -462,7 +464,30 @@ body:has(.omoide-root) > main {
 }
 
 /* responsive: collapse the desktop grids on small screens */
+.omoide .omoide-lp-header { gap: 20px; }
+.omoide .omoide-hero-pill > span { display: block; }
+.omoide .omoide-lp-language { order: 2; }
+.omoide .omoide-lp-nav { margin-left: auto; }
+/* Desktop nav links: at least 24px tall (WCAG 2.5.8); 44px under 880px below. */
+.omoide .omoide-lp-nav > a { min-height: 32px; display: inline-flex; align-items: center; }
+.omoide :is(a, button, input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.omoide .btn:disabled { opacity: .45; cursor: not-allowed; }
+.omoide .omoide-plans > * { min-width: 0; }
+.omoide .omoide-custom-plan[data-selected="true"] :focus-visible { outline-color: var(--paper); }
+
 @media (max-width: 880px) {
+  .omoide .omoide-lp-header { flex-wrap: wrap; gap: 12px; }
+  .omoide .omoide-lp-language { order: 0; margin-left: auto; }
+  .omoide .omoide-lp-nav {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px 20px !important;
+    margin-left: 0;
+  }
+  .omoide .omoide-lp-nav > a { min-height: 44px; display: inline-flex; align-items: center; }
   .omoide .omoide-grid-2,
   .omoide .omoide-grid-2r,
   .omoide .omoide-grid-3,
@@ -555,6 +580,9 @@ body:has(.omoide-root) > main {
    which overflow/wrap awkwardly on narrow screens. !important is required to
    win over the inline styles. */
 @media (max-width: 540px) {
+  .omoide .omoide-plans { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Three style tiles per row clipped the English labels on phones (UX-08). */
+  .omoide .omoide-style-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .omoide section h2 {
     font-size: clamp(1.75rem, 9vw, 2.25rem) !important;
   }

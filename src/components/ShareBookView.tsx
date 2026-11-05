@@ -8,6 +8,17 @@ import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
 import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
+import { readApiResponse } from "@/lib/clientApi";
+
+// Areas that scroll on their own: wheel, swipe and arrow keys there never
+// flip to another book.
+const OWN_SCROLL_AREAS =
+  ".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body";
+// Controls where arrow / page keys already do something.
+const KEY_OWNING_CONTROLS =
+  "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='slider'], " +
+  "[role='spinbutton'], [role='listbox'], [role='combobox'], [role='menu'], [role='menubar'], " +
+  "[role='tablist'], [role='radiogroup'], [role='tree'], [role='grid']";
 
 export default function ShareBookView() {
   const t = useTranslations("share");
@@ -32,7 +43,7 @@ export default function ShareBookView() {
       setShelf(null);
       try {
         const res = await fetch(`/api/share/${uuid}`);
-        const json = await res.json();
+        const json = await readApiResponse(res);
         if (!json.success) {
           setError(json.error || t("fetchError"));
         } else {
@@ -70,10 +81,17 @@ export default function ShareBookView() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      // Only the page itself flips books. Arrow keys inside the areas that
+      // scroll on their own, a dialog, or a control that uses them (a text
+      // field, a slider…) keep their own meaning (UX-11). Buttons and links
+      // have none, so focus left on one must not switch the keys off.
       const target = event.target;
       if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement
+        target instanceof Element &&
+        target.closest(`${KEY_OWNING_CONTROLS}, ${OWN_SCROLL_AREAS}`)
       ) {
         return;
       }
@@ -92,19 +110,19 @@ export default function ShareBookView() {
   }, [navigateVertical]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
+    if ((event.target as HTMLElement).closest(OWN_SCROLL_AREAS)) return;
     if (Math.abs(event.deltaY) < 70) return;
     navigateVertical(event.deltaY > 0 ? "next" : "previous");
   };
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
+    if ((event.target as HTMLElement).closest(OWN_SCROLL_AREAS)) return;
     const touch = event.touches[0];
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest(".share-engagement-panel, .mobile-book-page__caption, .picture-book-sheet__body")) return;
+    if ((event.target as HTMLElement).closest(OWN_SCROLL_AREAS)) return;
     const start = touchStartRef.current;
     touchStartRef.current = null;
     if (!start) return;

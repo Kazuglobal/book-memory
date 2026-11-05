@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
+  bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
+  paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   assertCanEditBook: vi.fn(),
   deleteBookAssets: vi.fn(),
 }));
@@ -12,9 +14,11 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: {
       findUnique: mocks.bookFindUnique,
+      findFirst: mocks.bookFindFirst,
       update: mocks.bookUpdate,
       delete: mocks.bookDelete,
     },
+    payment: { findFirst: mocks.paymentFindFirst },
     $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate } }),
   },
 }));
@@ -409,6 +413,98 @@ describe("DELETE /api/books/[bookId]", () => {
     });
     expect(mocks.bookDelete).not.toHaveBeenCalled();
     expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+  });
+
+  // Second review (2026-10-27): deleting a book mid-generation left its paid
+  // Payment with no book and no refund (the queue job just stops), and the
+  // reader could then pay again.
+  it("refuses to delete a book that is still being made, and the owner keeps it", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxgeneratingbookabcdef",
+      ownerTokenSalt: "salt_123",
+      status: "generating",
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", {
+        method: "DELETE",
+        headers: { origin: "http://localhost" },
+      }),
+      { params: Promise.resolve({ bookId: "clxgeneratingbookabcdef" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(json.error).toBe("作っている途中の絵本は削除できません。できあがってから削除してください。");
+    expect(mocks.deleteBookAssets).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
+  // Third review (2026-10-27): deleting the latest book while its new version
+  // is being made fails that regeneration (it must replace the latest book),
+  // which then retries and is refunded.
+  it("refuses to delete the latest book while its new version is being made", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxlatestbookabcdefghij",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      status: "completed",
+      isLatest: true,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.bookFindFirst.mockResolvedValueOnce({ id: "clxnewversionabcdefghij" });
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId: "clxlatestbookabcdefghij" }) }
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(json.error).toBe("新しい版を作っている間は、この絵本を削除できません。できあがってから削除してください。");
+    expect(mocks.bookFindFirst).toHaveBeenCalledWith({
+      where: { interviewId: "clxinterviewabcdefghij", isLatest: false, status: "generating" },
+      select: { id: true },
+    });
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+  });
+
+  // The privacy policy lets owners delete a book at any time, so a partial
+  // book under refund review is still deleted — but the review is joined
+  // through the book, so the payment is logged for the refund runbook.
+  it("still deletes a partial book under refund review, and logs its payment for the review", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxpartialbookabcdefghi",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      status: "partial",
+      isLatest: true,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValueOnce({ id: "clxheldpaymentabcdefgh" });
+    mocks.deleteBookAssets.mockResolvedValue(undefined);
+    mocks.bookDelete.mockResolvedValue({ id: "clxpartialbookabcdefghi" });
+    const alert = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId: "clxpartialbookabcdefghi" }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.bookDelete).toHaveBeenCalled();
+    expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
+      where: { bookId: "clxpartialbookabcdefghi", status: "paid" },
+      select: { id: true },
+    });
+    expect(alert.mock.calls.flat().join(" ")).toContain(
+      "[ALERT][partial_refund_review_book_deleted] paymentId=clxheldpaymentabcdefgh"
+    );
+    alert.mockRestore();
   });
 
   it("deletes book assets through the storage driver before deleting the book", async () => {

@@ -138,7 +138,10 @@ export default async function LibraryPage({
     where: {
       id: { in: ownedBookIds },
       isLatest: true,
-      status: { in: ["completed", "partial", "generating"] },
+      // A failed first book stays listed so its owner can reach the failure
+      // screen and make it again (UX-05). A failed regeneration is never
+      // isLatest, so the original book keeps its place.
+      status: { in: ["completed", "partial", "generating", "failed"] },
     },
     orderBy: { createdAt: "desc" },
     include: {

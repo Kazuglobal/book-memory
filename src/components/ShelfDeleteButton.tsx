@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { readApiResponse } from "@/lib/clientApi";
 
 type Props = {
   shelfId: string;
@@ -22,7 +23,7 @@ export default function ShelfDeleteButton({ shelfId }: Props) {
       const response = await fetch(`/api/shelves/${shelfId}`, {
         method: "DELETE",
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setError(json.error || t("delete.errors.deleteFailed"));

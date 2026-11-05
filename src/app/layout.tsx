@@ -55,11 +55,14 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: t("applicationName"),
       title,
       description,
+      // The image is a 1424x752 JPEG; it used to be served as /og.png and
+      // declared 1200x630, so crawlers saw a type and size that did not match.
       images: [
         {
-          url: "/og.png",
-          width: 1200,
-          height: 630,
+          url: "/og.jpg",
+          type: "image/jpeg",
+          width: 1424,
+          height: 752,
           alt: t("ogImageAlt"),
         },
       ],
@@ -68,7 +71,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og.png"],
+      images: ["/og.jpg"],
     },
     // noindex by default; public pages opt in with their own canonical and
     // hreflang via publicPageMetadata() (lib/seo.ts). A canonical here would be
@@ -99,6 +102,13 @@ export default async function RootLayout({
     >
       <body className="font-sans antialiased bg-paper text-ink min-h-screen">
         <NextIntlClientProvider messages={clientMessages}>
+          {/* Lets keyboard users jump past the header on every page (UX-12). */}
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-paper"
+          >
+            {t("skipToContent")}
+          </a>
           <header className="sticky top-0 z-50 header-glass">
             <div className="app-header__inner max-w-6xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
               <a href={localizedPathname("/", locale)} className="app-header__brand flex min-h-11 items-center gap-2.5">
@@ -118,7 +128,7 @@ export default async function RootLayout({
                 <a
                   href="/library"
                   aria-label={tCommon("myLibrary")}
-                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-bold text-ink-3 hover:text-ink transition-colors px-3 py-2 rounded-full"
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-bold text-ink-2 hover:text-ink transition-colors px-3 py-2 rounded-full"
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
@@ -135,57 +145,59 @@ export default async function RootLayout({
               </div>
             </div>
           </header>
-          <main className="app-main max-w-3xl mx-auto px-4 py-8">{children}</main>
+          <main id="main" tabIndex={-1} className="app-main max-w-3xl mx-auto px-4 py-8 outline-none">
+            {children}
+          </main>
           <footer className="mt-20 border-t border-line">
             <div className="max-w-6xl mx-auto px-5 py-10 flex flex-col gap-6 sm:flex-row sm:justify-between sm:items-start">
               <div className="flex flex-col gap-1.5">
                 <p className="app-display text-[15px] text-ink tracking-[0.06em]">{t("brand")}</p>
-                <p className="text-xs text-ink-3">{t("footer.tagline")}</p>
+                <p className="text-xs text-ink-2">{t("footer.tagline")}</p>
               </div>
               <nav
                 aria-label={t("footer.menuLabel")}
-                className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-3"
+                className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-2"
               >
                 <a
                   href={localizedPathname("/legal", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.legal")}
                 </a>
                 <a
                   href={localizedPathname("/legal/terms", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.terms")}
                 </a>
                 <a
                   href={localizedPathname("/legal/privacy", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.privacy")}
                 </a>
                 <a
                   href={`mailto:${legalDisclosure.contactEmail}`}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.contact")}
                 </a>
                 <a
                   href={localizedPathname("/support", locale)}
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {t("footer.support")}
                 </a>
                 <a
                   href="/library"
-                  className="hover:text-ink underline-offset-4 hover:underline transition-colors"
+                  className="inline-flex min-h-11 items-center sm:min-h-6 hover:text-ink underline-offset-4 hover:underline transition-colors"
                 >
                   {tCommon("myLibrary")}
                 </a>
               </nav>
             </div>
             <div className="max-w-6xl mx-auto px-5 pb-8">
-              <p className="text-xs text-ink-3/70">
+              <p className="text-xs text-ink-2">
                 {t("footer.copyright", { year: String(new Date().getFullYear()) })}
               </p>
             </div>

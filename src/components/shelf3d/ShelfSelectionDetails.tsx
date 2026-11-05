@@ -50,7 +50,7 @@ export default function ShelfSelectionDetails({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {book.unread && (
-              <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-white">
+              <span className="rounded-full bg-accent-strong px-2.5 py-1 text-xs font-bold text-white">
                 {t("card.unread")}
               </span>
             )}

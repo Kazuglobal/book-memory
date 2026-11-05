@@ -111,6 +111,34 @@ describe("global app chrome", () => {
     expect(await renderChrome("en")).toContain('data-testid="locale-switcher"');
   });
 
+  // UX-12: keyboard users had to tab through the whole header on every page.
+  it("starts with a skip link to the main content", async () => {
+    const ja = await renderChrome("ja");
+    expect(ja).toMatch(/<body[^>]*><a href="#main"[^>]*>本文へスキップ<\/a>/);
+    expect(ja).toMatch(/<main[^>]*id="main"/);
+    expect(await renderChrome("en")).toContain(">Skip to main content</a>");
+  });
+
+  // UX-13 / UX-R01: footer text was ink-3 (about 3.9:1 at 12px).
+  it("draws the footer links in a readable colour", async () => {
+    const markup = await renderChrome("ja");
+    const footer = markup.slice(markup.indexOf("<footer"));
+    expect(footer).not.toContain("text-ink-3");
+  });
+
+  // UX sweep after-run: on desktop the footer links collapsed to 16px tall.
+  it("keeps every footer link at least 24px tall on desktop and 44px on phones", async () => {
+    const markup = await renderChrome("ja");
+    const footer = markup.slice(markup.indexOf("<footer"));
+    const links = footer.match(/<a [^>]*>/g) ?? [];
+    expect(links.length).toBeGreaterThanOrEqual(6);
+    for (const link of links) {
+      expect(link).toContain("min-h-11");
+      expect(link).toContain("sm:min-h-6");
+    }
+    expect(footer).not.toContain("sm:min-h-0");
+  });
+
   it("localizes document metadata", async () => {
     mocks.locale.current = "en";
     const { generateMetadata } = await import("@/app/layout");

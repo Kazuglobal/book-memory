@@ -16,9 +16,12 @@ const config: Config = {
     extend: {
       colors: {
         paper: { DEFAULT: "#faf7f2", deep: "#f5efe3", card: "#fdfaf3" },
-        ink: { DEFAULT: "#1f1b16", 2: "#4a4239", 3: "#847a6e" },
+        // ink-3 / accent-strong mirror --app-ink-3 / --app-accent-strong
+        // (globals.css); design-token-contrast.test.ts keeps them in step.
+        ink: { DEFAULT: "#1f1b16", 2: "#4a4239", 3: "#6f6557" },
         accent: {
           DEFAULT: "#c0704f",
+          strong: "#ad5d3c",
           deep: "#a2552f",
           soft: "#f4e4da",
         },
@@ -29,7 +32,7 @@ const config: Config = {
         candy: { DEFAULT: "#c0704f", light: "#d8a08a", dark: "#a2552f" },
         sunshine: { DEFAULT: "#c8a25f", light: "#e0c391", dark: "#a8823f" },
         mint: { DEFAULT: "#5f9a78", light: "#93bda6", dark: "#47795c" },
-        lavender: { DEFAULT: "#b08968", light: "#d0b39a", dark: "#8f684a" },
+        lavender: { DEFAULT: "#b08968", light: "#d0b39a", dark: "#7f5c41" },
         sky: { DEFAULT: "#7b958f", light: "#a9c0ba", dark: "#5d7a74" },
         coral: { DEFAULT: "#c0704f", light: "#d8a08a", dark: "#a2552f" },
         cloud: "#f5efe3",

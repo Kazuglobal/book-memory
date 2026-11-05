@@ -175,6 +175,48 @@ export async function DELETE(
       );
     }
 
+    // Deleting mid-generation stranded the paid Payment (no book, no refund:
+    // the queue job just stops).
+    if (book.status === "generating") {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.deleteLockedWhileGenerating") },
+        { status: 409 }
+      );
+    }
+
+    // A regeneration must replace the latest book when it finishes; deleting
+    // that book meanwhile makes it fail, retry and be refunded.
+    if (book.isLatest) {
+      const regenerating = await prisma.book.findFirst({
+        where: { interviewId: book.interviewId, isLatest: false, status: "generating" },
+        select: { id: true },
+      });
+      if (regenerating) {
+        return NextResponse.json(
+          { success: false, error: apiErrorText(locale, "book.deleteLockedWhileRegenerating") },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Owners may delete a book at any time (privacy policy), including a
+    // partial one whose refund is held for review. That review list joins
+    // Payment to Book, so the payment would silently drop out of it: log it
+    // for the refund runbook first.
+    if (book.status === "partial") {
+      const heldPayment = await prisma.payment.findFirst({
+        where: { bookId, status: "paid" },
+        select: { id: true },
+      });
+      if (heldPayment) {
+        console.error(
+          `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+            "the owner deleted a partial book whose refund is under review — review the payment by id " +
+            "(docs/operations/refund-recovery-runbook.md)"
+        );
+      }
+    }
+
     await bookAssetStorage.deleteBookAssets(bookId);
     await prisma.book.delete({ where: { id: bookId } });
     await purgeInterviewPreview(book.interviewId);

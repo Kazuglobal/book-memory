@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import { localizedPathname } from "@/lib/localeResolution";
 import TermsAgeConsent from "@/components/TermsAgeConsent";
+import { readApiResponse } from "@/lib/clientApi";
 
 const STEP_KEYS = [
   "steps.name",
@@ -31,6 +32,9 @@ export default function ShelfJoinForm({
   const [consented, setConsented] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Set synchronously: each join creates an interview (and a Gemini call), so
+  // a second press before React re-renders must not send another request.
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,7 +46,8 @@ export default function ShelfJoinForm({
 
   const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!consented || !termsAccepted) return;
+    if (!consented || !termsAccepted || submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -56,10 +61,12 @@ export default function ShelfJoinForm({
           authorName,
         }),
       });
-      const json = await response.json();
+      const json = await readApiResponse(response);
 
       if (!json.success) {
         setError(json.error || t("errors.joinFailed"));
+        submittingRef.current = false;
+        setLoading(false);
         return;
       }
 
@@ -73,10 +80,11 @@ export default function ShelfJoinForm({
         source,
       });
 
+      // Stay disabled while the interview page loads (UX-04).
       router.push(`/interview/${json.data.interviewId}`);
     } catch {
       setError(tCommon("errors.network"));
-    } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -190,7 +198,7 @@ export default function ShelfJoinForm({
       </fieldset>
 
       {error && (
-        <div className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
+        <div role="alert" className="bg-[#fff1ee] text-[#9d3328] px-4 py-3 rounded-xl text-sm border border-[#c0392b]/20">
           {error}
         </div>
       )}

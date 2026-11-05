@@ -87,7 +87,7 @@ export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0,
                   ) : (
                     <span className="flex h-full items-center justify-center bg-gradient-to-b from-[#516b79] to-[#263a46] px-2 text-center font-serif text-sm font-bold leading-relaxed text-white">{book.title}</span>
                   )}
-                  {showUnread && !readSet.has(book.id) && <span className="absolute right-1 top-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">{t("card.unread")}</span>}
+                  {showUnread && !readSet.has(book.id) && <span className="absolute right-1 top-1 rounded-full bg-accent-strong px-1.5 py-0.5 text-xs font-bold text-white">{t("card.unread")}</span>}
                 </span>
                 <span className="mt-2 line-clamp-2 min-h-8 w-full text-xs font-bold leading-4 text-ink sm:text-sm">{book.title}</span>
               </button>

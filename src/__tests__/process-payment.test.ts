@@ -113,6 +113,7 @@ beforeEach(() => {
         findFirst: mocks.txBookFindFirst,
         findUnique: mocks.txBookFindUnique,
         update: mocks.txBookUpdate,
+        updateMany: mocks.bookUpdateMany,
       },
       shelfBook: {
         deleteMany: mocks.txShelfBookDeleteMany,
@@ -203,6 +204,63 @@ describe("processPaymentAndGenerateBook", () => {
         isPublic: true,
         expiresAt: expect.any(Date),
       },
+    });
+  });
+
+  // Adversarial review (2026-10-27): buying again after a failed first book.
+  describe("an earlier book on the same interview", () => {
+    function primeInitialPurchase() {
+      mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+      mocks.interviewFindUnique.mockResolvedValue({
+        id: "clxinterviewabcdefghij",
+        authorName: "初回ユーザー",
+        shelfId: null,
+        turns: [{ id: "t1", turnIndex: 0, role: "assistant", content: "質問" }],
+      });
+    }
+
+    const purchase = {
+      paymentId: "pay_2",
+      stripePaymentIntentId: "pi_2",
+      interviewId: "clxinterviewabcdefghij",
+      illustrationStyle: "watercolor",
+      plan: "light",
+      pageCount: 4,
+      type: "initial" as const,
+    };
+
+    it("steps a failed latest book down in the same transaction before creating the new book", async () => {
+      primeInitialPurchase();
+      mocks.bookCreate.mockResolvedValue({ id: "book_new" });
+      mocks.generateBookContent.mockReturnValue(new Promise(() => undefined));
+
+      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      await expect(processPaymentAndGenerateBook(purchase)).resolves.toBe("book_new");
+
+      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+        where: { interviewId: "clxinterviewabcdefghij", isLatest: true, status: "failed" },
+        data: { isLatest: false },
+      });
+      expect(mocks.bookUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.bookCreate.mock.invocationCallOrder[0]
+      );
+    });
+
+    it("refunds a purchase whose book can never be created instead of leaving it pending", async () => {
+      primeInitialPurchase();
+      // Another latest book that has not failed: the one-latest-per-interview
+      // unique index rejects the new book.
+      mocks.bookCreate.mockRejectedValue(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+      mocks.paymentFindUnique.mockResolvedValue({ id: "pay_2", bookId: null, status: "pending" });
+
+      const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+      await expect(processPaymentAndGenerateBook(purchase)).resolves.toBeNull();
+
+      expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+        where: { id: "pay_2", status: "pending" },
+        data: { status: "paid_generation_failed", stripePaymentIntent: "pi_2" },
+      });
+      expect(mocks.retryRefundForFailedPayment).toHaveBeenCalledWith("pay_2");
     });
   });
 

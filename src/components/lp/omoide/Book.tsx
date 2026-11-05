@@ -62,7 +62,15 @@ function getSamplePages(locale: Locale, style: string): SamplePage[] {
   return base.map((p) => ({ ...p, style }));
 }
 
-function CoverFace({ page, accent }: { page: Extract<SamplePage, { kind: "cover" }>; accent?: string }) {
+function CoverFace({
+  page,
+  accent,
+  brand,
+}: {
+  page: Extract<SamplePage, { kind: "cover" }>;
+  accent?: string;
+  brand: string;
+}) {
   return (
     <div
       className="paper-tex"
@@ -78,7 +86,7 @@ function CoverFace({ page, accent }: { page: Extract<SamplePage, { kind: "cover"
       }}
     >
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", opacity: 0.55 }}>
-        omoide · ehon
+        {brand}
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
         {page.img ? (
@@ -236,11 +244,16 @@ interface Leaf {
   back: ReactNode | null;
 }
 
-function buildLeaves(pages: SamplePage[], accentColor: string | undefined, style: string): Leaf[] {
+function buildLeaves(
+  pages: SamplePage[],
+  accentColor: string | undefined,
+  style: string,
+  brand: string
+): Leaf[] {
   const faces: ReactNode[] = [];
   pages.forEach((p, i) => {
     if (p.kind === "cover") {
-      faces.push(<CoverFace page={p} accent={accentColor} />);
+      faces.push(<CoverFace page={p} accent={accentColor} brand={brand} />);
     } else if (p.kind === "back") {
       faces.push(<BackFace page={p} />);
     } else {
@@ -277,7 +290,11 @@ export function Book({
   initialLeaf = 0,
 }: BookProps) {
   const pages = useMemo(() => getSamplePages(locale, style), [locale, style]);
-  const leaves = useMemo(() => buildLeaves(pages, accentColor, style), [pages, accentColor, style]);
+  const brand = locale === "en" ? "Omoidana" : "おもいだな";
+  const leaves = useMemo(
+    () => buildLeaves(pages, accentColor, style, brand),
+    [pages, accentColor, style, brand]
+  );
   const [flipped, setFlipped] = useState(initialLeaf);
   const max = leaves.length;
 
@@ -307,10 +324,10 @@ export function Book({
     <div className="book-stage" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
       {controls && (
         <>
-          <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label="前のページ">
+          <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label={locale === "ja" ? "前のページ" : "Previous page"}>
             ‹
           </button>
-          <button className="book-nav next" onClick={next} disabled={flipped === max} aria-label="次のページ">
+          <button className="book-nav next" onClick={next} disabled={flipped === max} aria-label={locale === "ja" ? "次のページ" : "Next page"}>
             ›
           </button>
         </>
@@ -337,22 +354,26 @@ export function Book({
         })}
       </div>
       {controls && (
-        <div style={{ position: "absolute", bottom: -28, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 6 }}>
+        <div style={{ position: "absolute", bottom: -34, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 0 }}>
           {leaves.map((_, i) => (
             <button
               key={i}
               onClick={() => setFlipped(i)}
+              // A 24px target (WCAG 2.5.8) that still draws the 6px dot: the
+              // padding is clickable, the background is clipped to the content box.
               style={{
-                width: 6,
-                height: 6,
+                width: 24,
+                height: 24,
                 borderRadius: "50%",
-                padding: 0,
+                padding: 9,
                 border: 0,
                 cursor: "pointer",
+                backgroundClip: "content-box",
                 background: i < flipped ? "var(--ink)" : "var(--line)",
                 transition: "background .15s",
               }}
-              aria-label={`leaf ${i}`}
+              aria-label={locale === "ja" ? `見開き${i + 1}へ` : `Go to spread ${i + 1}`}
+              aria-pressed={flipped === i}
             />
           ))}
         </div>

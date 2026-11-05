@@ -290,7 +290,7 @@ export default function ShelfHud({
             <>
               <div className="flex items-center gap-2">
                 {book.unread && (
-                  <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-white shadow-md">
+                  <span className="rounded-full bg-accent-strong px-2.5 py-1 text-xs font-bold text-white shadow-md">
                     {t("card.unread")}
                   </span>
                 )}
@@ -392,9 +392,10 @@ export default function ShelfHud({
         </div>
       </div>
 
-      {/* 棚の目盛り。押せば直接その本まで飛べる。 */}
+      {/* 棚の目盛り。押せば直接その本まで飛べる。高さ 24px（WCAG 2.5.8）を
+          下の余白（sm:p-6）の中に収め、上の操作列とは重ねない。 */}
       {total > 1 && (
-        <div className="pointer-events-auto absolute inset-x-4 bottom-1 hidden items-center gap-[2px] sm:flex">
+        <div className="pointer-events-auto absolute inset-x-4 bottom-0 hidden items-center gap-[2px] sm:flex">
           {Array.from({ length: total }, (_, tick) => (
             <button
               key={tick}
@@ -402,7 +403,7 @@ export default function ShelfHud({
               onClick={() => onBrowseTo(tick)}
               aria-label={t("shelf3d.jumpTo", { index: tick + 1 })}
               aria-current={tick === index ? "true" : undefined}
-              className={`h-4 flex-1 border-l ${
+              className={`h-6 flex-1 border-l ${
                 tick === index ? "border-accent" : "border-ink-3/25"
               }`}
             />

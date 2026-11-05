@@ -34,6 +34,7 @@ import {
   storeReaderFontSize,
   type ReaderFontSize,
 } from "@/lib/readerFontSize";
+import { readApiResponse } from "@/lib/clientApi";
 
 interface Props {
   title: string;
@@ -231,7 +232,7 @@ export default function BookViewer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: editText }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (json.success) {
         setLocalPages((prev) =>
           prev.map((p) => (p.id === pageId ? { ...p, text: editText } : p))
@@ -272,7 +273,7 @@ export default function BookViewer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: editTitleValue }),
       });
-      const json = await res.json();
+      const json = await readApiResponse(res);
       if (json.success) {
         setLocalTitle(json.data.title);
         setEditingTitle(false);
@@ -446,7 +447,7 @@ export default function BookViewer({
       </div>
 
       {errorMessage && (
-        <p className="text-center text-sm text-red-500">{errorMessage}</p>
+        <p role="alert" className="text-center text-sm text-red-700">{errorMessage}</p>
       )}
 
       <div className="flex items-center justify-between gap-3">

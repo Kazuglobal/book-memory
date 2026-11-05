@@ -3,6 +3,7 @@ import React from "react";
 
 const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
+  paymentFindUnique: vi.fn(),
   canEditBookById: vi.fn(),
   assertCanEditBook: vi.fn(),
   notFound: vi.fn(),
@@ -13,6 +14,9 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: {
       findUnique: mocks.bookFindUnique,
+    },
+    payment: {
+      findUnique: mocks.paymentFindUnique,
     },
   },
 }));
@@ -56,6 +60,31 @@ describe("book generation access", () => {
     ).rejects.toThrow("NEXT_NOT_FOUND");
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a first book", { type: "initial", sourceBookId: null }, "/style-select/clxinterviewabcdefghij"],
+    [
+      "a regeneration",
+      { type: "regenerate", sourceBookId: "clxsourcebookabcdefghijk" },
+      "/book/clxsourcebookabcdefghijk",
+    ],
+  ])("offers the owner a way to make %s again when it fails (UX-02)", async (_label, payment, retryHref) => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxbookidvalidabcde12345",
+      interviewId: "clxinterviewabcdefghij",
+      status: "failed",
+    });
+    mocks.canEditBookById.mockResolvedValue(true);
+    mocks.paymentFindUnique.mockResolvedValue(payment);
+
+    const GeneratePage = (await import("@/app/generate/[bookId]/page")).default;
+    const element = (await GeneratePage({
+      params: Promise.resolve({ bookId: "clxbookidvalidabcde12345" }),
+    })) as React.ReactElement<{ retryHref: string; initialStatus: string }>;
+
+    expect(element.props.retryHref).toBe(retryHref);
+    expect(element.props.initialStatus).toBe("failed");
   });
 
   it("returns 404 from /api/books/[bookId]/status when the requester does not own the book", async () => {
