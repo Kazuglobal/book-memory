@@ -54,6 +54,8 @@
   --app-accent-strong: #ad5d3c;
   --app-accent-2: #a2552f;
   --app-accent-soft: #f4e4da;
+  /* Focus ring: 3:1 or more on bg / paper / white / the dark button (WCAG 1.4.11). */
+  --app-focus-ring: #a2552f;
   --app-leaf: #5f9a78;
   --app-gold: #c8a25f;
   --app-shadow-1: 0 1px 2px rgba(31, 27, 22, 0.04), 0 4px 16px rgba(31, 27, 22, 0.05);
@@ -168,7 +170,7 @@ body {
 }
 
 .shelf-create-optional summary:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: -3px;
 }
 
@@ -259,7 +261,7 @@ body {
 }
 
 .shelf-create-submit:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 3px;
 }
 
@@ -405,7 +407,7 @@ body {
 .shelf-success-tabs button:focus-visible,
 .shelf-success-primary:focus-visible,
 .shelf-success-tool:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 2px;
 }
 
@@ -578,7 +580,7 @@ body {
 }
 
 .shelf-success-management > a:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 2px;
 }
 
@@ -2373,7 +2375,8 @@ body:has(.generation-workshop) {
   transform: translateY(1px);
 }
 .btn-primary:focus-visible {
-  box-shadow: 0 0 0 3px var(--app-accent-soft);
+  /* A gap in the page colour keeps the ring apart from the dark button. */
+  box-shadow: 0 0 0 2px var(--app-bg), 0 0 0 5px var(--app-focus-ring);
 }
 
 .btn-accent {
