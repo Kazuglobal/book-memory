@@ -34,7 +34,8 @@ export async function POST(request: Request) {
 
     const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
-      return seeOther(request, "/recover?error=invalid");
+      // Not "invalid": the link is still good and works after the wait.
+      return seeOther(request, "/recover?error=busy");
     }
 
     const contentType = request.headers.get("content-type") ?? "";

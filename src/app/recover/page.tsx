@@ -5,7 +5,7 @@ interface Props {
   searchParams: Promise<{ error?: string }>;
 }
 
-const ERROR_KEYS = ["invalid", "notfound"] as const;
+const ERROR_KEYS = ["invalid", "notfound", "busy"] as const;
 type ErrorKey = (typeof ERROR_KEYS)[number];
 
 function toErrorKey(error: string | undefined): ErrorKey | null {

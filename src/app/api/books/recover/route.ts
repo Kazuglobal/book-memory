@@ -121,18 +121,16 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const locale = getLocaleFromRequest(request);
   try {
+    const baseUrl = getBaseUrl(request.url);
     const rateLimit = await checkBookRecoveryRateLimit(getClientKey(request));
     if (!rateLimit.allowed) {
-      return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
-        }
-      );
+      // This is a link opened from an email: answer with a page, not JSON.
+      // The token is untouched, so the same link works after the wait.
+      const response = recoveryRedirect(`${baseUrl}/recover?error=busy`);
+      response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
+      return response;
     }
 
-    const baseUrl = getBaseUrl(request.url);
     const token = new URL(request.url).searchParams.get("token") ?? "";
     const verified = token ? verifyRecoveryToken(token) : null;
 

@@ -14,7 +14,8 @@
     "description": "If you can no longer see your books after clearing cookies or switching devices or browsers, you can restore access with the email address from your purchase.",
     "errors": {
       "invalid": "The recovery link is invalid or has expired (links last 30 minutes). Please enter your email address again.",
-      "notfound": "We couldn't find a purchase under that email address. Please check the email address you used at checkout."
+      "notfound": "We couldn't find a purchase under that email address. Please check the email address you used at checkout.",
+      "busy": "Too many attempts in a short time, so we can't restore access right now. Please wait a few minutes and open the link in your email again (links last 30 minutes)."
     }
   },
   "confirm": {
