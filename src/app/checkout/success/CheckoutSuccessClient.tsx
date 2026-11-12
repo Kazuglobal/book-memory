@@ -15,7 +15,15 @@ import GenerationBookStage from "@/components/GenerationBookStage";
 
 // "missing": opened without a Stripe session (bookmark, shared link, lost
 // query). Nothing is known about a payment then, so nothing may be claimed.
-type PageStatus = "checking" | "done" | "missing" | CheckoutSuccessPageStatus;
+// "paid_unclaimed": paid, but this browser holds nothing that proves it is the
+// buyer (another browser or device, cleared cookies), so the server withholds
+// the book. Waiting cannot change that; the recovery email can.
+type PageStatus =
+  | "checking"
+  | "done"
+  | "missing"
+  | "paid_unclaimed"
+  | CheckoutSuccessPageStatus;
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 30;
@@ -102,6 +110,11 @@ function CheckoutSuccessContent() {
           return;
         }
 
+        if (json.success && json.data.status === "paid") {
+          setStatus("paid_unclaimed");
+          return;
+        }
+
         if (json.success) {
           const nextStatus = getCheckoutSuccessPageStatus(json.data.status);
           if (nextStatus === "processing") {
@@ -113,7 +126,13 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        setStatus("error");
+        // A rate limit or a server error passes: ask again, like a network
+        // failure. An unknown session is final, and no payment is known.
+        if (res.status === 429 || res.status >= 500) {
+          retryLater();
+          return;
+        }
+        setStatus(res.status === 404 ? "missing" : "error");
       } catch {
         if (!cancelled) retryLater();
       }
@@ -181,6 +200,17 @@ function CheckoutSuccessContent() {
           >
             {t("links.recover")}
           </Link>
+        </Outcome>
+      ) : status === "paid_unclaimed" ? (
+        <Outcome
+          title={t.rich("paidUnclaimed.title", richTags)}
+          description={t.rich("paidUnclaimed.description", richTags)}
+        >
+          <Link href="/recover" className="btn-primary">
+            {t("links.recover")}
+          </Link>
+          {libraryLink}
+          {supportLink}
         </Outcome>
       ) : status === "refunded" ? (
         <Outcome
