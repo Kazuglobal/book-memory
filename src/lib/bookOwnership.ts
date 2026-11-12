@@ -1,5 +1,6 @@
 import "server-only";
 
+import { decodeCookieValue } from "@/lib/cookieHeader";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { matchesOwnershipToken, signOwnershipToken } from "@/lib/ownershipSigning";
@@ -37,7 +38,7 @@ function parseCookieHeader(cookieHeader: string | null, cookieName: string): str
       continue;
     }
 
-    return decodeURIComponent(trimmed.slice(cookieName.length + 1));
+    return decodeCookieValue(trimmed.slice(cookieName.length + 1));
   }
 
   return null;
@@ -58,7 +59,7 @@ function parseCookieMap(cookieHeader: string | null): Map<string, string> {
     }
 
     const name = trimmed.slice(0, separatorIndex);
-    const value = decodeURIComponent(trimmed.slice(separatorIndex + 1));
+    const value = decodeCookieValue(trimmed.slice(separatorIndex + 1));
     cookieMap.set(name, value);
   }
 
