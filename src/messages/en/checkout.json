@@ -47,7 +47,7 @@
     },
     "paidUnclaimed": {
       "title": "Your payment is complete.",
-      "description": "This browser couldn't confirm that the book is yours.<br></br>Open this page in the browser where you started the payment, or restore access with the email address from your purchase."
+      "description": "This browser couldn't confirm that the book is yours.<br></br>Restore access with the email address from your purchase, and the book will open in this browser."
     },
     "links": {
       "library": "Open My library",
