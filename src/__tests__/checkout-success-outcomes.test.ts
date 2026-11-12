@@ -7,7 +7,7 @@
 //  - a momentary 429 / 5xx: the check simply has to be repeated.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 
 const navigationMocks = vi.hoisted(() => {
@@ -26,8 +26,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => navigationMocks.searchParams,
 }));
 
-function verifyAnswer(status: number, body: unknown) {
-  return { status, ok: status < 400, json: vi.fn().mockResolvedValue(body) };
+function verifyAnswer(status: number, body: unknown, headers?: HeadersInit) {
+  return Response.json(body, { status, headers });
 }
 
 async function renderPage() {
@@ -40,6 +40,7 @@ async function renderPage() {
 describe("checkout success page outcomes", () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.resetModules();
@@ -58,7 +59,7 @@ describe("checkout success page outcomes", () => {
     ).toBeTruthy();
     const recover = screen.getByRole("link", { name: "購入した絵本を復元する" });
     expect(recover.getAttribute("href")).toBe("/recover");
-    // Waiting or reloading cannot fix this, so neither is offered.
+    expect(screen.getByText(/絵本の生成が完了してから/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "再読み込み" })).toBeNull();
     expect(navigationMocks.push).not.toHaveBeenCalled();
   });
@@ -76,21 +77,39 @@ describe("checkout success page outcomes", () => {
     expect(screen.queryByText(/決済は完了しています/)).toBeNull();
   });
 
-  it("checks again after a momentary server error instead of giving up", async () => {
+  it("retries server errors and waits for Retry-After before retrying a 429", async () => {
+    vi.useFakeTimers();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(verifyAnswer(503, { success: false, error: "busy" }))
-      .mockResolvedValueOnce(verifyAnswer(429, { success: false, error: "too many" }))
-      .mockResolvedValue(
+      .mockResolvedValueOnce(verifyAnswer(429, { success: false, error: "too many" }, { "Retry-After": "120" }))
+      .mockResolvedValueOnce(
         verifyAnswer(200, { success: true, data: { status: "paid", bookId: "clpaidbook1234567890" } })
       );
     vi.stubGlobal("fetch", fetchMock);
     await renderPage();
 
-    await waitFor(
-      () => expect(navigationMocks.push).toHaveBeenCalledWith("/generate/clpaidbook1234567890"),
-      { timeout: 8000 }
-    );
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(119_999));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(1));
     expect(fetchMock).toHaveBeenCalledTimes(3);
-  }, 12000);
+    expect(navigationMocks.push).toHaveBeenCalledWith("/generate/clpaidbook1234567890");
+  });
+
+  it.each(["server errors", "pending payment"])("keeps payment unverified after repeated %s", async (outcome) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => outcome === "server errors"
+      ? verifyAnswer(503, { success: false, error: "busy" })
+      : verifyAnswer(200, { success: true, data: { status: "pending" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderPage();
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(fetchMock).toHaveBeenCalledTimes(30);
+    expect(screen.getByRole("heading", { name: "お支払い状況を確認できませんでした" })).toBeTruthy();
+    expect(screen.queryByText(/決済は完了しています/)).toBeNull();
+  });
 });

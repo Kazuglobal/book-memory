@@ -14,6 +14,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { checkInterviewTurnRateLimit, getClientKey } from "@/lib/rateLimit";
+import { createDatabaseId } from "@/lib/d1Atomic";
 
 function toTurnPayload(turn: { id: string; turnIndex: number; role: string; content: string }) {
   return { id: turn.id, turnIndex: turn.turnIndex, role: turn.role, content: turn.content };
@@ -110,6 +111,10 @@ export async function POST(
     const wasFullyHandled =
       answeredTurn?.role === "user" &&
       (followingTurn !== undefined || interview.status !== "active");
+    const answerOutOfDate = () => NextResponse.json(
+      { success: false, error: apiErrorText(locale, "interview.answerOutOfDate") },
+      { status: 409 }
+    );
 
     if (
       answeredTurn?.role === "user" &&
@@ -119,10 +124,7 @@ export async function POST(
     ) {
       // Another tab already answered this question with something else, and
       // the interview has moved on to the next one.
-      return NextResponse.json(
-        { success: false, error: apiErrorText(locale, "interview.answerOutOfDate") },
-        { status: 409 }
-      );
+      return answerOutOfDate();
     }
 
     // That answer and what followed it are already saved: only the response
@@ -155,13 +157,21 @@ export async function POST(
     const danglingAnswer = lastTurn?.role === "user" ? lastTurn : null;
     let userTurn: { id: string; turnIndex: number; role: string; content: string };
     if (danglingAnswer) {
-      userTurn =
-        danglingAnswer.content === answerText
-          ? danglingAnswer
-          : await prisma.interviewTurn.update({
-              where: { id: danglingAnswer.id },
-              data: { content: answerText },
-            });
+      if (danglingAnswer.content !== answerText) {
+        const updated = await prisma.interviewTurn.updateMany({
+          where: {
+            id: danglingAnswer.id,
+            content: danglingAnswer.content,
+            interview: {
+              status: "active",
+              turns: { none: { turnIndex: { gt: danglingAnswer.turnIndex } } },
+            },
+          },
+          data: { content: answerText },
+        });
+        if (updated.count === 0) return answerOutOfDate();
+      }
+      userTurn = { ...danglingAnswer, content: answerText };
     } else {
       userTurn = await prisma.interviewTurn.create({
         data: {
@@ -180,10 +190,15 @@ export async function POST(
     const isComplete = questionCount >= INTERVIEW_MAX_TURNS;
 
     if (isComplete) {
-      await prisma.interview.update({
-        where: { id: interviewId },
+      const completed = await prisma.interview.updateMany({
+        where: {
+          id: interviewId,
+          status: "active",
+          turns: { some: { id: userTurn.id, content: userTurn.content } },
+        },
         data: { status: "completed" },
       });
+      if (completed.count === 0) return answerOutOfDate();
 
       const response = NextResponse.json({
         success: true,
@@ -213,14 +228,24 @@ export async function POST(
 
     const nextQuestion = await generateNextQuestion(allTurns, locale);
 
-    const assistantTurn = await prisma.interviewTurn.create({
-      data: {
-        interviewId,
-        turnIndex: nextIndex + 1,
-        role: "assistant",
-        content: nextQuestion,
-      },
-    });
+    const assistantTurn = {
+      id: createDatabaseId(),
+      turnIndex: nextIndex + 1,
+      role: "assistant",
+      content: nextQuestion,
+    };
+    // Check the answer and save its question in one SQLite/D1 statement. A
+    // retry may have edited the answer while generation was in flight.
+    const inserted = await prisma.$executeRaw`
+      INSERT INTO "InterviewTurn" ("id", "interviewId", "turnIndex", "role", "content")
+      SELECT ${assistantTurn.id}, i."id", ${assistantTurn.turnIndex}, 'assistant', ${nextQuestion}
+      FROM "Interview" i
+      JOIN "InterviewTurn" answer ON answer."interviewId" = i."id"
+      WHERE i."id" = ${interviewId} AND i."status" = 'active'
+        AND answer."id" = ${userTurn.id} AND answer."content" = ${userTurn.content}
+      ON CONFLICT ("interviewId", "turnIndex") DO NOTHING
+    `;
+    if (inserted === 0) return answerOutOfDate();
 
     const response = NextResponse.json({
       success: true,

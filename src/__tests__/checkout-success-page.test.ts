@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 
-const navigationMocks = vi.hoisted(() => ({
-  push: vi.fn(),
-  searchParams: new URLSearchParams("session_id=cs_test_paid"),
-}));
+const navigationMocks = vi.hoisted(() => {
+  const push = vi.fn();
+  return { push, router: { push }, searchParams: new URLSearchParams("session_id=cs_test_paid") };
+});
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: navigationMocks.push }),
+  useRouter: () => navigationMocks.router,
   useSearchParams: () => navigationMocks.searchParams,
 }));
 
@@ -56,7 +56,7 @@ describe("checkout success page", () => {
       vi.fn().mockResolvedValue({
         json: vi.fn().mockResolvedValue({
           success: true,
-          data: { status: "pending", paymentId: "pay_1" },
+          data: { status: "processing", paymentId: "pay_1" },
         }),
       })
     );
@@ -165,7 +165,7 @@ describe("checkout success page", () => {
       vi.fn().mockResolvedValue({
         json: vi.fn().mockResolvedValue({
           success: true,
-          data: { status: "pending", paymentId: "pay_1" },
+          data: { status: "processing", paymentId: "pay_1" },
         }),
       })
     );

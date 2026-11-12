@@ -22,6 +22,7 @@ type PageStatus =
   | "checking"
   | "done"
   | "missing"
+  | "unverified"
   | "paid_unclaimed"
   | CheckoutSuccessPageStatus;
 
@@ -81,14 +82,15 @@ function CheckoutSuccessContent() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
+    let paymentConfirmed = false;
 
-    const retryLater = () => {
+    const retryLater = (delayMs = POLL_INTERVAL_MS) => {
       attempts++;
       setPollAttempt(attempts);
       if (attempts < MAX_POLL_ATTEMPTS) {
-        timer = setTimeout(poll, POLL_INTERVAL_MS);
+        timer = setTimeout(poll, delayMs);
       } else {
-        setStatus("error");
+        setStatus(paymentConfirmed ? "error" : "unverified");
       }
     };
 
@@ -97,6 +99,22 @@ function CheckoutSuccessContent() {
         const res = await fetch(
           `/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`
         );
+        if (cancelled) return;
+
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers.get("Retry-After"));
+          retryLater(Math.max(POLL_INTERVAL_MS, (retryAfter || 0) * 1000));
+          return;
+        }
+        if (res.status >= 500) {
+          retryLater();
+          return;
+        }
+        if (res.status === 404) {
+          setStatus("missing");
+          return;
+        }
+
         const json = await res.json();
         if (cancelled) return;
 
@@ -118,21 +136,17 @@ function CheckoutSuccessContent() {
         if (json.success) {
           const nextStatus = getCheckoutSuccessPageStatus(json.data.status);
           if (nextStatus === "processing") {
-            setStatus("processing");
+            // "pending" can still mean Stripe has not confirmed payment.
+            paymentConfirmed ||= json.data.status === "processing";
+            setStatus(paymentConfirmed ? "processing" : "checking");
             retryLater();
             return;
           }
-          setStatus(nextStatus);
+          setStatus(nextStatus === "error" && !paymentConfirmed ? "unverified" : nextStatus);
           return;
         }
 
-        // A rate limit or a server error passes: ask again, like a network
-        // failure. An unknown session is final, and no payment is known.
-        if (res.status === 429 || res.status >= 500) {
-          retryLater();
-          return;
-        }
-        setStatus(res.status === 404 ? "missing" : "error");
+        setStatus(paymentConfirmed ? "error" : "unverified");
       } catch {
         if (!cancelled) retryLater();
       }
@@ -249,8 +263,8 @@ function CheckoutSuccessContent() {
       ) : (
         <Outcome
           icon="⏳"
-          title={t.rich("error.title", richTags)}
-          description={t.rich("error.description", richTags)}
+          title={t.rich(status === "unverified" ? "unverified.title" : "error.title", richTags)}
+          description={t.rich(status === "unverified" ? "unverified.description" : "error.description", richTags)}
         >
           <button onClick={() => window.location.reload()} className="btn-primary">
             {t("error.reload")}

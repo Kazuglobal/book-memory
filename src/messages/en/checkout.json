@@ -36,6 +36,10 @@
       "description": "Please wait a moment, or reload the page after a short while. If your book can't be created, you'll be refunded automatically — no need to worry.",
       "reload": "Reload"
     },
+    "unverified": {
+      "title": "We couldn't confirm your payment status",
+      "description": "Please wait a little and reload this page. If you still see this message, contact support."
+    },
     "fallback": {
       "title": "Checking your payment details",
       "description": "Once your payment is confirmed, we'll take you to the book creation screen.",
@@ -47,7 +51,7 @@
     },
     "paidUnclaimed": {
       "title": "Your payment is complete.",
-      "description": "This browser couldn't confirm that the book is yours.<br></br>Restore access with the email address from your purchase, and the book will open in this browser."
+      "description": "This browser couldn't confirm that the book is yours.<br></br>Once your book is ready, request a recovery link using the email address from your purchase."
     },
     "links": {
       "library": "Open My library",

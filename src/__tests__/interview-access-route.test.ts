@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $executeRaw: vi.fn().mockResolvedValue(1),
     interview: {
       findUnique: mocks.interviewFindUnique,
       update: mocks.interviewUpdate,
@@ -164,12 +165,6 @@ describe("interview private API access", () => {
         turnIndex: 1,
         role: "user",
         content: "回答です",
-      })
-      .mockResolvedValueOnce({
-        id: "turn_2",
-        turnIndex: 2,
-        role: "assistant",
-        content: "Next question",
       });
     mocks.generateNextQuestion.mockResolvedValue("Next question");
 
@@ -210,12 +205,6 @@ describe("interview private API access", () => {
         turnIndex: 1,
         role: "user",
         content: "回答です",
-      })
-      .mockResolvedValueOnce({
-        id: "turn_2",
-        turnIndex: 2,
-        role: "assistant",
-        content: "次の質問",
       });
     mocks.generateNextQuestion.mockResolvedValue("次の質問");
 
