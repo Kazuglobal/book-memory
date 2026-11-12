@@ -15,6 +15,10 @@ import {
 } from "@/lib/apiSecurity";
 import { checkInterviewTurnRateLimit, getClientKey } from "@/lib/rateLimit";
 
+function toTurnPayload(turn: { id: string; turnIndex: number; role: string; content: string }) {
+  return { id: turn.id, turnIndex: turn.turnIndex, role: turn.role, content: turn.content };
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ interviewId: string }> }
@@ -90,6 +94,54 @@ export async function POST(
       );
     }
 
+    const answerText = content.trim();
+    const lastTurn = interview.turns.at(-1);
+    // The index the client expects its answer to take. Optional: older tabs
+    // do not send it.
+    const expectedIndex =
+      typeof body.turnIndex === "number" && Number.isInteger(body.turnIndex)
+        ? body.turnIndex
+        : null;
+    const answeredTurn =
+      expectedIndex !== null && expectedIndex >= 0 && expectedIndex < interview.turns.length
+        ? interview.turns[expectedIndex]
+        : null;
+    const followingTurn = answeredTurn ? interview.turns[answeredTurn.turnIndex + 1] : undefined;
+    const wasFullyHandled =
+      answeredTurn?.role === "user" &&
+      (followingTurn !== undefined || interview.status !== "active");
+
+    if (
+      answeredTurn?.role === "user" &&
+      followingTurn !== undefined &&
+      interview.status === "active" &&
+      answeredTurn.content !== answerText
+    ) {
+      // Another tab already answered this question with something else, and
+      // the interview has moved on to the next one.
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "interview.answerOutOfDate") },
+        { status: 409 }
+      );
+    }
+
+    // That answer and what followed it are already saved: only the response
+    // was lost. Saving it again would put the same answer in the book twice.
+    if (answeredTurn && wasFullyHandled && answeredTurn.content === answerText) {
+      const response = NextResponse.json({
+        success: true,
+        data: {
+          userTurn: toTurnPayload(answeredTurn),
+          assistantTurn: followingTurn ? toTurnPayload(followingTurn) : null,
+          isComplete: interview.status !== "active",
+        },
+      });
+      if (access.claimCookie) {
+        response.cookies.set(access.claimCookie);
+      }
+      return response;
+    }
+
     if (interview.status !== "active") {
       return NextResponse.json(
         { success: false, error: apiErrorText(locale, "interview.alreadyCompleted") },
@@ -97,17 +149,31 @@ export async function POST(
       );
     }
 
-    const nextIndex = interview.turns.length;
-
-    // Save user's answer
-    const userTurn = await prisma.interviewTurn.create({
-      data: {
-        interviewId,
-        turnIndex: nextIndex,
-        role: "user",
-        content: content.trim(),
-      },
-    });
+    // An earlier attempt stored the answer but failed before the next question
+    // (AI error, timeout). The reader presses send again: carry on from that
+    // answer — with their latest wording — instead of adding a second one.
+    const danglingAnswer = lastTurn?.role === "user" ? lastTurn : null;
+    let userTurn: { id: string; turnIndex: number; role: string; content: string };
+    if (danglingAnswer) {
+      userTurn =
+        danglingAnswer.content === answerText
+          ? danglingAnswer
+          : await prisma.interviewTurn.update({
+              where: { id: danglingAnswer.id },
+              data: { content: answerText },
+            });
+    } else {
+      userTurn = await prisma.interviewTurn.create({
+        data: {
+          interviewId,
+          turnIndex: interview.turns.length,
+          role: "user",
+          content: answerText,
+        },
+      });
+    }
+    const nextIndex = userTurn.turnIndex;
+    const earlierTurns = danglingAnswer ? interview.turns.slice(0, -1) : interview.turns;
 
     // Check if interview is complete (user answered all questions)
     const questionCount = Math.floor((nextIndex + 1) / 2);
@@ -136,7 +202,7 @@ export async function POST(
 
     // Generate next question
     const allTurns: TurnData[] = [
-      ...interview.turns.map((t) => ({
+      ...earlierTurns.map((t) => ({
         id: t.id,
         turnIndex: t.turnIndex,
         role: t.role as "assistant" | "user",

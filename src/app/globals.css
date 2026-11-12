@@ -9201,6 +9201,25 @@ body:has(.booklp) {
   gap: 12px;
 }
 
+.interview-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(189, 138, 104, 0.26);
+  border-radius: 8px;
+  background: #fff8ef;
+  text-align: center;
+}
+
+.interview-pending p {
+  margin: 0;
+  color: var(--app-ink-2, #4a4238);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
 .interview-finish-link {
   align-self: center;
   min-height: 38px;
