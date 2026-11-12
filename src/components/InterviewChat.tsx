@@ -60,6 +60,8 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   const confirmPrimaryRef = useRef<HTMLButtonElement>(null);
   const completeHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasCompleteRef = useRef(initialStatus === "completed");
+  const answerBoxRef = useRef<HTMLTextAreaElement>(null);
+  const hadPendingAnswerRef = useRef(false);
   const draftKey = `ehon_interview_draft_${interviewId}`;
 
   // UX-19: an answer of up to 500 characters was lost when the browser
@@ -163,6 +165,15 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       setSending(false);
     }
   };
+
+  // The "get the next question" button disappears once the question arrives:
+  // move focus to the answer box that takes its place (as for UX-12 above).
+  useEffect(() => {
+    if (hadPendingAnswerRef.current && !pendingAnswer && !isComplete) {
+      answerBoxRef.current?.focus();
+    }
+    hadPendingAnswerRef.current = Boolean(pendingAnswer);
+  }, [pendingAnswer, isComplete]);
 
   const handleSend = () => submitAnswer(input.trim(), (lastTurn?.turnIndex ?? -1) + 1);
 
@@ -389,6 +400,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
           ) : (
           <div className="interview-composer">
             <textarea
+              ref={answerBoxRef}
               aria-label={t("composer.inputLabel")}
               value={input}
               onChange={(e) => updateInput(e.target.value)}

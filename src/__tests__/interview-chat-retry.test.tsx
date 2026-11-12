@@ -101,7 +101,10 @@ describe("InterviewChat answer retries", () => {
 
     expect(sentBodies(fetchMock)).toEqual([{ content: "校庭の桜", turnIndex: 1 }]);
     expect(screen.getAllByText("校庭の桜")).toHaveLength(1);
-    expect(screen.getByRole("textbox", { name: "あなたの回答" })).toBeTruthy();
+    // The button is gone: focus follows to the answer box that replaced it,
+    // not back to the top of the page.
+    const box = screen.getByRole("textbox", { name: "あなたの回答" });
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
   it("keeps the offer and shows the error when the next question fails again", async () => {
