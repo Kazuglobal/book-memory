@@ -30,6 +30,8 @@ type CreatedShelf = {
 };
 
 const MAX_DESCRIPTION_LENGTH = 500;
+const SUCCESS_VIEWS = ["invite", "shelf"] as const;
+type SuccessView = (typeof SUCCESS_VIEWS)[number];
 
 function CopyButton({ label, value }: { label: string; value: string }) {
   const t = useTranslations("shelfCreate");
@@ -206,7 +208,7 @@ export default function ShelfCreateForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdShelf, setCreatedShelf] = useState<CreatedShelf | null>(null);
-  const [successView, setSuccessView] = useState<"invite" | "shelf">("invite");
+  const [successView, setSuccessView] = useState<SuccessView>("invite");
   const [expandedShareTool, setExpandedShareTool] = useState<
     "url" | "qr" | null
   >(null);
@@ -256,6 +258,35 @@ export default function ShelfCreateForm() {
     if (didCopy) {
       setTimeout(() => setInviteCopied(false), 6000);
     }
+  };
+
+  const showSuccessView = (view: SuccessView) => {
+    setSuccessView(view);
+    setExpandedShareTool(null);
+  };
+
+  // タブの定石: 矢印と Home/End でタブを移って選び、Tab で止まるのは選択中のタブだけ。
+  // 修飾キー付き（Alt+← の「戻る」、Ctrl+Home など）はブラウザに任せる。
+  const handleSuccessTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    view: SuccessView,
+  ) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const index = SUCCESS_VIEWS.indexOf(view);
+    const nextIndex =
+      event.key === "ArrowRight" ? (index + 1) % SUCCESS_VIEWS.length
+      : event.key === "ArrowLeft" ? (index - 1 + SUCCESS_VIEWS.length) % SUCCESS_VIEWS.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? SUCCESS_VIEWS.length - 1
+      : -1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = SUCCESS_VIEWS[nextIndex];
+    showSuccessView(next);
+    event.currentTarget
+      .closest('[role="tablist"]')
+      ?.querySelector<HTMLElement>(`[data-success-view="${next}"]`)
+      ?.focus();
   };
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -338,10 +369,10 @@ export default function ShelfCreateForm() {
             aria-selected={successView === "invite"}
             aria-controls="shelf-invite-panel"
             id="shelf-invite-tab"
-            onClick={() => {
-              setSuccessView("invite");
-              setExpandedShareTool(null);
-            }}
+            tabIndex={successView === "invite" ? 0 : -1}
+            data-success-view="invite"
+            onClick={() => showSuccessView("invite")}
+            onKeyDown={(event) => handleSuccessTabKeyDown(event, "invite")}
           >
             <LinkIcon size={20} />
             {t("success.inviteTab")}
@@ -352,10 +383,10 @@ export default function ShelfCreateForm() {
             aria-selected={successView === "shelf"}
             aria-controls="shelf-view-panel"
             id="shelf-view-tab"
-            onClick={() => {
-              setSuccessView("shelf");
-              setExpandedShareTool(null);
-            }}
+            tabIndex={successView === "shelf" ? 0 : -1}
+            data-success-view="shelf"
+            onClick={() => showSuccessView("shelf")}
+            onKeyDown={(event) => handleSuccessTabKeyDown(event, "shelf")}
           >
             <BookOpenIcon size={20} />
             {t("success.shelfTab")}

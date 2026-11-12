@@ -17,6 +17,7 @@
     "notCompleted": "インタビューが完了していません",
     "answerRequired": "回答を入力してください",
     "answerTooLong": "回答は{max}文字以内でお願いします",
+    "answerOutOfDate": "この質問には、すでに別の回答が保存されています。ページを読み込み直して、続きからお答えください",
     "tooManyAnswerSubmissions": "回答の送信回数が多すぎます。少し待ってから再度お試しください",
     "tooManyStarts": "インタビューを開始しすぎています。少し待ってから再度お試しください",
     "minTurnsRequired": "最低{min}問は回答してください（現在{current}問）",

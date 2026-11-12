@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -177,6 +179,65 @@ describe("ShelfCreateForm", () => {
     expect(
       screen.getByRole("textbox", { name: "参加URL（仲間に配る）のURL" }),
     ).toBeTruthy();
+  });
+
+  it("moves between the success tabs with the arrow keys", async () => {
+    mockShelfCreation();
+    await createShelf();
+
+    const invite = screen.getByRole("tab", { name: "仲間を招待" });
+    const shelf = screen.getByRole("tab", { name: "本棚を見る" });
+    // Only the selected tab sits in the Tab order; the arrows move between tabs.
+    expect(invite.tabIndex).toBe(0);
+    expect(shelf.tabIndex).toBe(-1);
+
+    invite.focus();
+    fireEvent.keyDown(invite, { key: "ArrowRight" });
+    expect(shelf.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(shelf);
+    expect(shelf.tabIndex).toBe(0);
+    expect(invite.tabIndex).toBe(-1);
+    expect(screen.getByRole("tabpanel").id).toBe("shelf-view-panel");
+
+    fireEvent.keyDown(shelf, { key: "ArrowRight" });
+    expect(invite.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(invite);
+
+    fireEvent.keyDown(invite, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(shelf);
+    fireEvent.keyDown(shelf, { key: "Home" });
+    expect(document.activeElement).toBe(invite);
+    fireEvent.keyDown(invite, { key: "End" });
+    expect(document.activeElement).toBe(shelf);
+    expect(screen.getByRole("tabpanel").id).toBe("shelf-view-panel");
+  });
+
+  // Review (2026-10-29, CONFIRMED): Alt+← is the browser's Back and Ctrl+Home/End
+  // scroll the page; the tabs must not swallow them.
+  it("leaves browser shortcuts with modifier keys to the browser", async () => {
+    mockShelfCreation();
+    await createShelf();
+
+    const invite = screen.getByRole("tab", { name: "仲間を招待" });
+    invite.focus();
+    for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
+      for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) {
+        // fireEvent returns false when the handler called preventDefault().
+        expect(fireEvent.keyDown(invite, { key, [modifier]: true }), `${modifier}+${key}`).toBe(true);
+      }
+    }
+    expect(invite.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(invite);
+  });
+
+  // Review (2026-10-29): the tablist clips its overflow, so a ring drawn
+  // outside the tab lost three of its sides. The ring goes inside.
+  it("draws the tab focus ring inside the clipped tablist", () => {
+    const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    const start = css.indexOf(".shelf-success-tabs button:focus-visible {");
+    expect(start, "a rule for the tabs' focus ring").toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf("}", start));
+    expect(rule).toMatch(/outline-offset:\s*-\d/);
   });
 
   it("downloads the generated QR code image", async () => {

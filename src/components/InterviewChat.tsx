@@ -60,6 +60,8 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
   const confirmPrimaryRef = useRef<HTMLButtonElement>(null);
   const completeHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasCompleteRef = useRef(initialStatus === "completed");
+  const answerBoxRef = useRef<HTMLTextAreaElement>(null);
+  const hadPendingAnswerRef = useRef(false);
   const draftKey = `ehon_interview_draft_${interviewId}`;
 
   // UX-19: an answer of up to 500 characters was lost when the browser
@@ -114,8 +116,13 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
     thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
   }, [turns, sending]);
 
-  const handleSend = async () => {
-    if (!input.trim() || sending) return;
+  // An answer the server saved without being able to return the next question
+  // (the page was reloaded after that failure). Its question is still owed.
+  const lastTurn = turns.at(-1);
+  const pendingAnswer = !isComplete && lastTurn?.role === "user" ? lastTurn : null;
+
+  const submitAnswer = async (content: string, turnIndex: number) => {
+    if (!content || sending) return;
     setError(null);
     setSending(true);
 
@@ -124,7 +131,9 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: input.trim() }),
+        // turnIndex names the question being answered, so a resend after a
+        // lost reply is recognised instead of saved as a second answer.
+        body: JSON.stringify({ content, turnIndex }),
       });
 
       const json = await readApiResponse<TurnResponse>(res);
@@ -143,7 +152,8 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
       const { userTurn, assistantTurn, isComplete: done } = json.data;
 
       setTurns((prev) => {
-        const next = [...prev, userTurn];
+        // The answer may already be on screen (a retry of a pending answer).
+        const next = [...prev.filter((turn) => turn.turnIndex < userTurn.turnIndex), userTurn];
         if (assistantTurn) next.push(assistantTurn);
         return next;
       });
@@ -154,6 +164,21 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
     } finally {
       setSending(false);
     }
+  };
+
+  // The "get the next question" button disappears once the question arrives:
+  // move focus to the answer box that takes its place (as for UX-12 above).
+  useEffect(() => {
+    if (hadPendingAnswerRef.current && !pendingAnswer && !isComplete) {
+      answerBoxRef.current?.focus();
+    }
+    hadPendingAnswerRef.current = Boolean(pendingAnswer);
+  }, [pendingAnswer, isComplete]);
+
+  const handleSend = () => submitAnswer(input.trim(), (lastTurn?.turnIndex ?? -1) + 1);
+
+  const handleRetryPending = () => {
+    if (pendingAnswer) void submitAnswer(pendingAnswer.content, pendingAnswer.turnIndex);
   };
 
   const handleManualComplete = async () => {
@@ -358,8 +383,24 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
             </button>
           )}
 
+          {pendingAnswer ? (
+            // Typing here would have nothing to answer: offer the one step
+            // that moves on.
+            <div className="interview-pending">
+              <p>{t("pending.notice")}</p>
+              <button
+                type="button"
+                onClick={handleRetryPending}
+                disabled={sending}
+                className="interview-button interview-button--primary"
+              >
+                {t("pending.retry")}
+              </button>
+            </div>
+          ) : (
           <div className="interview-composer">
             <textarea
+              ref={answerBoxRef}
               aria-label={t("composer.inputLabel")}
               value={input}
               onChange={(e) => updateInput(e.target.value)}
@@ -389,6 +430,7 @@ export default function InterviewChat({ interviewId, initialTurns, initialStatus
               </svg>
             </button>
           </div>
+          )}
         </div>
       )}
     </div>

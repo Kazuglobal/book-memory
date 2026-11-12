@@ -71,7 +71,9 @@ export default function ShelfCanvas({
       // 画面外では1フレームも回さない。減衰アニメーションがあるので
       // 表示中は "always"（demand だと動きが途中で止まる）。
       frameloop={active ? "always" : "never"}
-      shadows
+      // true は PCFSoftShadowMap を選ぶが、three r183 では非推奨で、毎回警告を
+      // 出して PCFShadowMap に落とす。最初から PCFShadowMap を頼む（見た目は同じ）。
+      shadows="percentage"
       gl={{ antialias: true, powerPreference: "high-performance" }}
       camera={{
         fov: 27,

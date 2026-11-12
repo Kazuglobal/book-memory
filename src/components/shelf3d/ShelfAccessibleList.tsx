@@ -85,11 +85,15 @@ export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0,
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={book.coverImagePath} alt="" className="h-full w-full object-cover" loading="lazy" />
                   ) : (
-                    <span className="flex h-full items-center justify-center bg-gradient-to-b from-[#516b79] to-[#263a46] px-2 text-center font-serif text-sm font-bold leading-relaxed text-white">{book.title}</span>
+                    // 数字や英字の長い連なりは折り返せず、中央寄せのまま両端が欠けていた。
+                    // 中央へは auto margin で寄せる: 文字を大きくして収まらないときは上から並び、1 行目が欠けない。
+                    <span className="flex h-full bg-gradient-to-b from-[#516b79] to-[#263a46] px-2 text-center font-serif text-sm font-bold leading-relaxed text-white">
+                      <span className="m-auto line-clamp-4 [overflow-wrap:anywhere]">{book.title}</span>
+                    </span>
                   )}
                   {showUnread && !readSet.has(book.id) && <span className="absolute right-1 top-1 rounded-full bg-accent-strong px-1.5 py-0.5 text-xs font-bold text-white">{t("card.unread")}</span>}
                 </span>
-                <span className="mt-2 line-clamp-2 min-h-8 w-full text-xs font-bold leading-4 text-ink sm:text-sm">{book.title}</span>
+                <span className="mt-2 line-clamp-2 min-h-8 w-full text-xs font-bold leading-4 text-ink [overflow-wrap:anywhere] sm:text-sm">{book.title}</span>
               </button>
             ))}
           </div>

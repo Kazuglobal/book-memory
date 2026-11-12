@@ -17,6 +17,7 @@
     "notCompleted": "The interview has not been completed yet.",
     "answerRequired": "Please enter an answer.",
     "answerTooLong": "Please keep your answer within {max} characters.",
+    "answerOutOfDate": "A different answer to this question was already saved. Please reload the page and continue from there.",
     "tooManyAnswerSubmissions": "Too many answers submitted. Please wait a moment and try again.",
     "tooManyStarts": "Too many interviews started. Please wait a moment and try again.",
     "minTurnsRequired": "Please answer at least {min} questions (currently {current}).",

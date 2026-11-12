@@ -1,5 +1,6 @@
 import "server-only";
 
+import { decodeCookieValue } from "@/lib/cookieHeader";
 import { cookies } from "next/headers";
 import {
   matchesOwnershipToken,
@@ -44,7 +45,7 @@ function parseCookieHeader(cookieHeader: string | null, cookieName: string): str
       continue;
     }
 
-    return decodeURIComponent(trimmed.slice(cookieName.length + 1));
+    return decodeCookieValue(trimmed.slice(cookieName.length + 1));
   }
 
   return null;
@@ -96,7 +97,7 @@ export function readOwnedInterviewCookies(
     }
     results.push({
       interviewId,
-      value: decodeURIComponent(trimmed.slice(equalsIndex + 1)),
+      value: decodeCookieValue(trimmed.slice(equalsIndex + 1)),
     });
   }
   return results;

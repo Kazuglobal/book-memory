@@ -26,6 +26,15 @@
   dialog {
     margin: auto;
   }
+  /* 日本語の見出しと本棚へ戻るボタンを、語の途中（「歩/み」「み/んな」）で折り返さない。
+     この値を知らないブラウザは読み飛ばす。
+     - 行数を制限した題名は外す: 語の切れ目で早めに改行するぶん行が増え、末尾が隠れる。
+     - overflow-wrap: anywhere: 中身の幅で決まる箱（ライブラリの本棚ボタンなど）で、
+       長い 1 語が箱を画面の外まで広げないように。収まる語の切れ目が優先される。 */
+  :lang(ja) :is(h1, h2, h3, .shelf-return__link):not([class*="line-clamp"]) {
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+  }
 }
 
 :root {
@@ -45,6 +54,8 @@
   --app-accent-strong: #ad5d3c;
   --app-accent-2: #a2552f;
   --app-accent-soft: #f4e4da;
+  /* Focus ring: 3:1 or more on bg / paper / white / the dark button (WCAG 1.4.11). */
+  --app-focus-ring: #a2552f;
   --app-leaf: #5f9a78;
   --app-gold: #c8a25f;
   --app-shadow-1: 0 1px 2px rgba(31, 27, 22, 0.04), 0 4px 16px rgba(31, 27, 22, 0.05);
@@ -159,7 +170,7 @@ body {
 }
 
 .shelf-create-optional summary:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: -3px;
 }
 
@@ -250,7 +261,7 @@ body {
 }
 
 .shelf-create-submit:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 3px;
 }
 
@@ -396,8 +407,13 @@ body {
 .shelf-success-tabs button:focus-visible,
 .shelf-success-primary:focus-visible,
 .shelf-success-tool:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 2px;
+}
+
+/* タブの枠は overflow: hidden なので、外側に描いた輪は 3 辺が切れる。内側に描く。 */
+.shelf-success-tabs button:focus-visible {
+  outline-offset: -3px;
 }
 
 .shelf-success-panel {
@@ -564,7 +580,7 @@ body {
 }
 
 .shelf-success-management > a:focus-visible {
-  outline: 3px solid var(--app-accent-soft);
+  outline: 3px solid var(--app-focus-ring);
   outline-offset: 2px;
 }
 
@@ -2359,7 +2375,8 @@ body:has(.generation-workshop) {
   transform: translateY(1px);
 }
 .btn-primary:focus-visible {
-  box-shadow: 0 0 0 3px var(--app-accent-soft);
+  /* A gap in the page colour keeps the ring apart from the dark button. */
+  box-shadow: 0 0 0 2px var(--app-bg), 0 0 0 5px var(--app-focus-ring);
 }
 
 .btn-accent {
@@ -9187,6 +9204,25 @@ body:has(.booklp) {
   gap: 12px;
 }
 
+.interview-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(189, 138, 104, 0.26);
+  border-radius: 8px;
+  background: #fff8ef;
+  text-align: center;
+}
+
+.interview-pending p {
+  margin: 0;
+  color: var(--app-ink-2, #4a4238);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
 .interview-finish-link {
   align-self: center;
   min-height: 38px;
@@ -11473,6 +11509,8 @@ body:has(.booklp) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* 数字や英字の長い連なりも、カードの幅で折り返す */
+  overflow-wrap: anywhere;
 }
 
 /* Custom 3D opened cover page style */

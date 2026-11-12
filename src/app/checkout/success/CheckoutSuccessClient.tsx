@@ -15,7 +15,16 @@ import GenerationBookStage from "@/components/GenerationBookStage";
 
 // "missing": opened without a Stripe session (bookmark, shared link, lost
 // query). Nothing is known about a payment then, so nothing may be claimed.
-type PageStatus = "checking" | "done" | "missing" | CheckoutSuccessPageStatus;
+// "paid_unclaimed": paid, but this browser holds nothing that proves it is the
+// buyer (another browser or device, cleared cookies), so the server withholds
+// the book. Waiting cannot change that; the recovery email can.
+type PageStatus =
+  | "checking"
+  | "done"
+  | "missing"
+  | "unverified"
+  | "paid_unclaimed"
+  | CheckoutSuccessPageStatus;
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 30;
@@ -73,14 +82,15 @@ function CheckoutSuccessContent() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
+    let paymentConfirmed = false;
 
-    const retryLater = () => {
+    const retryLater = (delayMs = POLL_INTERVAL_MS) => {
       attempts++;
       setPollAttempt(attempts);
       if (attempts < MAX_POLL_ATTEMPTS) {
-        timer = setTimeout(poll, POLL_INTERVAL_MS);
+        timer = setTimeout(poll, delayMs);
       } else {
-        setStatus("error");
+        setStatus(paymentConfirmed ? "error" : "unverified");
       }
     };
 
@@ -89,6 +99,22 @@ function CheckoutSuccessContent() {
         const res = await fetch(
           `/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`
         );
+        if (cancelled) return;
+
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers.get("Retry-After"));
+          retryLater(Math.max(POLL_INTERVAL_MS, (retryAfter || 0) * 1000));
+          return;
+        }
+        if (res.status >= 500) {
+          retryLater();
+          return;
+        }
+        if (res.status === 404) {
+          setStatus("missing");
+          return;
+        }
+
         const json = await res.json();
         if (cancelled) return;
 
@@ -102,18 +128,25 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        if (json.success) {
-          const nextStatus = getCheckoutSuccessPageStatus(json.data.status);
-          if (nextStatus === "processing") {
-            setStatus("processing");
-            retryLater();
-            return;
-          }
-          setStatus(nextStatus);
+        if (json.success && json.data.status === "paid") {
+          setStatus("paid_unclaimed");
           return;
         }
 
-        setStatus("error");
+        if (json.success) {
+          const nextStatus = getCheckoutSuccessPageStatus(json.data.status);
+          if (nextStatus === "processing") {
+            // "pending" can still mean Stripe has not confirmed payment.
+            paymentConfirmed ||= json.data.status === "processing";
+            setStatus(paymentConfirmed ? "processing" : "checking");
+            retryLater();
+            return;
+          }
+          setStatus(nextStatus === "error" && !paymentConfirmed ? "unverified" : nextStatus);
+          return;
+        }
+
+        setStatus(paymentConfirmed ? "error" : "unverified");
       } catch {
         if (!cancelled) retryLater();
       }
@@ -182,6 +215,17 @@ function CheckoutSuccessContent() {
             {t("links.recover")}
           </Link>
         </Outcome>
+      ) : status === "paid_unclaimed" ? (
+        <Outcome
+          title={t.rich("paidUnclaimed.title", richTags)}
+          description={t.rich("paidUnclaimed.description", richTags)}
+        >
+          <Link href="/recover" className="btn-primary">
+            {t("links.recover")}
+          </Link>
+          {libraryLink}
+          {supportLink}
+        </Outcome>
       ) : status === "refunded" ? (
         <Outcome
           icon="💸"
@@ -219,8 +263,8 @@ function CheckoutSuccessContent() {
       ) : (
         <Outcome
           icon="⏳"
-          title={t.rich("error.title", richTags)}
-          description={t.rich("error.description", richTags)}
+          title={t.rich(status === "unverified" ? "unverified.title" : "error.title", richTags)}
+          description={t.rich(status === "unverified" ? "unverified.description" : "error.description", richTags)}
         >
           <button onClick={() => window.location.reload()} className="btn-primary">
             {t("error.reload")}

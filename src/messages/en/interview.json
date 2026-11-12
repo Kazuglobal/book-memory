@@ -34,6 +34,10 @@
     "cta": "Choose your book's style"
   },
   "finishNow": "Make my book from here",
+  "pending": {
+    "notice": "Your answer is saved. The next question hasn't reached you yet.",
+    "retry": "Get the next question"
+  },
   "composer": {
     "placeholder": "A single line is fine. Just write about your life since graduation…",
     "sendLabel": "Send your answer",
