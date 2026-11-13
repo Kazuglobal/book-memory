@@ -48,6 +48,21 @@ npm run db:migrate:staging
 npm run deploy:staging
 ```
 
+### Verify the Worker before it takes traffic
+
+A green build and a green preflight do not prove the Worker can answer a request. On 2026-11-13 a build that passed both returned HTTP 500 (Cloudflare error 1101) for every page on staging: Next.js 16.4.2 with `@opennextjs/cloudflare` 1.20.2 could not load `preview-props.json` at runtime. Upload the build as a version that receives no traffic, check it on its own URL, and only then switch:
+
+```bash
+npm run upload:staging                      # prints "Worker Version ID" and "Version Preview URL"
+curl -s -o /dev/null -w "%{http_code}
+" <Version Preview URL>/            # 200
+curl -s -o /dev/null -w "%{http_code}
+" <Version Preview URL>/api/books   # 200
+npx wrangler versions deploy <Worker Version ID>@100% --env staging
+```
+
+After the switch, repeat the checks on the real URL. If any page answers 500, roll back first (`npx wrangler rollback <previous version id> --env staging`) and investigate afterwards with `npx wrangler tail --env staging`. Do the same for production. Repeat this check after every Next.js or OpenNext version change; the supported pairs are in the `peerDependencies` of `@opennextjs/cloudflare`.
+
 `deploy:staging` passes `--keep-vars`, so an upload cannot delete secrets already stored by Wrangler. The migration and image import procedure in `cloudflare-data-migration.md` must complete before data-bearing smoke tests.
 
 Verify over HTTPS:
