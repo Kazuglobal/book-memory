@@ -75,6 +75,7 @@
     "openSharePage": "いいね・かんそう",
     "selectedAnnouncement": "{title} を選んでいます",
     "readingAnnouncement": "{title} を読んでいます。{current} / {total} 見開き",
+    "readingTitleAnnouncement": "{title} を読んでいます",
     "stopAutoplay": "自動めくりを止める"
   },
   "shelfLabel": "本棚: {shelfName}"

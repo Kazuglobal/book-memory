@@ -245,6 +245,85 @@ describe("Shelf3DExperience", () => {
     });
   });
 
+  // 狭い画面では 3D の見開きが 1 ページ約 150px になり、本文が数 px に縮む。
+  // 「よむ」は DOM のリーダーをその場で開く。
+  describe("on a narrow screen", () => {
+    function stubNarrowScreen() {
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn((query: string) => ({
+          matches: query.includes("max-width"),
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }))
+      );
+    }
+
+    function stubShareFetch() {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({
+          json: async () => ({
+            success: true,
+            data: {
+              book: {
+                pages: [
+                  { id: "p0", pageIndex: 0, text: "一ページ目", imagePath: "/p0.png", imageStatus: "completed" },
+                  { id: "p1", pageIndex: 1, text: "二ページ目", imagePath: "/p1.png", imageStatus: "completed" },
+                ],
+              },
+            },
+          }),
+        }))
+      );
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("opens the book in the DOM reader instead of the 3D spread", async () => {
+      enableWebgl(true);
+      stubNarrowScreen();
+      stubShareFetch();
+
+      renderWithIntl(
+        <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+      );
+
+      fireEvent.click(await screen.findByTestId("shelf3d-read"));
+
+      const reader = await screen.findByTestId("shelf-inline-reader");
+      expect(reader.textContent).toContain("夕暮れの体育館");
+      // 3D の読書用 HUD（見開きの番号）は出さない。
+      expect(screen.queryByTestId("shelf3d-spread")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: /いいね・かんそう/ }).getAttribute("href")
+      ).toBe("/share/share-new");
+      expect(JSON.parse(window.localStorage.getItem("ehon_read_books") ?? "[]")).toContain(
+        "book_new"
+      );
+    });
+
+    it("goes back to the shelf list from the reader", async () => {
+      enableWebgl(true);
+      stubNarrowScreen();
+      stubShareFetch();
+
+      renderWithIntl(
+        <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+      );
+
+      fireEvent.click(await screen.findByTestId("shelf3d-read"));
+      fireEvent.click(await screen.findByTestId("shelf-inline-reader-close"));
+
+      await waitFor(() => expect(screen.queryByTestId("shelf-inline-reader")).toBeNull());
+      expect(screen.getByTestId("shelf3d-book-rail")).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByTestId("shelf3d-read"));
+    });
+  });
+
   it("invites the organizer to share the link when the shelf is empty", async () => {
     enableWebgl(true);
 

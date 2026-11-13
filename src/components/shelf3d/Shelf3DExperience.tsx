@@ -7,10 +7,11 @@ import ShelfBookGrid from "@/components/ShelfBookGrid";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import { getReadBookIds, markBookAsRead } from "@/lib/readBooks";
 import { sortShelfBooks, type ShelfSortKey } from "@/lib/shelfSort";
-import type { ApiResponse, BookSummary, ShareData } from "@/types";
+import type { ApiResponse, BookSummary, PageData, ShareData } from "@/types";
 import { spreadCount } from "@/lib/shelf3d/spreads";
 import ShelfAccessibleList from "./ShelfAccessibleList";
 import ShelfHud from "./ShelfHud";
+import ShelfInlineReader from "./ShelfInlineReader";
 import ShelfSelectionDetails from "./ShelfSelectionDetails";
 import type { ReaderControls } from "./OpenBook";
 import type { ShelfControls } from "./ShelfScene";
@@ -129,12 +130,15 @@ export default function Shelf3DExperience({
   // 表示だけ別の絵本にすり替わってしまう。
   const [readingBook, setReadingBook] = useState<Shelf3DCard | null>(null);
   const [pages, setPages] = useState<PageSource[]>([]);
+  // 狭い画面の DOM リーダーに渡す、同じ本のページ（3D 用の pages と対）。
+  const [readerPages, setReaderPages] = useState<PageData[]>([]);
   const [spread, setSpread] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shelfControls = useRef<ShelfControls | null>(null);
   const readerControls = useRef<ReaderControls | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, lastX: 0, pointerId: -1 });
 
@@ -232,6 +236,7 @@ export default function Shelf3DExperience({
     }
     const timer = setTimeout(() => {
       setPages([]);
+      setReaderPages([]);
       setReadingBook(null);
     }, 900);
     return () => clearTimeout(timer);
@@ -252,8 +257,20 @@ export default function Shelf3DExperience({
     if (!switched || webgl !== true) {
       return;
     }
+    if (compact && !demo) {
+      // 狭い画面では 3D の舞台を出していない。開いたときは DOM のリーダーが
+      // 自分でフォーカスを取り、閉じたときは「よむ」ボタンへ戻す。
+      if (!reading) {
+        const readButton = rootRef.current?.querySelector<HTMLElement>(
+          '[data-testid="shelf3d-read"]'
+        );
+        readButton?.scrollIntoView?.({ block: "center" });
+        readButton?.focus({ preventScroll: true });
+      }
+      return;
+    }
     containerRef.current?.focus({ preventScroll: true });
-  }, [reading, webgl]);
+  }, [compact, demo, reading, webgl]);
 
   /**
    * 選択中の本は React 側を正とする。3Dのレンダーループから
@@ -288,6 +305,7 @@ export default function Shelf3DExperience({
       setError(null);
       try {
         let nextPages: PageSource[];
+        let nextReaderPages: PageData[] = [];
         if (loadPages) {
           nextPages = await loadPages(book);
         } else {
@@ -303,8 +321,16 @@ export default function Shelf3DExperience({
             text: page.text,
             imagePath: page.imagePath,
           }));
+          nextReaderPages = json.data.book.pages.map((page) => ({
+            id: page.id,
+            pageIndex: page.pageIndex,
+            text: page.text,
+            imagePath: page.imagePath,
+            imageStatus: page.imageStatus,
+          }));
         }
         setPages(nextPages);
+        setReaderPages(nextReaderPages);
         setReadingBook(book);
         setSpread(0);
         setReading(true);
@@ -565,8 +591,27 @@ export default function Shelf3DExperience({
     );
   }
 
+  // 狭い画面の本物の棚では、3D の見開きの代わりに DOM のリーダーで読む
+  // （理由は ShelfInlineReader のコメント）。見本の棚（LP）は 3D のまま。
+  const inlineReader = compact && !demo && reading;
+  const stageSizeClass = inlineReader
+    ? "hidden"
+    : !demo && !reading
+      ? "hidden h-[38vh] min-h-[260px] md:block"
+      : stageClassName;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={rootRef} className="flex flex-col gap-4">
+      {inlineReader && readingBook && (
+        <ShelfInlineReader
+          // 別の絵本を開いたら必ず表紙から読み直す。
+          key={readingBook.id}
+          title={readingBook.title}
+          pages={readerPages}
+          shareHref={readingBook.publicShareUuid ? `/share/${readingBook.publicShareUuid}` : null}
+          onClose={closeReader}
+        />
+      )}
       <div
         ref={containerRef}
         role="application"
@@ -579,10 +624,12 @@ export default function Shelf3DExperience({
         onKeyDownCapture={markInteracted}
         // touch-pan-y: 縦スワイプはページのスクロールに残し、横方向だけ
         // 棚送りに使う。touch-none にするとスマホで棚から下へ抜けられなくなる。
-        className={`relative isolate ${!demo && !reading ? "hidden h-[38vh] min-h-[260px] md:block" : stageClassName} w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+        className={`relative isolate ${stageSizeClass} w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-line bg-paper-deep shadow-book focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         data-testid="shelf3d-stage"
       >
-        {webgl === true && (demo || reading || !compact) && (
+        {/* 狭い画面の本物の棚は一覧と DOM のリーダーだけで足りるので、
+            three.js を読み込まない。 */}
+        {webgl === true && (demo || !compact) && (
           <ShelfCanvas
             books={canvasBooks}
             brandLabel={t("card.brand")}
@@ -627,7 +674,7 @@ export default function Shelf3DExperience({
               : ""}
         </p>
 
-        <ShelfHud
+        {!inlineReader && <ShelfHud
           // 読書中は「開いた本」を、棚では「選択中の本」を出す。
           book={hudBook}
           index={clampedIndex}
@@ -657,7 +704,7 @@ export default function Shelf3DExperience({
           }
           onRetry={() => void openBook(clampedIndex)}
           onRemove={() => void removeBook()}
-        />
+        />}
       </div>
 
       {!reading && (

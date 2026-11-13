@@ -20,6 +20,16 @@ const KEY_OWNING_CONTROLS =
   "[role='spinbutton'], [role='listbox'], [role='combobox'], [role='menu'], [role='menubar'], " +
   "[role='tablist'], [role='radiogroup'], [role='tree'], [role='grid']";
 
+/**
+ * True when the page itself scrolls (phones, and very short windows). There a
+ * vertical swipe or wheel means "scroll", so it must not flip to another book.
+ * The desktop reader is locked to one screen and never scrolls.
+ */
+function pageScrolls(): boolean {
+  const root = document.scrollingElement ?? document.documentElement;
+  return root.scrollHeight > root.clientHeight + 1;
+}
+
 export default function ShareBookView() {
   const t = useTranslations("share");
   const tCommon = useTranslations("common");
@@ -100,6 +110,11 @@ export default function ShareBookView() {
         return;
       }
 
+      // Where the page scrolls, these keys scroll it (like Space and End).
+      if (pageScrolls()) {
+        return;
+      }
+
       if (event.key === "ArrowDown" || event.key === "PageDown") {
         event.preventDefault();
         navigateVertical("next");
@@ -115,6 +130,7 @@ export default function ShareBookView() {
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest(OWN_SCROLL_AREAS)) return;
+    if (pageScrolls()) return;
     if (Math.abs(event.deltaY) < 70) return;
     navigateVertical(event.deltaY > 0 ? "next" : "previous");
   };
@@ -129,7 +145,7 @@ export default function ShareBookView() {
     if ((event.target as HTMLElement).closest(OWN_SCROLL_AREAS)) return;
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start) return;
+    if (!start || pageScrolls()) return;
 
     const touch = event.changedTouches[0];
     const deltaY = touch.clientY - start.y;

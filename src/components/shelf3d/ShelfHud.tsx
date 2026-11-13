@@ -157,14 +157,15 @@ export default function ShelfHud({
           <button
             type="button"
             onClick={onClose}
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-line bg-paper-card/90 px-4 py-2 text-sm font-bold text-ink shadow-book backdrop-blur transition-opacity hover:opacity-80"
+            // 狭い画面で右の書名に押されると、1文字ずつ縦に折れて読めなくなる。
+            className="pointer-events-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-paper-card/90 px-4 py-2 text-sm font-bold text-ink shadow-book backdrop-blur transition-opacity hover:opacity-80"
           >
             <ChevronLeft />
             {t("shelf3d.close")}
           </button>
           {book && (
-            <div className="flex items-center gap-2">
-              <p className="pointer-events-none max-w-[16rem] truncate rounded-full bg-paper-card/85 px-4 py-2 text-right text-sm font-bold text-ink shadow-book backdrop-blur">
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="pointer-events-none min-w-0 max-w-[16rem] truncate rounded-full bg-paper-card/85 px-4 py-2 text-right text-sm font-bold text-ink shadow-book backdrop-blur">
                 {book.title}
               </p>
               {/* 3D の中では いいね・コメント・読み上げ が使えない。
@@ -172,7 +173,7 @@ export default function ShelfHud({
               {!demo && book.publicShareUuid && (
                 <a
                   href={`/share/${book.publicShareUuid}`}
-                  className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-card/90 px-3 py-2 text-xs font-bold text-ink shadow-book backdrop-blur transition-opacity hover:opacity-80"
+                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper-card/90 px-3 py-2 text-xs font-bold text-ink shadow-book backdrop-blur transition-opacity hover:opacity-80"
                 >
                   <HeartIcon className="h-3.5 w-3.5 text-accent" />
                   {t("shelf3d.openSharePage")}
