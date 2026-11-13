@@ -158,3 +158,14 @@
 - **D-4 実 AI を呼ばない実画面の確認**: 次の質問は Gemini が作るので、E2E では回答の POST をブラウザ側で差し替えた（画面の動きの確認）。サーバーの処理は vitest（prisma と Gemini をモック）で確かめた。実 AI・ローカル D1 を通した 1 本の通し確認はしていない。
 - **D-5 範囲に足したもの**: SUX-04（Cookie のデコード）と SUX-06 は計画の候補に無かったが、読んでいて見つけた／レビューで出たので直した。計画の候補のうち、UX-19 の残り（回答の冪等性）は SUX-01 で解消した。UX-15（LP 3D の計測）は今回手を付けていない。
 - **D-2 赤の確認の順序**: 上の事情で、テストを実行できる前に修正を書いた。赤の確認は、修正を一時的に退避（`git stash`）した状態でテストを回して取る。
+
+## デプロイの記録（2026-11-13）
+
+- **PR #29 を `main` にマージ**（6411e30）。マージ前に、ユーザー名義の追加コミット 3216353（Codex の自動レビューの指摘への対応）を読み、PR の先頭で `tsc` 0 エラー・全 vitest 1,542 本成功を確かめた。
+- **ステージングへの最初のデプロイ（版 543bfb94）は失敗**: 全ページが 500（error code 1101）。`wrangler tail` の例外は `Unexpected loadManifest(/.next/server/preview-props.json) call!`。約 8 分後に `wrangler rollback` で 10/04 の版（1f1ceddb）へ戻して復旧。本番は Worker が未作成のため影響なし。
+  - 原因: 10/25 の 3245fba（PR #26）で Next を 16.3.6 → 16.4.2 に上げたが、`@opennextjs/cloudflare` は 1.20.2 のままだった。10/04 以降 Workers へのデプロイが無く、気づかれていなかった。今回の修正とは無関係。
+  - 見逃した理由: ビルド・事前点検・成果物の検査は通っていた。Worker を実際に動かす確認をせずに切り替えた。
+- **修正（ブランチ `chore/opennext-next-upgrade-2026-11-13`、051a902）**: Next 16.4.6、`@opennextjs/cloudflare` 1.20.17、wrangler 4.161.0、zod 4.6.7。OpenNext 1.20.17 が求める `html_handling: "none"`・`not_found_handling: "none"` を `wrangler.jsonc` の 3 環境に追加。`tsc` 0 エラー、全 vitest 186 ファイル・1,542 本成功。
+- **2 回目のデプロイ（版 2a1d6c9b）**: トラフィックを向けない版として上げ、その版の URL で 18 経路の応答（ページ 200、非公開パス・内部・開発用 404、cron 401）、今回の修正の文言、フォーカスの輪の色、フォント、nonce つき CSP、同一オリジンの確認を確かめてから 100% へ切り替えた。切り替え後も同じ確認が通り、ステージングに対する `e2e/retry-and-recovery.spec.ts` は 18 本成功・6 本対象外（ローカル D1 が要る分）。
+- **回線の事情でとった手段**: (1) フォントは 1 書体 366〜484 ファイルの同時取得が失敗するので、本物の CSS とフォント 850 ファイルを 4 本ずつ取得し、`NEXT_FONT_GOOGLE_MOCKED_RESPONSES` でビルドに読ませた（成果物に本物のフォント 850 ファイル、代用の混入 0 を確認）。(2) `npm install` は Next 本体の大きなファイルで切れるので、ロックファイルだけ先に更新し、必要な 130 ファイルを 1 本ずつ・チェックサム照合つきで取得して `npm cache add` → `npm ci --offline` で入れた。
+- **残り**: `npm audit` は vitest・happy-dom（テスト用。`npm audit fix` と `npm install -D` が npm の内部エラー `Cannot read properties of null (reading 'edgesOut')` で動かない）と、OpenNext の依存（上流の更新待ち）。更新後の依存でのローカル全 E2E（50 本）は、メモリ不足（空き 0.6GB）のため未実施。手順書に「切り替える前に、トラフィックを向けない版で確かめる」を追加した（`docs/operations/cloudflare-deployment.md`）。
