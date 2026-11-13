@@ -10,7 +10,11 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
-    "run_worker_first": true
+    "run_worker_first": true,
+    // Required by @opennextjs/cloudflare >= 1.20.17: serve public files only at
+    // their exact path, so no asset URL variant can bypass the middleware.
+    "html_handling": "none",
+    "not_found_handling": "none"
   },
   "vars": {
     "DEPLOYMENT_PLATFORM": "cloudflare",
@@ -91,7 +95,9 @@
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",
-        "run_worker_first": true
+        "run_worker_first": true,
+        "html_handling": "none",
+        "not_found_handling": "none"
       },
       "vars": {
         "DEPLOYMENT_PLATFORM": "cloudflare",
@@ -177,7 +183,9 @@
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",
-        "run_worker_first": true
+        "run_worker_first": true,
+        "html_handling": "none",
+        "not_found_handling": "none"
       },
       "vars": {
         "DEPLOYMENT_PLATFORM": "cloudflare",
