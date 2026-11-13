@@ -2,13 +2,15 @@
 // Shared reader smoke test: the book and reactions render together in both locales.
 
 import React from "react";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test-utils/intl";
 
+const routerPush = vi.fn();
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({ uuid: "test-uuid" }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: routerPush }),
 }));
 
 vi.mock("@/components/BookViewer", () => ({
@@ -97,5 +99,76 @@ describe("ShareBookView i18n", () => {
 
     await screen.findByText("花子さんのおもいでが、一冊の絵本になりました");
     expect(screen.queryByText(/の本棚でみんなの本を見る/)).toBeNull();
+  });
+});
+
+// A vertical swipe flips to the next book only where the page cannot scroll
+// (the desktop reader is locked to one screen). On a phone the page scrolls,
+// and the same swipe is how you read down the page.
+describe("ShareBookView swipe between books", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  function stubPageHeight(scrollHeight: number, clientHeight: number) {
+    const root = document.scrollingElement ?? document.documentElement;
+    vi.spyOn(root, "scrollHeight", "get").mockReturnValue(scrollHeight);
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(clientHeight);
+  }
+
+  async function swipeUp() {
+    const shell = (await screen.findByTestId("book-viewer")).closest(
+      ".share-reader-shell"
+    ) as HTMLElement;
+    fireEvent.touchStart(shell, { touches: [{ clientX: 100, clientY: 400 }] });
+    fireEvent.touchEnd(shell, { changedTouches: [{ clientX: 100, clientY: 200 }] });
+  }
+
+  it("flips to the next book when the page does not scroll", async () => {
+    stubShareFetch();
+    renderWithIntl(<ShareBookView />);
+    stubPageHeight(600, 600);
+
+    await swipeUp();
+
+    expect(routerPush).toHaveBeenCalledWith("/share/uuid-next");
+  });
+
+  it("leaves the swipe to scrolling when the page scrolls", async () => {
+    stubShareFetch();
+    renderWithIntl(<ShareBookView />);
+    stubPageHeight(1400, 600);
+
+    await swipeUp();
+
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  // The arrow and page keys follow the same rule: on a page that scrolls they
+  // scroll it, like Space and End do.
+  it("flips to the next book with ArrowDown when the page does not scroll", async () => {
+    stubShareFetch();
+    renderWithIntl(<ShareBookView />);
+    await screen.findByTestId("book-viewer");
+    stubPageHeight(600, 600);
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+
+    expect(routerPush).toHaveBeenCalledWith("/share/uuid-next");
+  });
+
+  it("leaves ArrowDown and PageDown to scrolling when the page scrolls", async () => {
+    stubShareFetch();
+    renderWithIntl(<ShareBookView />);
+    await screen.findByTestId("book-viewer");
+    stubPageHeight(1400, 600);
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    fireEvent.keyDown(document.body, { key: "PageDown" });
+
+    expect(routerPush).not.toHaveBeenCalled();
   });
 });

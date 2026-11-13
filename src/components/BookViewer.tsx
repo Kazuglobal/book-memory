@@ -61,6 +61,30 @@ export default function BookViewer({
     setDisplayPage(spec.commitPage);
   }, []);
 
+  // On a phone a page is taller than the screen, and the reader turns it from
+  // the bottom. Without this the next page appeared scrolled halfway down,
+  // its picture and first lines already off the top.
+  //
+  // It runs once the turn has landed, not when it starts: a smooth scroll
+  // started with the turn was cancelled by the turn's own layout changes.
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const shownPageRef = useRef(displayPage);
+  useEffect(() => {
+    if (shownPageRef.current === displayPage) {
+      return;
+    }
+    shownPageRef.current = displayPage;
+    const shell = shellRef.current;
+    if (!shell || !window.matchMedia?.("(max-width: 639px)").matches) {
+      return;
+    }
+    if (shell.getBoundingClientRect().top >= 0) {
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    shell.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  }, [displayPage]);
+
   const { active, overlayRef, startTurn, startDrag, moveDrag, endDrag } =
     useTurnMotion({ onCommit: handleTurnCommit });
   const turnSpec = active?.spec ?? null;
@@ -149,7 +173,6 @@ export default function BookViewer({
   };
 
   // Interactive drag-to-turn (desktop): grab the page edge and pull
-  const shellRef = useRef<HTMLDivElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);

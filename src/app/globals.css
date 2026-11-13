@@ -11284,10 +11284,34 @@ body:has(.booklp) {
   /* Single full-width mobile page: a big illustration with its text as a
      caption below — replaces the cramped two-column mini-spread, which left
      neither the text nor the illustration enough room to feel like a real
-     picture book on a narrow screen. One page per swipe instead. */
+     picture book on a narrow screen. One page per swipe instead.
+
+     The page takes the height its text needs. A fixed 3:4 frame forced the
+     text into a small box that scrolled on its own, at 11-13px. */
+  /* The cover is a picture, so it may shrink: on a short phone it gives up
+     height to keep the "next" button on the first screen. Never below the
+     214px its 300px minimum height implies. svh, not dvh: the page scrolls
+     here, and dvh would resize the cover as the browser toolbar slides away. */
+  .picture-book-shell .picture-book-cover {
+    width: clamp(214px, calc((100svh - 300px) * 0.714), 100%);
+  }
+
+  /* The turning cover keeps its own 3:4.2 shape. The overlay is as tall as
+     the page being turned to, and stretching to it made the cover twice as
+     tall as the one at rest. */
+  .page-leaf__face > .picture-book-cover {
+    height: auto;
+  }
+
+  /* Turning a page brings the top of the book back under the site header
+     (BookViewer scrolls to it): a page now runs past one screen. */
+  .picture-book-shell {
+    scroll-margin-top: 84px;
+  }
+
   .mobile-book-page-frame {
     position: relative;
-    aspect-ratio: 3 / 4;
+    min-height: min(128cqw, 480px);
     box-shadow:
       0 14px 32px rgba(76, 53, 31, 0.16),
       inset 0 0 0 1px rgba(154, 108, 74, 0.12);
@@ -11297,58 +11321,47 @@ body:has(.booklp) {
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: inherit;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(249, 241, 228, 0.92));
   }
 
   .mobile-book-page__art {
     position: relative;
-    flex: 0 0 55%;
+    flex: 0 0 auto;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
   }
 
   .mobile-book-page__caption {
     position: relative;
     flex: 1 1 auto;
-    min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
     border-top: 1px solid rgba(146, 118, 86, 0.22);
-    padding: 16px 20px 10px;
+    padding: 18px 20px 12px;
     background: linear-gradient(180deg, #fffdf7, #faf3e6);
-    scrollbar-width: thin;
-    scrollbar-color: rgba(146, 118, 86, 0.4) transparent;
-  }
-
-  .mobile-book-page__caption::-webkit-scrollbar {
-    display: block;
-    width: 3px;
-  }
-
-  .mobile-book-page__caption::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .mobile-book-page__caption::-webkit-scrollbar-thumb {
-    background: rgba(146, 118, 86, 0.4);
-    border-radius: 999px;
   }
 
   .mobile-book-page__caption p {
     color: #38332c;
     font-family: var(--font-zen-old-mincho), "Yu Mincho", "YuMincho",
       "Hiragino Mincho ProN", "Noto Serif JP", serif;
-    font-size: clamp(13px, 3.6cqw, 16px);
-    line-height: 1.75;
+    font-size: 16px;
+    line-height: 1.85;
     letter-spacing: 0.04em;
   }
 
   .mobile-book-page__caption p.reader-font-size--small {
-    font-size: clamp(11px, 3cqw, 14px);
+    font-size: 14px;
   }
 
   .mobile-book-page__caption p.reader-font-size--large {
-    font-size: clamp(15px, 4.3cqw, 20px);
+    font-size: 19px;
+  }
+
+  .mobile-book-page__caption .picture-book-sheet__pageno {
+    padding-top: 12px;
+    font-size: 12px;
   }
 }
 
@@ -11791,68 +11804,104 @@ body:has(.share-reader-shell) > footer {
     padding: 5px 12px;
   }
 
+  /* On a phone the shared book is a page that scrolls. Locking it to one
+     screen sized the book from what was left of the viewport height
+     ((100dvh - 300px) * 0.714 — 155px wide on an iPhone with the browser bars
+     showing), and everything inside it wrapped or shrank to fit. */
+  body:has(.share-reader-shell) {
+    overflow: auto;
+  }
+
+  .share-reader-shell {
+    display: block;
+    height: auto;
+    min-height: calc(100dvh - 68px);
+    overflow: visible;
+    /* Room for the reaction bar fixed to the bottom of the screen. */
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
   .share-reader-shell .share-hero__title {
     flex: 1 1 auto;
     font-size: 14px;
+  }
+
+  /* The owner and the organizer also get the way back to the shelf, and one
+     line cannot hold both: the link takes the row (the title stays for screen
+     readers). Everyone else has no link and keeps the title, the only place
+     the author's name appears. */
+  .share-reader-shell .share-hero:has(.shelf-return) .share-hero__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    flex: none;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 
   .share-reader-shell .share-hero__position {
     display: none;
   }
 
+  /* Whatever is scrolled or tabbed to stops above the reaction bar fixed to
+     the bottom, not underneath it. */
+  html:has(.share-reader-shell) {
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .share-reader-shell .shelf-return {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
   .share-reader-shell .shelf-return__link {
-    max-width: 116px;
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    line-height: 24px;
   }
 
   .share-reader-layout {
-    padding: 0 12px calc(78px + env(safe-area-inset-bottom));
+    padding: 4px 12px 0;
+  }
+
+  .share-reader-book {
+    height: auto;
   }
 
   .share-reader-book > div {
-    width: min(calc(100vw - 24px), calc((100dvh - 300px) * 0.714));
+    width: 100%;
   }
 
-  .share-reader-book .picture-book-cover,
+  /* Same size as every phone cover (see .picture-book-shell .picture-book-cover);
+     repeated because the desktop rule above would otherwise win. */
+  .share-reader-book .picture-book-cover {
+    width: clamp(214px, calc((100svh - 300px) * 0.714), 100%);
+  }
+
   .share-reader-book .mobile-book-page-frame {
     width: 100%;
-    min-height: 0;
   }
 
-  .share-reader-book .mobile-book-page__art {
-    flex-basis: 42%;
-  }
-
-  .share-reader-book .mobile-book-page__caption {
-    padding: 12px 16px 8px;
-  }
-
-  .share-reader-book .mobile-book-page__caption p {
-    font-size: 13px;
-    line-height: 1.65;
-    letter-spacing: 0.02em;
-  }
-
-  .share-reader-book .mobile-book-page__caption p.reader-font-size--small {
-    font-size: 11px;
-  }
-
-  .share-reader-book .mobile-book-page__caption p.reader-font-size--large {
-    font-size: 15px;
-  }
-
-  .share-reader-book .btn-secondary {
+  /* Previous / next page as icons (they keep their aria-label). With their
+     text they do not fit beside the page number at 320px, and wrapped one
+     character per line. The shelf's phone reader is just as narrow. */
+  .share-reader-book .btn-secondary,
+  .shelf-inline-reader .btn-secondary {
     width: 48px;
     min-width: 48px;
     min-height: 44px;
+    flex: 0 0 auto;
     justify-content: center;
     padding: 0;
     font-size: 0;
   }
 
-  .share-reader-book .btn-secondary svg {
+  .share-reader-book .btn-secondary svg,
+  .shelf-inline-reader .btn-secondary svg {
     width: 20px;
     height: 20px;
   }
@@ -11902,30 +11951,14 @@ body:has(.share-reader-shell) > footer {
     transform: none;
   }
 
+  /* The other books on the shelf: named buttons under the book, above the
+     reaction bar fixed to the bottom. They were two unlabeled arrows pinned
+     over the page. Swiping scrolls the page here, so the swipe hint stays
+     hidden. */
   .share-reader-shell .share-swipe-navigation {
-    display: flex;
-    top: 124px;
-    right: auto;
-    bottom: auto;
-    left: 12px;
-    gap: 6px;
-  }
-
-  .share-reader-shell .share-swipe-navigation button {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-    overflow: hidden;
-    font-size: 0;
-  }
-
-  .share-reader-shell .share-swipe-navigation button::after {
-    content: "↓";
-    font-size: 21px;
-  }
-
-  .share-reader-shell .share-swipe-navigation button:nth-of-type(2)::after {
-    content: "↑";
+    position: static;
+    width: auto;
+    margin: 16px 12px 0;
   }
 
   .share-reader-shell .share-engagement-status,
@@ -11943,17 +11976,6 @@ body:has(.share-reader-shell) > footer {
   .share-reader-shell {
     min-height: 560px;
     overflow: visible;
-  }
-}
-
-@media (max-width: 639px) and (max-height: 700px) {
-  .share-reader-book .mobile-book-page__art {
-    flex-basis: 30%;
-  }
-
-  .share-reader-book .mobile-book-page__caption p {
-    font-size: 11.5px;
-    line-height: 1.5;
   }
 }
 

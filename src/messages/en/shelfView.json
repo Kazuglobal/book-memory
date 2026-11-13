@@ -75,6 +75,7 @@
     "openSharePage": "Likes & comments",
     "selectedAnnouncement": "{title} is selected",
     "readingAnnouncement": "Reading {title}, spread {current} of {total}",
+    "readingTitleAnnouncement": "Reading {title}",
     "stopAutoplay": "Stop auto-play"
   },
   "shelfLabel": "Shelf: {shelfName}"

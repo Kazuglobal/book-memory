@@ -77,10 +77,10 @@ export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0,
                 onClick={() => onSelect(index)}
                 aria-label={t("shelf3d.selectBook", { title: book.title })}
                 aria-pressed={selectedIndex === index}
-                className={`group flex shrink-0 flex-col items-center text-center sm:w-[136px] ${books.length <= 2 ? "w-[112px]" : "w-[96px]"}`}
+                className={`group flex shrink-0 flex-col items-center text-center sm:w-[136px] ${books.length <= 2 ? "w-[138px]" : "w-[110px]"}`}
                 data-testid={`shelf3d-rail-book-${index}`}
               >
-                <span className={`relative block overflow-hidden rounded-r-md rounded-l-sm border-[3px] bg-[#536a77] shadow-[6px_7px_0_rgba(41,30,22,.2)] transition-transform group-hover:-translate-y-1 sm:h-[162px] sm:w-[116px] ${books.length <= 2 ? "h-[132px] w-[94px]" : "h-[116px] w-[82px]"} ${selectedIndex === index ? "border-accent ring-2 ring-accent/30" : "border-[#8d8175]"}`}>
+                <span className={`relative block overflow-hidden rounded-r-md rounded-l-sm border-[3px] bg-[#536a77] shadow-[6px_7px_0_rgba(41,30,22,.2)] transition-transform group-hover:-translate-y-1 sm:h-[162px] sm:w-[116px] ${books.length <= 2 ? "h-[168px] w-[120px]" : "h-[134px] w-[96px]"} ${selectedIndex === index ? "border-accent ring-2 ring-accent/30" : "border-[#8d8175]"}`}>
                   {book.coverImagePath ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={book.coverImagePath} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -93,7 +93,7 @@ export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0,
                   )}
                   {showUnread && !readSet.has(book.id) && <span className="absolute right-1 top-1 rounded-full bg-accent-strong px-1.5 py-0.5 text-xs font-bold text-white">{t("card.unread")}</span>}
                 </span>
-                <span className="mt-2 line-clamp-2 min-h-8 w-full text-xs font-bold leading-4 text-ink [overflow-wrap:anywhere] sm:text-sm">{book.title}</span>
+                <span className="mt-2 line-clamp-2 min-h-10 w-full text-sm font-bold leading-5 text-ink [overflow-wrap:anywhere]">{book.title}</span>
               </button>
             ))}
           </div>

@@ -28,6 +28,8 @@ import { readApiResponse } from "@/lib/clientApi";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
 const VISITOR_ID_STORAGE_KEY = "ehon_engagement_visitor_id";
+/** How long a "done" notice stays up before it clears itself. */
+const NOTICE_VISIBLE_MS = 5000;
 
 function createVisitorId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -113,6 +115,20 @@ export default function ShareEngagementPanel({
       );
     }
   }, []);
+
+  // A notice that something worked goes away by itself: on a phone it sits
+  // over the page text, and nothing else ever cleared it. Errors stay until
+  // the next action. `notice` remembers which text was raised as a notice.
+  const [notice, setNotice] = useState<string | null>(null);
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    setMessage(text);
+  }, []);
+  useEffect(() => {
+    if (!message || message !== notice) return;
+    const timer = setTimeout(() => setMessage(null), NOTICE_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [message, notice]);
 
   const fetchEngagement = useCallback(async () => {
     if (!visitorId) return;
@@ -230,7 +246,7 @@ export default function ShareEngagementPanel({
       storeDisplayName(submittedDisplayName);
       setCommentBody("");
       setCommentsOpen(true);
-      setMessage(t("messages.commentAdded"));
+      showNotice(t("messages.commentAdded"));
     } catch {
       setMessage(tCommon("errors.network"));
     } finally {
@@ -272,7 +288,7 @@ export default function ShareEngagementPanel({
             }
           : current,
       );
-      setMessage(t("messages.commentDeleted"));
+      showNotice(t("messages.commentDeleted"));
     } catch {
       setMessage(tCommon("errors.network"));
     } finally {
@@ -297,7 +313,11 @@ export default function ShareEngagementPanel({
     }
     // Only say "copied" when the copy really happened.
     const copied = await copyTextToClipboard(shareUrl);
-    setMessage(t(copied ? "messages.shareCopied" : "messages.shareCopyFailed"));
+    if (copied) {
+      showNotice(t("messages.shareCopied"));
+    } else {
+      setMessage(t("messages.shareCopyFailed"));
+    }
   };
 
   const [reporting, setReporting] = useState(false);
@@ -314,11 +334,11 @@ export default function ShareEngagementPanel({
         body: JSON.stringify({}),
       });
       const json = await readApiResponse(res);
-      setMessage(
-        json.success
-          ? (json.data?.message ?? t("reportThanks"))
-          : (json.error ?? t("messages.reportFailed")),
-      );
+      if (json.success) {
+        showNotice(json.data?.message ?? t("reportThanks"));
+      } else {
+        setMessage(json.error ?? t("messages.reportFailed"));
+      }
     } catch {
       setMessage(tCommon("errors.network"));
     } finally {
