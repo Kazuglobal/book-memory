@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   shelfFindUnique: vi.fn(),
   notFound: vi.fn(),
-  shelf3dProps: vi.fn(),
+  shelfArchiveProps: vi.fn(),
+  shelfGridProps: vi.fn(),
 }));
 
 vi.mock("next-intl/server", async () =>
@@ -24,12 +25,19 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
-// 棚は3D本棚コンポーネントが描く。ここでは canvas を立ち上げず、
-// ページが渡すデータの契約だけを検証する。
-vi.mock("@/components/shelf3d/Shelf3DExperience", () => ({
+// 棚は曲面の本棚（絵本が1冊以上）かカード一覧（0冊）が描く。ここでは中身を
+// 描かず、ページが渡すデータの契約だけを検証する。
+vi.mock("@/components/shelfArchive/ShelfArchive", () => ({
   default: (props: unknown) => {
-    mocks.shelf3dProps(props);
-    return React.createElement("div");
+    mocks.shelfArchiveProps(props);
+    return React.createElement("div", { "data-testid": "shelf-archive" });
+  },
+}));
+
+vi.mock("@/components/ShelfBookGrid", () => ({
+  default: (props: unknown) => {
+    mocks.shelfGridProps(props);
+    return React.createElement("div", { "data-testid": "shelf-grid" });
   },
 }));
 
@@ -80,7 +88,8 @@ describe("/shelf/[shareUuid] page", () => {
       })
     );
 
-    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
+    expect(mocks.shelfGridProps).not.toHaveBeenCalled();
+    expect(mocks.shelfArchiveProps).toHaveBeenCalledWith(
       expect.objectContaining({
         books: [
           expect.objectContaining({
@@ -136,7 +145,7 @@ describe("/shelf/[shareUuid] page", () => {
       })
     );
 
-    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
+    expect(mocks.shelfArchiveProps).toHaveBeenCalledWith(
       expect.objectContaining({
         books: [expect.objectContaining({ coverImagePath: "/api/books/book_1/cover" })],
       })
@@ -172,12 +181,16 @@ describe("/shelf/[shareUuid] page", () => {
         follow: false,
       },
     });
-    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
+    // まだ1冊も無い棚は、空の曲面の棚ではなくカード一覧（「まだありません」）を出す。
+    expect(mocks.shelfArchiveProps).not.toHaveBeenCalled();
+    expect(mocks.shelfGridProps).toHaveBeenCalledWith(
       expect.objectContaining({
         joinHref: "/join/550e8400-e29b-41d4-a716-446655440000?from=shelf",
         shareUuid: "660e8400-e29b-41d4-a716-446655440000",
       })
     );
+    // 本棚のヒーローが無いときは、案内カードの棚の名前がページの h1。
+    expect(markup).toMatch(/<h1[^>]*>同期会 2026<\/h1>/);
   });
 
   it("renders reunion context (countdown, organizer message, progress, in-progress authors)", async () => {
@@ -238,11 +251,15 @@ describe("/shelf/[shareUuid] page", () => {
     expect(markup).toContain("当日までにみんなの絵本を読んでおいてね");
     expect(markup).toContain("3人が参加");
     expect(markup).toContain("1冊完成");
-    expect(mocks.shelf3dProps).toHaveBeenCalledWith(
+    expect(mocks.shelfArchiveProps).toHaveBeenCalledWith(
       expect.objectContaining({
-        inProgressAuthors: ["佐藤花子", "鈴木一郎"],
+        inProgressCount: 2,
       })
     );
+    expect(markup).toContain("佐藤花子さんが作成中です / 鈴木一郎さんが作成中です");
+    // 曲面の本棚が h1 を持つので、案内カードの見出しは h2 に下がる。
+    expect(markup).toMatch(/<h2[^>]*>同期会 2026<\/h2>/);
+    expect(markup).not.toMatch(/<h1[^>]*>同期会 2026<\/h1>/);
   });
 
   it("counts separate interviews even when participants use the same display name", async () => {

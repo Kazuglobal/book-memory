@@ -78,5 +78,28 @@
     "readingTitleAnnouncement": "Reading {title}",
     "stopAutoplay": "Stop auto-play"
   },
+  "archive": {
+    "eyebrow": "Picture-book shelf",
+    "addBook": "Add your book",
+    "bookCount": "{count, plural, one {# book} other {# books}}",
+    "footerWithProgress": "{count, plural, one {# book} other {# books}} · {inProgress} in progress",
+    "hint": "Drag or use the arrow keys to browse",
+    "hintTouch": "Swipe sideways to browse",
+    "stageLabel": "The {shelfName} shelf. Use the left and right arrow keys to choose a book and Enter to open it",
+    "openBook": "Open {title}",
+    "rulerLabel": "Volume ruler",
+    "rulerValue": "No.{number} {title}",
+    "closeLabel": "Close / とじる",
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "likes": "Likes",
+    "comments": "Comments",
+    "credit": "A picture book grown from {authorName}'s memories",
+    "creditAnonymous": "A picture book grown from someone's memories",
+    "excerptLoading": "Loading the first page…",
+    "cursorOpen": "OPEN",
+    "cursorOpenSub": "ひらく",
+    "kanjiLeft": "思い出",
+    "kanjiRight": "の本棚"
+  },
   "shelfLabel": "Shelf: {shelfName}"
 }

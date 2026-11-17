@@ -10624,6 +10624,13 @@ body:has(.booklp) {
   overflow-x: hidden;
 }
 
+/* 曲面の本棚（/shelf）は main の外まで画面幅いっぱいに広がる。スクロールバーの
+   幅を測る前（hydration 前）に横スクロールが出ないようにする保険。body の
+   overflow はビューポートへ移るので、ヘッダーの sticky は壊れない（.booklp と同じ）。 */
+body:has([data-shelf-archive]) {
+  overflow-x: hidden;
+}
+
 .booklp a:focus-visible,
 .booklp button:focus-visible {
   outline: 3px solid rgba(123, 149, 143, 0.38);

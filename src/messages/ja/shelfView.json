@@ -78,5 +78,28 @@
     "readingTitleAnnouncement": "{title} を読んでいます",
     "stopAutoplay": "自動めくりを止める"
   },
+  "archive": {
+    "eyebrow": "みんなの絵本棚",
+    "addBook": "絵本をくわえる",
+    "bookCount": "全{count}冊",
+    "footerWithProgress": "全{count}冊 ・ {inProgress}人が作成中",
+    "hint": "ドラッグ・矢印キーで棚をうごかせます",
+    "hintTouch": "左右にスワイプして棚をうごかせます",
+    "stageLabel": "{shelfName}の本棚。左右キーで絵本をえらび、Enterでひらきます",
+    "openBook": "{title}をひらく",
+    "rulerLabel": "巻数の目盛り",
+    "rulerValue": "No.{number} {title}",
+    "closeLabel": "とじる / CLOSE",
+    "pages": "{count}ページ",
+    "likes": "いいね",
+    "comments": "かんそう",
+    "credit": "{authorName}さんの思い出から生まれた絵本",
+    "creditAnonymous": "ある人の思い出から生まれた絵本",
+    "excerptLoading": "はじまりのページを読みこんでいます…",
+    "cursorOpen": "ひらく",
+    "cursorOpenSub": "OPEN",
+    "kanjiLeft": "思い出",
+    "kanjiRight": "の本棚"
+  },
   "shelfLabel": "本棚: {shelfName}"
 }
