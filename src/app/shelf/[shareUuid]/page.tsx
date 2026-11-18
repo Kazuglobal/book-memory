@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
-import Shelf3DExperience from "@/components/shelf3d/Shelf3DExperience";
+import ShelfArchive from "@/components/shelfArchive/ShelfArchive";
+import ShelfBookGrid from "@/components/ShelfBookGrid";
 import ShelfDeleteButton from "@/components/ShelfDeleteButton";
 import ShelfJoinCta from "@/components/ShelfJoinCta";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
@@ -221,13 +222,33 @@ export default async function ShelfPage({
       })
     : [];
 
+  // 絵本が1冊でもあれば、曲面の本棚を画面いっぱいに出して、その見出しを
+  // ページの h1 にする。下の案内カードの見出しは h2 に下がる。
+  const hasShelfHero = books.length > 0;
+  const HeaderHeading = hasShelfHero ? "h2" : "h1";
+
   return (
     <div className="flex flex-col gap-8 py-4">
+      {hasShelfHero && (
+        // main の上の余白（py-8 + py-4）を打ち消して、ヘッダーの真下から始める。
+        <div className="-mt-12">
+          <ShelfArchive
+            shelfName={shelf.name}
+            books={books}
+            joinHref={joinHref}
+            shareUuid={shelf.shareUuid}
+            inProgressCount={inProgressAuthors.length}
+            isOwner={canManage}
+            shelfId={shelf.id}
+          />
+        </div>
+      )}
+
       <section className="rounded-3xl border border-lavender/15 bg-white p-6 shadow-book sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <p className="text-xs font-bold text-accent-deep tracking-wide">{t("header.eyebrow")}</p>
-            <h1 className="app-display text-3xl text-ink">{shelf.name}</h1>
+            <HeaderHeading className="app-display text-3xl text-ink">{shelf.name}</HeaderHeading>
             {(shelf.eventDate || shelf.answerDeadline) && (
               <div className="flex flex-wrap items-center gap-3">
                 {shelf.eventDate && (
@@ -261,9 +282,18 @@ export default async function ShelfPage({
               })}
               progressLabel={t("participation.progressLabel")}
             />
-            <p className="text-base text-charcoal-light max-w-2xl">
-              {t("header.description")}
-            </p>
+            {hasShelfHero && inProgressAuthors.length > 0 && (
+              <p className="text-sm text-ink-3">
+                {inProgressAuthors
+                  .map((authorName) => t("inProgress.making", { authorName }))
+                  .join(" / ")}
+              </p>
+            )}
+            {!hasShelfHero && (
+              <p className="text-base text-charcoal-light max-w-2xl">
+                {t("header.description")}
+              </p>
+            )}
           </div>
           <ShelfJoinCta
             href={joinHref}
@@ -315,10 +345,10 @@ export default async function ShelfPage({
         </section>
       )}
 
-      {/* 3D本棚は max-w-3xl の外まで広げる。棚は横に長いほど
-          「まだ先に本がある」ことが伝わる。 */}
-      <div className="relative left-1/2 w-[min(calc(100vw-1rem),1400px)] -translate-x-1/2 px-4 sm:px-6">
-        <Shelf3DExperience
+      {/* まだ1冊も無い棚は、空の棚を描かずにカード一覧の「まだありません」と
+          「◯◯さんが作成中です」に任せる。 */}
+      {!hasShelfHero && (
+        <ShelfBookGrid
           shelfName={shelf.name}
           books={books}
           joinHref={joinHref}
@@ -327,7 +357,7 @@ export default async function ShelfPage({
           isOwner={canManage}
           shelfId={shelf.id}
         />
-      </div>
+      )}
 
       <section className="rounded-3xl border border-line bg-gradient-to-b from-paper-card to-paper-deep p-6 py-9 text-center shadow-book">
         <h2 className="app-display text-2xl text-ink">{t("invite.title")}</h2>
