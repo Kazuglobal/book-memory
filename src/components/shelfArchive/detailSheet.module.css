@@ -309,3 +309,11 @@
     padding: 72px 8px 40px;
   }
 }
+
+/* スマホのリーダーは 1 画面（globals.css の .shelf-inline-reader--sheet が
+   高さを 100dvh - 68px に決める）。上は「とじる」の帯の分だけ空ける。 */
+@media (max-width: 639px) {
+  .reader {
+    padding: 60px 8px 8px;
+  }
+}

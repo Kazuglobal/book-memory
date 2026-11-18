@@ -623,157 +623,145 @@ body {
   position: relative;
 }
 
+/* The book's cover (CoverFace). Built like the cover the curved shelf turns
+   to face the reader (shelfArchive.module.css .cover/.coverBadge/.coverLabel):
+   the art fills the board, a fold runs down the spine, a volume tag sits top
+   right, and a white label carries the cobalt brand and the Mincho title.
+   Sizes follow the cover's own width (cqw) so it reads the same at 220px on a
+   phone and 420px on a desktop. */
 .picture-book-cover {
+  --cover-sheet: #f3f0ea;
+  --cover-ink: #141414;
+  --cover-muted: #5c5952;
+  --cover-cobalt: #1f3fb0;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  border-radius: 28px;
-  overflow: hidden;
-  background:
-    repeating-linear-gradient(
-      135deg,
-      rgba(0, 0, 0, 0.03) 0 1px,
-      transparent 1px 4px
-    ),
-    repeating-linear-gradient(
-      45deg,
-      rgba(0, 0, 0, 0.02) 0 1px,
-      transparent 1px 4px
-    ),
-    linear-gradient(160deg, #b9855e, #d4a574 30%, #a86d4a 70%, #8f5c3a);
+  container-type: inline-size;
+  overflow: clip;
+  border-radius: 3px;
+  background-color: var(--cloth, #2f3d63);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px);
   box-shadow:
-    0 22px 48px rgba(52, 32, 18, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset -8px 0 18px rgba(44, 24, 11, 0.18);
+    0 34px 60px -30px rgba(20, 16, 10, 0.6),
+    0 2px 6px rgba(20, 16, 10, 0.12);
+  color: var(--foil, #e6dcc3);
 }
 
+/* The fold down the spine: the board reads as a book, not a sheet. */
 .picture-book-cover::before {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 24px;
-  background: linear-gradient(
-    90deg,
-    rgba(60, 35, 15, 0.35),
-    rgba(60, 35, 15, 0.12) 40%,
-    transparent
-  );
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.12) 40%, transparent);
   pointer-events: none;
-  z-index: 2;
 }
 
-.picture-book-cover::after {
-  content: "";
+.archive-cover__art {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    125deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.08) 45%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.08) 55%,
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index: 3;
-}
-
-.picture-book-cover__spine {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: clamp(28px, 7vw, 54px);
-  background:
-    linear-gradient(90deg, rgba(42, 22, 10, 0.42), rgba(42, 22, 10, 0.12) 48%, transparent),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.08) 0 1px,
-      transparent 1px 7px
-    );
-  box-shadow:
-    inset -1px 0 0 rgba(255, 255, 255, 0.18),
-    8px 0 18px rgba(42, 22, 10, 0.12);
-  pointer-events: none;
-  z-index: 4;
-}
-
-.picture-book-cover__corner {
-  position: absolute;
-  right: 10px;
-  width: 72px;
-  height: 72px;
-  border-right: 1px solid rgba(255, 255, 255, 0.34);
-  pointer-events: none;
-  z-index: 4;
-}
-
-.picture-book-cover__corner--top {
-  top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.34);
-  border-top-right-radius: 18px;
-}
-
-.picture-book-cover__corner--bottom {
-  bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
-  border-bottom-right-radius: 18px;
-}
-
-.picture-book-cover__page-block {
-  position: absolute;
-  top: 20px;
-  right: 2px;
-  bottom: 20px;
-  width: 10px;
-  border-radius: 0 16px 16px 0;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      rgba(255, 252, 245, 0.95) 0 2px,
-      rgba(198, 164, 124, 0.42) 2px 3px
-    );
-  box-shadow: 4px 0 14px rgba(52, 32, 18, 0.16);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.picture-book-cover__panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  border-radius: 12px;
-  overflow: hidden;
-  background: linear-gradient(180deg, #fffcf8, #f5efe6);
-  box-shadow:
-    inset 0 2px 6px rgba(60, 35, 15, 0.3),
-    inset 0 -1px 4px rgba(60, 35, 15, 0.15),
-    inset 2px 0 4px rgba(60, 35, 15, 0.1),
-    inset -2px 0 4px rgba(60, 35, 15, 0.1);
-  z-index: 1;
-}
-
-.picture-book-cover__image {
-  flex: 1;
   width: 100%;
+  height: 100%;
   object-fit: cover;
-  display: block;
-  min-height: 0;
+  -webkit-user-drag: none;
 }
 
-.picture-book-cover__title-strip {
-  padding: 12px 16px;
-  background: linear-gradient(180deg, rgba(255, 252, 248, 0.95), rgba(245, 239, 230, 0.98));
+/* No art yet: a foil frame on the cloth, above the label. */
+.archive-cover__plain {
+  position: absolute;
+  inset: 8% 9% 34% 11%;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 0 8%;
+  border: 1px solid color-mix(in srgb, currentColor 70%, transparent);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent);
+  font-size: max(12px, 3.6cqw);
+  font-weight: 700;
   text-align: center;
 }
 
-@media (min-width: 640px) {
-  .picture-book-cover__title-strip {
-    padding: 16px 24px;
-  }
+.archive-cover__badge {
+  position: absolute;
+  z-index: 2;
+  top: 5%;
+  right: 6%;
+  display: inline-flex;
+  align-items: center;
+  height: max(21px, 5.4cqw);
+  padding: 0 max(8px, 2.2cqw);
+  border: 1px solid var(--cover-cobalt);
+  background: var(--cover-sheet);
+  color: var(--cover-cobalt);
+  font-family: var(--font-noto-sans-jp), var(--font-zen-kaku-gothic), "Hiragino Sans", system-ui, sans-serif;
+  font-size: max(11px, 3cqw);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.archive-cover__label {
+  position: absolute;
+  z-index: 2;
+  left: 9%;
+  right: 7%;
+  bottom: 6%;
+  display: grid;
+  gap: max(4px, 1.8cqw);
+  padding: max(10px, 4.5cqw) max(10px, 5cqw);
+  background: var(--cover-sheet);
+  color: var(--cover-ink);
+  box-shadow: 0 6px 18px -10px rgba(20, 16, 10, 0.5);
+  text-align: left;
+}
+
+.archive-cover__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.archive-cover__brand {
+  margin: 0;
+  color: var(--cover-cobalt);
+  font-family: var(--font-noto-sans-jp), var(--font-zen-kaku-gothic), "Hiragino Sans", system-ui, sans-serif;
+  font-size: max(9px, 3cqw);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.archive-cover__edit {
+  flex: none;
+}
+
+.archive-cover__title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-zen-old-mincho), "Hiragino Mincho ProN", "YuMincho", Georgia, serif;
+  font-size: max(16px, 6.8cqw);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.archive-cover__author {
+  margin: 0;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cover-muted);
+  font-family: var(--font-zen-kaku-gothic), "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  font-size: max(11px, 4cqw);
 }
 
 /* Open hardcover: the cloth cover rim is drawn as box-shadow rings outside
@@ -11288,88 +11276,8 @@ body:has([data-shelf-archive]) {
     border-radius: 999px;
   }
 
-  /* Single full-width mobile page: a big illustration with its text as a
-     caption below — replaces the cramped two-column mini-spread, which left
-     neither the text nor the illustration enough room to feel like a real
-     picture book on a narrow screen. One page per swipe instead.
-
-     The page takes the height its text needs. A fixed 3:4 frame forced the
-     text into a small box that scrolled on its own, at 11-13px. */
-  /* The cover is a picture, so it may shrink: on a short phone it gives up
-     height to keep the "next" button on the first screen. Never below the
-     214px its 300px minimum height implies. svh, not dvh: the page scrolls
-     here, and dvh would resize the cover as the browser toolbar slides away. */
-  .picture-book-shell .picture-book-cover {
-    width: clamp(214px, calc((100svh - 300px) * 0.714), 100%);
-  }
-
-  /* The turning cover keeps its own 3:4.2 shape. The overlay is as tall as
-     the page being turned to, and stretching to it made the cover twice as
-     tall as the one at rest. */
-  .page-leaf__face > .picture-book-cover {
-    height: auto;
-  }
-
-  /* Turning a page brings the top of the book back under the site header
-     (BookViewer scrolls to it): a page now runs past one screen. */
-  .picture-book-shell {
-    scroll-margin-top: 84px;
-  }
-
-  .mobile-book-page-frame {
-    position: relative;
-    min-height: min(128cqw, 480px);
-    box-shadow:
-      0 14px 32px rgba(76, 53, 31, 0.16),
-      inset 0 0 0 1px rgba(154, 108, 74, 0.12);
-  }
-
-  .mobile-book-page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: inherit;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(249, 241, 228, 0.92));
-  }
-
-  .mobile-book-page__art {
-    position: relative;
-    flex: 0 0 auto;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-  }
-
-  .mobile-book-page__caption {
-    position: relative;
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid rgba(146, 118, 86, 0.22);
-    padding: 18px 20px 12px;
-    background: linear-gradient(180deg, #fffdf7, #faf3e6);
-  }
-
-  .mobile-book-page__caption p {
-    color: #38332c;
-    font-family: var(--font-zen-old-mincho), "Yu Mincho", "YuMincho",
-      "Hiragino Mincho ProN", "Noto Serif JP", serif;
-    font-size: 16px;
-    line-height: 1.85;
-    letter-spacing: 0.04em;
-  }
-
-  .mobile-book-page__caption p.reader-font-size--small {
-    font-size: 14px;
-  }
-
-  .mobile-book-page__caption p.reader-font-size--large {
-    font-size: 19px;
-  }
-
-  .mobile-book-page__caption .picture-book-sheet__pageno {
-    padding-top: 12px;
-    font-size: 12px;
-  }
+  /* The phone's one-page reader (cover, page, buttons) lives at the end of
+     this file ("Phone reader"), after the share page rules it must win over. */
 }
 
 /* --- Realistic 3D Book Cover Card (Used in Library / Shelves) --- */
@@ -11531,16 +11439,6 @@ body:has([data-shelf-archive]) {
   overflow: hidden;
   /* 数字や英字の長い連なりも、カードの幅で折り返す */
   overflow-wrap: anywhere;
-}
-
-/* Custom 3D opened cover page style */
-.picture-book-cover {
-  position: relative;
-  border-radius: 8px 24px 24px 8px;
-  box-shadow: 
-    0 24px 48px rgba(31, 25, 20, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  background: #1c2b30;
 }
 
 
@@ -11883,34 +11781,11 @@ body:has(.share-reader-shell) > footer {
     width: 100%;
   }
 
-  /* Same size as every phone cover (see .picture-book-shell .picture-book-cover);
-     repeated because the desktop rule above would otherwise win. */
-  .share-reader-book .picture-book-cover {
-    width: clamp(214px, calc((100svh - 300px) * 0.714), 100%);
-  }
-
-  .share-reader-book .mobile-book-page-frame {
-    width: 100%;
-  }
-
-  /* Previous / next page as icons (they keep their aria-label). With their
-     text they do not fit beside the page number at 320px, and wrapped one
-     character per line. The shelf's phone reader is just as narrow. */
-  .share-reader-book .btn-secondary,
-  .shelf-inline-reader .btn-secondary {
-    width: 48px;
-    min-width: 48px;
-    min-height: 44px;
-    flex: 0 0 auto;
-    justify-content: center;
-    padding: 0;
-    font-size: 0;
-  }
-
-  .share-reader-book .btn-secondary svg,
-  .shelf-inline-reader .btn-secondary svg {
-    width: 20px;
-    height: 20px;
+  /* The reader is one screen between the share hero (68px header + 50px
+     hero + 4px) and the reaction bar fixed to the bottom (78px), with a
+     little air. Its cover, page and buttons are sized in "Phone reader". */
+  .share-reader-book {
+    --reader-h: calc(100svh - 210px - env(safe-area-inset-bottom));
   }
 
   .share-reader-shell .share-engagement-panel {
@@ -12022,4 +11897,255 @@ body:has(.share-reader-shell) > footer {
   min-height: 56px;
   padding: 14px 24px;
   font-size: 1.1rem;
+}
+
+/* --- Phone reader ---------------------------------------------------------
+   BookViewer's line arrows and swipe hint exist only on a phone. */
+.book-viewer__arrow,
+.book-viewer__hint {
+  display: none;
+}
+
+/* One screen on a phone (2026-11-19). The reader is exactly --reader-h tall
+   (whatever holds it sets that: the shelf's sheet, the share page, the inline
+   reader): text size on top, the page in the middle, ← page → at the bottom.
+   A long page scrolls inside its own text box, so reading on never needs a
+   scroll down to find "next" — until then the page grew with its text and
+   pushed the buttons a screen below. Never size the book's width from the
+   viewport height (the 11-14 bug: a 155px-wide book); only the cover and the
+   picture take their height from the box that is left.
+
+   This block sits last so it wins over the share page rules of equal
+   specificity above it. Colours follow the curved shelf (paper #f3f0ea, ink
+   #141414, cobalt #1f3fb0). */
+@media (max-width: 639px) {
+  .book-viewer {
+    height: var(--reader-h, calc(100svh - 100px));
+    min-height: 320px;
+    gap: 8px;
+    /* BookViewer scrolls the reader back into view after a turn: stop below
+       the sticky site header, not under it. */
+    scroll-margin-top: 76px;
+  }
+
+  .book-viewer__toolbar {
+    flex: none;
+    min-height: 32px;
+  }
+
+  .book-viewer > .picture-book-shell {
+    flex: 1 1 0;
+    min-height: 0;
+    /* A size container: the cover and the picture size themselves from it. */
+    container-type: size;
+  }
+
+  /* Vertical moves scroll the page text; sideways moves turn the page
+     (BookViewer follows them). pinch-zoom keeps the page zoomable. The text
+     box needs it too: it scrolls, and Chrome stops at the nearest scroller
+     when it works out touch-action — with "auto" there it took a sideways
+     swipe that started on the text as its own pan (pointercancel), and the
+     page never turned. */
+  .book-viewer > .picture-book-shell,
+  .book-viewer .mobile-book-page__caption {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .book-viewer__stage {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* The cover keeps its 3:4.2 shape inside whatever box is left, at rest and
+     while it turns (the endpaper behind it matches). */
+  .book-viewer__stage > .picture-book-cover,
+  .page-turn-overlay--mobile .picture-book-cover,
+  .page-turn-overlay--mobile .page-turn-overlay__inside-cover {
+    width: min(100cqw, 100cqh * 3 / 4.2);
+    height: auto;
+    min-height: 0;
+    max-width: none;
+    aspect-ratio: 3 / 4.2;
+    margin: 0;
+  }
+
+  .page-turn-overlay--mobile .page-leaf__face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .book-viewer__stage > .mobile-book-page-frame,
+  .page-turn-overlay--mobile .mobile-book-page-frame {
+    width: 100%;
+    height: 100%;
+  }
+
+  .mobile-book-page-frame {
+    position: relative;
+    box-shadow:
+      0 18px 34px -20px rgba(20, 16, 10, 0.5),
+      inset 0 0 0 1px rgba(20, 20, 20, 0.08);
+  }
+
+  .mobile-book-page {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    background: #f3f0ea;
+  }
+
+  /* 4:3 at most, and never more than 45% of the page: the text keeps room. */
+  .mobile-book-page__art {
+    position: relative;
+    flex: none;
+    height: min(75cqw, 45cqh);
+    overflow: hidden;
+  }
+
+  .mobile-book-page__caption {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid rgba(20, 20, 20, 0.12);
+    padding: 14px 18px 12px;
+    background: #f8f6f1;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(31, 63, 176, 0.35) transparent;
+  }
+
+  /* There is more text below: fade the bottom edge of the box. */
+  .mobile-book-page__caption[data-more="true"] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  }
+
+  .mobile-book-page__caption p {
+    color: #141414;
+    font-family: var(--font-zen-old-mincho), "Yu Mincho", "YuMincho",
+      "Hiragino Mincho ProN", "Noto Serif JP", serif;
+    font-size: 16px;
+    line-height: 1.8;
+    letter-spacing: 0.04em;
+  }
+
+  .mobile-book-page__caption p.reader-font-size--small {
+    font-size: 14px;
+  }
+
+  .mobile-book-page__caption p.reader-font-size--large {
+    font-size: 19px;
+  }
+
+  .mobile-book-page__caption .picture-book-sheet__pageno {
+    padding-top: 10px;
+    color: #1f3fb0;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+
+  /* ← page → : line arrows like the shelf's, the page number in cobalt. */
+  .book-viewer__nav {
+    flex: none;
+    gap: 8px;
+  }
+
+  /* Two classes: the share page's ".share-reader-book .btn-secondary" padding
+     must not win here. */
+  .book-viewer .book-viewer__turn {
+    width: 52px;
+    min-width: 52px;
+    min-height: 44px;
+    flex: none;
+    justify-content: center;
+    padding: 0;
+    border-color: rgba(31, 63, 176, 0.35);
+    background: transparent;
+    color: #1f3fb0;
+    box-shadow: none;
+  }
+
+  .book-viewer__turn .book-viewer__chevron,
+  .book-viewer__turn-label {
+    display: none;
+  }
+
+  .book-viewer__arrow {
+    display: inline-flex;
+  }
+
+  .book-viewer__arrow svg {
+    width: 24px;
+    height: 12px;
+  }
+
+  .book-viewer__label {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+    background: transparent;
+    color: #1f3fb0;
+    letter-spacing: 0.12em;
+    text-align: center;
+  }
+
+  .book-viewer__hint {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    color: #5c5952;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The shelf's reader below the shelf (LP sample, /qa/shelf-3d): it scrolls
+     itself under the header (80px) and has a button row and a title above. */
+  .shelf-inline-reader {
+    --reader-h: calc(100svh - 216px);
+  }
+
+  /* Inside the shelf's full-screen sheet there is only the close button. No
+     site header covers it either, so a turn never needs to scroll it back. */
+  .shelf-inline-reader--sheet {
+    --reader-h: calc(100dvh - 68px);
+  }
+
+  .shelf-inline-reader--sheet .book-viewer {
+    scroll-margin-top: 0;
+  }
+
+  /* The share link sits in the sheet's top bar, across from its close button.
+     It must stay clear of "CLOSE / とじる" (16px in, about 125px wide): at
+     320px the English "Likes & comments" ran a few px over it. */
+  .shelf-inline-reader--sheet .shelf-inline-reader__top {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    right: 12px;
+    max-width: calc(100vw - 172px);
+    margin: 0;
+    padding: 0;
+  }
+
+  .shelf-inline-reader--sheet .shelf-inline-reader__top a {
+    min-height: 40px;
+    max-width: 100%;
+    overflow: hidden;
+    padding-inline: 12px;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
 }

@@ -5,7 +5,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
-import { renderWithIntl } from "@/test-utils/intl";
+import { renderWithIntl, withIntl } from "@/test-utils/intl";
 import CoverFace from "@/components/CoverFace";
 
 describe("CoverFace accessibility", () => {
@@ -28,6 +28,27 @@ describe("CoverFace accessibility", () => {
     expect(screen.getByRole("heading", { level: 2, name: "アルバムの約束" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "タイトルを編集できます" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "アルバムの約束 の表紙" })).toBeTruthy();
+  });
+
+  // 本棚の表紙と同じ作り: 右上の巻数の札（棚に並んでいる本だけ）と、題箋の名前。
+  it("shows the shelf volume tag and the author like the shelf's cover", () => {
+    const { container, rerender } = renderWithIntl(
+      <CoverFace
+        title="アルバムの約束"
+        coverImagePath="/api/books/book_1/cover"
+        authorName="和史"
+        volumeLabel="07"
+      />
+    );
+    expect(screen.getByText("No.07")).toBeTruthy();
+    expect(screen.getByText("和史")).toBeTruthy();
+    expect(screen.getByText("おもいだな")).toBeTruthy();
+
+    rerender(
+      withIntl(<CoverFace title="アルバムの約束" coverImagePath="/api/books/book_1/cover" />)
+    );
+    expect(container.querySelector(".archive-cover__badge")).toBeNull();
+    expect(container.querySelector(".archive-cover__author")).toBeNull();
   });
 
   it("names the title input while editing", () => {

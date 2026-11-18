@@ -12,7 +12,7 @@ import { isValidIllustrationStyle } from "@/lib/validation";
 import type { PageData } from "@/types";
 import InkPoster from "./InkPoster";
 import styles from "./detailSheet.module.css";
-import { volumeNumber, type ArchiveBook } from "./types";
+import type { ArchiveBook } from "./types";
 
 const OPEN_MS = 1050;
 const CLOSE_MS = 850;
@@ -26,23 +26,43 @@ type PagesState =
   | { bookId: string; status: "ready"; pages: PageData[] }
   | { bookId: string; status: "error"; message: string };
 
+/** シートの中のリーダーへそのまま渡すもの（持ち主のページ /book だけが使う）。 */
+export interface SheetReaderOptions {
+  bookId?: string;
+  editable?: boolean;
+  onTitleSaved?(title: string): void;
+  onPageSaved?(pageId: string, text: string): void;
+}
+
 interface Props {
   /** 開いている本。null なら閉じている。 */
   book: ArchiveBook | null;
-  index: number;
-  shelfName: string;
+  /** 本棚での巻数（"01"）。本棚に並んでいない本は null（名前だけ出す）。 */
+  volumeLabel: string | null;
+  /** 左上の帯に出す名前。棚の名前、棚に無い本ではサービス名。 */
+  brandName: string;
   reducedMotion: boolean;
-  unread: boolean;
-  canManage: boolean;
-  removing: boolean;
-  removeError: string | null;
+  unread?: boolean;
+  /** いいね・かんそうの数を出すか（棚では出す）。 */
+  showReactions?: boolean;
+  /**
+   * ページを公開リンク越しに読むか（棚では読む）。読む場合、リンクの無い本には
+   * 冒頭の代わりに「公開リンクを準備中」と出す。持ち主のページはページを手元に
+   * 持っているので false（非公開の本に「準備中」と嘘をつかない）。
+   */
+  pagesViaShareLink?: boolean;
+  /** 幹事が棚から外せるか。onRemove と組で使う。 */
+  canManage?: boolean;
+  removing?: boolean;
+  removeError?: string | null;
   /** 紙が広がり始める（閉じるときは戻っていく）表紙の矩形。 */
   getOriginRect(): DOMRect | null;
   loadPages(book: ArchiveBook): Promise<PageData[]>;
-  onRead(book: ArchiveBook): void;
-  onRemove(book: ArchiveBook): void;
+  onRead?(book: ArchiveBook): void;
+  onRemove?(book: ArchiveBook): void;
   /** 閉じるアニメーションが終わったとき。 */
   onClosed(): void;
+  readerOptions?: SheetReaderOptions;
 }
 
 function insetFrom(rect: DOMRect | null): string {
@@ -56,6 +76,11 @@ function insetFrom(rect: DOMRect | null): string {
   const right = Math.max(0, width - rect.right);
   const bottom = Math.max(0, height - rect.bottom);
   return `inset(${top}px ${right}px ${bottom}px ${left}px round 3px)`;
+}
+
+/** シートの中のリーダーで、持ち主が題名か本文を編集している途中か（BookViewer の data-editing）。 */
+function isEditingInside(dialog: HTMLDialogElement): boolean {
+  return dialog.querySelector(".book-viewer[data-editing='true']") !== null;
 }
 
 function excerptOf(pages: readonly PageData[]): string {
@@ -76,18 +101,21 @@ function excerptOf(pages: readonly PageData[]): string {
  */
 export default function BookDetailSheet({
   book,
-  index,
-  shelfName,
+  volumeLabel,
+  brandName,
   reducedMotion,
-  unread,
-  canManage,
-  removing,
-  removeError,
+  unread = false,
+  showReactions = true,
+  pagesViaShareLink = true,
+  canManage = false,
+  removing = false,
+  removeError = null,
   getOriginRect,
   loadPages,
   onRead,
   onRemove,
   onClosed,
+  readerOptions,
 }: Props) {
   const t = useTranslations("shelfView");
   const format = useFormatter();
@@ -206,17 +234,25 @@ export default function BookDetailSheet({
     // book の中身ではなく「どの本か」と再試行の回数で取り直す。
   }, [bookId, attempt]);
 
+  // こちらから閉じた回数。dialog の close イベントは後から（タスクで）届くので、
+  // 数で「自分で閉じた分」と「ブラウザが閉じた分」を見分ける。
+  const ownCloses = useRef(0);
+  const closeDialog = (dialog: HTMLDialogElement) => {
+    if (typeof dialog.close === "function") {
+      ownCloses.current += 1;
+      dialog.close();
+    } else {
+      dialog.removeAttribute("open");
+    }
+  };
+
   const finishClose = useCallback(() => {
     const dialog = dialogRef.current;
     cancelAnimations();
     // 次に開くときは、どの本でも必ず詳細から始める。
     setReaderBookId(null);
     if (dialog?.open) {
-      if (typeof dialog.close === "function") {
-        dialog.close();
-      } else {
-        dialog.removeAttribute("open");
-      }
+      closeDialog(dialog);
     }
     closing.current = false;
     latest.current.onClosed();
@@ -249,12 +285,55 @@ export default function BookDetailSheet({
       return;
     }
     const onCancel = (event: Event) => {
+      // Normally unreachable while the owner edits (the keydown is stopped
+      // below), but never leave the sheet half-closed: a cancel the browser
+      // will not let us stop goes on to the same folding close.
+      if (event.cancelable && isEditingInside(dialog)) {
+        event.preventDefault();
+        return;
+      }
       event.preventDefault();
       requestClose();
     };
+    // The browser can close a modal dialog by itself: Chrome's close watcher
+    // makes a second Esc with no user activation in between uncancelable. Run
+    // the same clean-up as our own close (scroll lock, parent state), or the
+    // page stayed unscrollable and the sheet could not be opened again.
+    const onClose = () => {
+      if (ownCloses.current > 0) {
+        ownCloses.current -= 1;
+        return;
+      }
+      cancelAnimations();
+      setReaderBookId(null);
+      closing.current = false;
+      latest.current.onClosed();
+    };
     dialog.addEventListener("cancel", onCancel);
-    return () => dialog.removeEventListener("cancel", onCancel);
+    dialog.addEventListener("close", onClose);
+    return () => {
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", onClose);
+    };
   }, [requestClose]);
+
+  // While the owner has an edit open in the reader, Esc must not turn into a
+  // close request at all (focus may be on 保存, on the reader, on <body>…).
+  // Cancelling the keydown stops the request before the dialog sees it; the
+  // reader still gets the key and cancels the edit when focus is inside it.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !bookId) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && isEditingInside(dialog)) {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [bookId]);
 
   // 本が消えた（除名した）ら、アニメーションなしで閉じる。
   useEffect(() => {
@@ -264,11 +343,7 @@ export default function BookDetailSheet({
     }
     if (!bookId && dialog?.open) {
       cancelAnimations();
-      if (typeof dialog.close === "function") {
-        dialog.close();
-      } else {
-        dialog.removeAttribute("open");
-      }
+      closeDialog(dialog);
     }
   }, [bookId]);
 
@@ -276,7 +351,7 @@ export default function BookDetailSheet({
     if (!book || pagesForBook.status !== "ready") {
       return;
     }
-    onRead(book);
+    onRead?.(book);
     setReaderBookId(book.id);
     if (dialogRef.current) {
       dialogRef.current.scrollTop = 0;
@@ -291,7 +366,7 @@ export default function BookDetailSheet({
       : null;
   const pages = pagesForBook.status === "ready" ? pagesForBook.pages : [];
   const excerpt = excerptOf(pages);
-  const shareMissing = Boolean(book && !book.publicShareUuid);
+  const shareMissing = pagesViaShareLink && Boolean(book && !book.publicShareUuid);
 
   return (
     <dialog
@@ -313,7 +388,7 @@ export default function BookDetailSheet({
             {t("archive.closeLabel")}
           </button>
           <p className={`${styles.lbl} ${styles.sheetBrand}`} aria-hidden="true">
-            <span className={styles.brandName}>{shelfName}</span>
+            <span className={styles.brandName}>{brandName}</span>
             <span className={styles.brandLine} />
             <span className={styles.brandSub}>{t("card.brand")}</span>
           </p>
@@ -322,10 +397,19 @@ export default function BookDetailSheet({
             <div className={styles.reader}>
               <ShelfInlineReader
                 key={book.id}
+                variant="sheet"
                 title={book.title}
                 pages={pages}
                 shareHref={book.publicShareUuid ? `/share/${book.publicShareUuid}` : null}
                 onClose={requestClose}
+                coverImagePath={book.coverImagePath}
+                authorName={book.authorName}
+                volumeLabel={volumeLabel}
+                cloth={palette}
+                bookId={readerOptions?.bookId}
+                editable={readerOptions?.editable}
+                onTitleSaved={readerOptions?.onTitleSaved}
+                onPageSaved={readerOptions?.onPageSaved}
               />
             </div>
           ) : (
@@ -334,7 +418,7 @@ export default function BookDetailSheet({
                 <div className={styles.line}>
                   <span className={`${styles.lineInner} ${styles.lbl} ${styles.sheetSub}`} data-rise>
                     <span>
-                      No.{volumeNumber(index)} / {author}
+                      {volumeLabel ? `No.${volumeLabel} / ${author}` : author}
                     </span>
                     {unread && <span className={styles.unread}>{t("card.unread")}</span>}
                   </span>
@@ -350,16 +434,20 @@ export default function BookDetailSheet({
                     {styleLabel && <span>{styleLabel}</span>}
                     {pages.length > 0 && <span>{t("archive.pages", { count: pages.length })}</span>}
                     {book.status === "partial" && <span>{t("card.partial")}</span>}
-                    <span className={styles.sheetMetaItem}>
-                      <HeartIcon className="h-3.5 w-3.5" size={14} />
-                      <span className="sr-only">{t("archive.likes")}</span>
-                      {book.likeCount}
-                    </span>
-                    <span className={styles.sheetMetaItem}>
-                      <ChatBubbleIcon className="h-3.5 w-3.5" size={14} />
-                      <span className="sr-only">{t("archive.comments")}</span>
-                      {book.commentCount}
-                    </span>
+                    {showReactions && (
+                      <>
+                        <span className={styles.sheetMetaItem}>
+                          <HeartIcon className="h-3.5 w-3.5" size={14} />
+                          <span className="sr-only">{t("archive.likes")}</span>
+                          {book.likeCount}
+                        </span>
+                        <span className={styles.sheetMetaItem}>
+                          <ChatBubbleIcon className="h-3.5 w-3.5" size={14} />
+                          <span className="sr-only">{t("archive.comments")}</span>
+                          {book.commentCount}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className={styles.line}>
@@ -400,7 +488,7 @@ export default function BookDetailSheet({
                         {t("shelf3d.openSharePage")}
                       </a>
                     )}
-                    {canManage && (
+                    {canManage && onRemove && (
                       <RemoveBookButton
                         key={book.id}
                         bookId={book.id}
@@ -408,7 +496,7 @@ export default function BookDetailSheet({
                         authorName={book.authorName}
                         disabled={removing}
                         variant="pill"
-                        onConfirm={() => onRemove(book)}
+                        onConfirm={() => onRemove?.(book)}
                       />
                     )}
                   </div>

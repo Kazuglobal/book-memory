@@ -36,6 +36,8 @@ export interface BookWithPages {
   status: BookStatus;
   createdAt: string;
   pages: PageData[];
+  /** 表紙の絵（専用表紙、無ければ1ページ目）。共有 API が返す。 */
+  coverImagePath?: string | null;
 }
 
 export interface PageData {

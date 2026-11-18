@@ -505,8 +505,8 @@ export default function ShelfArchive({
 
       <BookDetailSheet
         book={detailBook}
-        index={Math.max(0, detailIndex)}
-        shelfName={shelfName}
+        volumeLabel={volumeNumber(Math.max(0, detailIndex))}
+        brandName={shelfName}
         reducedMotion={reducedMotion}
         unread={detailBook !== null && readIds !== null && !readSet.has(detailBook.id)}
         canManage={Boolean(isOwner && shelfId)}

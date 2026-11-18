@@ -1,5 +1,23 @@
 // Pure helpers for the public shelf page (reunion context display).
 
+/**
+ * 本棚に並ぶ本の条件（Prisma の Book の where）。棚のページ /shelf/[shareUuid] と、
+ * 持ち主のページ /book の表紙の巻数（No.xx）で同じものを使う。最新版で、完成（一部
+ * 生成を含む）していて、期限内の公開 ShareLink がある本だけが並ぶ。
+ */
+export function shelfDisplayedBookWhere(now: Date) {
+  return {
+    isLatest: true,
+    status: { in: ["completed", "partial"] },
+    shareLinks: {
+      some: {
+        isPublic: true,
+        expiresAt: { gt: now },
+      },
+    },
+  };
+}
+
 export type EventCountdown =
   | { kind: "upcoming"; daysLeft: number }
   | { kind: "today" }

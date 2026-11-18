@@ -7,23 +7,43 @@ import SpreadSheet from "./SpreadSheet";
 import type { PageData } from "@/types";
 import type { ViewerTurnFace, ViewerTurnSpec } from "@/lib/bookLayout";
 
-interface PageTurnOverlayProps {
+interface CoverDetails {
+  coverImagePath?: string | null;
+  authorName?: string | null;
+  volumeLabel?: string | null;
+  cloth?: { cloth: string; foil: string } | null;
+}
+
+interface PageTurnOverlayProps extends CoverDetails {
   spec: ViewerTurnSpec;
   segments: number;
   title: string;
   pages: PageData[];
   isMobile: boolean;
   textClassName?: string;
+  /** Where a page's text was scrolled to, so the turning leaf shows it from there. */
+  scrollTopFor?: (pageId: string) => number;
 }
 
 function renderFace(
   face: ViewerTurnFace,
   title: string,
   pages: PageData[],
-  textClassName?: string
+  cover: CoverDetails,
+  textClassName?: string,
+  scrollTopFor?: (pageId: string) => number
 ): ReactNode {
   if (face.kind === "cover") {
-    return <CoverFace title={title} coverImagePath={pages[0]?.imagePath ?? null} />;
+    // The same cover as the one at rest, or the turn swaps the art mid-flip.
+    return (
+      <CoverFace
+        title={title}
+        coverImagePath={cover.coverImagePath ?? pages[0]?.imagePath ?? null}
+        authorName={cover.authorName}
+        volumeLabel={cover.volumeLabel}
+        cloth={cover.cloth}
+      />
+    );
   }
 
   if (face.kind === "inside-cover") {
@@ -49,7 +69,11 @@ function renderFace(
   if (!page) return null;
   return (
     <div className="mobile-book-page-frame rounded-[10px] overflow-hidden h-full">
-      <MobileBookPage page={page} textClassName={textClassName} />
+      <MobileBookPage
+        page={page}
+        textClassName={textClassName}
+        initialScrollTop={scrollTopFor?.(page.id) ?? 0}
+      />
     </div>
   );
 }
@@ -113,15 +137,28 @@ function buildMesh(
 
 const PageTurnOverlay = forwardRef<HTMLDivElement, PageTurnOverlayProps>(
   function PageTurnOverlay(
-    { spec, segments, title, pages, isMobile, textClassName },
+    {
+      spec,
+      segments,
+      title,
+      pages,
+      isMobile,
+      textClassName,
+      coverImagePath,
+      authorName,
+      volumeLabel,
+      cloth,
+      scrollTopFor,
+    },
     ref
   ) {
     const anchor =
       spec.kind === "backward" || spec.kind === "cover-close"
         ? "right"
         : "left";
-    const front = renderFace(spec.frontFace, title, pages, textClassName);
-    const back = renderFace(spec.backFace, title, pages, textClassName);
+    const cover = { coverImagePath, authorName, volumeLabel, cloth };
+    const front = renderFace(spec.frontFace, title, pages, cover, textClassName, scrollTopFor);
+    const back = renderFace(spec.backFace, title, pages, cover, textClassName, scrollTopFor);
 
     return (
       <div

@@ -9,12 +9,15 @@ interface Props {
   bookId: string;
   existingUuid: string | null;
   existingIsPublic?: boolean;
+  /** 共有リンクを作った・公開／非公開を切り替えたあと（同じ画面の表示を追いつかせる）。 */
+  onChange?: (link: { uuid: string; isPublic: boolean }) => void;
 }
 
 export default function ShareDialog({
   bookId,
   existingUuid,
   existingIsPublic = true,
+  onChange,
 }: Props) {
   const t = useTranslations("shareDialog");
   const tCommon = useTranslations("common");
@@ -59,6 +62,7 @@ export default function ShareDialog({
       }
       setUuid(json.data.uuid);
       setIsPublic(true);
+      onChange?.({ uuid: json.data.uuid, isPublic: true });
     } catch {
       setError(tCommon("errors.network"));
     } finally {
@@ -83,6 +87,9 @@ export default function ShareDialog({
         return;
       }
       setIsPublic(nextIsPublic);
+      if (uuid) {
+        onChange?.({ uuid, isPublic: nextIsPublic });
+      }
     } catch {
       setError(tCommon("errors.network"));
     } finally {

@@ -15,6 +15,7 @@ import {
   countShelfParticipants,
   getEventCountdown,
   selectInProgressAuthorNames,
+  shelfDisplayedBookWhere,
   toShelfParticipant,
 } from "@/lib/shelfView";
 import { isValidUuid } from "@/lib/validation";
@@ -120,18 +121,7 @@ export default async function ShelfPage({
         },
       },
       books: {
-        where: {
-          book: {
-            isLatest: true,
-            status: { in: ["completed", "partial"] },
-            shareLinks: {
-              some: {
-                isPublic: true,
-                expiresAt: { gt: now },
-              },
-            },
-          },
-        },
+        where: { book: shelfDisplayedBookWhere(now) },
         orderBy: { createdAt: "asc" },
         include: {
           book: {
