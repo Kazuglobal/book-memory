@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
   canEditBookById: vi.fn(),
   redirect: vi.fn(),
   notFound: vi.fn(),
-  bookViewerProps: vi.fn(),
-  shareDialogProps: vi.fn(),
+  ownerBookProps: vi.fn(),
   regenerateCardProps: vi.fn(),
   shelfReturnProps: vi.fn(),
+  getShelfVolumeNumber: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -30,19 +30,29 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
-vi.mock("@/components/BookViewer", () => ({
-  default: (props: unknown) => {
-    mocks.bookViewerProps(props);
-    return React.createElement("div", {
-      "data-editable": String((props as { editable?: boolean }).editable ?? false),
-    });
-  },
+vi.mock("@/lib/shelfVolume", () => ({
+  getShelfVolumeNumber: mocks.getShelfVolumeNumber,
 }));
 
-vi.mock("@/components/ShareDialog", () => ({
-  default: (props: unknown) => {
-    mocks.shareDialogProps(props);
-    return null;
+// 表紙の場面（クライアント部品）は別にテストしている。ここでは渡す値と、下に並べる
+// もの（children）が描かれることだけを見る。
+vi.mock("@/components/ownerBook/OwnerBookView", () => ({
+  default: ({
+    children,
+    shelfCta,
+    ...props
+  }: {
+    children?: React.ReactNode;
+    shelfCta?: React.ReactNode;
+    editable?: boolean;
+  }) => {
+    mocks.ownerBookProps(props);
+    return React.createElement(
+      "div",
+      { "data-editable": String(props.editable ?? false) },
+      shelfCta,
+      children
+    );
   },
 }));
 
@@ -73,8 +83,11 @@ describe("/book/[bookId] ownership gating", () => {
     id: "clxbookidvalidabcde12345",
     status: "completed",
     title: "思い出の絵本",
+    authorName: "太郎",
     isLatest: true,
     illustrationStyle: "storybook",
+    createdAt: new Date("2026-05-02T00:00:00.000Z"),
+    coverStorageKey: null,
     pages: [
       {
         id: "clxpageidvalidabcde12345",
@@ -99,7 +112,7 @@ describe("/book/[bookId] ownership gating", () => {
 
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
     expect(markup).not.toContain('data-editable=');
-    expect(mocks.shareDialogProps).not.toHaveBeenCalled();
+    expect(mocks.ownerBookProps).not.toHaveBeenCalled();
     expect(mocks.regenerateCardProps).not.toHaveBeenCalled();
   });
 
@@ -143,26 +156,59 @@ describe("/book/[bookId] ownership gating", () => {
     );
 
     expect(markup).toContain('data-editable="true"');
-    expect(mocks.shareDialogProps).toHaveBeenCalledWith({
-      bookId: completedBook.id,
-      existingUuid: null,
-      existingIsPublic: true,
-    });
-    expect(mocks.bookViewerProps).toHaveBeenCalledWith(
+    // 共有の設定は OwnerBookView が描く（公開を切り替えたらシートが追いつくように）。
+    expect(mocks.ownerBookProps).toHaveBeenCalledWith(
       expect.objectContaining({
+        share: { existingUuid: null, existingIsPublic: true },
+      })
+    );
+    expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        editable: true,
         pages: [
           expect.objectContaining({
             imagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
           }),
         ],
+        // 専用表紙の無い本は、棚と同じく1ページ目の絵を表紙にする。
+        book: expect.objectContaining({
+          id: completedBook.id,
+          title: completedBook.title,
+          authorName: "太郎",
+          createdAt: "2026-05-02T00:00:00.000Z",
+          coverImagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
+          publicShareUuid: null,
+        }),
+        volumeLabel: null,
+        shelfName: null,
       })
     );
     expect(mocks.regenerateCardProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       illustrationStyle: completedBook.illustrationStyle,
     });
-    // 棚と関係ない本には本棚への導線を出さない。
+    // 棚と関係ない本には本棚への導線も、巻数の札も出さない。
     expect(mocks.shelfReturnProps).not.toHaveBeenCalled();
+    expect(mocks.getShelfVolumeNumber).not.toHaveBeenCalled();
+  });
+
+  it("uses the dedicated cover when the book has one", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      ...completedBook,
+      coverStorageKey: `books/${completedBook.id}/cover.png`,
+    });
+    mocks.canEditBookById.mockResolvedValue(true);
+
+    const BookPage = (await import("@/app/book/[bookId]/page")).default;
+    renderToStaticMarkup(await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) }));
+
+    expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        book: expect.objectContaining({
+          coverImagePath: `/api/books/${completedBook.id}/cover`,
+        }),
+      })
+    );
   });
 
   describe("shelf return link (F-4+)", () => {
@@ -182,6 +228,7 @@ describe("/book/[bookId] ownership gating", () => {
     }
 
     it("shows the shelf CTA for a book displayed on its shelf", async () => {
+      mocks.getShelfVolumeNumber.mockResolvedValue(3);
       const markup = await render({
         interview: { shelf },
         shelfBooks: [{ shelfId: shelf.id }],
@@ -194,6 +241,20 @@ describe("/book/[bookId] ownership gating", () => {
         onShelf: true,
         prominent: true,
       });
+      // 表紙の札は棚と同じ番号（3 冊目 → No.03）。棚の名前が上の帯に出る。
+      expect(mocks.getShelfVolumeNumber).toHaveBeenCalledWith(shelf.id, {
+        id: completedBook.id,
+        createdAt: completedBook.createdAt,
+      });
+      expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+        expect.objectContaining({
+          volumeLabel: "03",
+          shelfName: shelf.name,
+          book: expect.objectContaining({
+            publicShareUuid: "770e8400-e29b-41d4-a716-446655440000",
+          }),
+        })
+      );
     });
 
     it("still links to the shelf but says the book is not displayed when moderation kept it off", async () => {
@@ -205,6 +266,11 @@ describe("/book/[bookId] ownership gating", () => {
 
       expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
         expect.objectContaining({ onShelf: false })
+      );
+      // 並んでいない本に棚の番号は付けない。
+      expect(mocks.getShelfVolumeNumber).not.toHaveBeenCalled();
+      expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+        expect.objectContaining({ volumeLabel: null })
       );
     });
 

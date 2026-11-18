@@ -42,6 +42,37 @@ interface Props {
   showShareButton?: boolean;
   bookId?: string;
   editable?: boolean;
+  /** 専用の表紙の絵。無ければ1ページ目の絵を表紙に使う。 */
+  coverImagePath?: string | null;
+  /** 表紙の題箋に出す名前。 */
+  authorName?: string | null;
+  /** 本棚での巻数（"01"）。本棚に並んでいる本だけ。 */
+  volumeLabel?: string | null;
+  /** 布の色（表紙の絵が無い本で見える）。本棚と同じ色にするため、本の id から決めた色を渡す。 */
+  cloth?: { cloth: string; foil: string } | null;
+  /** 題名を保存できたとき（表紙の外に題名を出している画面が追いつくため）。 */
+  onTitleSaved?: (title: string) => void;
+  /** 本文を保存できたとき（リーダーを開き直したときに古い本文へ戻らないように）。 */
+  onPageSaved?: (pageId: string, text: string) => void;
+}
+
+/** めくり始めたときに読んでいた本文の位置。めくった紙の表と、戻ったときに使う。 */
+interface ScrollMemory {
+  pageId: string;
+  top: number;
+}
+
+/** 指が縦か横かを決めるまでに動いてよい距離（px）。 */
+const SWIPE_SLOP = 10;
+/** 横の動きが縦のこの倍を超えたら、ページめくりとして扱う。 */
+const SWIPE_HORIZONTAL_RATIO = 1.2;
+
+function LineArrow({ direction }: { direction: -1 | 1 }) {
+  return (
+    <svg viewBox="0 0 24 12" fill="none" stroke="currentColor" strokeWidth={1.4} aria-hidden="true">
+      <path d={direction === -1 ? "M6 1L1 6l5 5M1 6h23" : "M18 1l5 5-5 5M23 6H0"} />
+    </svg>
+  );
 }
 
 export default function BookViewer({
@@ -50,6 +81,12 @@ export default function BookViewer({
   showShareButton = true,
   bookId,
   editable = false,
+  coverImagePath,
+  authorName = null,
+  volumeLabel = null,
+  cloth = null,
+  onTitleSaved,
+  onPageSaved,
 }: Props) {
   const t = useTranslations("book.viewer");
   const tCommon = useTranslations("common");
@@ -61,12 +98,14 @@ export default function BookViewer({
     setDisplayPage(spec.commitPage);
   }, []);
 
-  // On a phone a page is taller than the screen, and the reader turns it from
-  // the bottom. Without this the next page appeared scrolled halfway down,
-  // its picture and first lines already off the top.
+  // On a phone the reader is one screen tall, but the page around it can
+  // still scroll (the share page has the other books below it). Turning a
+  // page from there brings the whole reader back into view, so the new page
+  // is seen from its picture down.
   //
   // It runs once the turn has landed, not when it starts: a smooth scroll
   // started with the turn was cancelled by the turn's own layout changes.
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const shownPageRef = useRef(displayPage);
   useEffect(() => {
@@ -74,15 +113,19 @@ export default function BookViewer({
       return;
     }
     shownPageRef.current = displayPage;
-    const shell = shellRef.current;
-    if (!shell || !window.matchMedia?.("(max-width: 639px)").matches) {
+    const root = rootRef.current;
+    if (!root || !window.matchMedia?.("(max-width: 639px)").matches) {
       return;
     }
-    if (shell.getBoundingClientRect().top >= 0) {
+    // "In view" means below the sticky site header (the reader's
+    // scroll-margin-top), not merely below the top of the window: from the
+    // bottom of the share page the reader's top sat under the header.
+    const headerClearance = parseFloat(getComputedStyle(root).scrollMarginTop) || 0;
+    if (root.getBoundingClientRect().top >= headerClearance - 1) {
       return;
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    shell.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    root.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   }, [displayPage]);
 
   const { active, overlayRef, startTurn, startDrag, moveDrag, endDrag } =
@@ -145,6 +188,18 @@ export default function BookViewer({
       : null;
   const pageLabel = getViewerPageLabel(displayPage, totalPages, isMobile);
 
+  // Where the text of the page being turned away from was scrolled to. The
+  // turning leaf shows it from there (not from the top), and a turn that falls
+  // back puts the reader where they were.
+  const [scrollMemory, setScrollMemory] = useState<ScrollMemory | null>(null);
+  const rememberScroll = useCallback(() => {
+    const page = displayPage >= 0 ? localPages[displayPage] : undefined;
+    const caption = shellRef.current?.querySelector<HTMLElement>(".mobile-book-page__caption");
+    setScrollMemory(page && caption ? { pageId: page.id, top: caption.scrollTop } : null);
+  }, [displayPage, localPages]);
+  const scrollTopFor = (pageId: string) =>
+    scrollMemory?.pageId === pageId ? scrollMemory.top : 0;
+
   const goToPage = useCallback(
     (newPage: number) => {
       if (turnSpec || isEditing) {
@@ -156,9 +211,10 @@ export default function BookViewer({
         return;
       }
 
+      rememberScroll();
       startTurn(spec, getTurnMotionConfig(spec, isMobile));
     },
-    [displayPage, totalPages, turnSpec, isEditing, isMobile, startTurn]
+    [displayPage, totalPages, turnSpec, isEditing, isMobile, startTurn, rememberScroll]
   );
 
   const goNext = () => {
@@ -172,64 +228,157 @@ export default function BookViewer({
     if (prevPage !== displayPage) goToPage(prevPage);
   };
 
-  // Interactive drag-to-turn (desktop): grab the page edge and pull
+  // Drag-to-turn. The leaf follows the pointer and lands (or falls back) when
+  // it is let go: the desktop grabs a page edge, a phone swipes anywhere on
+  // the page. Nothing is captured on press — capture re-targets the click of a
+  // plain tap (the 3D shelf lesson).
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 
-  const beginDrag = (
-    event: ReactPointerEvent<HTMLDivElement>,
-    direction: 1 | -1
-  ) => {
-    if (turnSpec || isEditing) return;
-
+  /**
+   * Starts a turn that follows the pointer from startX. direction 1 turns to
+   * the next page, -1 to the previous one. Returns false when there is no page
+   * that way (or a turn is already running).
+   *
+   * captureOnShell: a phone swipe. The element the finger pressed (the
+   * picture, the text, the cover) is replaced as soon as the drag starts —
+   * the page underneath switches to the one being turned to. A touch keeps
+   * targeting the node it started on, and WebKit can then stop delivering the
+   * pointer's moves and lift to the window: the leaf would hang half-turned
+   * and the buttons stay disabled. Once the gesture is known to be a swipe
+   * (never a tap, so no click to re-target), the pointer is captured on the
+   * shell, which stays in the document.
+   */
+  const followPointer = (
+    pointerId: number,
+    startX: number,
+    currentX: number,
+    direction: 1 | -1,
+    captureOnShell = false,
+    pressed: EventTarget | null = null
+  ): boolean => {
     const targetPage =
       direction === 1
         ? getNextViewerPage(displayPage, totalPages, isMobile)
         : getPrevViewerPage(displayPage, isMobile);
-    if (targetPage === displayPage) return;
+    if (targetPage === displayPage) return false;
 
     const spec = getViewerTurnSpec(displayPage, targetPage, totalPages, isMobile);
-    if (!spec) return;
+    if (!spec) return false;
 
-    event.preventDefault();
-    const startX = event.clientX;
-    const shellWidth = shellRef.current?.clientWidth ?? 600;
+    const shell = shellRef.current;
+    const shellWidth = shell?.clientWidth ?? 600;
     const span = Math.max(shellWidth * 0.75, 1);
 
-    if (!startDrag(spec, getTurnMotionConfig(spec, isMobile))) return;
+    if (captureOnShell && shell && typeof shell.setPointerCapture === "function") {
+      try {
+        shell.setPointerCapture(pointerId);
+      } catch {
+        // The pointer is already gone (lifted between events): the window
+        // listeners below still see whatever comes next.
+      }
+    }
 
+    rememberScroll();
+    if (!startDrag(spec, getTurnMotionConfig(spec, isMobile))) return false;
+    moveDrag(((startX - currentX) * direction) / span);
+
+    // The same event can reach both the pressed element and the window (it
+    // bubbles while the element is still in the document); handle each once.
+    let lastEvent: Event | null = null;
     const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId || ev === lastEvent) return;
+      lastEvent = ev;
       moveDrag(((startX - ev.clientX) * direction) / span);
     };
-    const handleUp = () => {
+    let finished = false;
+    const handleUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId || finished) return;
+      finished = true;
       cleanup();
       endDrag();
     };
+    // Losing the capture without a lift (the browser took the gesture over)
+    // ends the turn too, instead of leaving it hanging. Only the shell's own
+    // loss counts: taking the capture makes the pressed element (the cover
+    // art, the text) lose its implicit capture, and that event bubbles up
+    // here — reacting to it dropped the leaf the moment the swipe began.
+    const handleLostCapture = (ev: PointerEvent) => {
+      if (ev.target !== shell) return;
+      handleUp(ev);
+    };
+    // Belt and braces for WebKit: if the capture does not take before the
+    // pressed element is swapped out, the touch's events still go to that
+    // (detached) element — listen there too, so the turn always ends.
+    const targets: EventTarget[] = pressed && pressed !== window ? [window, pressed] : [window];
+    const cleanup = () => {
+      for (const target of targets) {
+        target.removeEventListener("pointermove", handleMove as EventListener);
+        target.removeEventListener("pointerup", handleUp as EventListener);
+        target.removeEventListener("pointercancel", handleUp as EventListener);
+      }
+      shell?.removeEventListener("lostpointercapture", handleLostCapture);
+      dragCleanupRef.current = null;
+    };
+    for (const target of targets) {
+      target.addEventListener("pointermove", handleMove as EventListener);
+      target.addEventListener("pointerup", handleUp as EventListener);
+      target.addEventListener("pointercancel", handleUp as EventListener);
+    }
+    shell?.addEventListener("lostpointercapture", handleLostCapture);
+    dragCleanupRef.current = cleanup;
+    return true;
+  };
+
+  // Desktop: grab the page edge and pull.
+  const beginDrag = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    direction: 1 | -1
+  ) => {
+    if (turnSpec || isEditing || dragCleanupRef.current) return;
+    event.preventDefault();
+    followPointer(event.pointerId, event.clientX, event.clientX, direction);
+  };
+
+  // Phone: swipe the page sideways. Nothing happens until the finger has
+  // clearly gone sideways; a vertical move is left to the browser, which
+  // scrolls the page text (touch-action: pan-y on the shell).
+  const handleSwipeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isMobile || turnSpec || isEditing || dragCleanupRef.current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button, a, input, textarea, select")
+    ) {
+      return;
+    }
+
+    const { pointerId, clientX: startX, clientY: startY, target: pressed } = event;
+    const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (Math.abs(dx) < SWIPE_SLOP && Math.abs(dy) < SWIPE_SLOP) return;
+      cleanup();
+      if (Math.abs(dx) <= Math.abs(dy) * SWIPE_HORIZONTAL_RATIO) return;
+      // Finger moving left brings the next page in, as in a paper book.
+      followPointer(pointerId, startX, ev.clientX, dx < 0 ? 1 : -1, true, pressed);
+    };
+    const handleEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
     const cleanup = () => {
       window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleUp);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
       dragCleanupRef.current = null;
     };
     window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleUp);
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
     dragCleanupRef.current = cleanup;
-  };
-
-  // Touch swipe (mobile)
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (isEditing || turnSpec) return;
-    setTouchStartX(e.touches[0].clientX);
-  };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (isEditing || turnSpec || touchStartX === null) return;
-    const diff = e.changedTouches[0].clientX - touchStartX;
-    if (diff > 60) goPrev();
-    else if (diff < -60) goNext();
-    setTouchStartX(null);
   };
 
   // Page text editing
@@ -239,7 +388,13 @@ export default function BookViewer({
     setErrorMessage(null);
   };
 
+  // Where keyboard focus goes once an edit closes: back to its 編集 button
+  // (data-edit-target). The field that had focus is unmounted, and focus
+  // otherwise fell to <body>.
+  const pendingFocusRef = useRef<string | null>(null);
+
   const cancelEditPage = () => {
+    pendingFocusRef.current = editingPageId;
     setEditingPageId(null);
     setEditText("");
     setErrorMessage(null);
@@ -260,8 +415,10 @@ export default function BookViewer({
         setLocalPages((prev) =>
           prev.map((p) => (p.id === pageId ? { ...p, text: editText } : p))
         );
+        pendingFocusRef.current = pageId;
         setEditingPageId(null);
         setEditText("");
+        onPageSaved?.(pageId, editText);
       } else {
         setErrorMessage(json.error ?? t("saveFailed"));
       }
@@ -281,9 +438,39 @@ export default function BookViewer({
   };
 
   const cancelEditTitle = () => {
+    pendingFocusRef.current = "title";
     setEditingTitle(false);
     setEditTitleValue(localTitle);
     setErrorMessage(null);
+  };
+
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (isEditing || !target) {
+      return;
+    }
+    pendingFocusRef.current = null;
+    const buttons = rootRef.current?.querySelectorAll<HTMLElement>("[data-edit-target]") ?? [];
+    Array.from(buttons)
+      .find((button) => button.dataset.editTarget === target)
+      ?.focus({ preventScroll: true });
+  }, [isEditing]);
+
+  // Esc while an edit is open cancels that edit — wherever focus is inside the
+  // reader (the field, its 保存 / 取消 buttons). It must not reach the shelf's
+  // sheet, which closes on Esc and would throw the typed text away; the sheet
+  // also checks data-editing for focus that left the reader.
+  const handleReaderKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || !isEditing || event.nativeEvent.isComposing) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    // While the save is on its way (page text waits for moderation, seconds),
+    // 取消 is disabled; Esc must not slip past that and drop the text.
+    if (savingTitle || savingPage) return;
+    if (editingTitle) cancelEditTitle();
+    if (editingPageId !== null) cancelEditPage();
   };
 
   const saveTitleEdit = async () => {
@@ -299,7 +486,9 @@ export default function BookViewer({
       const json = await readApiResponse(res);
       if (json.success) {
         setLocalTitle(json.data.title);
+        pendingFocusRef.current = "title";
         setEditingTitle(false);
+        onTitleSaved?.(json.data.title);
       } else {
         setErrorMessage(json.error ?? t("saveFailed"));
       }
@@ -353,6 +542,7 @@ export default function BookViewer({
             <button
               onClick={() => startEditPage(page)}
               className="edit-affordance"
+              data-edit-target={page.id}
               title={t("editBodyTooltip")}
               aria-label={t("editBodyAria", { pageNumber: page.pageIndex + 1 })}
             >
@@ -369,10 +559,24 @@ export default function BookViewer({
 
   const canGoNext = totalPages > 0 && displayPage < totalPages - 1;
   const canGoPrev = !isOnCover;
+  const coverArt = coverImagePath ?? localPages[0]?.imagePath ?? null;
 
+  // On a phone (≤639px, see globals.css) the whole reader is one screen tall
+  // (--reader-h, set by the page that holds it): text size, then the page,
+  // then ← page →. A long page scrolls inside its text box; the page itself
+  // never pushes the buttons off the screen.
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-end gap-2">
+    <div
+      ref={rootRef}
+      className="book-viewer flex flex-col gap-6"
+      // Which reader is live (set after mount from the 639px media query).
+      // Swipes are only followed in the phone layout.
+      data-layout={isMobile ? "phone" : "wide"}
+      // An edit is open: the shelf's sheet must not close on Esc.
+      data-editing={isEditing ? "true" : undefined}
+      onKeyDown={handleReaderKeyDown}
+    >
+      <div className="book-viewer__toolbar flex items-center justify-end gap-2">
         <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
         <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label={t("fontSizeGroupAria")}>
           {READER_FONT_SIZES.map((size) => (
@@ -395,14 +599,16 @@ export default function BookViewer({
       <div
         ref={shellRef}
         className="book-page picture-book-shell"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        onPointerDown={handleSwipeStart}
       >
-        <div className="h-auto">
+        <div className="book-viewer__stage h-auto">
           {visibleIsOnCover ? (
             <CoverFace
               title={localTitle}
-              coverImagePath={localPages[0]?.imagePath ?? null}
+              coverImagePath={coverArt}
+              authorName={authorName}
+              volumeLabel={volumeLabel}
+              cloth={cloth}
               editable={editable}
               isEditingTitle={editingTitle}
               editTitleValue={editTitleValue}
@@ -414,7 +620,14 @@ export default function BookViewer({
             />
           ) : primaryPage && isMobile ? (
             <div className="mobile-book-page-frame rounded-[10px] overflow-hidden">
-              <MobileBookPage page={primaryPage} textClassName={textClassName} />
+              {/* A new page starts at the top of its text; a turn that fell back
+                  returns to where the reader was (scrollMemory). */}
+              <MobileBookPage
+                key={primaryPage.id}
+                page={primaryPage}
+                textClassName={textClassName}
+                initialScrollTop={scrollTopFor(primaryPage.id)}
+              />
             </div>
           ) : visibleSheets ? (
             <div
@@ -465,6 +678,11 @@ export default function BookViewer({
             pages={localPages}
             isMobile={isMobile}
             textClassName={textClassName}
+            coverImagePath={coverArt}
+            authorName={authorName}
+            volumeLabel={volumeLabel}
+            cloth={cloth}
+            scrollTopFor={scrollTopFor}
           />
         )}
       </div>
@@ -473,29 +691,36 @@ export default function BookViewer({
         <p role="alert" className="text-center text-sm text-red-700">{errorMessage}</p>
       )}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="book-viewer__nav flex items-center justify-between gap-3">
         <button
+          type="button"
           onClick={goPrev}
           aria-label={t("prev")}
           disabled={isOnCover || turnSpec !== null || isEditing}
-          className="btn-secondary px-6 py-3 disabled:opacity-30"
+          className="btn-secondary book-viewer__turn px-6 py-3 disabled:opacity-30"
         >
-          <ChevronLeftIcon className="w-5 h-5" />
-          {t("prev")}
+          <ChevronLeftIcon className="book-viewer__chevron w-5 h-5" />
+          <span className="book-viewer__arrow"><LineArrow direction={-1} /></span>
+          <span className="book-viewer__turn-label">{t("prev")}</span>
         </button>
 
-        <span className="text-charcoal-light text-sm sm:text-base font-bold bg-lavender/10 px-4 py-1 rounded-full">
-          {isOnCover ? t("coverLabel") : pageLabel}
+        <span className="book-viewer__label text-charcoal-light text-sm sm:text-base font-bold bg-lavender/10 px-4 py-1 rounded-full">
+          <span className="book-viewer__page">{isOnCover ? t("coverLabel") : pageLabel}</span>
+          {isOnCover && totalPages > 0 && (
+            <span className="book-viewer__hint">{t("swipeHint")}</span>
+          )}
         </span>
 
         <button
+          type="button"
           onClick={goNext}
           aria-label={t("next")}
           disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0 || isEditing}
-          className="btn-secondary px-6 py-3 disabled:opacity-30"
+          className="btn-secondary book-viewer__turn px-6 py-3 disabled:opacity-30"
         >
-          {t("next")}
-          <ChevronRightIcon className="w-5 h-5" />
+          <span className="book-viewer__turn-label">{t("next")}</span>
+          <span className="book-viewer__arrow"><LineArrow direction={1} /></span>
+          <ChevronRightIcon className="book-viewer__chevron w-5 h-5" />
         </button>
       </div>
       {showShareButton && bookId && (

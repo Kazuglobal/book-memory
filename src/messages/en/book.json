@@ -8,6 +8,7 @@
       "large": "L"
     },
     "coverLabel": "Cover",
+    "swipeHint": "← Swipe to turn →",
     "prev": "Back",
     "next": "Next",
     "edit": "Edit",
@@ -55,5 +56,14 @@
     "link": "See everyone's books on the “{name}” shelf →",
     "onShelfLead": "Your picture book is ready and is now on the shelf.",
     "notOnShelf": "This book isn't displayed on the shelf."
+  },
+  "owner": {
+    "eyebrow": "Your picture book",
+    "brand": "Omoidana",
+    "kanjiLeft": "思い出",
+    "kanjiRight": "の一冊",
+    "openBook": "Open “{title}”",
+    "openHint": "Press the cover to open the book",
+    "settingsHeading": "Settings for this book"
   }
 }

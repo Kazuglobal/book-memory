@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { canEditBookById } from "@/lib/bookOwnership";
-import { resolveImagePath } from "@/lib/bookResponse";
+import { resolveCoverImagePath, resolveImagePath } from "@/lib/bookResponse";
+import { getShelfVolumeNumber } from "@/lib/shelfVolume";
+import { volumeNumber } from "@/components/shelfArchive/types";
 import { notFound, redirect } from "next/navigation";
-import BookViewer from "@/components/BookViewer";
-import ShareDialog from "@/components/ShareDialog";
+import OwnerBookView from "@/components/ownerBook/OwnerBookView";
 import RegenerateCheckoutCard from "@/components/RegenerateCheckoutCard";
 import ShelfReturnLink from "@/components/ShelfReturnLink";
-import type { PageData, ShelfLink } from "@/types";
+import type { BookStatus, PageData, ShelfLink } from "@/types";
 
 interface Props {
   params: Promise<{ bookId: string }>;
@@ -81,43 +82,63 @@ export default async function BookPage({ params }: Props) {
     book.shelfBooks.some(({ shelfId }) => shelfId === interviewShelf.id) &&
     existingShareLink?.isPublic === true;
 
+  // 表紙の「No.」札は、棚に並んでいる本だけ。番号は棚と同じ古い順。
+  const volumeLabel =
+    onShelf && interviewShelf
+      ? volumeNumber(
+          (await getShelfVolumeNumber(interviewShelf.id, {
+            id: book.id,
+            createdAt: book.createdAt,
+          })) - 1
+        )
+      : null;
+
+  const coverImagePath = resolveCoverImagePath(
+    { id: book.id, coverStorageKey: book.coverStorageKey ?? null },
+    book.pages[0] ?? null
+  );
+
   return (
     // 共有閲覧用の .share-reader-shell は 1 画面固定（スクロール不可）なので使わない。
-    // 持ち主のページは共有設定・再生成まで縦に読める文書型レイアウト。
-    <div className="owner-book-shell py-4">
-      {/* The page had no h1; the visible title sits on the cover (UX-12). */}
-      <h1 className="sr-only">{book.title}</h1>
-      {shelf && (
-        <div className="mb-6">
-          <ShelfReturnLink shelf={shelf} onShelf={onShelf} prominent />
-        </div>
-      )}
-      <BookViewer
-        title={book.title}
+    // 持ち主のページは、本棚と同じ表紙の場面の下に、本棚への導線・共有設定・
+    // 作り直しを縦に並べる。共有設定は OwnerBookView が描く（公開を切り替えたら
+    // シートの「いいね・かんそう」とページの再読み込みが追いつくように）。
+    // main の上の余白は打ち消して、ヘッダーの真下から始める。
+    <div className="owner-book-shell -mt-8 pb-4">
+      <OwnerBookView
+        book={{
+          id: book.id,
+          title: book.title,
+          authorName: book.authorName ?? null,
+          illustrationStyle: book.illustrationStyle,
+          status: book.status as BookStatus,
+          createdAt: book.createdAt.toISOString(),
+          coverImagePath,
+          publicShareUuid: existingShareLink?.isPublic ? existingShareLink.uuid : null,
+        }}
         pages={pages}
-        showShareButton={true}
-        bookId={book.id}
         editable={editable}
-      />
-      {editable && (
-        <div className="mt-6">
-          <ShareDialog
-            bookId={book.id}
-            existingUuid={existingShareUuid}
-            existingIsPublic={existingShareIsPublic}
-          />
-        </div>
-      )}
-      {editable &&
-        book.isLatest &&
-        (book.status === "completed" || book.status === "partial") && (
-          <div className="mt-6">
-            <RegenerateCheckoutCard
-              bookId={book.id}
-              illustrationStyle={book.illustrationStyle}
-            />
-          </div>
-        )}
+        volumeLabel={volumeLabel}
+        shelfName={shelf?.name ?? null}
+        share={{ existingUuid: existingShareUuid, existingIsPublic: existingShareIsPublic }}
+        shelfCta={
+          shelf ? (
+            <div className="mt-6">
+              <ShelfReturnLink shelf={shelf} onShelf={onShelf} prominent />
+            </div>
+          ) : null
+        }
+      >
+        {book.isLatest &&
+          (book.status === "completed" || book.status === "partial") && (
+            <div className="mt-6">
+              <RegenerateCheckoutCard
+                bookId={book.id}
+                illustrationStyle={book.illustrationStyle}
+              />
+            </div>
+          )}
+      </OwnerBookView>
     </div>
   );
 }

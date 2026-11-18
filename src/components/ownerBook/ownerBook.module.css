@@ -1,0 +1,235 @@
+/*
+ * 持ち主の絵本ページ（/book/[bookId]）の表紙の場面。本棚（shelfArchive.module.css）と
+ * 同じ紙・青・網点の漢字の上に、表紙が 1 冊だけ立っている。共通の小さな文字は
+ * 棚の CSS から composes で借りる（detailSheet.module.css と同じやり方）。
+ */
+
+.grain {
+  composes: grain from "../shelfArchive/shelfArchive.module.css";
+}
+
+.lbl {
+  composes: lbl from "../shelfArchive/shelfArchive.module.css";
+}
+
+.brandName {
+  composes: brandName from "../shelfArchive/shelfArchive.module.css";
+}
+
+.brandLine {
+  composes: brandLine from "../shelfArchive/shelfArchive.module.css";
+}
+
+.brandSub {
+  composes: brandSub from "../shelfArchive/shelfArchive.module.css";
+}
+
+.kanji {
+  composes: kanji from "../shelfArchive/shelfArchive.module.css";
+  /* 棚は高さの決まった箱（cqh）で決めるが、ここは中身で高さが決まるので幅だけで。 */
+  font-size: min(13cqw, 120px);
+}
+
+.root {
+  --paper: #ece8e0;
+  --sheet: #f3f0ea;
+  --ink: #141414;
+  --muted: #5c5952;
+  --cobalt: #1f3fb0;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sans: var(--font-noto-sans-jp), var(--font-zen-kaku-gothic), "Hiragino Sans", system-ui, sans-serif;
+  --jp-sans: var(--font-zen-kaku-gothic), "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  --serif: var(--font-zen-old-mincho), "Hiragino Mincho ProN", "YuMincho", Georgia, serif;
+  /* 表紙の幅。背の低い画面では表紙の下の文字まで 1 画面に入るよう少し縮める
+     （絵なので縮めてよい。リーダーの本文の幅は高さから決めない）。 */
+  --cover-w: clamp(190px, min(68vw, calc((100svh - 360px) * 0.714)), 320px);
+
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 18px;
+  /* main（max-w-3xl）の外まで画面いっぱいに広げる。100vw は縦スクロールバーの
+     幅を含むので、OwnerBookView が測った --sbw を引く（棚と同じ）。 */
+  width: calc(100vw - var(--sbw, 0px));
+  margin-left: calc(50% - 50vw + var(--sbw, 0px) / 2);
+  padding: 0 16px 36px;
+  container-type: inline-size;
+  /* hidden ではなく clip（フォーカス移動や scrollIntoView で中身ごとずれない）。 */
+  overflow: clip;
+  isolation: isolate;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+.root button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-self: stretch;
+  align-items: center;
+  min-width: 0;
+  height: 56px;
+  padding: 0 4px;
+  color: var(--cobalt);
+}
+
+.brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.kanjiLeft {
+  top: 72px;
+  left: 2.4cqw;
+}
+
+.kanjiRight {
+  top: 56px;
+  right: 2.4cqw;
+}
+
+.stage {
+  position: relative;
+  z-index: 2;
+  width: var(--cover-w);
+}
+
+.cover {
+  cursor: pointer;
+  transition: transform 0.5s var(--ease);
+}
+
+.cover:hover {
+  transform: translateY(-4px);
+}
+
+/* CoverFace は単独では幅いっぱい・最大 420px・640px 以上で高さ 560px。ここでは
+   表紙の場面の幅に合わせる。 */
+.cover :global(.picture-book-cover) {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+}
+
+/* 表紙の左下の ▶（棚の .ring と同じ）。 */
+.ring {
+  position: absolute;
+  z-index: 3;
+  left: -6px;
+  top: 86%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 1px solid var(--cobalt);
+  border-radius: 50%;
+  background: rgba(236, 232, 224, 0.88);
+  color: var(--cobalt);
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+.ring:hover {
+  background: var(--cobalt);
+  color: var(--sheet);
+}
+
+.ring svg {
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+}
+
+.caption {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: min(92cqw, 640px);
+  text-align: center;
+  color: var(--cobalt);
+}
+
+.captionTitle {
+  margin: 0;
+  font-family: var(--jp-sans);
+  font-size: clamp(22px, 5.6cqw, 40px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.captionSub {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.24em;
+}
+
+.captionRule {
+  width: 18px;
+  height: 1px;
+  background: var(--cobalt);
+}
+
+.captionMeta {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+}
+
+.hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: none;
+}
+
+@media (min-width: 768px) {
+  .root {
+    --cover-w: clamp(240px, calc((100svh - 380px) * 0.714), 340px);
+    padding-bottom: 56px;
+  }
+
+  .topbar {
+    height: 76px;
+    padding: 0 20px;
+  }
+
+  .kanji {
+    font-size: min(9cqw, 150px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover,
+  .ring {
+    transition: none;
+  }
+
+  .cover:hover {
+    transform: none;
+  }
+}

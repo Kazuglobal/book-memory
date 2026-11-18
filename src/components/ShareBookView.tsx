@@ -7,6 +7,7 @@ import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
+import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
 import { readApiResponse } from "@/lib/clientApi";
 
@@ -242,6 +243,8 @@ export default function ShareBookView() {
             title={book.title}
             pages={pages}
             showShareButton={false}
+            authorName={book.authorName}
+            cloth={clothPaletteFor(book.id)}
           />
         </div>
         <ShareEngagementPanel shareUuid={uuid} />

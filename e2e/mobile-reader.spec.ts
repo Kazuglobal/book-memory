@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type CDPSession, type Page } from "@playwright/test";
 
 // スマホで絵本が読めること。2026-11-14 に実機（iPhone・幅 375px）で
 // 「本が画面の 4 割の幅に縮む」「本文が数 px」「ボタンが 1 文字ずつ縦に折れる」が
@@ -6,6 +6,10 @@ import { test, expect, type Page } from "@playwright/test";
 //  - 共有ページが本の幅を画面の高さから逆算していた（(100dvh - 300px) * 0.714）
 //  - 本棚の「よむ」が、狭い画面でも 3D の見開き 2 ページを幅に押し込んでいた
 // どちらも見た目の数値で固定する（文言やクラス名ではなく、箱の大きさを測る）。
+//
+// 2026-11-19: 「本文の長いページでは、つぎ を押すのに毎回下へスクロールが要る」と
+// 指摘された。リーダーは 1 画面に収め（本文が長ければ本文の枠の中だけがスクロールする）、
+// 「まえ／つぎ」とページ番号は最初から画面の中にある。横のスワイプでもめくれる。
 //
 // DB は使わない: 共有ページは /api/share をモックし、本棚は QA ハーネス /qa/shelf-3d を使う。
 
@@ -101,7 +105,7 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-/** 本文の 1 ページ表示が読める大きさであること。 */
+/** 本文の 1 ページ表示が読める大きさで、本文は最後まで読めること。 */
 async function expectReadablePage(page: Page, viewportWidth: number, minFrameWidth: number) {
   const frame = page.locator(".mobile-book-page-frame").first();
   await expect(frame).toBeVisible();
@@ -112,14 +116,65 @@ async function expectReadablePage(page: Page, viewportWidth: number, minFrameWid
   const text = page.locator(".mobile-book-page__caption p").first();
   const metrics = await text.evaluate((node) => {
     const caption = node.closest(".mobile-book-page__caption") as HTMLElement;
+    // 長い本文は枠の中でスクロールする。いちばん下まで送れば最後の行まで見える。
+    caption.scrollTop = caption.scrollHeight;
+    const end = caption.scrollHeight - caption.clientHeight - caption.scrollTop;
+    const textBottom = node.getBoundingClientRect().bottom;
+    const captionBottom = caption.getBoundingClientRect().bottom;
+    caption.scrollTop = 0;
     return {
       fontSize: parseFloat(getComputedStyle(node).fontSize),
-      // 本文が枠の中だけでスクロールしていない（全部見えている）。
-      clipped: caption.scrollHeight - caption.clientHeight,
+      end,
+      lastLineInside: textBottom <= captionBottom + 1,
+      // 本文の枠が潰れていない（数行は読める高さがある）。
+      captionHeight: caption.clientHeight,
     };
   });
   expect(metrics.fontSize).toBeGreaterThanOrEqual(16);
-  expect(metrics.clipped).toBeLessThanOrEqual(1);
+  expect(metrics.end).toBeLessThanOrEqual(1);
+  expect(metrics.lastLineInside).toBe(true);
+  expect(metrics.captionHeight).toBeGreaterThanOrEqual(90);
+}
+
+/** リーダー（文字サイズ・ページ・まえ／つぎ）が 1 画面の中、bottomLimit より上に収まる。 */
+async function expectReaderOnOneScreen(page: Page, bottomLimit: number) {
+  const viewer = (await page.locator(".book-viewer").first().boundingBox())!;
+  const nav = (await page.locator(".book-viewer__nav").first().boundingBox())!;
+  expect(viewer.y).toBeGreaterThanOrEqual(0);
+  expect(nav.y + nav.height).toBeLessThanOrEqual(bottomLimit + 1);
+  const next = (await page.getByRole("button", { name: "つぎ" }).boundingBox())!;
+  expect(next.y + next.height).toBeLessThanOrEqual(bottomLimit + 1);
+  expect(next.height).toBeLessThanOrEqual(52);
+}
+
+/**
+ * 本物の指の操作（CDP のタッチ）。touch-action まで含めてブラウザに処理させる。
+ * 指は止めてから離す: 速さを残したまま離すと Chrome は慣性の動きを始め、次の 1 回の
+ * タップはそれを止めるのに使われてクリックにならない（ブラウザの標準の動き）。
+ */
+async function touchSwipe(cdp: CDPSession, from: [number, number], to: [number, number], steps = 12) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from[0], y: from[1] }] });
+  for (let i = 1; i <= steps; i += 1) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: from[0] + ((to[0] - from[0]) * i) / steps,
+          y: from[1] + ((to[1] - from[1]) * i) / steps,
+        },
+      ],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  }
+  for (let i = 0; i < 4; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: to[0], y: to[1] }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+function pageNumber(page: Page) {
+  return page.locator(".book-viewer__page").first();
 }
 
 test.use({ locale: "ja-JP", hasTouch: true });
@@ -133,12 +188,19 @@ for (const phone of PHONES) {
       await mockShare(page);
       await page.goto(`/share/${SHARE_UUID}`);
 
-      // 表紙。本は画面幅をほぼ使う（高さから逆算して縮まない）。
+      // 表紙。表紙は絵なので、背の低い画面では「つぎ」を 1 画面に残すために縮めてよい。
+      // ただし無駄には縮めない: 画面幅の半分以上を使うか、残りの高さいっぱいに立つ
+      // （以前は高さから逆算した幅で 155px ＝ 4 割まで縮んでいた）。
       const cover = page.locator(".picture-book-cover").first();
       await expect(cover).toBeVisible({ timeout: 30_000 });
-      // 表紙は絵なので、背の低い画面では「つぎ」を 1 画面目に残すために縮めてよい。
-      // それでも画面幅の半分は使う（以前は 155px ＝ 4 割だった）。
-      expect((await cover.boundingBox())!.width).toBeGreaterThanOrEqual(phone.width * 0.55);
+      const coverBox = (await cover.boundingBox())!;
+      const stageBox = (await page.locator(".book-viewer__stage").first().boundingBox())!;
+      expect(coverBox.width).toBeGreaterThanOrEqual(150);
+      expect(
+        coverBox.width >= phone.width * 0.55 || coverBox.height >= stageBox.height - 2
+      ).toBe(true);
+      const barTop = (await page.locator(".share-engagement-actions").boundingBox())!.y;
+      await expectReaderOnOneScreen(page, barTop);
       await shot(page, `share-${phone.name}-cover`);
 
       // 本棚へ戻るリンクは 1 行で、画面からはみ出さない。
@@ -159,13 +221,12 @@ for (const phone of PHONES) {
       await expectNoHorizontalScroll(page);
       await shot(page, `share-${phone.name}-page`);
 
-      // ページ番号と前後ボタンは、下に固定したバーに隠れない（スクロールすれば全部見える）。
-      const pageLabel = page.getByText("1 / 4", { exact: true });
-      await pageLabel.evaluate((node) => node.scrollIntoView({ block: "end" }));
-      const labelBox = (await pageLabel.boundingBox())!;
-      const barBox = (await page.locator(".share-engagement-actions").boundingBox())!;
+      // 本文の長いページでも、ページ番号と前後ボタンはスクロールせずに見える
+      // （下に固定したいいねのバーより上）。
+      await expect(page.getByText("1 / 4", { exact: true })).toBeInViewport();
+      const labelBox = (await page.getByText("1 / 4", { exact: true }).boundingBox())!;
       expect(labelBox.height).toBeLessThanOrEqual(40);
-      expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(barBox.y + 1);
+      await expectReaderOnOneScreen(page, barTop);
 
       // いちばん下から「つぎ」を押すと、次のページは先頭から見える
       // （絵と冒頭の数行が画面の上へ切れたままにならない）。
@@ -199,6 +260,46 @@ for (const phone of PHONES) {
         .evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
       expect(large).toBeGreaterThanOrEqual(19);
       await shot(page, `share-${phone.name}-large`);
+    });
+
+    test("a sideways swipe turns the page and a vertical one scrolls the text", async ({ page, context }) => {
+      test.slow();
+      await mockShare(page);
+      await page.goto(`/share/${SHARE_UUID}`);
+      await expect(page.locator(".picture-book-cover").first()).toBeVisible({ timeout: 30_000 });
+      // The phone layout switches on right after mount; swipes are followed from then on.
+      await expect(page.locator(".book-viewer[data-layout='phone']")).toHaveCount(1);
+      const cdp = await context.newCDPSession(page);
+      const stage = (await page.locator(".book-viewer__stage").first().boundingBox())!;
+      const midY = stage.y + stage.height / 2;
+
+      // 右から左へ: 表紙 → 1 ページ目 → 2 ページ目。
+      await touchSwipe(cdp, [phone.width - 30, midY], [30, midY + 4]);
+      await expect(pageNumber(page)).toHaveText("1 / 4");
+      await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+      await touchSwipe(cdp, [phone.width - 30, midY], [30, midY]);
+      await expect(pageNumber(page)).toHaveText("2 / 4");
+      await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+
+      // 本文の上で縦に送る: 本文がスクロールし、ページはめくれず、別の本へも移らない。
+      const caption = page.locator(".mobile-book-page__caption").first();
+      const captionBox = (await caption.boundingBox())!;
+      const scrollable = await caption.evaluate((node) => node.scrollHeight > node.clientHeight + 1);
+      await touchSwipe(
+        cdp,
+        [phone.width / 2, captionBox.y + captionBox.height - 10],
+        [phone.width / 2 + 4, captionBox.y + 10]
+      );
+      await page.waitForTimeout(500);
+      await expect(pageNumber(page)).toHaveText("2 / 4");
+      expect(new URL(page.url()).pathname).toBe(`/share/${SHARE_UUID}`);
+      if (scrollable) {
+        expect(await caption.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+      }
+
+      // 左から右へ: 1 ページもどる。
+      await touchSwipe(cdp, [30, midY], [phone.width - 30, midY]);
+      await expect(pageNumber(page)).toHaveText("1 / 4");
     });
 
     test("a visitor without the shelf link still sees whose book it is", async ({ page }) => {
@@ -271,6 +372,8 @@ for (const phone of PHONES) {
       // 棚は画面の両端に余白と枠があるので、その分だけ狭い。
       await expectReadablePage(page, phone.width, phone.width - 70);
       await expectNoHorizontalScroll(page);
+      // 棚の下で開くリーダーも、まえ／つぎ まで 1 画面に入る。
+      await expectReaderOnOneScreen(page, phone.height);
       await shot(page, `shelf-${phone.name}-page`);
 
       await close.click();

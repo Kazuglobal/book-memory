@@ -8,6 +8,7 @@
       "large": "大"
     },
     "coverLabel": "表紙",
+    "swipeHint": "← スワイプでめくれます →",
     "prev": "まえ",
     "next": "つぎ",
     "edit": "編集",
@@ -55,5 +56,14 @@
     "link": "『{name}』の本棚でみんなの本を見る →",
     "onShelfLead": "絵本ができあがりました。みんなの本棚に並んでいます。",
     "notOnShelf": "この本は本棚には並んでいません。"
+  },
+  "owner": {
+    "eyebrow": "おもいでの一冊",
+    "brand": "おもいだな",
+    "kanjiLeft": "思い出",
+    "kanjiRight": "の一冊",
+    "openBook": "『{title}』をひらく",
+    "openHint": "表紙をおすと、ひらきます",
+    "settingsHeading": "この絵本の設定"
   }
 }
