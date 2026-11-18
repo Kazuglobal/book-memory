@@ -265,11 +265,16 @@
   visibility: hidden;
 }
 
+/*
+ * 面には overflow を付けない。Chromium は、rotateY(90deg) で回した面
+ * （表紙・裏表紙）に overflow: clip / hidden があると当たり判定を取りこぼし、
+ * 正面の表紙を押しても棚の要素が押されたことになっていた（Codex の指摘で再現）。
+ * はみ出しを切る必要があるのは、縦書きの題名が詰まる背表紙だけ。
+ */
 .face {
   position: absolute;
   top: calc(var(--H) / -2);
   height: var(--H);
-  overflow: clip;
   border-radius: 2px;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
@@ -290,6 +295,8 @@
   left: calc(var(--ws) / -2);
   width: var(--ws);
   transform: translateZ(calc(var(--d) / 2));
+  /* 背表紙は回さないので、clip を付けても当たり判定は壊れない。 */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -392,6 +399,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* 面が overflow で切らないので、角の丸みは絵のほうに持たせる。 */
+  border-radius: inherit;
   object-fit: cover;
   -webkit-user-drag: none;
   pointer-events: none;

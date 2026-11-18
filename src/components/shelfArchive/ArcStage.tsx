@@ -490,15 +490,41 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
     return Number.isFinite(slot) ? slot : null;
   };
 
+  /** 止まっている正面の表紙の、画面上の矩形の中か。 */
+  const isOnActiveCover = (clientX: number, clientY: number): boolean => {
+    const rt = runtime.current;
+    if (Math.abs(rt.target - rt.s) >= 0.3 || rt.active < 0 || rt.active >= latest.current.count) {
+      return false;
+    }
+    const cover = elementsRef.current.get(rt.active)?.cover;
+    if (!cover) {
+      return false;
+    }
+    const rect = cover.getBoundingClientRect();
+    return (
+      rect.width > 0 &&
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    );
+  };
+
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (suppressClick.current) {
       return;
     }
+    const rt = runtime.current;
     const slot = slotOf(event.target);
     if (slot === null) {
+      // 3D で回した面は、ブラウザによって当たり判定に乗らないことがある
+      // （Chromium では overflow 付きの面で実際に起きた）。押されたのが棚そのもの
+      // でも、位置が正面の表紙の上なら表紙を押したことにする。
+      if (isOnActiveCover(event.clientX, event.clientY)) {
+        latest.current.onOpen(rt.active);
+      }
       return;
     }
-    const rt = runtime.current;
     const settled = Math.abs(rt.target - rt.s) < 0.3;
     if (slot === rt.active && settled && slot >= 0 && slot < latest.current.count) {
       latest.current.onOpen(slot);

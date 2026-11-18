@@ -44,9 +44,18 @@ test.describe("curved shelf archive", () => {
     await expect(slider(page)).toHaveAttribute("aria-valuenow", "8");
     await expect(page.getByTestId("shelf-archive-sheet")).not.toHaveAttribute("open", "");
 
-    // 表紙の左下のボタンで詳細を開く。紙は表紙の位置から広がる。
-    await page.getByTestId("shelf-archive-open").click();
+    // 正面を向いた表紙そのものの中央を押して詳細を開く。locator.click は、押した点に
+    // あるのが表紙（かその子）であることまで確かめるので、3D の面が当たり判定から
+    // 外れる（棚の要素が押されたことになる）と、ここで落ちる。
     const sheet = page.getByTestId("shelf-archive-sheet");
+    await page.getByTestId("shelf-archive-tape-7").locator("[data-face='cover']").click();
+    await expect(sheet).toHaveAttribute("open", "");
+    await expect(sheet.getByRole("heading", { name: "祖父の船" })).toBeVisible();
+    await page.getByTestId("shelf-archive-sheet-close").click();
+    await expect(sheet).not.toHaveAttribute("open", "", { timeout: 5_000 });
+
+    // 表紙の左下のボタンでも開く。紙は表紙の位置から広がる。
+    await page.getByTestId("shelf-archive-open").click();
     await expect(sheet).toHaveAttribute("open", "");
     await expect(sheet.getByRole("heading", { name: "祖父の船" })).toBeVisible();
     await expect(page.getByTestId("shelf-archive-excerpt")).toContainText("あの日のことを");
@@ -87,5 +96,54 @@ test.describe("curved shelf archive", () => {
       "href",
       "/share/22222222-3333-4444-8555-777777777777"
     );
+  });
+
+  test("opens the details by tapping the cover itself on a touch phone", async ({ browser }) => {
+    const context = await browser.newContext({
+      locale: "ja-JP",
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    try {
+      await openShelf(page);
+      await page.getByTestId("shelf-archive-tape-4").locator("[data-face='cover']").tap();
+      const sheet = page.getByTestId("shelf-archive-sheet");
+      await expect(sheet).toHaveAttribute("open", "");
+      await expect(sheet.getByRole("heading", { name: MIDDLE_TITLE })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("keeps the top of the details readable on a short screen", async ({ page }) => {
+    // 1024×400 で長い題名の本を開くと、中央揃えの文字が上へはみ出して巻数・作者が
+    // 隠れ、scrollTop: 0 でも戻せなかった。冒頭から読めて、最後まで下へ送れること。
+    await page.setViewportSize({ width: 1024, height: 400 });
+    await openShelf(page);
+    await page.getByTestId("shelf-archive-open").click();
+
+    const sheet = page.getByTestId("shelf-archive-sheet");
+    await expect(sheet.getByRole("heading", { name: MIDDLE_TITLE })).toBeVisible();
+    await page.waitForTimeout(1_800); // 紙が広がり、文字がせり上がり終わるまで
+
+    const layout = await sheet.evaluate((dialog) => {
+      dialog.scrollTop = 0;
+      const top = (selector: string) => dialog.querySelector(selector)?.getBoundingClientRect().top ?? -1;
+      return {
+        subtitleTop: top("[data-rise]"),
+        titleTop: top("h2"),
+        scrollable: dialog.scrollHeight > dialog.clientHeight,
+      };
+    });
+    expect(layout.subtitleTop).toBeGreaterThanOrEqual(0);
+    expect(layout.titleTop).toBeGreaterThan(layout.subtitleTop);
+    expect(layout.scrollable).toBe(true);
+
+    // いちばん下の「よむ」ボタンまで送れる。
+    const read = page.getByTestId("shelf-archive-read");
+    await read.scrollIntoViewIfNeeded();
+    await expect(read).toBeInViewport();
   });
 });
