@@ -244,6 +244,7 @@ export default function ShareBookView() {
             pages={pages}
             showShareButton={false}
             authorName={book.authorName}
+            coverImagePath={book.coverImagePath}
             cloth={clothPaletteFor(book.id)}
           />
         </div>

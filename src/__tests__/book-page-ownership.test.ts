@@ -232,7 +232,7 @@ describe("/book/[bookId] ownership gating", () => {
       const markup = await render({
         interview: { shelf },
         shelfBooks: [{ shelfId: shelf.id }],
-        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true, expiresAt: new Date("2099-12-31T00:00:00.000Z") }],
       });
 
       expect(markup).toContain(`data-shelf="${shelf.shareUuid}"`);
@@ -242,10 +242,11 @@ describe("/book/[bookId] ownership gating", () => {
         prominent: true,
       });
       // 表紙の札は棚と同じ番号（3 冊目 → No.03）。棚の名前が上の帯に出る。
-      expect(mocks.getShelfVolumeNumber).toHaveBeenCalledWith(shelf.id, {
-        id: completedBook.id,
-        createdAt: completedBook.createdAt,
-      });
+      expect(mocks.getShelfVolumeNumber).toHaveBeenCalledWith(
+        shelf.id,
+        { id: completedBook.id, createdAt: completedBook.createdAt },
+        expect.any(Date)
+      );
       expect(mocks.ownerBookProps).toHaveBeenCalledWith(
         expect.objectContaining({
           volumeLabel: "03",
@@ -278,11 +279,38 @@ describe("/book/[bookId] ownership gating", () => {
       await render({
         interview: { shelf },
         shelfBooks: [{ shelfId: shelf.id }],
-        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: false }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: false, expiresAt: new Date("2099-12-31T00:00:00.000Z") }],
       });
 
       expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
         expect.objectContaining({ onShelf: false })
+      );
+    });
+
+    // 棚のページは期限内のリンクだけを数える。期限切れの本に No. を付けると、棚に
+    // 並んでいる別の本と番号が重なる。
+    it("treats a book whose public link has expired as not displayed, with no volume number", async () => {
+      await render({
+        interview: { shelf },
+        shelfBooks: [{ shelfId: shelf.id }],
+        shareLinks: [
+          {
+            uuid: "770e8400-e29b-41d4-a716-446655440000",
+            isPublic: true,
+            expiresAt: new Date("2020-01-01T00:00:00.000Z"),
+          },
+        ],
+      });
+
+      expect(mocks.shelfReturnProps).toHaveBeenCalledWith(
+        expect.objectContaining({ onShelf: false })
+      );
+      expect(mocks.getShelfVolumeNumber).not.toHaveBeenCalled();
+      expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+        expect.objectContaining({
+          volumeLabel: null,
+          book: expect.objectContaining({ publicShareUuid: null }),
+        })
       );
     });
 
@@ -291,7 +319,7 @@ describe("/book/[bookId] ownership gating", () => {
         isLatest: false,
         interview: { shelf },
         shelfBooks: [{ shelfId: shelf.id }],
-        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true }],
+        shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000", isPublic: true, expiresAt: new Date("2099-12-31T00:00:00.000Z") }],
       });
 
       expect(mocks.shelfReturnProps).toHaveBeenCalledWith(

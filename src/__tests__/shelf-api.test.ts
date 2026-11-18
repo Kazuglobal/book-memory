@@ -693,12 +693,52 @@ describe("shelf APIs", () => {
               imageStatus: "completed",
             },
           ],
+          // 専用表紙の無い本は、棚・/book と同じく1ページ目の絵が表紙。
+          coverImagePath: "/api/books/book_completed/pages/page_1/image",
         },
         navigation: null,
         shelf: null,
       },
     });
     expect(json.data.book.pages[0]).not.toHaveProperty("narration");
+  });
+
+  // 共有ページだけ表紙が1ページ目の絵になり、/book・本棚と別の絵に見えていた。
+  it("returns the dedicated cover so the shared page shows the same cover as the shelf", async () => {
+    mocks.shareLinkFindUnique.mockResolvedValue({
+      uuid: "660e8400-e29b-41d4-a716-446655440000",
+      isPublic: true,
+      expiresAt: new Date("2099-05-10T00:00:00.000Z"),
+      book: {
+        id: "book_completed",
+        title: "公開絵本",
+        authorName: "山田太郎",
+        isLatest: true,
+        illustrationStyle: "watercolor",
+        status: "completed",
+        createdAt: new Date("2026-04-10T01:00:00.000Z"),
+        coverStorageKey: "books/book_completed/cover.png",
+        pages: [
+          {
+            id: "page_1",
+            pageIndex: 0,
+            text: "本文",
+            imagePath: null,
+            imageStorageKey: "books/book_completed/pages/page_1.png",
+            imageStatus: "completed",
+          },
+        ],
+      },
+    });
+
+    const { GET } = await import("@/app/api/share/[uuid]/route");
+    const response = await GET(new Request("http://localhost"), {
+      params: Promise.resolve({ uuid: "660e8400-e29b-41d4-a716-446655440000" }),
+    });
+    const json = await response.json();
+
+    expect(json.data.book.coverImagePath).toBe("/api/books/book_completed/cover");
+    expect(json.data.book).not.toHaveProperty("coverStorageKey");
   });
 
   it("returns previous and next share links for books on the same shelf", async () => {

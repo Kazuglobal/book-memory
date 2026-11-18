@@ -64,7 +64,13 @@ export default async function BookPage({ params }: Props) {
     imageStatus: p.imageStatus as PageData["imageStatus"],
   }));
 
+  const now = new Date();
   const existingShareLink = book.shareLinks[0] ?? null;
+  // 棚と共有ページが「生きている」と見なすリンク: 公開で、期限内。
+  const liveShareLink =
+    existingShareLink?.isPublic === true && existingShareLink.expiresAt > now
+      ? existingShareLink
+      : null;
   const existingShareUuid = existingShareLink?.uuid ?? null;
   const existingShareIsPublic = existingShareLink?.isPublic ?? true;
 
@@ -72,24 +78,26 @@ export default async function BookPage({ params }: Props) {
   const shelf: ShelfLink | null = interviewShelf
     ? { shareUuid: interviewShelf.shareUuid, name: interviewShelf.name }
     : null;
-  // 棚の公開ページ（shelf/[shareUuid]）と同じ条件: 最新版で、ShelfBook 行と公開
-  // ShareLink が揃った本だけが並ぶ。生成中・失敗の本はこのページに来ない（上で
+  // 棚の公開ページ（shelf/[shareUuid]）と同じ条件: 最新版で、ShelfBook 行と、期限内の
+  // 公開 ShareLink が揃った本だけが並ぶ（期限切れの本に No. を付けると、棚に並ぶ別の
+  // 本と番号が重なる）。生成中・失敗の本はこのページに来ない（上で
   // redirect / notFound 済み）。再生成で審査に落ちた旧版は ShelfBook が残っても
   // isLatest=false なので棚には出ない（10b-2）。
   const onShelf =
     interviewShelf !== null &&
     book.isLatest &&
     book.shelfBooks.some(({ shelfId }) => shelfId === interviewShelf.id) &&
-    existingShareLink?.isPublic === true;
+    liveShareLink !== null;
 
   // 表紙の「No.」札は、棚に並んでいる本だけ。番号は棚と同じ古い順。
   const volumeLabel =
     onShelf && interviewShelf
       ? volumeNumber(
-          (await getShelfVolumeNumber(interviewShelf.id, {
-            id: book.id,
-            createdAt: book.createdAt,
-          })) - 1
+          (await getShelfVolumeNumber(
+            interviewShelf.id,
+            { id: book.id, createdAt: book.createdAt },
+            now
+          )) - 1
         )
       : null;
 
@@ -114,7 +122,7 @@ export default async function BookPage({ params }: Props) {
           status: book.status as BookStatus,
           createdAt: book.createdAt.toISOString(),
           coverImagePath,
-          publicShareUuid: existingShareLink?.isPublic ? existingShareLink.uuid : null,
+          publicShareUuid: liveShareLink?.uuid ?? null,
         }}
         pages={pages}
         editable={editable}
