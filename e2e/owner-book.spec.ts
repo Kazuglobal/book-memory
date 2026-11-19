@@ -184,6 +184,43 @@ for (const phone of PHONES) {
   });
 }
 
+// スマホでも本文を直せる（以前は見開き＝パソコンにしか「編集」が無かった）。
+test.describe("editing on a phone", () => {
+  test.use({ locale: "ja-JP", viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test("the owner edits the page text inside the one-screen reader", async ({ page }) => {
+    test.slow();
+    await openHero(page, "?edit=1");
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+    await page.getByRole("button", { name: "つぎ" }).tap();
+    await expect(page.locator(".book-viewer__page")).toHaveText("1 / 5");
+    await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "1ページ目の本文を編集できます" }).tap();
+    const field = page.getByRole("textbox", { name: "1ページ目の本文を編集できます" });
+    await expect(field).toBeVisible();
+    // 16px 以上（iOS が拡大しない）。入力欄・保存・取消は画面の中にあり、指で押せる大きさ。
+    expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(120);
+    for (const name of ["保存", "キャンセル"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    // 編集中はめくれない。
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeDisabled();
+    await shot(page, "owner-375-editing");
+
+    await field.fill("スマホで書きかえた本文");
+    await page.getByRole("button", { name: "キャンセル", exact: true }).tap();
+    await expect(field).toHaveCount(0);
+    await expect(page.locator(".mobile-book-page__caption")).toContainText("1ページ目。あの頃");
+  });
+});
+
 test.describe("a book that is not on a shelf", () => {
   test.use({ locale: "ja-JP", viewport: { width: 390, height: 844 } });
 

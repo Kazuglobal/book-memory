@@ -302,6 +302,78 @@ for (const phone of PHONES) {
       await expect(pageNumber(page)).toHaveText("1 / 4");
     });
 
+    // 2026-11-19: 「いいねやコメントをするときの UI が見切れる」。入力欄が 14px だと iOS が
+    // 画面を拡大し、紙の下のフォームはキーボードの下に隠れていた。キーボードは、見えている
+    // 範囲（visualViewport）を縮めて再現する。
+    test("the comment sheet keeps its fields and the send button above the keyboard", async ({ page }) => {
+      test.slow();
+      await page.addInitScript(() => {
+        const fake = Object.assign(new EventTarget(), {
+          height: window.innerHeight,
+          width: window.innerWidth,
+          offsetTop: 0,
+          offsetLeft: 0,
+          pageTop: 0,
+          pageLeft: 0,
+          scale: 1,
+        });
+        Object.defineProperty(window, "visualViewport", { configurable: true, value: fake });
+      });
+      await mockShare(page);
+      await page.goto(`/share/${SHARE_UUID}`);
+      await expect(page.locator(".picture-book-cover").first()).toBeVisible({ timeout: 30_000 });
+
+      // 下のバーの 4 つのボタンは、文字が切れず画面の中にある。
+      for (const label of ["いいね", "コメント", "共有", "通報"]) {
+        const button = page.getByTitle(label, { exact: true });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      }
+
+      await expect(async () => {
+        await page.getByTitle("コメント", { exact: true }).click({ timeout: 2_000 });
+        await expect(page.locator(".share-comment-drawer--open")).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      const drawer = page.locator(".share-comment-drawer--open");
+      const body = page.getByRole("textbox", { name: "コメント", exact: true });
+      const send = page.getByRole("button", { name: "送信", exact: true });
+      await shot(page, `comments-${phone.name}-open`);
+
+      // 入力欄は 16px 以上（iOS が拡大しない）。紙は画面の幅ちょうどで、中身が横にはみ出さない。
+      for (const field of [body, page.getByRole("textbox", { name: "名前", exact: true })]) {
+        expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+      }
+      const box = (await drawer.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(phone.width);
+      expect(await drawer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(send).toBeInViewport({ ratio: 1 });
+
+      // キーボードが出る: 見えている高さが 300px ほど減る。紙ごとキーボードの上へ上がり、
+      // 入力欄と「送信」は見えている範囲の中に残る。
+      const visible = phone.height - 300;
+      await body.focus();
+      await page.evaluate((height) => {
+        const viewport = window.visualViewport as unknown as { height: number } & EventTarget;
+        viewport.height = height;
+        viewport.dispatchEvent(new Event("resize"));
+      }, visible);
+      await expect
+        .poll(async () => {
+          const rect = (await drawer.boundingBox())!;
+          return rect.y + rect.height;
+        })
+        .toBeLessThanOrEqual(visible + 1);
+      expect((await drawer.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+      await body.scrollIntoViewIfNeeded();
+      for (const control of [body, send]) {
+        const rect = (await control.boundingBox())!;
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(visible + 1);
+      }
+      await shot(page, `comments-${phone.name}-keyboard`);
+    });
+
     test("a visitor without the shelf link still sees whose book it is", async ({ page }) => {
       test.slow();
       await mockShare(page, false);

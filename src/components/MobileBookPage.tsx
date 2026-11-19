@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { PageData } from "@/types";
 
@@ -9,6 +9,8 @@ interface MobileBookPageProps {
   textClassName?: string;
   /** 開いたときの本文の位置（めくりかけて戻ったとき、読んでいた所から）。 */
   initialScrollTop?: number;
+  /** 持ち主の「編集」つきの本文（見開きの SpreadSheet と同じ差し込み口）。無ければ本文だけ。 */
+  renderTextBody?: (page: PageData) => ReactNode;
 }
 
 /**
@@ -22,6 +24,7 @@ export default function MobileBookPage({
   page,
   textClassName,
   initialScrollTop = 0,
+  renderTextBody,
 }: MobileBookPageProps) {
   const t = useTranslations("book.page");
   const captionRef = useRef<HTMLDivElement>(null);
@@ -78,9 +81,13 @@ export default function MobileBookPage({
         className="mobile-book-page__caption"
         data-more={hasMore ? "true" : "false"}
       >
-        <p className={`select-none ${textClassName ?? ""}`.trim()}>
-          {page.text}
-        </p>
+        {renderTextBody ? (
+          renderTextBody(page)
+        ) : (
+          <p className={`select-none ${textClassName ?? ""}`.trim()}>
+            {page.text}
+          </p>
+        )}
 
         <div className="picture-book-sheet__pageno">{page.pageIndex + 1}</div>
       </div>

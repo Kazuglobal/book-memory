@@ -105,6 +105,31 @@ export default function ShareEngagementPanel({
     };
   }, [commentsOpen]);
 
+  // The sheet is fixed to the bottom of the screen and its form sits at the
+  // bottom of the sheet. An on-screen keyboard covers exactly that part: the
+  // layout viewport (and dvh) does not shrink for it on iOS. Follow the visual
+  // viewport instead: --kb lifts the sheet above the keyboard, --vv-h caps its
+  // height to what is really visible (see .share-comment-drawer in globals.css).
+  useEffect(() => {
+    const drawer = commentsDrawerRef.current;
+    const viewport = typeof window === "undefined" ? null : window.visualViewport;
+    if (!commentsOpen || !drawer || !viewport) return;
+    const update = () => {
+      const keyboard = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      drawer.style.setProperty("--kb", `${Math.round(keyboard)}px`);
+      drawer.style.setProperty("--vv-h", `${Math.round(viewport.height)}px`);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      drawer.style.removeProperty("--kb");
+      drawer.style.removeProperty("--vv-h");
+    };
+  }, [commentsOpen]);
+
   useEffect(() => {
     setVisitorId(getOrCreateVisitorId());
     const storedName = getStoredDisplayName();

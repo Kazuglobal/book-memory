@@ -508,7 +508,8 @@ export default function BookViewer({
           onChange={(e) => setEditText(e.target.value)}
           maxLength={MAX_PAGE_TEXT_LENGTH}
           rows={4}
-          className="w-full resize-none rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-sm text-charcoal focus:outline-hidden focus:ring-2 focus:ring-lavender"
+          aria-label={t("editBodyAria", { pageNumber: page.pageIndex + 1 })}
+          className="book-edit-textarea w-full resize-none rounded-lg border border-charcoal-light/30 bg-white px-2 py-1 text-sm text-charcoal focus:outline-hidden focus:ring-2 focus:ring-lavender"
           autoFocus
         />
         <div className="flex items-center justify-between">
@@ -517,18 +518,22 @@ export default function BookViewer({
           </span>
           <div className="flex gap-1">
             <button
+              type="button"
               onClick={() => savePageText(page.id)}
               disabled={savingPage || editText.trim().length === 0}
-              className="rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
+              className="book-edit-action rounded-lg bg-lavender p-1.5 text-white hover:bg-lavender/80 disabled:opacity-40"
               title={t("save")}
+              aria-label={t("save")}
             >
               <CheckIcon size={16} />
             </button>
             <button
+              type="button"
               onClick={cancelEditPage}
               disabled={savingPage}
-              className="rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
+              className="book-edit-action rounded-lg bg-charcoal-light/20 p-1.5 text-charcoal hover:bg-charcoal-light/30 disabled:opacity-40"
               title={t("cancel")}
+              aria-label={t("cancel")}
             >
               <XMarkIcon size={16} />
             </button>
@@ -540,6 +545,7 @@ export default function BookViewer({
         {editable && editingPageId === null && (
           <div className="mb-2 flex justify-end">
             <button
+              type="button"
               onClick={() => startEditPage(page)}
               className="edit-affordance"
               data-edit-target={page.id}
@@ -627,6 +633,7 @@ export default function BookViewer({
                 page={primaryPage}
                 textClassName={textClassName}
                 initialScrollTop={scrollTopFor(primaryPage.id)}
+                renderTextBody={editable ? renderEditableTextBody : undefined}
               />
             </div>
           ) : visibleSheets ? (
