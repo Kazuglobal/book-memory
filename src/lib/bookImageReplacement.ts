@@ -21,6 +21,13 @@ import { PngUploadError, sanitizePngUpload } from "./pngUpload";
 //   生成できた本の返金の審査（refundSweep・list-stuck-refunds）が failed のページを数えている。
 //   写真を入れたら completed にする、とすると、審査待ちの返金が一覧から消える。
 // - 呼び出し元（lib/bookImageRoutes.ts）が、同一オリジン・持ち主・回数の上限を先に確かめる。
+//
+// 並行する操作（2026-11-21）: 審査は数秒〜数十秒かかり、その間に別のタブが同じ絵を入れ直す・
+// もどす・本ごと消す、がありうる。そこで
+//   1. 写真の鍵はアップロードごとに違う（storageKey.ts）。同じ鍵を 2 つの操作が書くことはない。
+//   2. DB は「処理の最初に読んだ鍵のままなら書き換える」（updateMany の where に前の鍵を入れる）。
+//      書き換えられなかった側（先を越された・本が消えた）は、自分が保存した写真を消して 409。
+//   3. 書き換えられた側だけが、自分が読んだ古い写真を消す。その鍵を DB が指すことは二度とない。
 
 export interface ImageChange {
   /** 表示に使う URL（アクセス検査つきの配信ルート）。絵が無ければ null。 */
@@ -61,9 +68,12 @@ async function reviewUpload(input: Uint8Array): Promise<Uint8Array> {
   return bytes;
 }
 
-/** 使わなくなった写真を消す。消せなくても処理自体は終わっているので、失敗は記録だけにする。 */
-async function discardUpload(storageKey: string | null, keep: string | null): Promise<void> {
-  if (!storageKey || storageKey === keep || !isUploadedAssetStorageKey(storageKey)) {
+/**
+ * DB がもう指していない写真を消す。AI の絵（uploads/ でない鍵）は決して消さない。
+ * 消せなくても処理自体は終わっているので、失敗は記録だけにする。
+ */
+async function discardUpload(storageKey: string | null): Promise<void> {
+  if (!storageKey || !isUploadedAssetStorageKey(storageKey)) {
     return;
   }
   try {
@@ -74,21 +84,24 @@ async function discardUpload(storageKey: string | null, keep: string | null): Pr
 }
 
 /**
- * 保存した写真を DB に結び付ける。結び付けられなかったら（審査を待つ間に本が消された、など）
- * 保存した写真を消してから失敗を返す: どこからも参照されない写真をストレージに残さない。
+ * 「前の鍵のままなら書き換える」を実行する。書き換えた行が無ければ（別の操作が先に鍵を
+ * 変えた・本やページが消えた）、いま保存した写真 written を消して 409 を返す。DB の更新
+ * 自体が失敗したときも written を消す。written はこの操作だけの鍵なので、消して困る人はいない。
  */
-async function attachOrDiscard(
-  storageKey: string,
-  previousKey: string | null,
-  attach: () => Promise<unknown>
+async function swapOrDiscard(
+  written: string | null,
+  swap: () => Promise<{ count: number }>
 ): Promise<void> {
+  let count: number;
   try {
-    await attach();
+    count = (await swap()).count;
   } catch (error) {
-    // 写真の鍵はページ（表紙）ごとに 1 つ。すでに写真が入っていた所へ入れ直した場合、DB は
-    // 同じ鍵を指したままなので消さない（消すと、DB が無い写真を指して絵が壊れる）。
-    await discardUpload(storageKey, previousKey);
+    await discardUpload(written);
     throw error;
+  }
+  if (count !== 1) {
+    await discardUpload(written);
+    throw new BookPublicationError(409, "book.contentChanged");
   }
 }
 
@@ -144,9 +157,13 @@ export async function replacePageImage(
     contentType: "image/png",
     source: "uploaded",
   });
-  await attachOrDiscard(storageKey, page.imageStorageKey, () =>
-    prisma.page.update({ where: { id: pageId }, data: { imageStorageKey: storageKey } })
+  await swapOrDiscard(storageKey, () =>
+    prisma.page.updateMany({
+      where: { id: pageId, bookId, imageStorageKey: page.imageStorageKey },
+      data: { imageStorageKey: storageKey },
+    })
   );
+  await discardUpload(page.imageStorageKey);
   return {
     imagePath: resolveImagePath({ imagePath: null, imageStorageKey: storageKey }),
     uploaded: true,
@@ -159,8 +176,15 @@ export async function restorePageImage(bookId: string, pageId: string): Promise<
   const generatedKey = buildPageImageStorageKey(bookId, pageId);
   const exists = (await bookAssetStorage.readPageImage(generatedKey)) !== null;
   const nextKey = exists ? generatedKey : null;
-  await prisma.page.update({ where: { id: pageId }, data: { imageStorageKey: nextKey } });
-  await discardUpload(page.imageStorageKey, nextKey);
+  if (page.imageStorageKey !== nextKey) {
+    await swapOrDiscard(null, () =>
+      prisma.page.updateMany({
+        where: { id: pageId, bookId, imageStorageKey: page.imageStorageKey },
+        data: { imageStorageKey: nextKey },
+      })
+    );
+    await discardUpload(page.imageStorageKey);
+  }
   return {
     imagePath: resolveImagePath({ imagePath: null, imageStorageKey: nextKey }),
     uploaded: false,
@@ -176,9 +200,13 @@ export async function replaceCoverImage(bookId: string, input: Uint8Array): Prom
     contentType: "image/png",
     source: "uploaded",
   });
-  await attachOrDiscard(storageKey, book.coverStorageKey, () =>
-    prisma.book.update({ where: { id: bookId }, data: { coverStorageKey: storageKey } })
+  await swapOrDiscard(storageKey, () =>
+    prisma.book.updateMany({
+      where: { id: bookId, coverStorageKey: book.coverStorageKey },
+      data: { coverStorageKey: storageKey },
+    })
   );
+  await discardUpload(book.coverStorageKey);
   return {
     imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: storageKey }, book.pages[0] ?? null),
     uploaded: true,
@@ -191,8 +219,15 @@ export async function restoreCoverImage(bookId: string): Promise<ImageChange> {
   const generatedKey = buildCoverImageStorageKey(bookId);
   const exists = (await bookAssetStorage.readPageImage(generatedKey)) !== null;
   const nextKey = exists ? generatedKey : null;
-  await prisma.book.update({ where: { id: bookId }, data: { coverStorageKey: nextKey } });
-  await discardUpload(book.coverStorageKey, nextKey);
+  if (book.coverStorageKey !== nextKey) {
+    await swapOrDiscard(null, () =>
+      prisma.book.updateMany({
+        where: { id: bookId, coverStorageKey: book.coverStorageKey },
+        data: { coverStorageKey: nextKey },
+      })
+    );
+    await discardUpload(book.coverStorageKey);
+  }
   return {
     imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: nextKey }, book.pages[0] ?? null),
     uploaded: false,

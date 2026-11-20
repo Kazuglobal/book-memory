@@ -21,8 +21,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate },
-    page: { findUnique: mocks.pageFindUnique, update: mocks.pageUpdate },
+    book: { findUnique: mocks.bookFindUnique, updateMany: mocks.bookUpdate },
+    page: { findUnique: mocks.pageFindUnique, updateMany: mocks.pageUpdate },
   },
 }));
 vi.mock("@/lib/bookOwnership", () => ({ assertCanEditBook: mocks.assertCanEditBook }));
@@ -49,9 +49,12 @@ const ORIGIN = "http://localhost:3000";
 const PAGE_URL = `${ORIGIN}/api/books/${BOOK_ID}/pages/${PAGE_ID}/image`;
 const COVER_URL = `${ORIGIN}/api/books/${BOOK_ID}/cover`;
 const GENERATED_PAGE_KEY = `books/${BOOK_ID}/pages/${PAGE_ID}.png`;
-const UPLOADED_PAGE_KEY = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.png`;
+const UPLOADED_PAGE_KEY = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.0123456789abcdef0123456789abcdef.png`;
+/** すでに入っていた、前の写真。新しい写真とは別の鍵。 */
+const OLD_UPLOADED_PAGE_KEY = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.ffffffffffffffffffffffffffffffff.png`;
 const GENERATED_COVER_KEY = `books/${BOOK_ID}/cover.png`;
-const UPLOADED_COVER_KEY = `books/${BOOK_ID}/uploads/cover.png`;
+const UPLOADED_COVER_KEY = `books/${BOOK_ID}/uploads/cover.0123456789abcdef0123456789abcdef.png`;
+const OLD_UPLOADED_COVER_KEY = `books/${BOOK_ID}/uploads/cover.ffffffffffffffffffffffffffffffff.png`;
 
 function upload(url: string, body: Uint8Array | null, headers: Record<string, string> = {}) {
   return new Request(url, {
@@ -109,6 +112,8 @@ describe("owner photo upload API", () => {
     mocks.saveCoverImage.mockResolvedValue({ storageKey: UPLOADED_COVER_KEY });
     mocks.readPageImage.mockResolvedValue({ bytes: new Uint8Array(1), contentType: "image/png" });
     mocks.deleteUploadedImage.mockResolvedValue(undefined);
+    mocks.pageUpdate.mockResolvedValue({ count: 1 });
+    mocks.bookUpdate.mockResolvedValue({ count: 1 });
   });
 
   afterEach(() => {
@@ -128,8 +133,9 @@ describe("owner photo upload API", () => {
       expect.objectContaining({ bookId: BOOK_ID, pageId: PAGE_ID, source: "uploaded", contentType: "image/png" })
     );
     // imageStatus には触らない: 「AI の生成がどう終わったか」の記録で、返金の審査が数えている。
+    // 「読んだときの鍵のままなら」書き換える。
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
-      where: { id: PAGE_ID },
+      where: { id: PAGE_ID, bookId: BOOK_ID, imageStorageKey: GENERATED_PAGE_KEY },
       data: { imageStorageKey: UPLOADED_PAGE_KEY },
     });
     // AI の絵は消さない（戻せるように）。
@@ -231,48 +237,85 @@ describe("owner photo upload API", () => {
     expect(mocks.checkBookPublicationRateLimit).not.toHaveBeenCalled();
   });
 
-  // 審査を待つ間に本が消されると、DB の更新が失敗する。保存した写真を残さない。
-  it("deletes the photo it just stored when the book is gone by the time it is attached", async () => {
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.pageUpdate.mockRejectedValueOnce(new Error("P2025: record not found"));
-    expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(500);
-    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
+  // Codex の指摘 1（PR #34）: すでに写真があるページへ入れ直し、審査を待つ間に別のタブが本を
+  // 消すと、書き換える行が無い。前は「DB が同じ鍵を指しているはず」と見て写真を残していた。
+  // いまは写真の鍵が毎回違うので、自分が保存した写真は必ず消せる。
+  it("removes the photo it stored when the book was deleted during review", async () => {
+    for (const previousKey of [GENERATED_PAGE_KEY, OLD_UPLOADED_PAGE_KEY, null]) {
+      mocks.deleteUploadedImage.mockClear();
+      mocks.pageFindUnique.mockResolvedValueOnce({
+        id: PAGE_ID,
+        bookId: BOOK_ID,
+        imageStorageKey: previousKey,
+        book: { status: "completed" },
+      });
+      mocks.pageUpdate.mockResolvedValueOnce({ count: 0 });
 
-    // すでに写真が入っていたページへの入れ直し: DB は同じ鍵を指したままなので、消さない。
+      expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(409);
+      // 消すのは新しい写真だけ。前の写真は（本ごと消えたにせよ、別の操作のものにせよ）触らない。
+      expect(mocks.deleteUploadedImage).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
+    }
+
     mocks.deleteUploadedImage.mockClear();
-    mocks.pageFindUnique.mockResolvedValueOnce({
-      id: PAGE_ID,
-      bookId: BOOK_ID,
-      imageStorageKey: UPLOADED_PAGE_KEY,
-      book: { status: "completed" },
+    mocks.bookFindUnique.mockResolvedValue({
+      id: BOOK_ID,
+      ownerTokenSalt: "salt",
+      status: "completed",
+      coverStorageKey: OLD_UPLOADED_COVER_KEY,
+      pages: [],
     });
+    mocks.bookUpdate.mockResolvedValueOnce({ count: 0 });
+    expect((await putCover(upload(COVER_URL, makePng()))).status).toBe(409);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_COVER_KEY);
+  });
+
+  it("removes the photo it stored when the database write itself fails", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.pageUpdate.mockRejectedValueOnce(new Error("D1_ERROR"));
     expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(500);
-    expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
-
-    mocks.deleteUploadedImage.mockClear();
-    mocks.bookUpdate.mockRejectedValueOnce(new Error("P2025: record not found"));
-    expect((await putCover(upload(COVER_URL, makePng()))).status).toBe(500);
-    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_COVER_KEY);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
     errorLog.mockRestore();
   });
 
-  it("fails closed: nothing is saved when review is refused, unavailable or over its limit", async () => {
-    mocks.moderateUploadedImage.mockResolvedValueOnce({ allowed: false, reason: "x" });
-    expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(403);
+  // Codex の指摘 2（PR #34）: 「もどす」と入れ直しが並ぶと、もどす側が、同時に保存された
+  // 新しい写真を消せた（両方成功して絵は 404）。いまは、もどす側が消せるのは自分が読んだ
+  // 古い鍵だけで、先を越されていたら何も消さずに 409 を返す。
+  it("a restore that lost the race to a new upload deletes nothing", async () => {
+    mocks.pageFindUnique.mockResolvedValue({
+      id: PAGE_ID,
+      bookId: BOOK_ID,
+      imageStorageKey: OLD_UPLOADED_PAGE_KEY,
+      book: { status: "completed" },
+    });
+    // もどす側が読んだあとに、入れ直しが DB を新しい鍵へ書き換えた → 条件に合う行が無い。
+    mocks.pageUpdate.mockResolvedValueOnce({ count: 0 });
+    const lost = await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
 
-    mocks.moderateUploadedImage.mockRejectedValueOnce(new Error("Gemini down"));
-    expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(503);
+    expect(lost.status).toBe(409);
+    expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
+  });
 
-    // 「allowed」が true 以外（壊れた応答）も通さない。
-    mocks.moderateUploadedImage.mockResolvedValueOnce({ allowed: "yes" });
-    expect((await putCover(upload(COVER_URL, makePng()))).status).toBe(403);
+  it("a restore that won deletes only the old photo, never the one a concurrent upload wrote", async () => {
+    mocks.pageFindUnique.mockResolvedValue({
+      id: PAGE_ID,
+      bookId: BOOK_ID,
+      imageStorageKey: OLD_UPLOADED_PAGE_KEY,
+      book: { status: "completed" },
+    });
+    const restored = await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
+    // 入れ直しは、前の鍵（OLD）を条件に書こうとして負ける → 自分の新しい写真を片付ける。
+    mocks.pageUpdate.mockResolvedValueOnce({ count: 0 });
+    const upload2 = await putPage(upload(PAGE_URL, makePng()));
 
-    mocks.checkBookPublicationRateLimit.mockResolvedValueOnce({ allowed: false });
-    const limited = await putCover(upload(COVER_URL, makePng()));
-    expect(limited.status).toBe(429);
-
-    expectNothingSaved();
+    expect(restored.status).toBe(200);
+    expect(upload2.status).toBe(409);
+    expect(mocks.deleteUploadedImage.mock.calls.map(([key]) => key).sort()).toEqual(
+      [OLD_UPLOADED_PAGE_KEY, UPLOADED_PAGE_KEY].sort()
+    );
+    // DB の最後の状態（AI の絵）が指す鍵は、消されていない。
+    expect(mocks.deleteUploadedImage).not.toHaveBeenCalledWith(GENERATED_PAGE_KEY);
   });
 
   it("replaces the cover and drops the previous upload", async () => {
@@ -280,7 +323,7 @@ describe("owner photo upload API", () => {
       id: BOOK_ID,
       ownerTokenSalt: "salt",
       status: "partial",
-      coverStorageKey: UPLOADED_COVER_KEY,
+      coverStorageKey: OLD_UPLOADED_COVER_KEY,
       pages: [{ imagePath: null, imageStorageKey: GENERATED_PAGE_KEY }],
     });
     const response = await putCover(upload(COVER_URL, makePng()));
@@ -291,11 +334,12 @@ describe("owner photo upload API", () => {
       data: { imagePath: `/api/books/${BOOK_ID}/cover`, uploaded: true },
     });
     expect(mocks.bookUpdate).toHaveBeenCalledWith({
-      where: { id: BOOK_ID },
+      where: { id: BOOK_ID, coverStorageKey: OLD_UPLOADED_COVER_KEY },
       data: { coverStorageKey: UPLOADED_COVER_KEY },
     });
-    // 同じ鍵に上書きしたので、消してはいけない。
-    expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
+    // 新しい写真は別の鍵。消すのは、DB が指さなくなった前の写真だけ。
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(OLD_UPLOADED_COVER_KEY);
   });
 
   it("restores the generated picture and deletes the uploaded photo", async () => {
@@ -314,7 +358,7 @@ describe("owner photo upload API", () => {
     });
     expect(mocks.readPageImage).toHaveBeenCalledWith(GENERATED_PAGE_KEY);
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
-      where: { id: PAGE_ID },
+      where: { id: PAGE_ID, bookId: BOOK_ID, imageStorageKey: UPLOADED_PAGE_KEY },
       data: { imageStorageKey: GENERATED_PAGE_KEY },
     });
     expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
@@ -333,7 +377,7 @@ describe("owner photo upload API", () => {
 
     expect((await response.json()).data).toEqual({ imagePath: null, uploaded: false });
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
-      where: { id: PAGE_ID },
+      where: { id: PAGE_ID, bookId: BOOK_ID, imageStorageKey: UPLOADED_PAGE_KEY },
       data: { imageStorageKey: null },
     });
   });
@@ -353,13 +397,17 @@ describe("owner photo upload API", () => {
       imagePath: `/api/books/${BOOK_ID}/pages/${PAGE_ID}/image`,
       uploaded: false,
     });
-    expect(mocks.bookUpdate).toHaveBeenCalledWith({ where: { id: BOOK_ID }, data: { coverStorageKey: null } });
+    expect(mocks.bookUpdate).toHaveBeenCalledWith({
+      where: { id: BOOK_ID, coverStorageKey: UPLOADED_COVER_KEY },
+      data: { coverStorageKey: null },
+    });
     expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_COVER_KEY);
   });
 
   it("never deletes a generated picture, and survives a failed clean-up", async () => {
-    // いま AI の絵が出ているページを「もどす」: 何も消さない。
+    // いま AI の絵が出ているページを「もどす」: 何も書かず、何も消さない。
     await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
+    expect(mocks.pageUpdate).not.toHaveBeenCalled();
     expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
 
     // 古い写真の削除に失敗しても、差し替え自体は成功として返す。

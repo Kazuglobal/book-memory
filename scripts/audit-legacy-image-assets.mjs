@@ -37,7 +37,8 @@ loadEnvConfig(APP_ROOT);
 
 const PUBLIC_BOOKS_DIR = path.join(APP_ROOT, "public", "books");
 // (?:uploads\/)?: 持ち主がアップロードした写真も、アクセス検査つきのルート越しに配る。
-const CANONICAL_KEY = /^books\/([A-Za-z0-9_-]+)\/(?:uploads\/)?pages\/([A-Za-z0-9_-]+)\.png$/;
+const CANONICAL_KEY =
+  /^books\/([A-Za-z0-9_-]+)\/(?:pages\/([A-Za-z0-9_-]+)|uploads\/pages\/([A-Za-z0-9_-]+)\.[A-Za-z0-9]{16,64})\.png$/;
 
 function parseArgs(argv) {
   const args = { json: false, apply: false };

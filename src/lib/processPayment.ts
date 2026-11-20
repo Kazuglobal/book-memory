@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
 import { matchesBookContent } from "./bookContentGuard";
-import { isUploadedAssetStorageKey } from "./storage/storageKey";
 import { ILLUSTRATION_STYLES, SHARE_EXPIRY_DAYS } from "./constants";
 import type { IllustrationStyle } from "./constants";
 import { generateText } from "./geminiClient";
@@ -863,18 +862,21 @@ async function generateAndPersistBookCover(params: {
     // the owner may have put their own photo on the cover in the meantime.
     // Keep the photo: the generated cover is stored either way, and "back to
     // the AI picture" finds it there.
-    const current = await prisma.book.findUnique({
-      where: { id: bookId },
-      select: { coverStorageKey: true },
+    // One conditional write, not read-then-write: a photo that lands between
+    // the two would otherwise still be overwritten. (NOT alone skips NULL rows.)
+    await prisma.book.updateMany({
+      where: {
+        id: bookId,
+        OR: [
+          { coverStorageKey: null },
+          { NOT: { coverStorageKey: { startsWith: `books/${bookId}/uploads/` } } },
+        ],
+      },
+      data: { coverStorageKey: saved.storageKey },
     });
-    const ownerPhotoOnCover =
-      typeof current?.coverStorageKey === "string" &&
-      isUploadedAssetStorageKey(current.coverStorageKey);
     await prisma.book.update({
       where: { id: bookId },
-      data: ownerPhotoOnCover
-        ? { coverStatus: "completed" }
-        : { coverStorageKey: saved.storageKey, coverStatus: "completed" },
+      data: { coverStatus: "completed" },
     });
   } catch (error) {
     console.error("[PROCESS_PAYMENT] Book cover generation failed:", error);

@@ -114,20 +114,20 @@ describe("Cloudflare migration tooling", () => {
       migration.validateTargetStorageKeys("Page", {
         id: "page_1",
         bookId: "book_1",
-        imageStorageKey: "books/book_1/uploads/pages/page_1.png",
+        imageStorageKey: "books/book_1/uploads/pages/page_1.0123456789abcdef0123456789abcdef.png",
       })
     ).not.toThrow();
     expect(() =>
       migration.validateTargetStorageKeys("Book", {
         id: "book_1",
-        coverStorageKey: "books/book_1/uploads/cover.png",
+        coverStorageKey: "books/book_1/uploads/cover.0123456789abcdef0123456789abcdef.png",
       })
     ).not.toThrow();
     expect(() =>
       migration.validateTargetStorageKeys("Page", {
         id: "page_1",
         bookId: "book_1",
-        imageStorageKey: "books/book_2/uploads/pages/page_1.png",
+        imageStorageKey: "books/book_2/uploads/pages/page_1.0123456789abcdef0123456789abcdef.png",
       })
     ).toThrow("different record");
   });

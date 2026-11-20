@@ -195,11 +195,11 @@ describe("/book/[bookId] ownership gating", () => {
   it("tells the view which pictures are the owner's own photos", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       ...completedBook,
-      coverStorageKey: `books/${completedBook.id}/uploads/cover.png`,
+      coverStorageKey: `books/${completedBook.id}/uploads/cover.0123456789abcdef0123456789abcdef.png`,
       pages: [
         {
           ...completedBook.pages[0],
-          imageStorageKey: `books/${completedBook.id}/uploads/pages/clxpageidvalidabcde12345.png`,
+          imageStorageKey: `books/${completedBook.id}/uploads/pages/clxpageidvalidabcde12345.0123456789abcdef0123456789abcdef.png`,
         },
       ],
     });

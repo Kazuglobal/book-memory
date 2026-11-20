@@ -16,6 +16,8 @@ import {
   parsePageImageStorageKey,
 } from "@/lib/storage/storageKey";
 
+const ID_A = "0123456789abcdef0123456789abcdef";
+
 function problemOf(bytes: Uint8Array): string {
   try {
     sanitizePngUpload(bytes);
@@ -106,11 +108,29 @@ describe("sanitizePngUpload", () => {
 describe("storage keys for uploaded photos", () => {
   it("keeps uploads beside, not over, the generated picture", () => {
     expect(buildPageImageStorageKey("book_1", "page_1")).toBe("books/book_1/pages/page_1.png");
-    expect(buildPageImageStorageKey("book_1", "page_1", "uploaded")).toBe(
-      "books/book_1/uploads/pages/page_1.png"
+    expect(buildPageImageStorageKey("book_1", "page_1", "uploaded", ID_A)).toBe(
+      `books/book_1/uploads/pages/page_1.${ID_A}.png`
     );
     expect(buildCoverImageStorageKey("book_1")).toBe("books/book_1/cover.png");
-    expect(buildCoverImageStorageKey("book_1", "uploaded")).toBe("books/book_1/uploads/cover.png");
+    expect(buildCoverImageStorageKey("book_1", "uploaded", ID_A)).toBe(
+      `books/book_1/uploads/cover.${ID_A}.png`
+    );
+  });
+
+  // 同じページへの 2 回のアップロードが同じ鍵を使うと、並行する「もどす」や本の削除と
+  // 奪い合いになる（Codex の指摘、PR #34）。
+  it("gives every upload its own key", () => {
+    const first = buildPageImageStorageKey("book_1", "page_1", "uploaded");
+    const second = buildPageImageStorageKey("book_1", "page_1", "uploaded");
+    expect(first).not.toBe(second);
+    expect(parsePageImageStorageKey(first)).toEqual({ bookId: "book_1", pageId: "page_1", source: "uploaded" });
+    expect(buildCoverImageStorageKey("book_1", "uploaded")).not.toBe(
+      buildCoverImageStorageKey("book_1", "uploaded")
+    );
+    // 生成物の鍵は、いつ作っても同じ。
+    expect(buildPageImageStorageKey("book_1", "page_1")).toBe(buildPageImageStorageKey("book_1", "page_1"));
+    expect(() => buildPageImageStorageKey("book_1", "page_1", "uploaded", "../x")).toThrow();
+    expect(() => buildCoverImageStorageKey("book_1", "uploaded", "short")).toThrow();
   });
 
   it("parses both shapes and tells them apart", () => {
@@ -119,16 +139,16 @@ describe("storage keys for uploaded photos", () => {
       pageId: "page_1",
       source: "generated",
     });
-    expect(parsePageImageStorageKey("books/book_1/uploads/pages/page_1.png")).toEqual({
+    expect(parsePageImageStorageKey(`books/book_1/uploads/pages/page_1.${ID_A}.png`)).toEqual({
       bookId: "book_1",
       pageId: "page_1",
       source: "uploaded",
     });
-    expect(parseCoverImageStorageKey("books/book_1/uploads/cover.png")).toEqual({
+    expect(parseCoverImageStorageKey(`books/book_1/uploads/cover.${ID_A}.png`)).toEqual({
       bookId: "book_1",
       source: "uploaded",
     });
-    expect(isUploadedAssetStorageKey("books/book_1/uploads/cover.png")).toBe(true);
+    expect(isUploadedAssetStorageKey(`books/book_1/uploads/cover.${ID_A}.png`)).toBe(true);
     expect(isUploadedAssetStorageKey("books/book_1/cover.png")).toBe(false);
     expect(isUploadedAssetStorageKey("books/book_1/pages/page_1.png")).toBe(false);
   });
@@ -139,6 +159,13 @@ describe("storage keys for uploaded photos", () => {
       "books/book_1/uploads/uploads/cover.png",
       "books/book_1/uploads/pages/../../cover.png",
       "books/book_1/uploads/pages/page_1.jpg",
+      // 印の無い写真の鍵・印に使えない文字・生成物の鍵に印を付けたもの。
+      "books/book_1/uploads/pages/page_1.png",
+      "books/book_1/uploads/cover.png",
+      "books/book_1/uploads/pages/page_1.0123456789abcdef/../x.png",
+      "books/book_1/uploads/cover.0123456789abcde_.png",
+      "books/book_1/pages/page_1.0123456789abcdef0123456789abcdef.png",
+      "books/book_1/cover.0123456789abcdef0123456789abcdef.png",
       "books/../uploads/cover.png",
       "uploads/cover.png",
     ]) {
