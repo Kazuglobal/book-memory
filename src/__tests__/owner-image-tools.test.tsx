@@ -202,6 +202,33 @@ describe("replacing a picture with your own photo", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // 送っている間にめくると、結果の知らせが別のページの名前の下に出てしまう。
+  it("holds the page while a photo is on its way", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }))
+    );
+    renderWithIntl(
+      <BookViewer title="北へ" pages={PAGES} showShareButton={false} bookId="b1" editable coverImagePath="/api/books/b1/cover" />
+    );
+    const next = () => screen.getByRole("button", { name: "つぎ" }) as HTMLButtonElement;
+    expect(next().disabled).toBe(false);
+
+    openPanel();
+    pickPhoto();
+    await waitFor(() => expect(next().disabled).toBe(true));
+    // 紙は開いたまま（結果を待っている）。Esc でも閉じない。
+    expect(screen.getByRole("status").textContent).toContain("写真を確認しています");
+    fireEvent.keyDown(screen.getByRole("button", { name: "送っています…" }), { key: "Escape" });
+    expect(screen.getByRole("group", { name: "表紙を自分の写真にかえる" })).toBeTruthy();
+
+    await act(async () => {
+      finish(json({ success: true, data: { imagePath: "/api/books/b1/cover", uploaded: true } }));
+    });
+    await waitFor(() => expect(next().disabled).toBe(false));
+  });
+
   it("closes only its own panel on Esc", () => {
     const outer = vi.fn();
     renderWithIntl(

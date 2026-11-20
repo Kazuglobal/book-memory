@@ -1,13 +1,16 @@
-// テスト用の PNG を組み立てる。CRC は 0 のまま（アプリは CRC を検査しない）。
+// テスト用の PNG を組み立てる。CRC は正しい値を入れる（アプリが検査する）。
+import { pngCrc32 } from "@/lib/pngUpload";
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export function pngChunk(type: string, data: number[] | Uint8Array = []): Uint8Array {
   const body = Uint8Array.from(data);
   const chunk = new Uint8Array(12 + body.length);
-  new DataView(chunk.buffer).setUint32(0, body.length);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, body.length);
   for (let i = 0; i < 4; i += 1) chunk[4 + i] = type.charCodeAt(i);
   chunk.set(body, 8);
+  view.setUint32(8 + body.length, pngCrc32(chunk, 4, 8 + body.length));
   return chunk;
 }
 

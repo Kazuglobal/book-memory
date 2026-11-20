@@ -196,7 +196,6 @@ export default function OwnerBookView({
                 ...page,
                 imagePath: change.imagePath,
                 imageUploaded: change.uploaded,
-                imageStatus: change.imagePath ? "completed" : "failed",
               }
             : page
         )

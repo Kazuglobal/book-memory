@@ -417,6 +417,35 @@ describe("processPaymentAndGenerateBook", () => {
       expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
     });
 
+    // 本は表紙を描いている間にもう読める。その間に持ち主が表紙へ自分の写真を入れていたら、
+    // あとから描き上がった AI の表紙で上書きしない（2026-11-20）。
+    it("does not overwrite the owner's photo with the generated cover", async () => {
+      const coverUpdates = () =>
+        mocks.bookUpdate.mock.calls
+          .map(([args]) => (args as { data: Record<string, unknown> }).data)
+          .filter((data) => data.coverStatus === "completed");
+
+      await runInitialGeneration("completed");
+      await vi.waitFor(() => expect(coverUpdates()).toHaveLength(1));
+      // ふつうは、描いた表紙の鍵を入れる。
+      expect(coverUpdates()[0]).toEqual({
+        coverStorageKey: "books/book_new/cover.png",
+        coverStatus: "completed",
+      });
+
+      mocks.bookUpdate.mockClear();
+      const previous = mocks.bookFindUnique.getMockImplementation();
+      mocks.bookFindUnique.mockImplementation(async (args: { select?: Record<string, unknown> }) =>
+        args?.select?.coverStorageKey
+          ? { coverStorageKey: "books/book_new/uploads/cover.png" }
+          : previous?.(args)
+      );
+      await runInitialGeneration("completed");
+      await vi.waitFor(() => expect(coverUpdates()).toHaveLength(1));
+      expect(coverUpdates()[0]).toEqual({ coverStatus: "completed" });
+      mocks.bookFindUnique.mockImplementation(previous ?? (async () => undefined));
+    });
+
     it("keeps the delivered book when the refund call throws (the sweep retries)", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       mocks.handleGenerationFailure.mockRejectedValueOnce(new Error("stripe down"));

@@ -22,6 +22,11 @@ interface Props {
   /** めくっている途中・本文の編集中は押せない。 */
   disabled?: boolean;
   onChanged(target: OwnerImageTarget, change: OwnerImageChange): void;
+  /**
+   * 写真を送っている・もどしている間は true。その間はページをめくらせない（結果の知らせが
+   * 別のページの名前の下に出てしまう）。
+   */
+  onBusyChange?(busy: boolean): void;
 }
 
 /** 同じ URL のままだと <img> が読み直さないので、替えた後の URL に印を付ける。 */
@@ -35,7 +40,13 @@ function withVersion(path: string | null): string | null {
  * 1 画面リーダーの高さを使わない）。写真はブラウザで縮めて PNG にしてから送り、
  * サーバーが審査して通ったものだけ保存する。
  */
-export default function OwnerImageTools({ bookId, target, disabled = false, onChanged }: Props) {
+export default function OwnerImageTools({
+  bookId,
+  target,
+  disabled = false,
+  onChanged,
+  onBusyChange,
+}: Props) {
   const t = useTranslations("book.photo");
   const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
@@ -44,6 +55,13 @@ export default function OwnerImageTools({ bookId, target, disabled = false, onCh
   const fileRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const targetKey = target ? (target.kind === "cover" ? "cover" : target.pageId) : null;
+
+  const busyRef = useRef(onBusyChange);
+  busyRef.current = onBusyChange;
+  const isBusy = busy !== null;
+  useEffect(() => {
+    busyRef.current?.(isBusy);
+  }, [isBusy]);
 
   // 別の絵へめくったら、前の絵についての知らせは消す。
   useEffect(() => {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
 import { matchesBookContent } from "./bookContentGuard";
+import { isUploadedAssetStorageKey } from "./storage/storageKey";
 import { ILLUSTRATION_STYLES, SHARE_EXPIRY_DAYS } from "./constants";
 import type { IllustrationStyle } from "./constants";
 import { generateText } from "./geminiClient";
@@ -858,9 +859,22 @@ async function generateAndPersistBookCover(params: {
       throw new Error("Cover image generation produced no asset");
     }
 
+    // The book is already readable while its cover is still being drawn, and
+    // the owner may have put their own photo on the cover in the meantime.
+    // Keep the photo: the generated cover is stored either way, and "back to
+    // the AI picture" finds it there.
+    const current = await prisma.book.findUnique({
+      where: { id: bookId },
+      select: { coverStorageKey: true },
+    });
+    const ownerPhotoOnCover =
+      typeof current?.coverStorageKey === "string" &&
+      isUploadedAssetStorageKey(current.coverStorageKey);
     await prisma.book.update({
       where: { id: bookId },
-      data: { coverStorageKey: saved.storageKey, coverStatus: "completed" },
+      data: ownerPhotoOnCover
+        ? { coverStatus: "completed" }
+        : { coverStorageKey: saved.storageKey, coverStatus: "completed" },
     });
   } catch (error) {
     console.error("[PROCESS_PAYMENT] Book cover generation failed:", error);

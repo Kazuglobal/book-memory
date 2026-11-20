@@ -127,9 +127,10 @@ describe("owner photo upload API", () => {
     expect(mocks.savePageImage).toHaveBeenCalledWith(
       expect.objectContaining({ bookId: BOOK_ID, pageId: PAGE_ID, source: "uploaded", contentType: "image/png" })
     );
+    // imageStatus には触らない: 「AI の生成がどう終わったか」の記録で、返金の審査が数えている。
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
       where: { id: PAGE_ID },
-      data: { imageStorageKey: UPLOADED_PAGE_KEY, imageStatus: "completed" },
+      data: { imageStorageKey: UPLOADED_PAGE_KEY },
     });
     // AI の絵は消さない（戻せるように）。
     expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
@@ -207,8 +208,53 @@ describe("owner photo upload API", () => {
     const huge = upload(PAGE_URL, makePng({ idatBytes: MAX_UPLOAD_BYTES + 10 }));
     expect((await putPage(huge)).status).toBe(413);
     expect(mocks.moderateUploadedImage).not.toHaveBeenCalled();
-    expect(mocks.checkBookPublicationRateLimit).not.toHaveBeenCalled();
+    // 形の悪い写真も回数に数える（検査だけを何度も走らせられないように）。
+    expect(mocks.checkBookPublicationRateLimit).toHaveBeenCalledTimes(5);
     expectNothingSaved();
+  });
+
+  it("stops at the rate limit before reading the photo", async () => {
+    mocks.checkBookPublicationRateLimit.mockResolvedValue({ allowed: false });
+    const request = upload(PAGE_URL, makePng());
+    const response = await putPage(request);
+
+    expect(response.status).toBe(429);
+    expect(request.bodyUsed).toBe(false);
+    expect(mocks.moderateUploadedImage).not.toHaveBeenCalled();
+    expectNothingSaved();
+  });
+
+  it("does not count 'back to the AI picture' against the review limit", async () => {
+    mocks.checkBookPublicationRateLimit.mockResolvedValue({ allowed: false });
+    const response = await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
+    expect(response.status).toBe(200);
+    expect(mocks.checkBookPublicationRateLimit).not.toHaveBeenCalled();
+  });
+
+  // 審査を待つ間に本が消されると、DB の更新が失敗する。保存した写真を残さない。
+  it("deletes the photo it just stored when the book is gone by the time it is attached", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.pageUpdate.mockRejectedValueOnce(new Error("P2025: record not found"));
+    expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(500);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
+
+    // すでに写真が入っていたページへの入れ直し: DB は同じ鍵を指したままなので、消さない。
+    mocks.deleteUploadedImage.mockClear();
+    mocks.pageFindUnique.mockResolvedValueOnce({
+      id: PAGE_ID,
+      bookId: BOOK_ID,
+      imageStorageKey: UPLOADED_PAGE_KEY,
+      book: { status: "completed" },
+    });
+    mocks.pageUpdate.mockRejectedValueOnce(new Error("D1_ERROR"));
+    expect((await putPage(upload(PAGE_URL, makePng()))).status).toBe(500);
+    expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
+
+    mocks.deleteUploadedImage.mockClear();
+    mocks.bookUpdate.mockRejectedValueOnce(new Error("P2025: record not found"));
+    expect((await putCover(upload(COVER_URL, makePng()))).status).toBe(500);
+    expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_COVER_KEY);
+    errorLog.mockRestore();
   });
 
   it("fails closed: nothing is saved when review is refused, unavailable or over its limit", async () => {
@@ -269,7 +315,7 @@ describe("owner photo upload API", () => {
     expect(mocks.readPageImage).toHaveBeenCalledWith(GENERATED_PAGE_KEY);
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
       where: { id: PAGE_ID },
-      data: { imageStorageKey: GENERATED_PAGE_KEY, imageStatus: "completed" },
+      data: { imageStorageKey: GENERATED_PAGE_KEY },
     });
     expect(mocks.deleteUploadedImage).toHaveBeenCalledWith(UPLOADED_PAGE_KEY);
     expect(mocks.moderateUploadedImage).not.toHaveBeenCalled();
@@ -288,7 +334,7 @@ describe("owner photo upload API", () => {
     expect((await response.json()).data).toEqual({ imagePath: null, uploaded: false });
     expect(mocks.pageUpdate).toHaveBeenCalledWith({
       where: { id: PAGE_ID },
-      data: { imageStorageKey: null, imageStatus: "failed" },
+      data: { imageStorageKey: null },
     });
   });
 

@@ -12159,7 +12159,7 @@ body:has(.share-reader-shell) > footer {
   }
 
   /* While editing, no fade over the field or its buttons. */
-  .mobile-book-page__caption:has(.book-edit-textarea) {
+  .mobile-book-page__caption[data-more]:has(.book-edit-textarea) {
     -webkit-mask-image: none;
     mask-image: none;
   }

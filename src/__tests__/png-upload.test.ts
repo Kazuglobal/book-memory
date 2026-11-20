@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_CHUNKS,
   PngUploadError,
   sanitizePngUpload,
 } from "@/lib/pngUpload";
@@ -70,6 +71,28 @@ describe("sanitizePngUpload", () => {
     const lying = makePng();
     new DataView(lying.buffer).setUint32(8 + 25, 0x7fffffff);
     expect(problemOf(lying)).toBe("notPng");
+  });
+
+  // デコーダごとに壊れたチャンクの扱いが違う（審査する AI は途中でやめ、ブラウザは描く）。
+  it("refuses a chunk whose CRC does not match", () => {
+    const tampered = makePng({ idatBytes: 64 });
+    tampered[8 + 25 + 8 + 10] ^= 0xff; // IDAT のデータを 1 バイト書き換える
+    expect(problemOf(tampered)).toBe("notPng");
+
+    const badCrc = makePng();
+    badCrc[badCrc.length - 1] ^= 0xff; // IEND の CRC
+    expect(problemOf(badCrc)).toBe("notPng");
+  });
+
+  // 長さ 0 のチャンクを数十万個並べると、検査のメモリが数十 MB に膨らんだ。
+  it("refuses padding: empty IDAT chunks and more chunks than a real image has", () => {
+    expect(problemOf(makePng({ extra: [pngChunk("IDAT")] }))).toBe("notPng");
+
+    const manyEmpty = Array.from({ length: MAX_UPLOAD_CHUNKS }, () => pngChunk("tEXt"));
+    expect(problemOf(makePng({ extra: manyEmpty }))).toBe("notPng");
+    // 上限までは通る（IHDR・IDAT・IEND の 3 つを足してちょうど上限）。
+    const justUnder = Array.from({ length: MAX_UPLOAD_CHUNKS - 3 }, () => pngChunk("tEXt"));
+    expect(problemOf(makePng({ extra: justUnder }))).toBe("accepted");
   });
 
   it("refuses images that are too small, too large in pixels, or too heavy", () => {

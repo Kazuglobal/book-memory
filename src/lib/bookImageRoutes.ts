@@ -8,11 +8,14 @@ import { isValidId } from "./validation";
 import { assertSameOriginRequest, internalServerError, sameOriginError } from "./apiSecurity";
 import { BookPublicationError, bookPublicationErrorResponse } from "./bookPublication";
 import { MAX_UPLOAD_BYTES } from "./pngUpload";
+import { checkBookPublicationRateLimit } from "./rateLimit";
 import type { ImageChange } from "./bookImageReplacement";
 import type { SupportedLocale } from "./i18n";
 
 // 写真のアップロード（PUT）と「AI の絵にもどす」（DELETE）の、ページ・表紙の 4 つのルートが
-// 共有する入口。順番は固定: 同一オリジン → id の形 → 持ち主 →（PUT なら）本文の読み取り → 処理。
+// 共有する入口。順番は固定: 同一オリジン → id の形 → 持ち主 →（PUT なら）回数の上限 →
+// 本文の読み取り → 処理。回数の上限は本文を読む前に数える: 形の悪い写真を何度も送って
+// 検査だけを走らせることも、同じ上限で止まる（本文の審査と同じ、本ごとに 5 分 10 回）。
 // 持ち主でなければ、本があるかどうかを教えずに 404 を返す（ほかの編集 API と同じ）。
 
 function notFound(locale: SupportedLocale): NextResponse {
@@ -101,6 +104,9 @@ export async function handleOwnerImageChange({
       return notFound(locale);
     }
 
+    if (request.method === "PUT" && !(await checkBookPublicationRateLimit(bookId)).allowed) {
+      throw new BookPublicationError(429, "book.tooManyReviews");
+    }
     const bytes = request.method === "PUT" ? await readPngBody(request) : null;
     const change = await run(bytes);
     return NextResponse.json({ success: true, data: change });

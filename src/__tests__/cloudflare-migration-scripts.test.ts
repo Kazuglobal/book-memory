@@ -109,6 +109,29 @@ describe("Cloudflare migration tooling", () => {
     ).toThrow("duplicate key");
   });
 
+  it("accepts the keys of photos the owner uploaded, bound to the same records", () => {
+    expect(() =>
+      migration.validateTargetStorageKeys("Page", {
+        id: "page_1",
+        bookId: "book_1",
+        imageStorageKey: "books/book_1/uploads/pages/page_1.png",
+      })
+    ).not.toThrow();
+    expect(() =>
+      migration.validateTargetStorageKeys("Book", {
+        id: "book_1",
+        coverStorageKey: "books/book_1/uploads/cover.png",
+      })
+    ).not.toThrow();
+    expect(() =>
+      migration.validateTargetStorageKeys("Page", {
+        id: "page_1",
+        bookId: "book_1",
+        imageStorageKey: "books/book_2/uploads/pages/page_1.png",
+      })
+    ).toThrow("different record");
+  });
+
   it("binds migrated storage keys to their owning records", () => {
     expect(() =>
       migration.validateTargetStorageKeys("Page", {

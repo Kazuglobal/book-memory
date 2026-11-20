@@ -187,7 +187,11 @@ export default function BookViewer({
     setEditTitleValue(title);
   }, [title]);
 
-  const isEditing = editingPageId !== null || editingTitle;
+  // A photo upload in flight locks the reader like an open edit does: no page
+  // turns (its result belongs to the picture on screen) and no Esc-to-close.
+  const [imageBusy, setImageBusy] = useState(false);
+  const editingText = editingPageId !== null || editingTitle;
+  const isEditing = editingText || imageBusy;
 
   const totalPages = localPages.length;
   const visiblePage = turnSpec ? turnSpec.underlayPage : displayPage;
@@ -631,7 +635,6 @@ export default function BookViewer({
               ...page,
               imagePath: change.imagePath,
               imageUploaded: change.uploaded,
-              imageStatus: change.imagePath ? "completed" : "failed",
             }
           : page
       )
@@ -659,8 +662,9 @@ export default function BookViewer({
           <OwnerImageTools
             bookId={bookId}
             target={imageTarget}
-            disabled={turnSpec !== null || isEditing}
+            disabled={turnSpec !== null || editingText}
             onChanged={handleImageChanged}
+            onBusyChange={setImageBusy}
           />
         )}
         <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
