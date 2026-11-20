@@ -192,6 +192,38 @@ describe("/book/[bookId] ownership gating", () => {
     expect(mocks.getShelfVolumeNumber).not.toHaveBeenCalled();
   });
 
+  it("tells the view which pictures are the owner's own photos", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      ...completedBook,
+      coverStorageKey: `books/${completedBook.id}/uploads/cover.png`,
+      pages: [
+        {
+          ...completedBook.pages[0],
+          imageStorageKey: `books/${completedBook.id}/uploads/pages/clxpageidvalidabcde12345.png`,
+        },
+      ],
+    });
+    mocks.canEditBookById.mockResolvedValue(true);
+
+    const BookPage = (await import("@/app/book/[bookId]/page")).default;
+    renderToStaticMarkup(await BookPage({ params: Promise.resolve({ bookId: completedBook.id }) }));
+
+    expect(mocks.ownerBookProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        book: expect.objectContaining({
+          coverUploaded: true,
+          coverImagePath: `/api/books/${completedBook.id}/cover`,
+        }),
+        pages: [
+          expect.objectContaining({
+            imageUploaded: true,
+            imagePath: `/api/books/${completedBook.id}/pages/clxpageidvalidabcde12345/image`,
+          }),
+        ],
+      })
+    );
+  });
+
   it("uses the dedicated cover when the book has one", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       ...completedBook,

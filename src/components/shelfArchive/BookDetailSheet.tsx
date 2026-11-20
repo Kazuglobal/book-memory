@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import RemoveBookButton from "@/components/RemoveBookButton";
+import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import { BookOpenIcon, ChatBubbleIcon, HeartIcon } from "@/components/Icons";
 import ShelfInlineReader from "@/components/shelf3d/ShelfInlineReader";
 import { ILLUSTRATION_STYLES } from "@/lib/constants";
@@ -32,6 +33,9 @@ export interface SheetReaderOptions {
   editable?: boolean;
   onTitleSaved?(title: string): void;
   onPageSaved?(pageId: string, text: string): void;
+  coverUploaded?: boolean;
+  onPageImageChanged?(pageId: string, change: OwnerImageChange): void;
+  onCoverImageChanged?(change: OwnerImageChange): void;
 }
 
 interface Props {
@@ -410,6 +414,9 @@ export default function BookDetailSheet({
                 editable={readerOptions?.editable}
                 onTitleSaved={readerOptions?.onTitleSaved}
                 onPageSaved={readerOptions?.onPageSaved}
+                coverUploaded={readerOptions?.coverUploaded}
+                onPageImageChanged={readerOptions?.onPageImageChanged}
+                onCoverImageChanged={readerOptions?.onCoverImageChanged}
               />
             </div>
           ) : (

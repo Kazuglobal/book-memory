@@ -1,6 +1,6 @@
 import type { TurnData, BookContent } from "@/types";
 import type { IllustrationStyle } from "@/lib/constants";
-import { generateText, generateTextWithJson } from "./geminiClient";
+import { generateJsonFromImage, generateText, generateTextWithJson } from "./geminiClient";
 import { BookContentSchema } from "./schemas";
 import {
   buildFirstQuestionPrompt,
@@ -8,6 +8,7 @@ import {
   buildBookGenerationPrompt,
   buildBookModerationPrompt,
   buildCommentModerationPrompt,
+  buildImageModerationPrompt,
 } from "./prompts";
 import { CommentModerationSchema } from "./schemas";
 import { DEFAULT_LOCALE } from "./i18n";
@@ -138,6 +139,29 @@ export async function moderateBookContent(
   if (!parsed.success) {
     throw new Error(
       `Invalid book moderation from Gemini: ${parsed.error.issues
+        .map((i) => i.message)
+        .join(", ")}`
+    );
+  }
+
+  return parsed.data;
+}
+
+/**
+ * Reviews a photo the owner uploads in place of a generated picture or cover.
+ * Family and class photos are the point of the feature, so people — children
+ * included — are fine; what is refused is listed in the prompt. Callers fail
+ * closed: on error the photo is NOT saved.
+ */
+export async function moderateUploadedImage(
+  image: { bytes: Uint8Array; mimeType: "image/png" }
+): Promise<{ allowed: boolean; reason?: string }> {
+  const raw = await generateJsonFromImage<unknown>(buildImageModerationPrompt(), image);
+  const parsed = CommentModerationSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid image moderation from Gemini: ${parsed.error.issues
         .map((i) => i.message)
         .join(", ")}`
     );

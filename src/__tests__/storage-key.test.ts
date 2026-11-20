@@ -28,6 +28,7 @@ describe("storageKey", () => {
     expect(parsePageImageStorageKey("books/book_1/pages/page_1.png")).toEqual({
       bookId: "book_1",
       pageId: "page_1",
+      source: "generated",
     });
   });
 
@@ -55,6 +56,7 @@ describe("storageKey: dedicated cover", () => {
   it("parses valid cover keys", () => {
     expect(parseCoverImageStorageKey("books/book_1/cover.png")).toEqual({
       bookId: "book_1",
+      source: "generated",
     });
   });
 

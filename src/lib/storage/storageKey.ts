@@ -1,8 +1,15 @@
 const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
-const PAGE_IMAGE_STORAGE_KEY = /^books\/([A-Za-z0-9_-]+)\/pages\/([A-Za-z0-9_-]+)\.png$/;
+// 持ち主がアップロードした写真は uploads/ の下に置く（2026-11-19）。AI の絵と同じ鍵に
+// 上書きすると元の絵が消えて戻せないので、別の鍵にして DB の imageStorageKey /
+// coverStorageKey だけを差し替える。「AI の絵にもどす」は鍵を元の形へ戻すだけ。
+const PAGE_IMAGE_STORAGE_KEY =
+  /^books\/([A-Za-z0-9_-]+)\/(uploads\/)?pages\/([A-Za-z0-9_-]+)\.png$/;
 // 専用表紙は本文ページとは別階層に置く（books/{bookId}/cover.png）。
 // pages/ 配下と分けることで、表紙だけの取得・削除・存在判定が単純になる。
-const COVER_IMAGE_STORAGE_KEY = /^books\/([A-Za-z0-9_-]+)\/cover\.png$/;
+const COVER_IMAGE_STORAGE_KEY = /^books\/([A-Za-z0-9_-]+)\/(uploads\/)?cover\.png$/;
+
+/** その画像が AI の生成物か、持ち主がアップロードした写真か。 */
+export type AssetSource = "generated" | "uploaded";
 const INTERVIEW_PREVIEW_STORAGE_KEY =
   /^interviews\/([A-Za-z0-9_-]+)\/previews\/([A-Za-z0-9_-]+)\.png$/;
 
@@ -12,37 +19,46 @@ export function assertSafePathSegment(value: string, fieldName: string): void {
   }
 }
 
-export function buildPageImageStorageKey(bookId: string, pageId: string): string {
+export function buildPageImageStorageKey(
+  bookId: string,
+  pageId: string,
+  source: AssetSource = "generated"
+): string {
   assertSafePathSegment(bookId, "bookId");
   assertSafePathSegment(pageId, "pageId");
-  return `books/${bookId}/pages/${pageId}.png`;
+  return source === "uploaded"
+    ? `books/${bookId}/uploads/pages/${pageId}.png`
+    : `books/${bookId}/pages/${pageId}.png`;
 }
 
 export function parsePageImageStorageKey(
   storageKey: string
-): { bookId: string; pageId: string } | null {
+): { bookId: string; pageId: string; source: AssetSource } | null {
   const match = PAGE_IMAGE_STORAGE_KEY.exec(storageKey);
   if (!match) {
     return null;
   }
 
-  return { bookId: match[1], pageId: match[2] };
+  return { bookId: match[1], pageId: match[3], source: match[2] ? "uploaded" : "generated" };
 }
 
-export function buildCoverImageStorageKey(bookId: string): string {
+export function buildCoverImageStorageKey(
+  bookId: string,
+  source: AssetSource = "generated"
+): string {
   assertSafePathSegment(bookId, "bookId");
-  return `books/${bookId}/cover.png`;
+  return source === "uploaded" ? `books/${bookId}/uploads/cover.png` : `books/${bookId}/cover.png`;
 }
 
 export function parseCoverImageStorageKey(
   storageKey: string
-): { bookId: string } | null {
+): { bookId: string; source: AssetSource } | null {
   const match = COVER_IMAGE_STORAGE_KEY.exec(storageKey);
   if (!match) {
     return null;
   }
 
-  return { bookId: match[1] };
+  return { bookId: match[1], source: match[2] ? "uploaded" : "generated" };
 }
 
 export function buildInterviewPreviewStorageKey(
@@ -66,6 +82,14 @@ export function parseInterviewPreviewStorageKey(
  * 本文ページ画像、専用表紙、所有者限定プレビューだけを許可し、
  * それ以外（パストラバーサルを含む任意文字列）は弾く。
  */
+/** 持ち主がアップロードした写真（uploads/ の下）の鍵か。 */
+export function isUploadedAssetStorageKey(storageKey: string): boolean {
+  return (
+    parsePageImageStorageKey(storageKey)?.source === "uploaded" ||
+    parseCoverImageStorageKey(storageKey)?.source === "uploaded"
+  );
+}
+
 export function isSupportedAssetStorageKey(storageKey: string): boolean {
   return (
     parsePageImageStorageKey(storageKey) !== null ||

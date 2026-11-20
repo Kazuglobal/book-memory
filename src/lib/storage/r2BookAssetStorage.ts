@@ -14,6 +14,7 @@ import {
   buildInterviewPreviewStorageKey,
   buildPageImageStorageKey,
   isSupportedAssetStorageKey,
+  isUploadedAssetStorageKey,
 } from "./storageKey";
 
 function assertPng(contentType: "image/png"): void {
@@ -50,9 +51,10 @@ export function createR2BookAssetStorage(bucket: R2Bucket): BookAssetStorage {
       pageId,
       bytes,
       contentType,
+      source,
     }: SavePageImageInput): Promise<SavePageImageResult> {
       assertPng(contentType);
-      const storageKey = buildPageImageStorageKey(bookId, pageId);
+      const storageKey = buildPageImageStorageKey(bookId, pageId, source);
       await putPng(bucket, storageKey, bytes);
       return { storageKey };
     },
@@ -61,9 +63,10 @@ export function createR2BookAssetStorage(bucket: R2Bucket): BookAssetStorage {
       bookId,
       bytes,
       contentType,
+      source,
     }: SaveCoverImageInput): Promise<SaveCoverImageResult> {
       assertPng(contentType);
-      const storageKey = buildCoverImageStorageKey(bookId);
+      const storageKey = buildCoverImageStorageKey(bookId, source);
       await putPng(bucket, storageKey, bytes);
       return { storageKey };
     },
@@ -102,6 +105,13 @@ export function createR2BookAssetStorage(bucket: R2Bucket): BookAssetStorage {
     async deleteInterviewPreviewImage(storageKey: string): Promise<void> {
       if (!storageKey.startsWith("interviews/") || !isSupportedAssetStorageKey(storageKey)) {
         throw new Error("Invalid interview preview storage key");
+      }
+      await bucket.delete(storageKey);
+    },
+
+    async deleteUploadedImage(storageKey: string): Promise<void> {
+      if (!isUploadedAssetStorageKey(storageKey)) {
+        throw new Error("Invalid uploaded image storage key");
       }
       await bucket.delete(storageKey);
     },

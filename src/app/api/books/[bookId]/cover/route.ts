@@ -8,6 +8,8 @@ import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { bookAssetStorage, supportsSignedReadUrls } from "@/lib/storage";
 import { internalServerError } from "@/lib/apiSecurity";
 import { wantsSameOriginStream } from "@/lib/imageDelivery";
+import { handleOwnerImageChange } from "@/lib/bookImageRoutes";
+import { replaceCoverImage, restoreCoverImage } from "@/lib/bookImageReplacement";
 import {
   parseCoverImageStorageKey,
   parsePageImageStorageKey,
@@ -123,4 +125,32 @@ export async function GET(
   } catch (error) {
     return internalServerError(error, "api.books.cover.GET", locale);
   }
+}
+
+/** 持ち主が、表紙を自分の写真（PNG）に替える。審査に通ったものだけ保存する。 */
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ bookId: string }> }
+) {
+  const { bookId } = await params;
+  return handleOwnerImageChange({
+    request,
+    bookId,
+    logLabel: "api.books.cover.PUT",
+    run: (bytes) => replaceCoverImage(bookId, bytes ?? new Uint8Array()),
+  });
+}
+
+/** 持ち主が、表紙を AI の絵にもどす（アップロードした写真は消す）。 */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ bookId: string }> }
+) {
+  const { bookId } = await params;
+  return handleOwnerImageChange({
+    request,
+    bookId,
+    logLabel: "api.books.cover.DELETE",
+    run: () => restoreCoverImage(bookId),
+  });
 }

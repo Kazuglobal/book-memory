@@ -4,6 +4,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import CoverFace from "./CoverFace";
+import OwnerImageTools, { type OwnerImageChange, type OwnerImageTarget } from "./OwnerImageTools";
 import MobileBookPage from "./MobileBookPage";
 import PageTurnOverlay from "./PageTurnOverlay";
 import SpreadSheet from "./SpreadSheet";
@@ -54,6 +55,17 @@ interface Props {
   onTitleSaved?: (title: string) => void;
   /** 本文を保存できたとき（リーダーを開き直したときに古い本文へ戻らないように）。 */
   onPageSaved?: (pageId: string, text: string) => void;
+  /** 表紙に、持ち主がアップロードした写真が出ているか。 */
+  coverUploaded?: boolean;
+  /** 持ち主がページの絵を替えた・AI の絵にもどしたとき。 */
+  onPageImageChanged?: (pageId: string, change: OwnerImageChange) => void;
+  /** 持ち主が表紙を替えた・AI の絵にもどしたとき。 */
+  onCoverImageChanged?: (change: OwnerImageChange) => void;
+}
+
+/** 配信ルートの URL から、読み直し用の印（?v=…）を除いたもの。 */
+function pathOnly(path: string | null | undefined): string | null {
+  return path ? path.split("?")[0] : null;
 }
 
 /** めくり始めたときに読んでいた本文の位置。めくった紙の表と、戻ったときに使う。 */
@@ -87,6 +99,9 @@ export default function BookViewer({
   cloth = null,
   onTitleSaved,
   onPageSaved,
+  coverUploaded = false,
+  onPageImageChanged,
+  onCoverImageChanged,
 }: Props) {
   const t = useTranslations("book.viewer");
   const tCommon = useTranslations("common");
@@ -164,6 +179,9 @@ export default function BookViewer({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => { setLocalPages(pages); }, [pages]);
+  // Set once the owner replaces or restores the cover here; until then the
+  // cover comes from the props.
+  const [coverOverride, setCoverOverride] = useState<{ path: string | null; uploaded: boolean } | null>(null);
   useEffect(() => {
     setLocalTitle(title);
     setEditTitleValue(title);
@@ -565,7 +583,61 @@ export default function BookViewer({
 
   const canGoNext = totalPages > 0 && displayPage < totalPages - 1;
   const canGoPrev = !isOnCover;
-  const coverArt = coverImagePath ?? localPages[0]?.imagePath ?? null;
+  const coverArt =
+    (coverOverride ? coverOverride.path : coverImagePath) ?? localPages[0]?.imagePath ?? null;
+  const coverIsUploaded = coverOverride ? coverOverride.uploaded : coverUploaded;
+
+  // The picture the owner can replace right now: the cover, the phone's page,
+  // or the illustration half of the desktop spread (none on the closing sheet).
+  let imageTarget: OwnerImageTarget | null = null;
+  if (editable && bookId) {
+    if (isOnCover) {
+      imageTarget = { kind: "cover", uploaded: coverIsUploaded };
+    } else if (displaySpread.kind === "spread") {
+      const sheets = getSpreadSheets(displaySpread.leftIndex, totalPages);
+      const imageSheet = [sheets.left, sheets.right].find((sheet) => sheet.mode === "image");
+      const page = isMobile
+        ? localPages[displaySpread.leftIndex]
+        : imageSheet && imageSheet.mode === "image"
+          ? localPages[imageSheet.pageIndex]
+          : undefined;
+      if (page) {
+        imageTarget = {
+          kind: "page",
+          pageId: page.id,
+          pageNumber: page.pageIndex + 1,
+          uploaded: page.imageUploaded === true,
+        };
+      }
+    }
+  }
+
+  const handleImageChanged = (target: OwnerImageTarget, change: OwnerImageChange) => {
+    if (target.kind === "cover") {
+      setCoverOverride({ path: change.imagePath, uploaded: change.uploaded });
+      onCoverImageChanged?.(change);
+      return;
+    }
+    const first = localPages[0];
+    // A book without a dedicated cover shows its first page's picture on the
+    // cover: keep the cover in step when that picture changes.
+    if (first?.id === target.pageId && !coverIsUploaded && pathOnly(coverArt) === pathOnly(first.imagePath)) {
+      setCoverOverride({ path: change.imagePath, uploaded: false });
+    }
+    setLocalPages((previous) =>
+      previous.map((page) =>
+        page.id === target.pageId
+          ? {
+              ...page,
+              imagePath: change.imagePath,
+              imageUploaded: change.uploaded,
+              imageStatus: change.imagePath ? "completed" : "failed",
+            }
+          : page
+      )
+    );
+    onPageImageChanged?.(target.pageId, change);
+  };
 
   // On a phone (≤639px, see globals.css) the whole reader is one screen tall
   // (--reader-h, set by the page that holds it): text size, then the page,
@@ -583,6 +655,14 @@ export default function BookViewer({
       onKeyDown={handleReaderKeyDown}
     >
       <div className="book-viewer__toolbar flex items-center justify-end gap-2">
+        {editable && bookId && (
+          <OwnerImageTools
+            bookId={bookId}
+            target={imageTarget}
+            disabled={turnSpec !== null || isEditing}
+            onChanged={handleImageChanged}
+          />
+        )}
         <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
         <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label={t("fontSizeGroupAria")}>
           {READER_FONT_SIZES.map((size) => (

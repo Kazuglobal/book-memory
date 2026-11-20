@@ -46,6 +46,8 @@ export interface PageData {
   text: string;
   imagePath: string | null;
   imageStatus: ImageStatus;
+  /** 持ち主がアップロードした写真が出ているか（持ち主のページだけが渡す）。 */
+  imageUploaded?: boolean;
 }
 
 export interface BookSummary {

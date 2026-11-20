@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import CoverFace from "@/components/CoverFace";
 import ShareDialog from "@/components/ShareDialog";
+import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import BookDetailSheet from "@/components/shelfArchive/BookDetailSheet";
 import type { ArchiveBook } from "@/components/shelfArchive/types";
 import { ILLUSTRATION_STYLES } from "@/lib/constants";
@@ -23,6 +24,8 @@ export interface OwnerBook {
   /** ISO 8601 */
   createdAt: string;
   coverImagePath: string | null;
+  /** 表紙に、持ち主がアップロードした写真が出ているか。 */
+  coverUploaded?: boolean;
   publicShareUuid: string | null;
 }
 
@@ -87,6 +90,12 @@ export default function OwnerBookView({
   // The share settings below can make the book public or private while the
   // page is open; the sheet's "likes & comments" link must follow.
   const [publicShareUuid, setPublicShareUuid] = useState(book.publicShareUuid);
+  // The owner can swap the cover and page pictures for their own photos while
+  // reading; the hero's cover and the next opening of the sheet must show them.
+  const [cover, setCover] = useState({
+    path: book.coverImagePath,
+    uploaded: book.coverUploaded === true,
+  });
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -98,6 +107,9 @@ export default function OwnerBookView({
   useEffect(() => {
     setCurrentPages(pages);
   }, [pages]);
+  useEffect(() => {
+    setCover({ path: book.coverImagePath, uploaded: book.coverUploaded === true });
+  }, [book.coverImagePath, book.coverUploaded]);
   useEffect(() => {
     setPublicShareUuid(book.publicShareUuid);
   }, [book.publicShareUuid]);
@@ -137,12 +149,12 @@ export default function OwnerBookView({
       illustrationStyle: book.illustrationStyle,
       status: book.status,
       createdAt: book.createdAt,
-      coverImagePath: book.coverImagePath,
+      coverImagePath: cover.path,
       likeCount: 0,
       commentCount: 0,
       publicShareUuid,
     }),
-    [book, title, publicShareUuid]
+    [book, title, publicShareUuid, cover.path]
   );
 
   const openSheet = useCallback(() => setOpen(true), []);
@@ -162,9 +174,47 @@ export default function OwnerBookView({
       previous.map((page) => (page.id === pageId ? { ...page, text } : page))
     );
   }, []);
+  const handleCoverImageChanged = useCallback((change: OwnerImageChange) => {
+    setCover({ path: change.imagePath, uploaded: change.uploaded });
+  }, []);
+  const handlePageImageChanged = useCallback(
+    (pageId: string, change: OwnerImageChange) => {
+      const first = currentPages[0];
+      // A book without a dedicated cover shows its first page's picture on the
+      // cover: keep the hero's cover in step when that picture changes.
+      if (
+        first?.id === pageId &&
+        !cover.uploaded &&
+        cover.path?.split("?")[0] === first.imagePath?.split("?")[0]
+      ) {
+        setCover({ path: change.imagePath, uploaded: false });
+      }
+      setCurrentPages((previous) =>
+        previous.map((page) =>
+          page.id === pageId
+            ? {
+                ...page,
+                imagePath: change.imagePath,
+                imageUploaded: change.uploaded,
+                imageStatus: change.imagePath ? "completed" : "failed",
+              }
+            : page
+        )
+      );
+    },
+    [currentPages, cover]
+  );
   const readerOptions = useMemo(
-    () => ({ bookId: book.id, editable, onTitleSaved: setTitle, onPageSaved: handlePageSaved }),
-    [book.id, editable, handlePageSaved]
+    () => ({
+      bookId: book.id,
+      editable,
+      onTitleSaved: setTitle,
+      onPageSaved: handlePageSaved,
+      coverUploaded: cover.uploaded,
+      onPageImageChanged: handlePageImageChanged,
+      onCoverImageChanged: handleCoverImageChanged,
+    }),
+    [book.id, editable, handlePageSaved, cover.uploaded, handlePageImageChanged, handleCoverImageChanged]
   );
 
   // Making the book public or private changes more than the link: whether it
@@ -221,7 +271,7 @@ export default function OwnerBookView({
           >
             <CoverFace
               title={title}
-              coverImagePath={book.coverImagePath}
+              coverImagePath={cover.path}
               authorName={author}
               volumeLabel={volumeLabel}
               cloth={clothPaletteFor(book.id)}

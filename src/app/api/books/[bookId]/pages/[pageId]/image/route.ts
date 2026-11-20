@@ -9,6 +9,8 @@ import { bookAssetStorage, supportsSignedReadUrls } from "@/lib/storage";
 import { internalServerError } from "@/lib/apiSecurity";
 import { wantsSameOriginStream } from "@/lib/imageDelivery";
 import { parsePageImageStorageKey } from "@/lib/storage/storageKey";
+import { handleOwnerImageChange } from "@/lib/bookImageRoutes";
+import { replacePageImage, restorePageImage } from "@/lib/bookImageReplacement";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -106,4 +108,34 @@ export async function GET(
   } catch (error) {
     return internalServerError(error, "api.books.pages.image.GET", locale);
   }
+}
+
+/** 持ち主が、このページの絵を自分の写真（PNG）に替える。審査に通ったものだけ保存する。 */
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ bookId: string; pageId: string }> }
+) {
+  const { bookId, pageId } = await params;
+  return handleOwnerImageChange({
+    request,
+    bookId,
+    pageId,
+    logLabel: "api.books.pages.image.PUT",
+    run: (bytes) => replacePageImage(bookId, pageId, bytes ?? new Uint8Array()),
+  });
+}
+
+/** 持ち主が、このページを AI の絵にもどす（アップロードした写真は消す）。 */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ bookId: string; pageId: string }> }
+) {
+  const { bookId, pageId } = await params;
+  return handleOwnerImageChange({
+    request,
+    bookId,
+    pageId,
+    logLabel: "api.books.pages.image.DELETE",
+    run: () => restorePageImage(bookId, pageId),
+  });
 }

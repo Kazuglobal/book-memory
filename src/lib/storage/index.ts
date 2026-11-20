@@ -78,6 +78,9 @@ export const bookAssetStorage: BookAssetStorage = {
   deleteInterviewPreviewImage(storageKey) {
     return getBookAssetStorage().deleteInterviewPreviewImage(storageKey);
   },
+  deleteUploadedImage(storageKey) {
+    return getBookAssetStorage().deleteUploadedImage(storageKey);
+  },
   createSignedReadUrl(storageKey, ttlSeconds) {
     const storage = getBookAssetStorage();
     if (!storage.createSignedReadUrl) {
