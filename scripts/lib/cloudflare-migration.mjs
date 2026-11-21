@@ -467,15 +467,19 @@ export function tableRowDigest(table, rows) {
   return digestRows(rows.map((row) => selectTargetRow(table, row)), columns);
 }
 
-const PAGE_STORAGE_KEY = /^books\/([A-Za-z0-9_-]+)\/pages\/([A-Za-z0-9_-]+)\.png$/;
-const COVER_STORAGE_KEY = /^books\/([A-Za-z0-9_-]+)\/cover\.png$/;
+// uploads/…: 持ち主がアップロードした写真の鍵（src/lib/storage/storageKey.ts と同じ形。
+// アップロードごとに違う印 .{uploadId} が付く）。
+const PAGE_STORAGE_KEY =
+  /^books\/([A-Za-z0-9_-]+)\/(?:pages\/([A-Za-z0-9_-]+)|uploads\/pages\/([A-Za-z0-9_-]+)\.[A-Za-z0-9]{16,64})\.png$/;
+const COVER_STORAGE_KEY =
+  /^books\/([A-Za-z0-9_-]+)\/(?:cover|uploads\/cover\.[A-Za-z0-9]{16,64})\.png$/;
 const PREVIEW_STORAGE_KEY =
   /^interviews\/([A-Za-z0-9_-]+)\/previews\/([A-Za-z0-9_-]+)\.png$/;
 
 export function validateTargetStorageKeys(table, row) {
   if (table === "Page" && row.imageStorageKey) {
     const match = PAGE_STORAGE_KEY.exec(String(row.imageStorageKey));
-    if (!match || match[1] !== String(row.bookId) || match[2] !== String(row.id)) {
+    if (!match || match[1] !== String(row.bookId) || (match[2] ?? match[3]) !== String(row.id)) {
       throw new Error(`Page ${row.id} has an imageStorageKey for a different record`);
     }
   }

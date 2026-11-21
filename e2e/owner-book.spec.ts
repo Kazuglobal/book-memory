@@ -184,6 +184,107 @@ for (const phone of PHONES) {
   });
 }
 
+// スマホでも本文を直せる（以前は見開き＝パソコンにしか「編集」が無かった）。
+test.describe("editing on a phone", () => {
+  test.use({ locale: "ja-JP", viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test("the owner edits the page text inside the one-screen reader", async ({ page }) => {
+    test.slow();
+    await openHero(page, "?edit=1");
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+    await page.getByRole("button", { name: "つぎ" }).tap();
+    await expect(page.locator(".book-viewer__page")).toHaveText("1 / 5");
+    await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "1ページ目の本文を編集できます" }).tap();
+    const field = page.getByRole("textbox", { name: "1ページ目の本文を編集できます" });
+    await expect(field).toBeVisible();
+    // 16px 以上（iOS が拡大しない）。入力欄・保存・取消は画面の中にあり、指で押せる大きさ。
+    expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(120);
+    for (const name of ["保存", "キャンセル"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    // 編集中はめくれない。
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeDisabled();
+    await shot(page, "owner-375-editing");
+
+    await field.fill("スマホで書きかえた本文");
+    await page.getByRole("button", { name: "キャンセル", exact: true }).tap();
+    await expect(field).toHaveCount(0);
+    await expect(page.locator(".mobile-book-page__caption")).toContainText("1ページ目。あの頃");
+  });
+});
+
+// 持ち主が、表紙を自分の写真に替える。写真はブラウザで PNG に描き直してから送る。
+// サーバー（所有者の確認・PNG の検査・審査）は単体テストで確かめている。ここは実ブラウザでの
+// 変換と画面の流れ: QA ページには保存先が無いので、送信だけを差し替えて中身を調べる。
+test.describe("replacing the cover with your own photo", () => {
+  test.use({ locale: "ja-JP", viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test("converts the chosen photo to a PNG, sends it, and shows the new cover", async ({ page }) => {
+    test.slow();
+    let sent: { contentType: string | null; bytes: Buffer | null } | null = null;
+    await page.route("**/api/books/qa_owner_book/cover", async (route) => {
+      const request = route.request();
+      if (request.method() !== "PUT") return route.fallback();
+      sent = { contentType: await request.headerValue("content-type"), bytes: request.postDataBuffer() };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          data: { imagePath: "/style-previews/watercolor.png", uploaded: true },
+        }),
+      });
+    });
+
+    await openHero(page, "?edit=1");
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+
+    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    const panel = page.getByRole("group", { name: "表紙を自分の写真にかえる" });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText(/写っている人の了承を得た写真/)).toBeVisible();
+    // 紙は画面の中に収まり、ボタンは指で押せる大きさ。1 画面のリーダーは伸びない。
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect((await panel.getByRole("button", { name: "写真をえらぶ" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeInViewport({ ratio: 1 });
+    await shot(page, "owner-375-photo-panel");
+
+    // JPEG ではなく、わざと大きめの絵を選ぶ: 送られるのは縮めた PNG。
+    await panel.locator('input[type="file"]').setInputFiles("public/lp/generated/reunion-party-wide.png");
+    await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+    expect(sent).not.toBeNull();
+    const upload = sent as unknown as { contentType: string | null; bytes: Buffer | null };
+    expect(upload.contentType).toBe("image/png");
+    const bytes = upload.bytes!;
+    expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(bytes.length).toBeLessThanOrEqual(4 * 1024 * 1024);
+    // 長辺は 1536px 以下に縮めてある（IHDR の幅・高さ）。
+    expect(Math.max(bytes.readUInt32BE(16), bytes.readUInt32BE(20))).toBeLessThanOrEqual(1536);
+
+    // 表紙が替わり、次に開くと「AIの絵にもどす」が出る。
+    await expect(page.locator(".book-viewer .archive-cover__art")).toHaveAttribute(
+      "src",
+      /^\/style-previews\/watercolor\.png\?v=\d+$/
+    );
+    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    await expect(page.getByRole("button", { name: "AIの絵にもどす" })).toBeVisible();
+    await expect(page.getByText("あなたの写真")).toBeVisible();
+    await shot(page, "owner-375-photo-replaced");
+  });
+});
+
 test.describe("a book that is not on a shelf", () => {
   test.use({ locale: "ja-JP", viewport: { width: 390, height: 844 } });
 

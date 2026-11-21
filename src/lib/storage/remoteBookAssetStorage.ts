@@ -14,6 +14,7 @@ import {
   buildPageImageStorageKey,
   buildInterviewPreviewStorageKey,
   isSupportedAssetStorageKey,
+  isUploadedAssetStorageKey,
 } from "./storageKey";
 
 type RemoteBookAssetStorageOptions = {
@@ -65,9 +66,10 @@ export function createRemoteBookAssetStorage({
       pageId,
       bytes,
       contentType,
+      source,
     }: SavePageImageInput): Promise<SavePageImageResult> {
       assertSupportedContentType(contentType);
-      const storageKey = buildPageImageStorageKey(bookId, pageId);
+      const storageKey = buildPageImageStorageKey(bookId, pageId, source);
       const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
         method: "PUT",
         headers: {
@@ -88,9 +90,10 @@ export function createRemoteBookAssetStorage({
       bookId,
       bytes,
       contentType,
+      source,
     }: SaveCoverImageInput): Promise<SaveCoverImageResult> {
       assertSupportedContentType(contentType);
-      const storageKey = buildCoverImageStorageKey(bookId);
+      const storageKey = buildCoverImageStorageKey(bookId, source);
       const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
         method: "PUT",
         headers: {
@@ -171,6 +174,19 @@ export function createRemoteBookAssetStorage({
     async deleteInterviewPreviewImage(storageKey: string): Promise<void> {
       if (!storageKey.startsWith("interviews/") || !isSupportedAssetStorageKey(storageKey)) {
         throw new Error("Invalid interview preview storage key");
+      }
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${writeToken}` },
+      });
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`Book storage delete failed with status ${response.status}`);
+      }
+    },
+
+    async deleteUploadedImage(storageKey: string): Promise<void> {
+      if (!isUploadedAssetStorageKey(storageKey)) {
+        throw new Error("Invalid uploaded image storage key");
       }
       const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
         method: "DELETE",

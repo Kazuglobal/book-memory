@@ -858,9 +858,25 @@ async function generateAndPersistBookCover(params: {
       throw new Error("Cover image generation produced no asset");
     }
 
+    // The book is already readable while its cover is still being drawn, and
+    // the owner may have put their own photo on the cover in the meantime.
+    // Keep the photo: the generated cover is stored either way, and "back to
+    // the AI picture" finds it there.
+    // One conditional write, not read-then-write: a photo that lands between
+    // the two would otherwise still be overwritten. (NOT alone skips NULL rows.)
+    await prisma.book.updateMany({
+      where: {
+        id: bookId,
+        OR: [
+          { coverStorageKey: null },
+          { NOT: { coverStorageKey: { startsWith: `books/${bookId}/uploads/` } } },
+        ],
+      },
+      data: { coverStorageKey: saved.storageKey },
+    });
     await prisma.book.update({
       where: { id: bookId },
-      data: { coverStorageKey: saved.storageKey, coverStatus: "completed" },
+      data: { coverStatus: "completed" },
     });
   } catch (error) {
     console.error("[PROCESS_PAYMENT] Book cover generation failed:", error);

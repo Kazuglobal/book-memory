@@ -17,6 +17,7 @@ import {
   buildPageImageStorageKey,
   buildInterviewPreviewStorageKey,
   isSupportedAssetStorageKey,
+  isUploadedAssetStorageKey,
 } from "./storageKey";
 
 function assertSupportedContentType(contentType: "image/png"): void {
@@ -49,10 +50,11 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       pageId,
       bytes,
       contentType,
+      source,
     }: SavePageImageInput): Promise<SavePageImageResult> {
       assertSupportedContentType(contentType);
 
-      const storageKey = buildPageImageStorageKey(bookId, pageId);
+      const storageKey = buildPageImageStorageKey(bookId, pageId, source);
       const absolutePath = path.join(privateRoot, storageKey);
 
       await fs.mkdir(path.dirname(absolutePath), { recursive: true });
@@ -65,10 +67,11 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       bookId,
       bytes,
       contentType,
+      source,
     }: SaveCoverImageInput): Promise<SaveCoverImageResult> {
       assertSupportedContentType(contentType);
 
-      const storageKey = buildCoverImageStorageKey(bookId);
+      const storageKey = buildCoverImageStorageKey(bookId, source);
       const absolutePath = path.join(privateRoot, storageKey);
 
       await fs.mkdir(path.dirname(absolutePath), { recursive: true });
@@ -121,6 +124,13 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       }
       await fs.rm(path.join(privateRoot, storageKey), { force: true });
       await fs.rm(path.join(legacyPublicRoot, storageKey), { force: true });
+    },
+
+    async deleteUploadedImage(storageKey: string): Promise<void> {
+      if (!isUploadedAssetStorageKey(storageKey)) {
+        throw new Error("Invalid uploaded image storage key");
+      }
+      await fs.rm(path.join(privateRoot, storageKey), { force: true });
     },
   };
 }

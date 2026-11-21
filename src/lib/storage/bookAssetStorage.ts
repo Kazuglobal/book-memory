@@ -1,8 +1,12 @@
+import type { AssetSource } from "./storageKey";
+
 export interface SavePageImageInput {
   bookId: string;
   pageId: string;
   bytes: Uint8Array;
   contentType: "image/png";
+  /** "uploaded": 持ち主の写真。AI の絵とは別の鍵（uploads/）に保存する。既定は "generated"。 */
+  source?: AssetSource;
 }
 
 export interface SavePageImageResult {
@@ -14,6 +18,8 @@ export interface SaveCoverImageInput {
   bookId: string;
   bytes: Uint8Array;
   contentType: "image/png";
+  /** "uploaded": 持ち主の写真。AI の表紙とは別の鍵（uploads/）に保存する。既定は "generated"。 */
+  source?: AssetSource;
 }
 
 export interface SaveCoverImageResult {
@@ -55,6 +61,11 @@ export interface BookAssetStorage {
   /** 本文ページ画像と専用表紙を含む、その Book のアセットをすべて削除する。 */
   deleteBookAssets(bookId: string): Promise<void>;
   deleteInterviewPreviewImage(storageKey: string): Promise<void>;
+  /**
+   * 持ち主がアップロードした写真を 1 枚消す（「AI の絵にもどす」）。uploads/ の鍵だけを
+   * 受け付ける: AI が生成した絵は、ここからは消せない。
+   */
+  deleteUploadedImage(storageKey: string): Promise<void>;
   /**
    * Optional: mint a short-lived signed URL for direct reads from the storage
    * provider. Only drivers backed by providers with native signed-URL support

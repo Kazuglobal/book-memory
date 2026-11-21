@@ -170,4 +170,46 @@ export async function generateTextWithJson<T>(prompt: string): Promise<T> {
   return requestJsonFromGemini<T>(ai, prompt);
 }
 
+// Reading one image is far quicker than writing a book; do not let an upload
+// hang for the three minutes a full-book request may take.
+const IMAGE_REVIEW_TIMEOUT_MS = 45_000;
+
+/**
+ * One multimodal request: a prompt plus one image, answered as JSON. Used to
+ * review a photo the owner uploads. No retries: the caller fails closed and
+ * the owner can simply try again.
+ */
+export async function generateJsonFromImage<T>(
+  prompt: string,
+  image: { bytes: Uint8Array; mimeType: "image/png" }
+): Promise<T> {
+  const ai = getClient();
+  await consumeGeminiQuota();
+  const response = await ai.models.generateContent({
+    model: TEXT_MODEL,
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType: image.mimeType,
+              data: Buffer.from(image.bytes).toString("base64"),
+            },
+          },
+        ],
+      },
+    ],
+    config: {
+      responseMimeType: "application/json",
+      abortSignal: AbortSignal.timeout(IMAGE_REVIEW_TIMEOUT_MS),
+    },
+  });
+  const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) {
+    throw new Error("No text in Gemini response");
+  }
+  return parseGeminiJson(text) as T;
+}
+
 export { getClient, IMAGE_MODEL };

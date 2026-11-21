@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { canEditBookById } from "@/lib/bookOwnership";
 import { resolveCoverImagePath, resolveImagePath } from "@/lib/bookResponse";
 import { getShelfVolumeNumber } from "@/lib/shelfVolume";
+import { isUploadedAssetStorageKey } from "@/lib/storage/storageKey";
 import { volumeNumber } from "@/components/shelfArchive/types";
 import { notFound, redirect } from "next/navigation";
 import OwnerBookView from "@/components/ownerBook/OwnerBookView";
@@ -62,6 +63,7 @@ export default async function BookPage({ params }: Props) {
     text: p.text,
     imagePath: resolveImagePath(p),
     imageStatus: p.imageStatus as PageData["imageStatus"],
+    imageUploaded: isUploadedAssetStorageKey(p.imageStorageKey ?? ""),
   }));
 
   const now = new Date();
@@ -122,6 +124,7 @@ export default async function BookPage({ params }: Props) {
           status: book.status as BookStatus,
           createdAt: book.createdAt.toISOString(),
           coverImagePath,
+          coverUploaded: isUploadedAssetStorageKey(book.coverStorageKey ?? ""),
           publicShareUuid: liveShareLink?.uuid ?? null,
         }}
         pages={pages}

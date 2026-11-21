@@ -174,6 +174,70 @@ describe("Esc while the owner is editing on the shelf's sheet", () => {
   });
 });
 
+// 本文の「編集」は見開き（パソコン）にしか無く、スマホの 1 ページ表示では直せなかった。
+describe("editing page text on a phone", () => {
+  beforeEach(() => mockMatchMedia(true));
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function openFirstPage() {
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "つぎ" }));
+    });
+  }
+
+  it("lets the owner edit, save and cancel the text of the page being read", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ success: true, data: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onPageSaved = vi.fn();
+    renderWithIntl(
+      <BookViewer title="北へ" pages={PAGES} showShareButton={false} bookId="b1" editable onPageSaved={onPageSaved} />
+    );
+    openFirstPage();
+    expect(document.querySelector(".mobile-book-page")).toBeTruthy();
+
+    const editButton = () => screen.getByRole("button", { name: "1ページ目の本文を編集できます" });
+    fireEvent.click(editButton());
+    const field = screen.getByRole("textbox", { name: "1ページ目の本文を編集できます" });
+    expect((field as HTMLTextAreaElement).value).toBe("1ページ目の本文です。");
+
+    // 取り消すと元の本文のまま。
+    fireEvent.change(field, { target: { value: "やめる文" } });
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(screen.getByText("1ページ目の本文です。")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(editButton());
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "スマホでなおした本文" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await vi.waitFor(() => expect(onPageSaved).toHaveBeenCalledWith("page-0", "スマホでなおした本文"));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/books/b1/pages/page-0",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ text: "スマホでなおした本文" }) })
+    );
+    expect(screen.getByText("スマホでなおした本文")).toBeTruthy();
+  });
+
+  it("does not turn the page while an edit is open", () => {
+    renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false} bookId="b1" editable />);
+    openFirstPage();
+    fireEvent.click(screen.getByRole("button", { name: "1ページ目の本文を編集できます" }));
+
+    expect((screen.getByRole("button", { name: "つぎ" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "まえ" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows no edit button to a reader who does not own the book", () => {
+    renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false} />);
+    openFirstPage();
+    expect(screen.queryByRole("button", { name: /本文を編集/ })).toBeNull();
+  });
+});
+
 describe("saving page text on the two-page spread", () => {
   beforeEach(() => mockMatchMedia(false));
   afterEach(() => {

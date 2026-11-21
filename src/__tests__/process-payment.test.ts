@@ -58,6 +58,7 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: mocks.bookFindUnique,
       create: mocks.bookCreate,
       update: mocks.bookUpdate,
+      updateMany: mocks.bookUpdateMany,
       findFirst: mocks.bookFindFirst,
     },
     page: {
@@ -415,6 +416,42 @@ describe("processPaymentAndGenerateBook", () => {
         expect(mocks.generateBookCoverImage).toHaveBeenCalled();
       });
       expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
+    });
+
+    // 本は表紙を描いている間にもう読める。その間に持ち主が表紙へ自分の写真を入れていたら、
+    // あとから描き上がった AI の表紙で上書きしない（2026-11-20）。読んでから書くのではなく、
+    // 「表紙が持ち主の写真でなければ」という条件つきの 1 回の更新にする。
+    it("writes the generated cover only where the owner's photo is not on the cover", async () => {
+      mocks.bookUpdateMany.mockClear();
+      await runInitialGeneration("completed");
+
+      // （updateMany は生成の途中のほかの更新にも使われるので、回数ではなく中身で見る。）
+      await vi.waitFor(() =>
+        expect(mocks.bookUpdateMany).toHaveBeenCalledWith(
+          expect.objectContaining({ data: { coverStorageKey: "books/book_new/cover.png" } })
+        )
+      );
+      expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: "book_new",
+          OR: [
+            { coverStorageKey: null },
+            { NOT: { coverStorageKey: { startsWith: "books/book_new/uploads/" } } },
+          ],
+        },
+        data: { coverStorageKey: "books/book_new/cover.png" },
+      });
+      // 鍵を書けたかどうかに関係なく、表紙の生成は「済み」にする（AI の表紙は保存してある）。
+      await vi.waitFor(() =>
+        expect(mocks.bookUpdate).toHaveBeenCalledWith({
+          where: { id: "book_new" },
+          data: { coverStatus: "completed" },
+        })
+      );
+      // 無条件に鍵を書く更新は無い。
+      for (const [args] of mocks.bookUpdate.mock.calls) {
+        expect((args as { data: Record<string, unknown> }).data).not.toHaveProperty("coverStorageKey");
+      }
     });
 
     it("keeps the delivered book when the refund call throws (the sweep retries)", async () => {

@@ -57,6 +57,24 @@
     "onShelfLead": "絵本ができあがりました。みんなの本棚に並んでいます。",
     "notOnShelf": "この本は本棚には並んでいません。"
   },
+  "photo": {
+    "toggle": "絵をかえる",
+    "panelAria": "{target}を自分の写真にかえる",
+    "targetCover": "表紙",
+    "targetPage": "{pageNumber}ページ目の絵",
+    "usingPhoto": "あなたの写真",
+    "note": "写っている人の了承を得た写真を使ってください。写真は、保存の前に外部AI（Google Gemini）で内容を確認します。AIの絵は消えず、いつでももどせます。",
+    "choose": "写真をえらぶ",
+    "uploading": "送っています…",
+    "reviewing": "写真を確認しています。少しお待ちください。",
+    "restore": "AIの絵にもどす",
+    "restoring": "もどしています…",
+    "close": "とじる",
+    "fileAria": "{target}に使う写真",
+    "failed": "写真をかえられませんでした。もう一度お試しください",
+    "unreadable": "この写真は読みこめませんでした。別の写真でお試しください",
+    "tooLarge": "写真が大きすぎます。別の写真でお試しください"
+  },
   "owner": {
     "eyebrow": "おもいでの一冊",
     "brand": "おもいだな",

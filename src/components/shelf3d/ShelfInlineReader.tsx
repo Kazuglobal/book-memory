@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import BookViewer from "@/components/BookViewer";
+import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import { ChevronLeftIcon, HeartIcon } from "@/components/Icons";
 import type { PageData } from "@/types";
 
@@ -26,6 +27,9 @@ interface Props {
   cloth?: { cloth: string; foil: string } | null;
   onTitleSaved?(title: string): void;
   onPageSaved?(pageId: string, text: string): void;
+  coverUploaded?: boolean;
+  onPageImageChanged?(pageId: string, change: OwnerImageChange): void;
+  onCoverImageChanged?(change: OwnerImageChange): void;
 }
 
 /**
@@ -49,6 +53,9 @@ export default function ShelfInlineReader({
   cloth,
   onTitleSaved,
   onPageSaved,
+  coverUploaded,
+  onPageImageChanged,
+  onCoverImageChanged,
 }: Props) {
   const t = useTranslations("shelfView");
   const sectionRef = useRef<HTMLElement>(null);
@@ -151,6 +158,9 @@ export default function ShelfInlineReader({
         cloth={cloth}
         onTitleSaved={onTitleSaved}
         onPageSaved={onPageSaved}
+        coverUploaded={coverUploaded}
+        onPageImageChanged={onPageImageChanged}
+        onCoverImageChanged={onCoverImageChanged}
       />
     </section>
   );

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
   bookCreate: vi.fn(),
   bookUpdate: vi.fn(),
+  bookUpdateMany: vi.fn(async () => ({ count: 1 })),
   pageCreateMany: vi.fn(),
   bookFindFirst: vi.fn(),
   shelfBookUpsert: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: mocks.bookFindUnique,
       create: mocks.bookCreate,
       update: mocks.bookUpdate,
+      updateMany: mocks.bookUpdateMany,
       findFirst: mocks.bookFindFirst,
     },
     page: {

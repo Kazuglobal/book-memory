@@ -22,6 +22,8 @@ vi.mock("@/components/shelf3d/ShelfInlineReader", () => ({
       onClose(): void;
       onTitleSaved?(title: string): void;
       onPageSaved?(pageId: string, text: string): void;
+      onPageImageChanged?(pageId: string, change: { imagePath: string | null; uploaded: boolean }): void;
+      onCoverImageChanged?(change: { imagePath: string | null; uploaded: boolean }): void;
     }
   ) => {
     readerProps.push(props);
@@ -32,6 +34,18 @@ vi.mock("@/components/shelf3d/ShelfInlineReader", () => ({
         </button>
         <button type="button" onClick={() => props.onPageSaved?.("p1", "なおした2ページ目")}>
           reader-save-page
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onCoverImageChanged?.({ imagePath: "/api/books/x/cover?v=2", uploaded: true })}
+        >
+          reader-change-cover
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onPageImageChanged?.("p1", { imagePath: "/api/books/x/pages/p1/image?v=3", uploaded: true })}
+        >
+          reader-change-page
         </button>
         <button type="button" onClick={props.onClose}>
           reader-close
@@ -222,6 +236,28 @@ describe("OwnerBookView", () => {
     await openAndRead();
 
     expect((readerProps.at(-1)?.pages as PageData[])[1].text).toBe("なおした2ページ目");
+  });
+
+  it("keeps a photo the owner swapped in: on the hero cover and when the reader is reopened", async () => {
+    renderOwner();
+    await openAndRead();
+    expect(readerProps.at(-1)?.coverUploaded).toBe(false);
+
+    fireEvent.click(screen.getByText("reader-change-cover"));
+    fireEvent.click(screen.getByText("reader-change-page"));
+    await closeSheet();
+
+    expect(screen.getByTestId("owner-book-cover").querySelector("img")?.getAttribute("src")).toBe(
+      "/api/books/x/cover?v=2"
+    );
+    await openAndRead();
+    const reopened = readerProps.at(-1)!;
+    expect(reopened.coverImagePath).toBe("/api/books/x/cover?v=2");
+    expect(reopened.coverUploaded).toBe(true);
+    expect((reopened.pages as PageData[])[1]).toMatchObject({
+      imagePath: "/api/books/x/pages/p1/image?v=3",
+      imageUploaded: true,
+    });
   });
 
   it("follows the share settings: a private book loses its share link, a public one gets it back", async () => {

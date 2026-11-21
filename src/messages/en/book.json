@@ -57,6 +57,24 @@
     "onShelfLead": "Your picture book is ready and is now on the shelf.",
     "notOnShelf": "This book isn't displayed on the shelf."
   },
+  "photo": {
+    "toggle": "Change picture",
+    "panelAria": "Replace {target} with your own photo",
+    "targetCover": "the cover",
+    "targetPage": "the picture on page {pageNumber}",
+    "usingPhoto": "Your photo",
+    "note": "Use photos only with the consent of the people in them. Before saving, the photo is checked by an external AI (Google Gemini). The AI picture is kept, and you can switch back any time.",
+    "choose": "Choose a photo",
+    "uploading": "Sending…",
+    "reviewing": "Checking the photo. One moment.",
+    "restore": "Back to the AI picture",
+    "restoring": "Switching back…",
+    "close": "Close",
+    "fileAria": "Photo for {target}",
+    "failed": "We couldn't change the picture. Please try again.",
+    "unreadable": "We couldn't read that photo. Please try another one.",
+    "tooLarge": "That photo is too large. Please try another one."
+  },
   "owner": {
     "eyebrow": "Your picture book",
     "brand": "Omoidana",
