@@ -542,6 +542,66 @@ describe("DELETE /api/books/[bookId]", () => {
     );
   });
 
+  // Codex の再レビュー（PR #34、d1a41a8）: 削除は「画像を一括削除 → 本の行を削除」の順。
+  // その間に、別のタブの写真のアップロードが保存と DB への結び付けを終えると、行だけが
+  // 消えて写真がストレージに残った。行を消したあとに、もう一度まとめて消す。
+  it("leaves no photo behind when an upload lands between the asset sweep and the row deletion", async () => {
+    const bookId = "clxcompletedbookabcdef";
+    const storage = new Set<string>([`books/${bookId}/pages/p1.png`]);
+    mocks.bookFindUnique.mockResolvedValue({ id: bookId, ownerTokenSalt: "salt_123" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.deleteBookAssets.mockImplementation(async (id: string) => {
+      for (const key of [...storage]) {
+        if (key.startsWith(`books/${id}/`)) storage.delete(key);
+      }
+    });
+    mocks.bookDelete.mockImplementation(async () => {
+      // 1 回目の一括削除のあと、行がまだある間に、アップロードが写真を保存して結び付けた。
+      storage.add(`books/${bookId}/uploads/pages/p1.0123456789abcdef0123456789abcdef.png`);
+      return { id: bookId };
+    });
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect([...storage]).toEqual([]);
+    // 行を消す前に 1 回（失敗したら行を残してやり直せる）、消したあとに 1 回。
+    expect(mocks.deleteBookAssets).toHaveBeenCalledTimes(2);
+    const [first, second] = mocks.deleteBookAssets.mock.invocationCallOrder;
+    const rowDeleted = mocks.bookDelete.mock.invocationCallOrder[0];
+    expect(first).toBeLessThan(rowDeleted);
+    expect(second).toBeGreaterThan(rowDeleted);
+  });
+
+  it("still reports the book as deleted, and raises an alert, when the second sweep fails", async () => {
+    const bookId = "clxcompletedbookabcdef";
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.bookFindUnique.mockResolvedValue({ id: bookId, ownerTokenSalt: "salt_123" });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.deleteBookAssets
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("storage down"));
+    mocks.bookDelete.mockResolvedValue({ id: bookId });
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, data: { deleted: true } });
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining(`[ALERT][book_asset_sweep_failed] bookId=${bookId}`),
+      expect.any(Error)
+    );
+    errorLog.mockRestore();
+  });
+
   it("localizes the error to English when the NEXT_LOCALE=en cookie is set", async () => {
     mocks.bookFindUnique.mockResolvedValue(null);
 
