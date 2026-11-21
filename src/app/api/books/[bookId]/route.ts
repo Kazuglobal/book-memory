@@ -219,6 +219,24 @@ export async function DELETE(
 
     await bookAssetStorage.deleteBookAssets(bookId);
     await prisma.book.delete({ where: { id: bookId } });
+    // Sweep the assets once more now that the row is gone. The owner can be
+    // uploading a photo in another tab (lib/bookImageReplacement.ts): a photo
+    // stored and attached between the first sweep and the row's deletion was
+    // left in storage with nothing pointing at it. Every upload that manages
+    // to attach does so while the row still exists, so it is in storage by
+    // now; an upload that arrives later finds no row to attach to and removes
+    // its own photo. The first sweep stays first: if storage is down, the row
+    // survives and the owner can retry.
+    try {
+      await bookAssetStorage.deleteBookAssets(bookId);
+    } catch (error) {
+      // The book is deleted either way; do not tell the owner it failed.
+      console.error(
+        `[ALERT][book_asset_sweep_failed] bookId=${bookId}; the book row is deleted but the second ` +
+          "asset sweep failed — check storage for books/" + bookId + "/",
+        error
+      );
+    }
     await purgeInterviewPreview(book.interviewId);
 
     return NextResponse.json({ success: true, data: { deleted: true } });
