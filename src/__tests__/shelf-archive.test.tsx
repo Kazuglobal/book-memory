@@ -5,13 +5,27 @@ import { renderWithIntl } from "@/test-utils/intl";
 import ShelfArchive from "@/components/shelfArchive/ShelfArchive";
 import { orderShelfBooks, type ArchiveBook } from "@/components/shelfArchive/types";
 
-const readerRenders = vi.hoisted(() => [] as Array<{ title: string; pageIds: string[] }>);
+const readerRenders = vi.hoisted(
+  () => [] as Array<{ title: string; pageIds: string[]; uploaded: Record<string, boolean | undefined> }>
+);
 
 // 読書の画面（BookViewer）は別にテストしている。ここでは「開けたか」と
 // 「どの本のページで描かれたか」だけを見る。
 vi.mock("@/components/shelf3d/ShelfInlineReader", () => ({
-  default: ({ title, pages, onClose }: { title: string; pages: Array<{ id: string }>; onClose(): void }) => {
-    readerRenders.push({ title, pageIds: pages.map((page) => page.id) });
+  default: ({
+    title,
+    pages,
+    onClose,
+  }: {
+    title: string;
+    pages: Array<{ id: string; imageUploaded?: boolean }>;
+    onClose(): void;
+  }) => {
+    readerRenders.push({
+      title,
+      pageIds: pages.map((page) => page.id),
+      uploaded: Object.fromEntries(pages.map((page) => [page.id, page.imageUploaded])),
+    });
     return (
       <section data-testid="shelf-inline-reader">
         <p>
@@ -81,8 +95,15 @@ const SHARE_RESPONSE = {
       status: "completed",
       createdAt: "2026-05-02T00:00:00.000Z",
       pages: [
-        { id: "p1", pageIndex: 1, text: "2ページ目", imagePath: null, imageStatus: "completed" },
-        { id: "p0", pageIndex: 0, text: "体育館のうしろの扉から、夕陽が差しこんでいました。", imagePath: null, imageStatus: "completed" },
+        { id: "p1", pageIndex: 1, text: "2ページ目", imagePath: null, imageStatus: "completed", imageUploaded: false },
+        {
+          id: "p0",
+          pageIndex: 0,
+          text: "体育館のうしろの扉から、夕陽が差しこんでいました。",
+          imagePath: null,
+          imageStatus: "completed",
+          imageUploaded: true,
+        },
       ],
     },
   },
@@ -205,6 +226,19 @@ describe("ShelfArchive (curved shelf)", () => {
     expect(within(screen.getByTestId("shelf-archive-sheet")).queryByRole("heading")).toBeNull();
   });
 
+  // 写真のページは、リーダーが切り抜かずに全体を見せる。本棚の「よむ」でもそれが届くこと。
+  it("tells the reader which page pictures are the owner's photos", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(SHARE_RESPONSE));
+    renderShelf();
+
+    fireEvent.click(screen.getByTestId("shelf-archive-open"));
+    await waitFor(() => expect(screen.getByTestId("shelf-archive-read").hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByTestId("shelf-archive-read"));
+
+    expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy();
+    expect(readerRenders.at(-1)!.uploaded).toEqual({ p0: true, p1: false });
+  });
+
   it("starts from the details, never a stale reader, when a sheet is reopened after reading", async () => {
     const LATEST_RESPONSE = {
       ...SHARE_RESPONSE,
@@ -245,7 +279,7 @@ describe("ShelfArchive (curved shelf)", () => {
 
     // 同じ本を開き直しても、詳細から始まる。
     fireEvent.click(screen.getByTestId("shelf-archive-read"));
-    expect(readerRenders.at(-1)).toEqual({ title: "商店街のラムネ", pageIds: ["l0"] });
+    expect(readerRenders.at(-1)).toMatchObject({ title: "商店街のラムネ", pageIds: ["l0"] });
     fireEvent.click(screen.getByText("reader-close"));
     await waitFor(() => expect(screen.queryByTestId("shelf-inline-reader")).toBeNull());
     readerRenders.length = 0;

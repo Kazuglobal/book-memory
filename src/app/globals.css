@@ -11940,6 +11940,40 @@ body:has(.share-reader-shell) > footer {
   position: relative;
 }
 
+/* The owner's photo in a page frame (PageArtImage): the whole photo, never
+   cropped — a portrait photo in the phone's wide frame lost the face — over
+   the same photo blurred, so the frame has no empty bars. */
+.page-photo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e9e4da;
+}
+
+.page-photo__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Scaled up so the blur's soft edge falls outside the frame. */
+  transform: scale(1.2);
+  filter: blur(18px) saturate(1.05);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.page-photo__image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
 .owner-image-tools {
   margin-right: auto;
 }

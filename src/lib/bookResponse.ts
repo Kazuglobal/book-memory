@@ -1,4 +1,5 @@
 import {
+  isUploadedAssetStorageKey,
   parseCoverImageStorageKey,
   parsePageImageStorageKey,
 } from "@/lib/storage/storageKey";
@@ -77,6 +78,8 @@ export function toPageResponse(page: PageLike) {
     text: page.text,
     imagePath: resolveImagePath(page),
     imageStatus: page.imageStatus,
+    // The reader shows the owner's photo whole instead of cropping it to the frame.
+    imageUploaded: isUploadedAssetStorageKey(page.imageStorageKey ?? ""),
   };
 }
 
