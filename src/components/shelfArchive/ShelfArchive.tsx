@@ -237,6 +237,7 @@ export default function ShelfArchive({
           text: page.text,
           imagePath: page.imagePath,
           imageStatus: page.imageStatus,
+          imageUploaded: page.imageUploaded,
         }));
       }
       pagesCache.current.set(book.id, pages);

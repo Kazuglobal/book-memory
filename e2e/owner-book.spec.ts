@@ -468,3 +468,59 @@ test.describe("desktop", () => {
     await expect(sheet).toHaveAttribute("open", "");
   });
 });
+
+// 2026-11-26 の報告: 縦の写真をページの絵にすると、スマホの横長の枠で顔が切れた。
+// 写真は全体を見せる（余りはぼかした同じ写真で埋める）。生成した絵は今まで通り枠いっぱい。
+test.describe("a portrait photo on a phone page", () => {
+  test.use({ locale: "ja-JP", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("is shown whole inside the wide picture frame", async ({ page }) => {
+    test.slow();
+    await page.route("**/api/books/qa_owner_book/pages/qa-owner-page-0/image", async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        // 420x560 の縦長の絵を「写真」として返す。
+        body: JSON.stringify({ success: true, data: { imagePath: "/lp/generated/cover-family.png", uploaded: true } }),
+      });
+    });
+
+    await openHero(page, "?edit=1");
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+    await page.getByRole("button", { name: "つぎ" }).tap();
+
+    const generated = page.getByRole("img", { name: "1ページ目のイラスト" });
+    await expect(generated).toHaveCSS("object-fit", "cover");
+
+    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    const panel = page.getByRole("group", { name: "1ページ目の絵を自分の写真にかえる" });
+    await panel.locator('input[type="file"]').setInputFiles("public/lp/generated/cover-family.png");
+    await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+    const photo = page.getByRole("img", { name: "1ページ目のイラスト" });
+    await expect(photo).toHaveAttribute("src", /^\/lp\/generated\/cover-family\.png\?v=\d+$/);
+    await expect(photo).toHaveCSS("object-fit", "contain");
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+    // 描かれる絵の大きさ（contain）: 枠の高さいっぱいで、幅は枠に収まる = どこも切れていない。
+    const fit = await photo.evaluate((img: HTMLImageElement) => {
+      const frame = img.getBoundingClientRect();
+      const scale = Math.min(frame.width / img.naturalWidth, frame.height / img.naturalHeight);
+      return {
+        frameWidth: frame.width,
+        frameHeight: frame.height,
+        drawnWidth: img.naturalWidth * scale,
+        drawnHeight: img.naturalHeight * scale,
+      };
+    });
+    expect(fit.frameHeight).toBeGreaterThan(100);
+    expect(fit.drawnHeight).toBeCloseTo(fit.frameHeight, 0);
+    expect(fit.drawnWidth).toBeLessThan(fit.frameWidth);
+    // 余白を埋めるぼかしは飾り（読み上げに出ない）。
+    await expect(page.locator(".mobile-book-page .page-photo__backdrop")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeInViewport({ ratio: 1 });
+    await shot(page, "owner-390-portrait-photo-page");
+  });
+});

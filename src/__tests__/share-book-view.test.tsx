@@ -13,8 +13,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: routerPush }),
 }));
 
+const viewerProps = vi.hoisted(() => ({ last: null as null | { pages: unknown[] } }));
+
 vi.mock("@/components/BookViewer", () => ({
-  default: () => <div data-testid="book-viewer" />,
+  default: (props: { pages: unknown[] }) => {
+    viewerProps.last = props;
+    return <div data-testid="book-viewer" />;
+  },
 }));
 
 vi.mock("@/components/ShareEngagementPanel", () => ({
@@ -27,7 +32,10 @@ vi.mock("@/lib/readBooks", () => ({
 
 import ShareBookView from "@/components/ShareBookView";
 
-function stubShareFetch(shelf: { shareUuid: string; name: string } | null = null) {
+function stubShareFetch(
+  shelf: { shareUuid: string; name: string } | null = null,
+  pages: unknown[] = []
+) {
   const fetchMock = vi.fn(async () => ({
     json: async () => ({
       success: true,
@@ -36,7 +44,7 @@ function stubShareFetch(shelf: { shareUuid: string; name: string } | null = null
           id: "book_1",
           title: "なつのぼうけん",
           authorName: "花子",
-          pages: [],
+          pages,
         },
         navigation: {
           previous: null,
@@ -83,6 +91,19 @@ describe("ShareBookView i18n", () => {
     expect(screen.getByText("Next book: ふゆのおはなし")).toBeTruthy();
     expect(screen.getByTestId("book-viewer")).toBeTruthy();
     expect(screen.getByTestId("engagement-panel")).toBeTruthy();
+  });
+
+  // 共有ページで写真が枠に切り抜かれないよう、写真かどうかを読む部品まで渡す。
+  it("tells the reader which page pictures are the owner's photos", async () => {
+    stubShareFetch(null, [
+      { id: "p0", pageIndex: 0, text: "a", imagePath: "/x/0", imageStatus: "completed", imageUploaded: true },
+      { id: "p1", pageIndex: 1, text: "b", imagePath: "/x/1", imageStatus: "completed", imageUploaded: false },
+    ]);
+    renderWithIntl(<ShareBookView />);
+    await screen.findByTestId("book-viewer");
+
+    const pages = viewerProps.last!.pages as Array<{ imageUploaded?: boolean }>;
+    expect(pages.map((page) => page.imageUploaded)).toEqual([true, false]);
   });
 
   it("links back to the shelf the book is displayed on (F-4+)", async () => {

@@ -128,6 +128,7 @@ describe("book route", () => {
             text: "本文",
             imagePath: null,
             imageStatus: "completed",
+            imageUploaded: false,
           },
         ],
       },
