@@ -10,7 +10,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   return [
   {
     heading: "1. 取得する情報",
-    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）、および決済前に無料で作成できる表紙プレビュー画像（入力内容から生成され、ご本人に似た人物が描かれる場合があります）を取得します。",
+    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）、および決済前に無料で作成できる表紙プレビュー画像（入力内容から生成され、ご本人に似た人物が描かれる場合があります）を取得します。また、絵本の作成者がページの挿絵や表紙を差し替えるためにアップロードした写真データ（位置情報等の付帯メタデータはブラウザおよびサーバー側で除去したうえで保存します）を取得します。",
   },
   {
     heading: "2. 利用目的",
@@ -18,11 +18,11 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "3. 生成AIへの入力",
-    body: "絵本の文章・イラスト生成にあたり、入力いただいた思い出テキストを Google Gemini API に送信します。また、共有ページに投稿されたコメントは、公開前の内容チェックのために同APIに送信されます。Gemini API は米国の Google LLC が提供するサービスで、当社は有料プランを利用しています。同プランの規約により、Google は送信内容を同社の製品改善に利用せず、利用ルール違反の検知・防止のためにのみ一定期間記録します。また Google は、データ処理者として同社のデータ処理補遺（Data Processing Addendum）に従って処理します。当社はこの契約に基づき、同社を個人情報保護法第28条の基準に適合する体制を整備している外国の事業者として取り扱っています。同社が講じる措置と米国の個人情報保護制度に関する情報は、ご請求に応じてお知らせします。",
+    body: "絵本の文章・イラスト生成にあたり、入力いただいた思い出テキストを Google Gemini API に送信します。また、共有ページに投稿されたコメントは公開前の内容チェックのために、作成者がアップロードした写真は公開・非公開の設定を問わず利用ルール違反の有無を確認する審査のために、いずれも同APIに送信されます。Gemini API は米国の Google LLC が提供するサービスで、当社は有料プランを利用しています。同プランの規約により、Google は送信内容を同社の製品改善に利用せず、利用ルール違反の検知・防止のためにのみ一定期間記録します。また Google は、データ処理者として同社のデータ処理補遺（Data Processing Addendum）に従って処理します。当社はこの契約に基づき、同社を個人情報保護法第28条の基準に適合する体制を整備している外国の事業者として取り扱っています。同社が講じる措置と米国の個人情報保護制度に関する情報は、ご請求に応じてお知らせします。",
   },
   {
     heading: "4. 保存と削除",
-    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
+    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。アップロードされた写真は、作成者が「AIの絵にもどす」操作を行ったとき、別の写真へ差し替えたとき、または絵本本体を削除したときに削除されます。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
   },
   {
     heading: "5. 第三者提供",
@@ -89,7 +89,10 @@ function PrivacyEn() {
         <p className="text-sm leading-7 text-[#52616d]">
           Omoidana processes interview answers, generated book content,
           generated images (including the free cover preview created before
-          payment, which may depict someone resembling you), contact information (including the email address used
+          payment, which may depict someone resembling you), photos you choose
+          to upload to replace a book&apos;s cover or page illustrations
+          (ancillary metadata such as location data is stripped before storage),
+          contact information (including the email address used
           for purchased-book recovery and group payments), public comments posted
           on share pages (display name and body), hashed anonymous identifiers for
           likes, and payment-related identifiers only to provide the picture book
@@ -104,7 +107,10 @@ function PrivacyEn() {
           Interview answers and generation prompts may be sent to external AI
           providers (Google Gemini) to create questions, stories, and
           illustrations. Comments posted on share pages are also sent for
-          pre-publication content moderation. The Gemini API is provided by
+          pre-publication content moderation. Photos uploaded by book owners are
+          also sent to Google Gemini for automated safety moderation before
+          being stored, regardless of whether the book is currently shared
+          publicly. The Gemini API is provided by
           Google LLC in the United States, and we use its paid tier. Under those
           terms, Google does not use submitted content to improve its products,
           logs it for a limited period solely to detect and prevent policy
@@ -120,7 +126,9 @@ function PrivacyEn() {
         <h2 className="text-xl font-black text-[#111111]">Retention and cookies</h2>
         <p className="leading-8 text-[#3f4a52]">
           You can delete your books from My library at any time. Cover previews
-          are deleted when the book is completed or deleted. Email addresses used
+          are deleted when the book is completed or deleted. Uploaded photos are
+          deleted when you revert to the AI illustration, replace them with
+          another photo, or delete the book. Email addresses used
           for payments and group payments are kept for three years for
           bookkeeping and then erased automatically. Cookies are used only for
           functions needed to provide the service, such as confirming book
