@@ -39,7 +39,8 @@ const BASE_REQUIRED_SECRETS = [
   "SUPPORT_MONITORING_OWNER",
 ];
 
-const PRODUCTION_ONLY_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
+const RESEND_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
+const CLOUDFLARE_EMAIL_SECRETS = ["EMAIL_FROM"];
 const EXPECTED_CRONS = ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"];
 const STAGING_GENERATED_SECRETS = [
   "BOOK_OWNER_SECRET",
@@ -158,9 +159,29 @@ function normalizeDomain(value) {
   }
 }
 
-function requiredSecretNames(tier) {
+function requiredSecretNames(tier, emailDriver, { strict = false } = {}) {
+  const effectiveDriver =
+    typeof emailDriver === "string" && emailDriver.trim()
+      ? emailDriver.trim().toLowerCase()
+      : tier === "production"
+        ? "cloudflare"
+        : "console";
+  if (effectiveDriver === "resend") {
+    return [...BASE_REQUIRED_SECRETS, ...RESEND_SECRETS];
+  }
+  if (effectiveDriver === "cloudflare") {
+    return [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS];
+  }
+  if (effectiveDriver === "console") {
+    return tier === "production"
+      ? [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS]
+      : [...BASE_REQUIRED_SECRETS];
+  }
+  if (strict) {
+    throw new Error(`Unsupported emailDriver: ${effectiveDriver}`);
+  }
   return tier === "production"
-    ? [...BASE_REQUIRED_SECRETS, ...PRODUCTION_ONLY_SECRETS]
+    ? [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS]
     : [...BASE_REQUIRED_SECRETS];
 }
 
@@ -197,8 +218,33 @@ export function validateReleaseConfig(config, tier, options = {}) {
   if (vars.CSP_MODE !== "enforce") {
     errors.push(`env.${tier}.vars.CSP_MODE must be enforce`);
   }
-  if (tier === "production" && vars.EMAIL_DRIVER !== "resend") {
-    errors.push("env.production.vars.EMAIL_DRIVER must be resend");
+  const emailDriver = String(vars.EMAIL_DRIVER ?? "").trim().toLowerCase();
+  if (tier === "production" && emailDriver !== "cloudflare" && emailDriver !== "resend") {
+    errors.push("env.production.vars.EMAIL_DRIVER must be cloudflare or resend");
+  }
+  if (
+    tier === "staging" &&
+    emailDriver !== "console" &&
+    emailDriver !== "cloudflare" &&
+    emailDriver !== "resend"
+  ) {
+    errors.push("env.staging.vars.EMAIL_DRIVER must be console, cloudflare, or resend");
+  }
+  if (emailDriver === "cloudflare") {
+    const emailBinding = Array.isArray(environment.send_email)
+      ? environment.send_email.find((binding) => binding?.name === "EMAIL")
+      : null;
+    if (!emailBinding) {
+      errors.push(`env.${tier} requires the EMAIL send_email binding`);
+    } else if (
+      tier === "production" &&
+      (emailBinding.destination_address !== undefined ||
+        emailBinding.allowed_destination_addresses !== undefined)
+    ) {
+      errors.push(
+        "env.production EMAIL send_email binding must not restrict destination addresses"
+      );
+    }
   }
 
   const d1 = Array.isArray(environment.d1_databases)
@@ -253,7 +299,7 @@ export function validateReleaseConfig(config, tier, options = {}) {
   }
 
   const required = new Set(environment.secrets?.required ?? []);
-  for (const name of requiredSecretNames(tier)) {
+  for (const name of requiredSecretNames(tier, emailDriver)) {
     if (!required.has(name)) errors.push(`env.${tier}.secrets.required is missing ${name}`);
   }
 
@@ -285,13 +331,15 @@ export function validateReleaseConfig(config, tier, options = {}) {
   return errors;
 }
 
-export function missingRemoteSecrets(payload, tier) {
+export function missingRemoteSecrets(payload, tier, options = {}) {
   const present = new Set(
     (Array.isArray(payload) ? payload : payload?.secrets ?? [])
       .map((entry) => (typeof entry === "string" ? entry : entry?.name))
       .filter(Boolean)
   );
-  return requiredSecretNames(tier).filter((name) => !present.has(name));
+  return requiredSecretNames(tier, options.emailDriver, { strict: true }).filter(
+    (name) => !present.has(name)
+  );
 }
 
 export function expectedReleaseResources(tier) {

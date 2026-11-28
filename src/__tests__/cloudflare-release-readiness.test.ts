@@ -74,8 +74,9 @@ function validConfig() {
         name: "omoide-ehon",
         workers_dev: false,
         routes: [{ pattern: "ehon.example.com", custom_domain: true }],
-        vars: { ...shared.vars, DEPLOYMENT_TIER: "production", EMAIL_DRIVER: "resend" },
-        secrets: { required: [...baseSecrets, "RESEND_API_KEY", "EMAIL_FROM"] },
+        vars: { ...shared.vars, DEPLOYMENT_TIER: "production", EMAIL_DRIVER: "cloudflare" },
+        secrets: { required: [...baseSecrets, "EMAIL_FROM"] },
+        send_email: [{ name: "EMAIL" }],
         d1_databases: [
           {
             binding: "DB",
@@ -132,8 +133,9 @@ describe("Cloudflare release readiness", () => {
     config.env.production.d1_databases[0].database_id =
       "00000000-0000-0000-0000-000000000000";
     config.env.production.routes = [];
+    config.env.production.send_email = [];
     config.env.production.secrets.required = config.env.production.secrets.required.filter(
-      (name: string) => name !== "RESEND_API_KEY"
+      (name: string) => name !== "EMAIL_FROM"
     );
 
     expect(
@@ -143,10 +145,54 @@ describe("Cloudflare release readiness", () => {
     ).toEqual(
       expect.arrayContaining([
         "env.production DB database_id must be a real D1 UUID",
-        "env.production.secrets.required is missing RESEND_API_KEY",
+        "env.production requires the EMAIL send_email binding",
+        "env.production.secrets.required is missing EMAIL_FROM",
         "env.production.routes must contain exactly one custom_domain route",
       ])
     );
+  });
+
+  it("rejects destination-restricted send_email bindings in production and still validates resend mode", () => {
+    const restricted = validConfig();
+    restricted.env.production.send_email = [
+      { name: "EMAIL", destination_address: "ops@example.com" },
+    ] as unknown as Array<{ name: string }>;
+
+    expect(
+      readiness.validateReleaseConfig(restricted, "production", {
+        domain: "https://ehon.example.com",
+      })
+    ).toContain(
+      "env.production EMAIL send_email binding must not restrict destination addresses"
+    );
+
+    const emptyAllowlist = validConfig();
+    emptyAllowlist.env.production.send_email = [
+      { name: "EMAIL", allowed_destination_addresses: [] },
+    ] as unknown as Array<{ name: string }>;
+    expect(
+      readiness.validateReleaseConfig(emptyAllowlist, "production", {
+        domain: "https://ehon.example.com",
+      })
+    ).toContain(
+      "env.production EMAIL send_email binding must not restrict destination addresses"
+    );
+
+    const resendConfig = validConfig();
+    resendConfig.env.production.vars.EMAIL_DRIVER = "resend";
+    resendConfig.env.production.send_email = [];
+    expect(
+      readiness.validateReleaseConfig(resendConfig, "production", {
+        domain: "https://ehon.example.com",
+      })
+    ).toContain("env.production.secrets.required is missing RESEND_API_KEY");
+
+    resendConfig.env.production.secrets.required.push("RESEND_API_KEY");
+    expect(
+      readiness.validateReleaseConfig(resendConfig, "production", {
+        domain: "https://ehon.example.com",
+      })
+    ).toEqual([]);
   });
 
   it("names all four approved cron schedules when one is missing", () => {
@@ -162,7 +208,15 @@ describe("Cloudflare release readiness", () => {
   it("compares every required secret name against the remote list", () => {
     const config = validConfig();
     const present = config.env.production.secrets.required.map((name: string) => ({ name }));
-    expect(readiness.missingRemoteSecrets(present, "production")).toEqual([]);
+    expect(
+      readiness.missingRemoteSecrets(present, "production", { emailDriver: "cloudflare" })
+    ).toEqual([]);
+    expect(
+      readiness.missingRemoteSecrets(present, "production", { emailDriver: "resend" })
+    ).toEqual(["RESEND_API_KEY"]);
+    expect(() =>
+      readiness.missingRemoteSecrets(present, "production", { emailDriver: "smtp" })
+    ).toThrow("Unsupported emailDriver");
     expect(
       readiness.missingRemoteSecrets(
         present.filter((entry: { name: string }) => entry.name !== "CRON_SECRET"),

@@ -195,7 +195,7 @@
         "CSP_MODE": "enforce",
         "GEMINI_DAILY_CALL_LIMIT": "1000",
         "STRIPE_TAX_MODE": "manual",
-        "EMAIL_DRIVER": "resend"
+        "EMAIL_DRIVER": "cloudflare"
       },
       "secrets": {
         "required": [
@@ -218,7 +218,6 @@
           "LEGAL_ADDRESS",
           "LEGAL_CONTACT_EMAIL",
           "SUPPORT_MONITORING_OWNER",
-          "RESEND_API_KEY",
           "EMAIL_FROM"
         ]
       },
@@ -234,6 +233,11 @@
         {
           "binding": "BOOK_ASSETS",
           "bucket_name": "omoide-ehon-production-assets"
+        }
+      ],
+      "send_email": [
+        {
+          "name": "EMAIL"
         }
       ],
       "queues": {

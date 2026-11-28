@@ -3,6 +3,7 @@ import type {
   D1PreparedStatement as WorkerD1PreparedStatement,
   Fetcher as WorkerFetcher,
   R2Bucket as WorkerR2Bucket,
+  SendEmail as WorkerSendEmail,
 } from "@cloudflare/workers-types";
 
 declare global {
@@ -10,12 +11,16 @@ declare global {
   type D1PreparedStatement = WorkerD1PreparedStatement;
   type R2Bucket = WorkerR2Bucket;
   type Fetcher = WorkerFetcher;
+  type SendEmail = WorkerSendEmail;
 
   interface CloudflareEnv {
     DB: D1Database;
     BOOK_ASSETS: R2Bucket;
     ASSETS: Fetcher;
     BOOK_GENERATION_QUEUE: Queue<unknown>;
+    EMAIL?: SendEmail;
+    EMAIL_DRIVER?: string;
+    EMAIL_FROM?: string;
     DEPLOYMENT_PLATFORM: "cloudflare";
     DEPLOYMENT_TIER: "staging" | "production";
     BOOK_STORAGE_DRIVER: "r2";

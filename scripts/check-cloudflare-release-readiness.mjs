@@ -124,7 +124,9 @@ const secretList = runJson(
   ["secret", "list", "--env", tier, "--format", "json"],
   "Worker secret list"
 );
-const missingSecrets = missingRemoteSecrets(secretList, tier);
+const missingSecrets = missingRemoteSecrets(secretList, tier, {
+  emailDriver: environment.vars?.EMAIL_DRIVER,
+});
 if (missingSecrets.length > 0) {
   throw new Error(`Missing ${tier} Worker secrets: ${missingSecrets.join(", ")}`);
 }

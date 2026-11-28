@@ -84,7 +84,7 @@ Before `npm run deploy:production`:
 
 1. Replace the production D1 placeholder with the real ID.
 2. Add the exact custom-domain route and keep `workers_dev=false`.
-3. Register live Stripe, Resend, final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
+3. Register live Stripe, Cloudflare Email Service sender (`EMAIL_FROM` on an onboarded domain; or `RESEND_API_KEY` + `EMAIL_FROM` if using `EMAIL_DRIVER=resend`), final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
 4. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
 5. Run the production Worker build and final security/diff scans.
 
