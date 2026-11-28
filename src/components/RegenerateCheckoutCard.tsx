@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import {
   PRICING_PLANS,
@@ -34,7 +35,7 @@ export default function RegenerateCheckoutCard({
     CUSTOM_PLAN_CONFIG.minPages,
   );
   const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { submitting: loading, acquire, release } = useSubmitLock();
   const [error, setError] = useState<string | null>(null);
   // This book was already made again (the API answers with that book):
   // said here with a link, rather than jumping to another book unannounced.
@@ -44,25 +45,9 @@ export default function RegenerateCheckoutCard({
   // 「有料です」の金額の目安。料金表の最安値から求めるので、価格を変えても文言はずれない。
   const minPriceYen = Math.min(...Object.values(PRICING_PLANS).map((plan) => plan.priceYen));
 
-  // Set synchronously so a second press cannot start a second checkout.
-  const submittingRef = useRef(false);
-
-  // Coming back from Stripe with the browser's back button restores this page
-  // from the back/forward cache, still showing "redirecting" (UX-01).
-  useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      submittingRef.current = false;
-      setLoading(false);
-    };
-    window.addEventListener("pageshow", handlePageShow);
-    return () => window.removeEventListener("pageshow", handlePageShow);
-  }, []);
-
   const handleCheckout = async () => {
-    if (submittingRef.current) return;
-    submittingRef.current = true;
-    setLoading(true);
+    const lock = acquire();
+    if (!lock) return;
     setError(null);
     setRegeneratedBookId(null);
 
@@ -88,8 +73,7 @@ export default function RegenerateCheckoutCard({
       const existingBookId = (json.data as { bookId?: string } | undefined)?.bookId;
       if (json.success && existingBookId) {
         setRegeneratedBookId(existingBookId);
-        submittingRef.current = false;
-        setLoading(false);
+        release(lock);
         return;
       }
       const redirectTarget = getCheckoutRedirectTarget(json.data, { regenerate: true });
@@ -104,8 +88,7 @@ export default function RegenerateCheckoutCard({
     } catch {
       setError(tCommon("errors.network"));
     }
-    submittingRef.current = false;
-    setLoading(false);
+    release(lock);
   };
 
   return (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 import { PRICING_PLANS } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
 import { pickText } from "@/lib/i18n";
@@ -29,14 +30,14 @@ export default function PackRedeemCard({
   const locale = useLocale();
 
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const { submitting: loading, acquire, release } = useSubmitLock();
   const [error, setError] = useState<string | null>(null);
 
   const planInfo = PRICING_PLANS[plan];
 
   const handleRedeem = async () => {
-    if (loading) return;
-    setLoading(true);
+    const lock = acquire();
+    if (!lock) return;
     setError(null);
 
     try {
@@ -59,14 +60,14 @@ export default function PackRedeemCard({
 
       if (!json.success || !json.data?.bookId) {
         setError(json.error || t("errors.redeemStartFailed"));
-        setLoading(false);
+        release(lock);
         return;
       }
 
       router.push(`/generate/${json.data.bookId}`);
     } catch {
       setError(tCommon("errors.networkRetry"));
-      setLoading(false);
+      release(lock);
     }
   };
 

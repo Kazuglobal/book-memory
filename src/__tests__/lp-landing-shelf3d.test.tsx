@@ -16,6 +16,7 @@ type StubProps = {
   autoAdvanceMs?: number;
   stageClassName?: string;
   onReady?: () => void;
+  onContextLost?: () => void;
 };
 const received: StubProps[] = [];
 const stubBehaviour = { throwOnRender: false };
@@ -193,5 +194,24 @@ describe("LandingShelf3D", () => {
     expect(document.querySelector(".lp-shelf3d__stage")).toBeNull();
     expect(screen.getByText("CSSの本棚")).toBeTruthy();
     errorSpy.mockRestore();
+  });
+
+  it("falls back to the CSS shelf when WebGL context is lost after becoming ready", async () => {
+    enableWebgl(true);
+    render(element());
+    await bringIntoViewAndIdle();
+
+    await act(async () => {
+      screen.getByTestId("shelf3d-stub").click();
+    });
+    expect(document.querySelector('[data-shelf3d-state="3d"]')).toBeTruthy();
+
+    await act(async () => {
+      received.at(-1)?.onContextLost?.();
+    });
+
+    expect(screen.queryByTestId("shelf3d-stub")).toBeNull();
+    expect(fallbackLayer().getAttribute("data-hidden")).toBe("false");
+    expect(document.querySelector('[data-shelf3d-state="css"]')).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
@@ -33,6 +33,8 @@ interface Props {
   readerControlsRef: MutableRefObject<ReaderControls | null>;
   /** WebGL のレンダラーができたら呼ぶ（LP が CSS 版から切り替える合図）。 */
   onReady?: () => void;
+  /** WebGL コンテキストが失われたら呼ぶ（CSS フォールバックへ安全に戻す）。 */
+  onContextLost?: () => void;
   /** 見本の棚（LP）。スマホでは選んだ本を大きく・上寄せにする。 */
   demo?: boolean;
 }
@@ -56,6 +58,7 @@ export default function ShelfCanvas({
   shelfControlsRef,
   readerControlsRef,
   onReady,
+  onContextLost,
   demo = false,
 }: Props) {
   const stage = useMemo(() => createStageState(), []);
@@ -63,6 +66,19 @@ export default function ShelfCanvas({
     () => (readingBookId ? clothPaletteFor(readingBookId).cloth : SHELF_COLORS.board),
     [readingBookId]
   );
+  const onContextLostRef = useRef(onContextLost);
+  const contextCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    onContextLostRef.current = onContextLost;
+  }, [onContextLost]);
+
+  useEffect(() => {
+    return () => {
+      contextCleanupRef.current?.();
+      contextCleanupRef.current = null;
+    };
+  }, []);
 
   return (
     <Canvas
@@ -85,6 +101,15 @@ export default function ShelfCanvas({
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.03;
         scene.background = new THREE.Color(SHELF_COLORS.backdrop);
+        contextCleanupRef.current?.();
+        const canvas = gl.domElement;
+        const handleContextLost = () => {
+          onContextLostRef.current?.();
+        };
+        canvas.addEventListener("webglcontextlost", handleContextLost);
+        contextCleanupRef.current = () => {
+          canvas.removeEventListener("webglcontextlost", handleContextLost);
+        };
         onReady?.();
       }}
     >

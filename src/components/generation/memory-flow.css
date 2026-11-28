@@ -1,5 +1,6 @@
 .memory-flow {
   position: relative;
+  display: grid;
   width: min(100%, 560px);
   height: 290px;
   margin: 14px 0 6px;
@@ -13,8 +14,8 @@
 
 .memory-flow__moment,
 .memory-flow__still {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -66,11 +67,19 @@
 }
 
 @media (max-width: 600px) {
-  .memory-flow { height: 280px; border-radius: 40%; }
+  .memory-flow { height: auto; min-height: 280px; border-radius: 36px; }
   .memory-flow__moment,
-  .memory-flow__still { flex-direction: column; gap: 12px; padding: 20px 24px; }
-  .memory-flow__drawing { width: 170px; height: 136px; }
-  .memory-flow__words { font-size: 18px; }
+  .memory-flow__still { flex-direction: column; gap: 12px; padding: 20px 20px; }
+  .memory-flow__drawing { width: 164px; height: 131px; }
+  .memory-flow__words { font-size: 17px; line-height: 1.65; letter-spacing: 0.04em; max-width: 100%; }
+}
+
+@media (max-width: 420px) {
+  .memory-flow { min-height: 296px; border-radius: 28px; }
+  .memory-flow__moment,
+  .memory-flow__still { gap: 10px; padding: 18px 16px; }
+  .memory-flow__drawing { width: 148px; height: 118px; }
+  .memory-flow__words { font-size: 16px; line-height: 1.55; letter-spacing: 0.03em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

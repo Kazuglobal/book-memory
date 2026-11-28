@@ -1,15 +1,20 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import Shelf3DExperience, {
   type Shelf3DCard,
 } from "@/components/shelf3d/Shelf3DExperience";
 
+let capturedOnContextLost: (() => void) | undefined;
+
 // WebGL の Canvas は happy-dom では動かないので、シーンは差し替える。
 // ここで検証したいのは「3Dが使えるとき・使えないときに DOM 側が何を出すか」。
 vi.mock("@/components/shelf3d/ShelfCanvas", () => ({
-  default: () => null,
+  default: ({ onContextLost }: { onContextLost?: () => void }) => {
+    capturedOnContextLost = onContextLost;
+    return null;
+  },
 }));
 
 const BOOKS: Shelf3DCard[] = [
@@ -52,6 +57,7 @@ function enableWebgl(enabled: boolean) {
 
 describe("Shelf3DExperience", () => {
   beforeEach(() => {
+    capturedOnContextLost = undefined;
     window.localStorage.clear();
   });
 
@@ -337,6 +343,55 @@ describe("Shelf3DExperience", () => {
     );
 
     expect(await screen.findByText("まだ絵本がありません")).toBeTruthy();
+    expect(screen.queryByTestId("shelf3d-stage")).toBeNull();
+  });
+
+  it("falls back to the card list and unsupported notice when WebGL context is lost in shelf mode", async () => {
+    enableWebgl(true);
+
+    renderWithIntl(
+      <Shelf3DExperience shelfName="3年A組" books={BOOKS} shareUuid="shelf-uuid" />
+    );
+
+    expect(await screen.findByTestId("shelf3d-stage")).toBeTruthy();
+    await waitFor(() => expect(capturedOnContextLost).toBeTypeOf("function"));
+
+    act(() => {
+      capturedOnContextLost?.();
+    });
+
+    await waitFor(() => expect(screen.queryByTestId("shelf3d-stage")).toBeNull());
+    expect(
+      screen
+        .getByText("お使いの環境では3D表示が使えないため、一覧で表示しています。")
+        .getAttribute("role")
+    ).toBe("status");
+    expect(screen.getAllByText("夕暮れの体育館").length).toBeGreaterThan(0);
+  });
+
+  it("notifies onContextLost and shows the demo fallback when WebGL context is lost in demo mode", async () => {
+    enableWebgl(true);
+    const onContextLost = vi.fn();
+
+    renderWithIntl(
+      <Shelf3DExperience
+        shelfName="見本"
+        books={BOOKS}
+        demo
+        fallback={<div data-testid="demo-css-fallback">CSS shelf</div>}
+        onContextLost={onContextLost}
+      />
+    );
+
+    expect(await screen.findByTestId("shelf3d-stage")).toBeTruthy();
+    await waitFor(() => expect(capturedOnContextLost).toBeTypeOf("function"));
+
+    act(() => {
+      capturedOnContextLost?.();
+    });
+
+    expect(onContextLost).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId("demo-css-fallback")).toBeTruthy();
     expect(screen.queryByTestId("shelf3d-stage")).toBeNull();
   });
 });

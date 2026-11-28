@@ -52,6 +52,8 @@ interface Props {
   stageClassName?: string;
   /** 3D のレンダラーができたら呼ぶ。 */
   onReady?: () => void;
+  /** WebGL コンテキスト喪失時の通知。 */
+  onContextLost?: () => void;
 }
 
 const DEFAULT_STAGE_CLASS = "h-[62vh] min-h-[420px] sm:h-[70vh]";
@@ -109,6 +111,7 @@ export default function Shelf3DExperience({
   fallback,
   stageClassName = DEFAULT_STAGE_CLASS,
   onReady,
+  onContextLost,
 }: Props) {
   const t = useTranslations("shelfView");
   const tCommon = useTranslations("common");
@@ -148,6 +151,10 @@ export default function Shelf3DExperience({
   // 変わると、読もうとした瞬間に別の本になる）。
   const [interacted, setInteracted] = useState(false);
   const markInteracted = useCallback(() => setInteracted(true), []);
+  const handleContextLost = useCallback(() => {
+    setWebgl(false);
+    onContextLost?.();
+  }, [onContextLost]);
 
   useEffect(() => {
     setWebgl(detectWebgl());
@@ -601,7 +608,7 @@ export default function Shelf3DExperience({
       : stageClassName;
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-4">
+    <div ref={rootRef} className={demo ? "flex flex-col" : "flex flex-col gap-4"}>
       {inlineReader && readingBook && (
         <ShelfInlineReader
           // 別の絵本を開いたら必ず表紙から読み直す。
@@ -649,6 +656,7 @@ export default function Shelf3DExperience({
             shelfControlsRef={shelfControls}
             readerControlsRef={readerControls}
             onReady={onReady}
+            onContextLost={handleContextLost}
             demo={demo}
           />
         )}
