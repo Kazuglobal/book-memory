@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     scanned: 0,
     refunded: 0,
     stillFailed: 0,
+    failedPaymentIds: [] as string[],
   })),
 }));
 
@@ -94,6 +95,7 @@ beforeEach(() => {
     scanned: 0,
     refunded: 0,
     stillFailed: 0,
+    failedPaymentIds: [],
   });
 });
 
@@ -362,6 +364,7 @@ describe("runGenerationWatchdog", () => {
       requeued: 1,
       failed: 1,
       pendingSeatsReturned: 0,
+      pendingSeatsFailed: 0,
     });
     expect(mocks.recoverStalePendingShelfPackPayments).toHaveBeenCalledWith({
       limit: undefined,
@@ -390,12 +393,13 @@ describe("runGenerationWatchdog", () => {
       scanned: 0,
       refunded: 0,
       stillFailed: 0,
+      failedPaymentIds: [],
     });
     const { runGenerationWatchdog } = await import("@/lib/generationWatchdog");
 
     await runGenerationWatchdog({ now: NOW });
     expect(info).toHaveBeenCalledWith(
-      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=0"
+      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=0 pendingSeatsFailed=0"
     );
     expect(warn).not.toHaveBeenCalled();
     // A quiet run must never be counted as an error in Workers Logs.
@@ -408,23 +412,25 @@ describe("runGenerationWatchdog", () => {
     queueHeartbeat(minutesAgo(20));
     await runGenerationWatchdog({ now: NOW });
     expect(warn).toHaveBeenCalledWith(
-      "[GENERATION_WATCHDOG] scanned=1 requeued=1 failed=0 pendingSeatsReturned=0"
+      "[GENERATION_WATCHDOG] scanned=1 requeued=1 failed=0 pendingSeatsReturned=0 pendingSeatsFailed=0"
     );
 
     mocks.bookFindMany.mockResolvedValue([]);
     mocks.recoverStalePendingShelfPackPayments.mockResolvedValueOnce({
-      scanned: 1,
+      scanned: 2,
       refunded: 1,
-      stillFailed: 0,
+      stillFailed: 1,
+      failedPaymentIds: ["pay_seat_fail"],
     });
     await expect(runGenerationWatchdog({ now: NOW })).resolves.toEqual({
       scanned: 0,
       requeued: 0,
       failed: 0,
       pendingSeatsReturned: 1,
+      pendingSeatsFailed: 1,
     });
     expect(warn).toHaveBeenCalledWith(
-      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=1"
+      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=1 pendingSeatsFailed=1"
     );
   });
 
@@ -437,6 +443,7 @@ describe("runGenerationWatchdog", () => {
       scanned: 0,
       refunded: 0,
       stillFailed: 0,
+      failedPaymentIds: [],
     });
     queueHeartbeat(minutesAgo(20));
     const { runGenerationWatchdog } = await import("@/lib/generationWatchdog");
@@ -446,6 +453,7 @@ describe("runGenerationWatchdog", () => {
       requeued: 1,
       failed: 0,
       pendingSeatsReturned: 0,
+      pendingSeatsFailed: 0,
     });
   });
 });

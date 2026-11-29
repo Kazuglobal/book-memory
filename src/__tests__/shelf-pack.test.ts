@@ -888,7 +888,7 @@ describe("handleGenerationFailure with shelf-pack payments", () => {
     // 監査P-3: refunded 化はトランザクション内の原子的 claim(updateMany)で行う
     expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
       where: { id: "payment_1", status: "paid_generation_failed" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
     errorSpy.mockRestore();
   });

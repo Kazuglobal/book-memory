@@ -62,17 +62,19 @@ vi.mock("@/lib/processPayment", () => ({
   processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
 }));
 
-vi.mock("@/lib/bookOwnership", () => ({
-  CHECKOUT_CLAIM_TTL_MS: 6 * 60 * 60 * 1000,
-  isCheckoutClaimWindowOpen: (bookCreatedAt: Date, now: number = Date.now()) => {
-    const createdMs = bookCreatedAt.getTime();
-    return Number.isFinite(createdMs) && now - createdMs <= 6 * 60 * 60 * 1000;
-  },
-  readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
-  createBookOwnerCookie: mocks.createBookOwnerCookie,
-  clearCheckoutClaimCookie: mocks.clearCheckoutClaimCookie,
-  assertCanEditBook: mocks.assertCanEditBook,
-}));
+vi.mock("@/lib/bookOwnership", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/bookOwnership")>(
+    "@/lib/bookOwnership"
+  );
+  return {
+    CHECKOUT_CLAIM_TTL_MS: actual.CHECKOUT_CLAIM_TTL_MS,
+    isCheckoutClaimWindowOpen: actual.isCheckoutClaimWindowOpen,
+    readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
+    createBookOwnerCookie: mocks.createBookOwnerCookie,
+    clearCheckoutClaimCookie: mocks.clearCheckoutClaimCookie,
+    assertCanEditBook: mocks.assertCanEditBook,
+  };
+});
 
 vi.mock("@/lib/interviewOwnership", () => ({
   assertCanEditInterview: mocks.assertCanEditInterview,
@@ -451,6 +453,36 @@ describe("checkout verify route: integrity check in fallback path", () => {
       data: { ownerClaimToken: null },
     });
     expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
+  });
+
+  it("still returns bookId for an authenticated owner when opportunistic ownerClaimToken clear fails (SUX-07)", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentUpdateMany.mockRejectedValueOnce(new Error("d1 write timeout"));
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_paid")
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_paid" },
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[VERIFY] opportunistic ownerClaimToken clear failed paymentId=pay_1"),
+      expect.any(Error)
+    );
+    warnSpy.mockRestore();
   });
 
   it("re-discloses bookId when the owner cookie is already present (success-page re-visit)", async () => {

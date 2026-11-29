@@ -200,11 +200,12 @@ export async function DELETE(
     }
 
     // Owners may delete a book at any time (privacy policy), including a
-    // partial one whose refund is held for review. Persist refundReviewStatus
-    // on Payment before deleting the book (closing any race where deletion
-    // happens before refundPartialBook/refundSweep marks it) and log it for
-    // the refund runbook (RR3-05).
-    if (book.status === "partial") {
+    // partial or failed one whose payment is still "paid" (either held for
+    // review or caught in a crash before handleGenerationFailure ran). Persist
+    // refundReviewStatus="required" on Payment before deleting the book so
+    // ON DELETE SET NULL cannot drop the payment out of the review queue
+    // (RR3-05), and log it for the refund runbook.
+    if (book.status === "partial" || book.status === "failed") {
       const heldPayment = await prisma.payment.findFirst({
         where: {
           bookId,
@@ -222,11 +223,19 @@ export async function DELETE(
           },
           data: { refundReviewStatus: "required" },
         });
-        console.error(
-          `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
-            "the owner deleted a partial book whose refund is under review — review the payment by id " +
-            "(docs/operations/refund-recovery-runbook.md)"
-        );
+        if (book.status === "partial") {
+          console.error(
+            `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+              "the owner deleted a partial book whose refund is under review — review the payment by id " +
+              "(docs/operations/refund-recovery-runbook.md)"
+          );
+        } else {
+          console.error(
+            `[ALERT][failed_book_unrefunded_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+              "the owner deleted a failed book whose payment is still paid — review and refund the payment by id " +
+              "(docs/operations/refund-recovery-runbook.md)"
+          );
+        }
       }
     }
 

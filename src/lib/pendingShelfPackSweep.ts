@@ -15,6 +15,8 @@ export interface PendingShelfPackSweepResult {
   scanned: number;
   refunded: number;
   stillFailed: number;
+  /** IDs that flipped to paid_generation_failed and failed seat return in this run. */
+  failedPaymentIds: string[];
 }
 
 export async function recoverStalePendingShelfPackPayments(
@@ -41,9 +43,11 @@ export async function recoverStalePendingShelfPackPayments(
     scanned: candidates.length,
     refunded: 0,
     stillFailed: 0,
+    failedPaymentIds: [],
   };
 
   for (const payment of candidates) {
+    let flipped = false;
     try {
       // Defensive where constraints ensure a Stripe pending checkout can never
       // be flipped to paid_generation_failed.
@@ -58,6 +62,7 @@ export async function recoverStalePendingShelfPackPayments(
         data: { status: "paid_generation_failed" },
       });
       if (claimed.count === 0) continue;
+      flipped = true;
 
       const outcome = await retryRefundForFailedPayment(payment.id, {
         retryDelayMs: options.retryDelayMs,
@@ -66,9 +71,13 @@ export async function recoverStalePendingShelfPackPayments(
         result.refunded += 1;
       } else if (outcome === "still_failed") {
         result.stillFailed += 1;
+        result.failedPaymentIds.push(payment.id);
       }
     } catch (error) {
       result.stillFailed += 1;
+      if (flipped) {
+        result.failedPaymentIds.push(payment.id);
+      }
       console.error(
         `[ALERT][pending_shelf_pack_sweep_failed] paymentId=${payment.id}`,
         error

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     scanned: 0,
     refunded: 0,
     stillFailed: 0,
+    failedPaymentIds: [] as string[],
   })),
   paymentCount: vi.fn(async (_args: { where: { status?: string } }) => 0),
 }));
@@ -77,6 +78,7 @@ describe("runRefundSweep", () => {
       scanned: 0,
       refunded: 0,
       stillFailed: 0,
+      failedPaymentIds: [],
     });
   });
 
@@ -96,12 +98,12 @@ describe("runRefundSweep", () => {
     const { runRefundSweep } = await import("@/lib/refundSweep");
     await runRefundSweep({ retryDelayMs: 0 });
 
-    // Recent payments only, excluding manually resolved reviews, and only books with a page that really failed.
+    // Recent untriaged ("none") payments only, so held ("required") and resolved reviews are not re-evaluated.
     expect(mocks.paymentFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           status: "paid",
-          refundReviewStatus: { not: "resolved" },
+          refundReviewStatus: "none",
           createdAt: { gte: expect.any(Date) },
           book: {
             is: { status: "partial", pages: { some: { imageStatus: "failed" } } },
@@ -132,15 +134,22 @@ describe("runRefundSweep", () => {
     expect(result.partialRefundsIssued).toBe(1);
   });
 
-  it("recovers stale pending shelf-pack seat payments before scanning stuck paid_generation_failed rows (RR-06)", async () => {
+  it("recovers stale pending shelf-pack seat payments before scanning stuck rows, excluding already-failed IDs and surfacing failures (RR-06)", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const order: string[] = [];
     mocks.recoverStalePendingShelfPackPayments.mockImplementation(async () => {
       order.push("pendingShelfPack");
-      return { scanned: 2, refunded: 1, stillFailed: 1 };
+      return {
+        scanned: 2,
+        refunded: 1,
+        stillFailed: 1,
+        failedPaymentIds: ["pay_seat_failed"],
+      };
     });
     mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) => {
       if (args.where.status === "paid_generation_failed") {
         order.push("stuckScan");
+        return [{ id: "pay_seat_failed" }, { id: "pay_other_stuck" }];
       }
       return [];
     });
@@ -149,7 +158,46 @@ describe("runRefundSweep", () => {
     const result = await runRefundSweep({ retryDelayMs: 0 });
 
     expect(order).toEqual(["pendingShelfPack", "stuckScan"]);
+    // Must NOT pass SQL `notIn` (D1 caps bound params at 100 -> Prisma P2029).
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: "paid_generation_failed" },
+        take: 201,
+      })
+    );
+    expect(mocks.retryRefundForFailedPayment).toHaveBeenCalledTimes(1);
+    expect(mocks.retryRefundForFailedPayment).toHaveBeenCalledWith("pay_other_stuck", {
+      retryDelayMs: 0,
+    });
     expect(result.pendingSeatsReturned).toBe(1);
+    expect(result.refunded).toBe(1);
+    expect(result.stillFailed).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][refund_sweep_unresolved]")
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("continues scanning stuck payments and raises unresolved alert if pending shelf-pack sweep query throws (RR-06)", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.recoverStalePendingShelfPackPayments.mockRejectedValueOnce(new Error("d1 unavailable"));
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid_generation_failed" ? [{ id: "p_stuck" }] : []
+    );
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(result.refunded).toBe(1);
+    expect(result.stillFailed).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][pending_shelf_pack_sweep_failed]"),
+      expect.any(Error)
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ALERT][refund_sweep_unresolved]")
+    );
+    errorSpy.mockRestore();
   });
 
   it("raises [ALERT][partial_refund_spike] when a day has too many partial refunds", async () => {

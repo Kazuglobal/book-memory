@@ -49,13 +49,15 @@ export async function runRefundSweep(
   const limit = options.limit ?? DEFAULT_SCAN_LIMIT;
 
   // Partial books (some illustrations missing) are refunded right after
-  // generation (processPayment.refundPartialBook). Anything still "paid" next
-  // to a partial book means that refund did not run; issue it now. The atomic
-  // claim in handleGenerationFailure keeps this safe to repeat.
+  // generation (processPayment.refundPartialBook). Anything still "paid" with
+  // refundReviewStatus="none" next to a partial book means triage did not run;
+  // evaluate it once now. Already-held ("required") and resolved rows are
+  // skipped here so they cannot starve the take:limit window, spam alerts, or
+  // bypass a manual hold as earlier refunds age past 30 days.
   const unrefundedPartial = await prisma.payment.findMany({
     where: {
       status: "paid",
-      refundReviewStatus: { not: "resolved" },
+      refundReviewStatus: "none",
       createdAt: { gte: new Date(Date.now() - PARTIAL_REFUND_WINDOW_MS) },
       // A page that really ended without an image, not just a status label.
       book: { is: { status: "partial", pages: { some: { imageStatus: "failed" } } } },
@@ -101,26 +103,46 @@ export async function runRefundSweep(
   }
 
   // RR-06: Recover stranded pending ¥0 shelf-pack seat claims BEFORE scanning
-  // paid_generation_failed so any seat return that still fails stays visible to
-  // the stuck scan and triggers [ALERT][refund_sweep_unresolved].
-  const pendingSeats = await recoverStalePendingShelfPackPayments({
-    limit,
-    retryDelayMs: options.retryDelayMs,
-  });
+  // paid_generation_failed. Guard against query errors so the main sweep still
+  // runs, count all failures (including pre-flip errors) into stillFailed, and
+  // exclude rows that already failed seat return in this run from a duplicate
+  // same-sweep retry.
+  let pendingSeats = {
+    scanned: 0,
+    refunded: 0,
+    stillFailed: 0,
+    failedPaymentIds: [] as string[],
+  };
+  try {
+    pendingSeats = await recoverStalePendingShelfPackPayments({
+      limit,
+      retryDelayMs: options.retryDelayMs,
+    });
+  } catch (error) {
+    pendingSeats.stillFailed += 1;
+    console.error("[ALERT][pending_shelf_pack_sweep_failed] refund sweep scan failed", error);
+  }
 
-  const stuck = await prisma.payment.findMany({
+  // Filter failedPaymentIds in memory instead of SQL `notIn`: Cloudflare D1 caps
+  // bound parameters at 100 and Prisma cannot split negated `notIn` queries (P2029).
+  const failedSeatIds = new Set(pendingSeats.failedPaymentIds);
+  const stuckCandidates = await prisma.payment.findMany({
     where: { status: "paid_generation_failed" },
     select: { id: true },
     orderBy: { createdAt: "asc" },
-    take: limit,
+    take: limit + failedSeatIds.size,
   });
+  const stuck =
+    failedSeatIds.size > 0
+      ? stuckCandidates.filter((p) => !failedSeatIds.has(p.id)).slice(0, limit)
+      : stuckCandidates;
 
   const result: RefundSweepResult = {
     partialRefundsIssued,
     pendingSeatsReturned: pendingSeats.refunded,
     scanned: stuck.length,
     refunded: 0,
-    stillFailed: 0,
+    stillFailed: pendingSeats.stillFailed,
     // Held reviews stay visible beyond the three-day automatic retry window and
     // even if the owner later deletes the partial book (RR3-05), while manually
     // resolved reviews are excluded so denied refunds do not loop alerts forever.

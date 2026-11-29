@@ -104,11 +104,13 @@ async function main() {
       console.log("  (none)");
     } else {
       console.log(
-        "  Refund these in the Stripe dashboard by session id, then update status and refundReviewStatus='resolved'."
+        "  Refund card payments in Stripe by session id (or return held shelf-pack seats), then update status and refundReviewStatus='resolved'."
       );
       for (const p of manual) {
+        const packInfo = p.shelfPackId ? `  pack=${p.shelfPackId}` : "";
+        const reviewInfo = p.refundReviewStatus ? `  review=${p.refundReviewStatus}` : "";
         console.log(
-          `  - ${p.id}  ${p.stripeSessionId}  ${p.plan}  ¥${p.amountYen}  ${p.email}  (${ageDays(p.createdAt)}d old)`
+          `  - ${p.id}  ${p.stripeSessionId}  ${p.plan}  ¥${p.amountYen}  ${p.email}${packInfo}${reviewInfo}  (${ageDays(p.createdAt)}d old)`
         );
       }
     }

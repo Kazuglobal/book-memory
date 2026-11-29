@@ -22,6 +22,7 @@ export interface GenerationWatchdogResult {
   requeued: number;
   failed: number;
   pendingSeatsReturned: number;
+  pendingSeatsFailed: number;
 }
 
 export async function runGenerationWatchdog(
@@ -51,6 +52,7 @@ export async function runGenerationWatchdog(
     requeued: 0,
     failed: 0,
     pendingSeatsReturned: 0,
+    pendingSeatsFailed: 0,
   };
 
   for (const book of candidates) {
@@ -69,13 +71,20 @@ export async function runGenerationWatchdog(
       now,
     });
     result.pendingSeatsReturned = pendingSeats.refunded;
+    result.pendingSeatsFailed = pendingSeats.stillFailed;
   } catch (error) {
+    result.pendingSeatsFailed += 1;
     console.error("[ALERT][generation_watchdog] pending shelf-pack sweep failed", error);
   }
 
-  const line = `[GENERATION_WATCHDOG] scanned=${result.scanned} requeued=${result.requeued} failed=${result.failed} pendingSeatsReturned=${result.pendingSeatsReturned}`;
-  // Routine summary: info when nothing happened, warn when books or seats were acted on.
-  if (result.requeued > 0 || result.failed > 0 || result.pendingSeatsReturned > 0) {
+  const line = `[GENERATION_WATCHDOG] scanned=${result.scanned} requeued=${result.requeued} failed=${result.failed} pendingSeatsReturned=${result.pendingSeatsReturned} pendingSeatsFailed=${result.pendingSeatsFailed}`;
+  // Routine summary: info when nothing happened, warn when books or seats were acted on or failed.
+  if (
+    result.requeued > 0 ||
+    result.failed > 0 ||
+    result.pendingSeatsReturned > 0 ||
+    result.pendingSeatsFailed > 0
+  ) {
     console.warn(line);
   } else {
     console.info(line);

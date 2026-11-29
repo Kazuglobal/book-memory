@@ -29,7 +29,7 @@
   - キュー全体の最新心拍が 5 分以内 → 他の本の処理中(順番待ち)とみなして何もしない(max_concurrency=1 のため)
   - キュー全体も 5 分以上止まっている → 1 回だけ再投入(`Book.generationRequeuedAt` の CAS で重複防止)
   - 再投入から 7 分たっても心拍がなく、キュー全体も 7 分止まり、本自身も 12 分以上止まっている → `failed` にして自動返金(まとめ払いは枠を戻す)
-- **ログ**: `[GENERATION_WATCHDOG] scanned= requeued= failed= pendingSeatsReturned=`、`[GENERATION_RECOVERY]`、`[STALE_GENERATION]`、失敗時 `[ALERT][generation_watchdog]` / `[ALERT][generation_requeue_failed]` / `[ALERT][pending_shelf_pack_sweep_failed]`。
+- **ログ**: `[GENERATION_WATCHDOG] scanned= requeued= failed= pendingSeatsReturned= pendingSeatsFailed=`、`[GENERATION_RECOVERY]`、`[STALE_GENERATION]`、失敗時 `[ALERT][generation_watchdog]` / `[ALERT][generation_requeue_failed]` / `[ALERT][pending_shelf_pack_sweep_failed]`。
   返金が失敗した分は `paid_generation_failed` になり、下の日次スイープが拾う。また、`shelfPackId != NULL AND amountYen = 0 AND status = 'pending' AND bookId IS NULL` のまま 15 分超滞留したシート決済も 10 分周期で回収して枠を返却する（RR-06）。
 - **前提**: D1 マイグレーション `0003_generation_liveness.sql` / `0004_generation_requeue_count.sql` / `0005_payment_refund_review.sql` が適用済みであること。
 
@@ -79,7 +79,7 @@ ORDER BY p.createdAt;
 ```bash
 curl -fsS -X POST https://<本番ドメイン>/api/cron/refund-sweep \
   -H "Authorization: Bearer $CRON_SECRET"
-# => {"success":true,"data":{"scanned":N,"refunded":N,"stillFailed":N,"manualRequired":N}}
+# => {"success":true,"data":{"partialRefundsIssued":N,"pendingSeatsReturned":N,"scanned":N,"refunded":N,"stillFailed":N,"manualRequired":N}}
 ```
 
 ---
@@ -90,7 +90,9 @@ curl -fsS -X POST https://<本番ドメイン>/api/cron/refund-sweep \
 |--------|------|----------|
 | `[ALERT][refund_sweep_unresolved]` | 日次掃き出し後も未解決の返金が残った | 下記「手動対応手順」 |
 | `[ALERT][refund_unavailable]` | payment_intent 欠落で自動返金不可 | Stripe ダッシュボードで手動返金 |
-| `[ALERT][refund_failed]` | リトライ後も Stripe 返金が失敗 | Stripe の障害状況確認 → 再実行 |
+| `[ALERT][refund_failed]` | リトライ後も Stripe 返金／シート返却が失敗 | Stripe／D1 の障害状況確認 → 再実行 |
+| `[ALERT][pending_shelf_pack_sweep_failed]` | 滞留 pending まとめ払いシート決済の回収が失敗 | D1 障害状況確認 → 次回 watchdog / refund-sweep 確認 |
+| `[ALERT][failed_book_unrefunded_deleted]` | 未返金の失敗本が削除され `refundReviewStatus='required'` へ退避された | 下記「手動対応手順」で返金審査 |
 | `[ALERT][cron_misconfigured]` | `CRON_SECRET` 未設定で cron 拒否 | env を設定し再デプロイ |
 | `[ALERT][refund_sweep_error]` | sweep 自体がクラッシュ | エラー内容確認 → 再実行 |
 
@@ -108,15 +110,15 @@ node scripts/list-stuck-refunds.mjs --json # 機械可読
 ```
 
 出力は2分類:
-- **Manual refund required (no payment_intent)**: 自動返金不可。`stripeSessionId` を使って Stripe ダッシュボードで返金する。
-- **Auto-retryable (cron will keep trying)**: 翌日の cron で自動再試行される。Stripe が長く落ちている等で急ぐ場合のみ手動返金。
+- **Manual review required (partial or no payment_intent)**: 自動返金不可・または手動審査待ち。カード決済は `stripeSessionId` を使って Stripe ダッシュボードで返金し、まとめ払いシート保留は手動で枠返却を判断する。
+- **Auto-retryable (cron will keep trying)**: 翌日の cron で自動再試行される（Stripe 決済および ¥0 まとめ払いシート返却）。障害が長引く場合のみ手動対応。
 
-### 2. payment_intent 欠落分を手動返金
+### 2. payment_intent 欠落分／手動審査分を対応
 
 1. Stripe ダッシュボード → Payments で、一覧の `stripeSessionId`(Checkout Session)から該当 charge を開く。
 2. 金額(`¥amountYen`)が一致することを確認して **Refund** を実行。
-3. 返金後、当該 Payment の `status` を `refunded` に更新(DB を直接、または Prisma Studio)。
-   - 注: このスクリプトは DB を書き換えない。返金後の status 更新は手動。
+3. 返金後、当該 Payment の `status = 'refunded'` と `refundReviewStatus = 'resolved'` を更新(DB を直接、または Prisma Studio。返金を否認した場合は `status = 'paid'` のまま `refundReviewStatus = 'resolved'` のみ更新)。
+   - 注: このスクリプトは DB を書き換えない。返金・審査完了後の更新は手動。
 
 ### 3. 解消確認
 

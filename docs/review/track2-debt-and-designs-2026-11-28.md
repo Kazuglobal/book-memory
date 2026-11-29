@@ -7,9 +7,9 @@
 | ID | 優先度 | 内容 | 状態 |
 |---|---|---|---|
 | **ISS-05** | P1 | `docs/security/accepted-risks.md` の `AR-001`（2026-11-11 期限超過）再評価・期限更新（`2027-02-28`） | **完了** |
-| **ISS-06** | P2 | `SUX-07`: `checkout/verify` の `ownerClaimToken` 応答欠損時の自己復帰設計案（所有権トークン仕様変更のため停止条件） | **設計案作成済み（敵対的レビュー反映済み・実装承認待ち）** |
-| **ISS-07** | P2 | `RR3-05`（返金審査状態の `Payment` 側保持）＋ `RR-06`（pending シート決済の回収 sweep）設計案（DB スキーマ変更のため停止条件） | **設計案作成済み（敵対的レビュー反映済み・実装承認待ち）** |
-| **ISS-08** | P2/P3 | `UX-15`（LP 3D 16px CLS 解消・WebGL コンテキスト喪失フォールバック・`MemoryFlowScene` CSS Grid 化による 320px 切れ根本修正）／`UX-16`（参照ゼロ公開アセット 55 件・約 40MB 削除）／`AR-P3`（世代トークン付き `useSubmitLock` 共通化）／`seo.test.ts` 高負荷耐性改善／`npm audit` 残件整理 | **コード・アセット修正完了（`npm audit` 依存更新のみ承認待ち）** |
+| **ISS-06** | P2 | `SUX-07`: `checkout/verify` の `ownerClaimToken` 応答欠損時の自己復帰（`book.createdAt + 6h` 窓＋機会的クリア＋日次 cron 掃除） | **完了（実装・独立レビュー 3 ラウンド済み）** |
+| **ISS-07** | P2 | `RR3-05`（3 状態 `Payment.refundReviewStatus`＋additive マイグレーション `0005`）＋ `RR-06`（10 分周期 `generation-watchdog`＋`refundSweep` での pending シート回収） | **完了（実装・実 SQLite/D1 検証・独立レビュー 3 ラウンド済み）** |
+| **ISS-08** | P2/P3 | `UX-15`（LP 3D 16px CLS 解消・WebGL 喪失フォールバック・`MemoryFlowScene` CSS Grid 化）／`UX-16`（参照ゼロ公開アセット 55 件・約 40MB 削除）／`AR-P3`（世代トークン付き `useSubmitLock` 共通化）／`seo.test.ts` 高負荷耐性改善／`npm audit` 修正可能依存更新（`vitest@4.1.12`・`happy-dom@21.0.4`・`@opennextjs/cloudflare@1.20.19`） | **完了** |
 
 ---
 
@@ -111,15 +111,17 @@
 ### 3-D. `seo.test.ts` 高負荷耐性
 - `beforeAll` で `PUBLIC_PAGES` の全ページモジュールを 1 度だけ安全にプリロードするよう改善（`PAGE_MODULES[path]` 欠落時はガードして専用テストへ委譲、テストのアサーションは一切弱めず）。
 
-### 3-E. `npm audit` 残件（承認待ち・停止条件）
-- 2026-11-13 の更新（`051a902`: `next` 16.4.6・`@opennextjs/cloudflare` 1.20.17・`wrangler` 4.161.0・`zod` 4.6.7）後、残っているのはテスト用開発依存（`vitest` / `happy-dom`）と `@opennextjs/cloudflare` 上流の推移依存。ロックファイル変更を伴う停止条件のため未着手（承認後に実施予定）。
+### 3-E. `npm audit` 残件（2026-11-29 承認・実施済み）
+- `vitest@4.1.12`（`@vitest/mocker` 含む）・`happy-dom@21.0.4`・`@opennextjs/cloudflare@1.20.19`（`glob@14.0.6`・`minimatch@11.0.9` 含む）へ更新（npm 11 の optional peerDep 循環による Arborist バグ回避のため `--legacy-peer-deps` でロックファイル再計算＆反映）。
+- `npm audit --omit=optional` は **9 件（moderate 5 / high 4）→ 3 件（high 3）** へ減少。残る 3 件は `prisma@6.19.3` 開発 CLI 内部の `effect <= 3.22.0` → `@prisma/config` 連鎖のみ（本番ランタイム非稼働、`--force` は `prisma@6.12.0` への破壊的ダウングレードになるため適用対象外）。
+- `happy-dom@21.0.4` の Web Animations 仕様準拠化で顕在化した `BookDetailSheet.tsx` の `animation.cancel()` 時 `AbortError` 未処理拒否（全 28 件）も、`.finished?.catch(...)`（`AbortError` 以外再スロー）で修正。
 
 ## 検証結果
 - `git diff --check`: 0 件（問題なし）
 - `node scripts/check-private-assets.mjs`: `OK no private images in public assets`
-- `npm run typecheck`（`tsc --noEmit`）: **0 エラー**
-- 関連テスト 14 スイート（`use-submit-lock`, `ux15-layout-and-motion`, `shelf3d-canvas-context-loss`, `shelf3d-experience`, `shelf3d-demo`, `shelf3d-shadows`, `lp-landing-shelf3d`, `lp-reduced-motion`, `seo`, `shelf-join-form`, `shelf-pack-ui`, `checkout-buttons-submit`, `recover-confirm-form`, `generation-book-stage`）: **全 87 テスト成功**
-- 全 Vitest スイート（`--maxWorkers=3`）: **197/198 ファイル・1,660/1,662 テスト成功**（残る 2 件は Windows サンドボックスでの `fs.symlink` 権限による環境起因 `EPERM` のみ：`cloudflare-migration-scripts.test.ts` L73・L194。`seo.test.ts` は高並列負荷下でも 1.72 秒で全 19 件通過）
-- 独立敵対的レビュー（`Track 2 Adversarial Code & Design Reviewer`・2 ラウンド）:
-  - ラウンド 1: 実装 1 CONFIRMED・2 PLAUSIBLE・2 NIT、設計案 3 CONFIRMED・1 PLAUSIBLE を検出 → 全件修正＋行動テスト拡充。
-  - ラウンド 2: **READY TO COMMIT（CONFIRMED 0 件・コード回帰 0 件）**。設計案の細部 2 件（`unrefundedPartial` の `resolved` 除外、`list-stuck-refunds.mjs` の `shelfPackId` select 追加）も本設計書へ反映済み。
+- `prisma generate` & `npm run typecheck`（`tsc --noEmit`）: **0 エラー**
+- 全 Vitest スイート（`vitest@4.1.12`・`happy-dom@21.0.4`、`--maxWorkers=3`）: **199/200 ファイル・1,674/1,676 テスト成功**（残る 2 件は Windows サンドボックスでの `fs.symlink` 権限による環境起因 `EPERM` のみ：`cloudflare-migration-scripts.test.ts` L73・L194）、さらに `BookDetailSheet`・`refundSweep` 修正後の対象 9 スイートで **138/138 成功・未処理エラー 0 件**。
+- 実 SQLite（`node:sqlite`）＋ `@prisma/adapter-d1`（Prisma 6.19.3）検証: `migrations/0005_payment_refund_review.sql`、`emailRetention.ts` の `updateMany` リレーションフィルタ、`Payment_claim_shelf_pack_seat` / `Payment_return_shelf_pack_seat` トリガー（正常系・`RAISE(ABORT)` ロールバック）、`refundSweep.ts` のインメモリ `Set` フィルタ（D1 バインド変数 3 個固定・`P2029` 根絶）を実機検証。
+- 独立敵対的レビュー:
+  - Track 2 前半（`ISS-05`・`ISS-08`・設計案）: 2 ラウンド実施 → **READY TO COMMIT（CONFIRMED 0 件）**。
+  - Track 2 後半（`ISS-06`・`ISS-07`・`BookDetailSheet`）: 新規コンテキストで 3 ラウンド実施 → **PASS（CONFIRMED 0 件・PLAUSIBLE 0 件・NIT 0 件）**。
