@@ -142,7 +142,15 @@ export default function BookDetailSheet({
   latest.current = { getOriginRect, onClosed, reducedMotion };
 
   const cancelAnimations = () => {
-    animations.current.forEach((animation) => animation.cancel());
+    animations.current.forEach((animation) => {
+      // Per the Web Animations spec, cancel() rejects animation.finished with AbortError.
+      animation.finished?.catch((error: unknown) => {
+        if ((error as { name?: unknown } | null)?.name !== "AbortError") {
+          throw error;
+        }
+      });
+      animation.cancel();
+    });
     animations.current = [];
   };
 
