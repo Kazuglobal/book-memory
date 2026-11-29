@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const readiness = await import("../../scripts/lib/cloudflare-release-readiness.mjs");
@@ -282,5 +284,123 @@ describe("Cloudflare release readiness", () => {
         randomSecret: () => "x".repeat(48),
       })
     ).toThrow(/test-mode Stripe/);
+  });
+
+  it("lists manual production cutover gates for Cloudflare Email Service including unverified external recipients", () => {
+    const checks = readiness.manualProductionEmailChecks("production", {
+      emailDriver: "cloudflare",
+      domain: "https://omoidana.com",
+    });
+    expect(checks.length).toBeGreaterThanOrEqual(3);
+    expect(checks.join("\n")).toMatch(/Workers Paid/i);
+    expect(checks.join("\n")).toMatch(/omoidana\.com/i);
+    expect(checks.join("\n")).toMatch(/unverified external/i);
+
+    expect(
+      readiness.manualProductionEmailChecks("production", { emailDriver: "resend" })
+    ).toEqual([]);
+    expect(
+      readiness.manualProductionEmailChecks("staging", { emailDriver: "cloudflare" })
+    ).toEqual([]);
+  });
+
+  it("fails closed on pending or incomplete production Cloudflare email cutover evidence", async () => {
+    const repoEvidence = await readFile(
+      path.resolve("docs/operations/external-release-evidence.md"),
+      "utf8"
+    );
+    const repoErrors = readiness.validateProductionEmailCutoverEvidence(repoEvidence, "production", {
+      emailDriver: "cloudflare",
+      domain: "https://omoidana.com",
+    });
+    expect(repoErrors.length).toBeGreaterThan(0);
+
+    // Status: verified in an unrelated section must not satisfy the email cutover gate.
+    const wrongSection = `
+## Other Section
+
+Status: verified
+
+## Production Email Delivery (Cloudflare Email Service)
+
+Status: pending
+
+Evidence:
+
+- Workers Paid plan: Active on account 123
+- Sending domain: omoidana.com SPF/DKIM/DMARC verified
+- Unverified external recipient recovery delivery: Delivered to external test inbox
+`;
+    expect(
+      readiness.validateProductionEmailCutoverEvidence(wrongSection, "production", {
+        emailDriver: "cloudflare",
+        domain: "https://omoidana.com",
+      })
+    ).toEqual(expect.arrayContaining([expect.stringMatching(/Status: verified/i)]));
+
+    // Template lines under Required evidence must not satisfy Evidence, and spoofed domains must fail.
+    const spoofedDomain = `
+## Production Email Delivery (Cloudflare Email Service)
+
+Status: verified
+
+Required evidence:
+
+- Workers Paid plan: confirm active
+- Sending domain: omoidana.com
+- Unverified external recipient recovery delivery: deliver recovery link
+
+Evidence:
+
+- Workers Paid plan: Active on Cloudflare account 64a7afb6120cc316b618480f4a17cc21 (invoice #2026-11)
+- Sending domain: omoidana.com.evil.test (SPF/DKIM/DMARC verified)
+- Unverified external recipient recovery delivery: <pending>
+`;
+    const spoofedErrors = readiness.validateProductionEmailCutoverEvidence(
+      spoofedDomain,
+      "production",
+      {
+        emailDriver: "cloudflare",
+        domain: "https://omoidana.com",
+      }
+    );
+    expect(spoofedErrors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/Sending domain/i),
+        expect.stringMatching(/Unverified external recipient/i),
+      ])
+    );
+
+    // Complete verified evidence passes cleanly (and subdomains of the production domain are allowed).
+    const verified = `
+## Production Email Delivery (Cloudflare Email Service)
+
+Status: verified
+
+Evidence:
+
+- Workers Paid plan: Confirmed active on Cloudflare account 64a7afb6120cc316b618480f4a17cc21 (2026-11-29 dashboard check)
+- Sending domain: mail.omoidana.com onboarded via wrangler email sending list (SPF/DKIM/DMARC verified)
+- Unverified external recipient recovery delivery: 2026-11-29T02:00Z recovery email delivered via /api/books/recover to an unverified Gmail inbox not listed in Cloudflare Destination Addresses (message accepted and link opened)
+`;
+    expect(
+      readiness.validateProductionEmailCutoverEvidence(verified, "production", {
+        emailDriver: "cloudflare",
+        domain: "https://omoidana.com",
+      })
+    ).toEqual([]);
+
+    // Non-cloudflare or staging tiers are not gated by Cloudflare Email Service production evidence.
+    expect(
+      readiness.validateProductionEmailCutoverEvidence(repoEvidence, "production", {
+        emailDriver: "resend",
+        domain: "https://omoidana.com",
+      })
+    ).toEqual([]);
+    expect(
+      readiness.validateProductionEmailCutoverEvidence(repoEvidence, "staging", {
+        emailDriver: "console",
+      })
+    ).toEqual([]);
   });
 });

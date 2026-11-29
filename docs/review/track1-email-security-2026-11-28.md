@@ -80,5 +80,11 @@
    - `src/`・`scripts/` 内の個人アドレス・他案件ドメイン検索: **0 件**
 
 ## 残件・次の確認事項
-- **本番デプロイ前（Cloudflare Email Service 固有）**: `omoidana.com` が Cloudflare Email Sending にオンボード済みであること（`npx wrangler email sending list`）を確認し、本番シークレット `EMAIL_FROM`（例: `おもいだな <noreply@omoidana.com>`）を登録すること。
-- **実機・E2E・本番リリース項目**: iPhone 実機・実 R2/実 Gemini 確認、`fix/owner-photo-whole` のマージ判断、Track 2（ISS-05〜08）・Track 3（ISS-09）の着手判断。
+- **本番デプロイ前（Cloudflare Email Service 固有）**:
+  1. 対象 Cloudflare アカウントで **Workers Paid** プランが有効であること（Free プランでは Verified Destination Addresses 以外への送信が `E_RECIPIENT_PLAN_RESTRICTED` で拒否されるため）。
+  2. `EMAIL_FROM` に一致する送信ドメイン（`omoidana.com`）が Cloudflare Email Sending にオンボード済み（SPF/DKIM/DMARC 検証済み、`npx wrangler email sending list`）であること。
+  3. Cloudflare アカウントの Verified Destination Addresses に**未登録の外部宛先**へ本番/プレビュー Worker から復旧メールを実送信して到達することを確認し、`docs/operations/external-release-evidence.md` の `## Production Email Delivery (Cloudflare Email Service)` を `Status: verified` へ更新すること（未検証のままでは認証付き本番 preflight がフェイルクローズで停止する）。
+- **PR #37 Codex レビュー対応（2026-11-29 追記）**:
+  - **[P2] R2 削除失敗の永続リトライキューとプライバシーポリシー整合**: `migrations/0006_pending_asset_deletion.sql`・`PendingAssetDeletion` モデル・`src/lib/pendingAssetDeletion.ts` を追加し、`bookImageReplacement.ts`（写真差し替え・AI 復元・409/500 ロールバック）および `DELETE /api/books/[bookId]` の第 2 スイープで R2 削除に失敗した対象を永続キューへ記録、10 分毎の `generation-watchdog` cron でラウンドロビン再試行するよう修正。日英のプライバシーポリシーも即時削除失敗時の自動再試行挙動に合わせて更新済み。
+  - **[本番切替ゲート] 未検証外部宛先への復旧メール実達確認**: `scripts/lib/cloudflare-release-readiness.mjs` / `scripts/check-cloudflare-release-readiness.mjs` / `docs/operations/cloudflare-deployment.md` / `docs/operations/external-release-evidence.md` に Workers Paid・送信ドメインオンボーディング・未検証外部宛先への復旧メール実達確認を必須ゲートとして追加。
+- **実機・E2E・本番リリース項目**: iPhone 実機・実 R2/実 Gemini 確認、`fix/owner-photo-whole`（マージ済み）、Track 2（PR #38）・Track 3（ISS-09）の反映。

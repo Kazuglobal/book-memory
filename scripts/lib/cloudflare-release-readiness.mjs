@@ -348,6 +348,137 @@ export function expectedReleaseResources(tier) {
   return { ...expected };
 }
 
+const EMAIL_CUTOVER_SECTION_HEADING =
+  "## Production Email Delivery (Cloudflare Email Service)";
+const PLACEHOLDER_EVIDENCE_RE =
+  /^(?:pending|tbd|todo|n\/a|none|unverified|unknown|placeholder)\b/i;
+const HOSTNAME_TOKEN_RE =
+  /(?<![a-z0-9.-])([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(?![a-z0-9.-])/gi;
+
+function effectiveEmailDriver(tier, emailDriver) {
+  return typeof emailDriver === "string" && emailDriver.trim()
+    ? emailDriver.trim().toLowerCase()
+    : tier === "production"
+      ? "cloudflare"
+      : "console";
+}
+
+function isConcreteEvidenceValue(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return false;
+  if (/<[^>]+>/.test(trimmed)) return false;
+  if (PLACEHOLDER_EVIDENCE_RE.test(trimmed)) return false;
+  return true;
+}
+
+function mentionsApprovedDomain(value, expectedDomain) {
+  if (!expectedDomain) return true;
+  const allowed = [expectedDomain];
+  if (expectedDomain.startsWith("www.") && expectedDomain.length > 4) {
+    allowed.push(expectedDomain.slice(4));
+  }
+  const matches = String(value ?? "").toLowerCase().match(HOSTNAME_TOKEN_RE) ?? [];
+  return matches.some((token) =>
+    allowed.some((domain) => token === domain || token.endsWith(`.${domain}`))
+  );
+}
+
+function extractMarkdownSection(markdown, headingLine) {
+  const lines = String(markdown ?? "").split(/\r?\n/);
+  const startIndex = lines.findIndex((line) => line.trim() === headingLine);
+  if (startIndex === -1) return null;
+  let endIndex = lines.length;
+  for (let index = startIndex + 1; index < lines.length; index += 1) {
+    if (/^##\s+/.test(lines[index])) {
+      endIndex = index;
+      break;
+    }
+  }
+  return lines.slice(startIndex + 1, endIndex).join("\n");
+}
+
+function extractEvidenceFields(sectionBody) {
+  const lines = sectionBody.split(/\r?\n/);
+  const evidenceStart = lines.findIndex((line) => /^Evidence:\s*$/i.test(line.trim()));
+  if (evidenceStart === -1) return null;
+  const fields = new Map();
+  for (let index = evidenceStart + 1; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    const match = /^-\s*([^:]+):\s*(.*)$/.exec(line);
+    if (match) {
+      fields.set(match[1].trim().toLowerCase(), match[2].trim());
+    }
+  }
+  return fields;
+}
+
+export function manualProductionEmailChecks(tier, options = {}) {
+  if (tier !== "production") return [];
+  if (effectiveEmailDriver(tier, options.emailDriver) !== "cloudflare") return [];
+  const expectedDomain = normalizeDomain(options.domain);
+  const domainHint = expectedDomain || "<approved-domain>";
+  return [
+    "Verify Cloudflare Workers Paid plan is active on the target account (Workers Free limits Email Service sends to Verified Destination Addresses and rejects arbitrary buyers with E_RECIPIENT_PLAN_RESTRICTED).",
+    `Verify sending domain matching EMAIL_FROM (${domainHint}) is onboarded to Cloudflare Email Sending (npx wrangler email sending list) with SPF, DKIM, and DMARC verified.`,
+    "Send a live recovery email from the deployed production/preview Worker to an unverified external recipient address (NOT listed in Cloudflare Email Routing > Destination Addresses) and record all three results under '## Production Email Delivery (Cloudflare Email Service)' in docs/operations/external-release-evidence.md with 'Status: verified'.",
+  ];
+}
+
+export function validateProductionEmailCutoverEvidence(markdown, tier, options = {}) {
+  if (tier !== "production") return [];
+  if (effectiveEmailDriver(tier, options.emailDriver) !== "cloudflare") return [];
+
+  const errors = [];
+  const section = extractMarkdownSection(markdown, EMAIL_CUTOVER_SECTION_HEADING);
+  if (section === null) {
+    return [
+      `external-release-evidence.md is missing "${EMAIL_CUTOVER_SECTION_HEADING}"`,
+    ];
+  }
+
+  if (!/^Status:\s*verified\s*$/im.test(section)) {
+    errors.push(
+      `Cloudflare Email Service production cutover section must be marked "Status: verified" before cutover`
+    );
+  }
+
+  const fields = extractEvidenceFields(section);
+  if (!fields) {
+    errors.push(
+      `Cloudflare Email Service production cutover section is missing an "Evidence:" block`
+    );
+    return errors;
+  }
+
+  const workersPaid = fields.get("workers paid plan");
+  if (!isConcreteEvidenceValue(workersPaid)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Workers Paid plan"'
+    );
+  }
+
+  const expectedDomain = normalizeDomain(options.domain);
+  const sendingDomain = fields.get("sending domain");
+  if (!isConcreteEvidenceValue(sendingDomain)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Sending domain"'
+    );
+  } else if (expectedDomain && !mentionsApprovedDomain(sendingDomain, expectedDomain)) {
+    errors.push(
+      `Production email cutover evidence "Sending domain" must reference ${expectedDomain} (or a subdomain of it)`
+    );
+  }
+
+  const unverifiedRecipient = fields.get("unverified external recipient recovery delivery");
+  if (!isConcreteEvidenceValue(unverifiedRecipient)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Unverified external recipient recovery delivery"'
+    );
+  }
+
+  return errors;
+}
+
 export function buildStagingSecretPayload(source, options = {}) {
   const rawBaseUrl = String(options.baseUrl ?? "").trim();
   let baseUrl;

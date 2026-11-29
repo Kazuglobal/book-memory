@@ -5,8 +5,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
   expectedReleaseResources,
+  manualProductionEmailChecks,
   missingRemoteSecrets,
   parseWranglerConfig,
+  validateProductionEmailCutoverEvidence,
   validateReleaseConfig,
 } from "./lib/cloudflare-release-readiness.mjs";
 import {
@@ -24,7 +26,7 @@ const args = parseCliArgs(process.argv.slice(2));
 const tier = args.tier;
 if (tier !== "staging" && tier !== "production") {
   throw new Error(
-    "Usage: node scripts/check-cloudflare-release-readiness.mjs --tier staging|production [--domain <https-host>] [--account-id <id>] [--local-only]"
+    "Usage: node scripts/check-cloudflare-release-readiness.mjs --tier staging|production [--domain <https-host>] [--account-id <id>] [--evidence-file <path>] [--local-only]"
   );
 }
 
@@ -37,12 +39,20 @@ if (staticErrors.length > 0) {
 }
 console.log(`OK   ${tier} wrangler configuration is release-shaped`);
 
+const environment = config.env[tier];
+const manualEmailGates = manualProductionEmailChecks(tier, {
+  emailDriver: environment.vars?.EMAIL_DRIVER,
+  domain: args.domain,
+});
+
 if (args["local-only"] === true) {
+  for (const gate of manualEmailGates) {
+    console.log(`MANUAL GATE ${gate}`);
+  }
   console.log("OK   local-only release preflight passed");
   process.exit(0);
 }
 
-const environment = config.env[tier];
 const d1 = environment.d1_databases.find((binding) => binding.binding === "DB");
 const r2 = environment.r2_buckets.find((binding) => binding.binding === "BOOK_ASSETS");
 const expected = expectedReleaseResources(tier);
@@ -142,5 +152,29 @@ if (!migrationOutput.includes("No migrations to apply!")) {
   );
 }
 console.log("OK   remote D1 has no reported pending migrations");
+
+if (manualEmailGates.length > 0) {
+  const evidencePath = path.resolve(
+    typeof args["evidence-file"] === "string" && args["evidence-file"].trim()
+      ? args["evidence-file"].trim()
+      : "docs/operations/external-release-evidence.md"
+  );
+  const evidenceMarkdown = await readFile(evidencePath, "utf8");
+  const emailCutoverErrors = validateProductionEmailCutoverEvidence(evidenceMarkdown, tier, {
+    emailDriver: environment.vars?.EMAIL_DRIVER,
+    domain: args.domain,
+  });
+  if (emailCutoverErrors.length > 0) {
+    for (const gate of manualEmailGates) {
+      console.error(`REQUIRED ${gate}`);
+    }
+    throw new Error(
+      `Production Cloudflare Email Service cutover gate is not satisfied (${evidencePath}):\n- ${emailCutoverErrors.join("\n- ")}`
+    );
+  }
+  console.log(
+    "OK   production Cloudflare Email Service cutover evidence verified (Workers Paid, sending domain, unverified external recipient)"
+  );
+}
 
 console.log(`RELEASE PREFLIGHT OK tier=${tier} accountId=${accountId}`);

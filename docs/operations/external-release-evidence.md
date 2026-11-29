@@ -65,6 +65,24 @@ Evidence:
 - 2026-08-11 tooling implemented: repeatable-read PostgreSQL export, signed all-table row digests, record-bound object keys, symlink-safe SHA-256 object handling, tier/resource-bound reconciliation, D1 import generation, private R2 upload, and signed same-generation D1/R2 backup.
 - Pending: the source database is currently unreachable, so no source snapshot ID/counts exist and production cutover remains blocked.
 
+## Production Email Delivery (Cloudflare Email Service)
+
+Status: pending
+
+Owner: production infrastructure operator
+
+Required evidence:
+
+- Cloudflare Workers Paid plan active on the production Cloudflare account (Workers Free limits Email Service sends to Verified Destination Addresses only and rejects arbitrary buyer addresses with `E_RECIPIENT_PLAN_RESTRICTED`).
+- Sending domain matching `EMAIL_FROM` (e.g. `omoidana.com`) onboarded to Cloudflare Email Sending (`npx wrangler email sending list` / `npx wrangler email sending settings <domain>`) with SPF, DKIM, and DMARC verified.
+- Live book-recovery email delivered via `/api/books/recover` from the deployed production/preview Worker to an **unverified external recipient address** (an address NOT registered under Cloudflare Email Routing → Destination Addresses), proving arbitrary buyers receive server-generated recovery links.
+
+Evidence:
+
+- Workers Paid plan: pending
+- Sending domain: pending
+- Unverified external recipient recovery delivery: pending
+
 ## D1/R2 Data Migration and Restore Drill
 
 Status: pending
