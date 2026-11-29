@@ -17,7 +17,19 @@ type CookieOptions = {
 const COOKIE_PREFIX = "ehon_owner_";
 const CHECKOUT_CLAIM_COOKIE_PREFIX = "ehon_checkout_claim_";
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
-const CHECKOUT_CLAIM_MAX_AGE_SECONDS = 60 * 60 * 6;
+export const CHECKOUT_CLAIM_MAX_AGE_SECONDS = 60 * 60 * 6;
+export const CHECKOUT_CLAIM_TTL_MS = CHECKOUT_CLAIM_MAX_AGE_SECONDS * 1000;
+
+export function isCheckoutClaimWindowOpen(
+  bookCreatedAt: Date,
+  now: number = Date.now()
+): boolean {
+  const createdMs = bookCreatedAt.getTime();
+  if (!Number.isFinite(createdMs)) {
+    return false;
+  }
+  return now - createdMs <= CHECKOUT_CLAIM_TTL_MS;
+}
 
 export function getBookOwnerCookieName(bookId: string): string {
   return `${COOKIE_PREFIX}${bookId}`;

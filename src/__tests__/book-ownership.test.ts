@@ -52,4 +52,15 @@ describe("book ownership", () => {
       "Missing required environment variable: BOOK_OWNER_SECRET"
     );
   });
+
+  it("enforces the 6-hour checkout claim window relative to book creation and fails closed on invalid dates (SUX-07)", async () => {
+    const { CHECKOUT_CLAIM_TTL_MS, isCheckoutClaimWindowOpen } = await import(
+      "@/lib/bookOwnership"
+    );
+    const now = Date.UTC(2026, 10, 29, 12, 0, 0);
+
+    expect(isCheckoutClaimWindowOpen(new Date(now - CHECKOUT_CLAIM_TTL_MS), now)).toBe(true);
+    expect(isCheckoutClaimWindowOpen(new Date(now - CHECKOUT_CLAIM_TTL_MS - 1), now)).toBe(false);
+    expect(isCheckoutClaimWindowOpen(new Date(Number.NaN), now)).toBe(false);
+  });
 });

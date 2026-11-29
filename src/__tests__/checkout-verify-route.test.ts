@@ -63,6 +63,11 @@ vi.mock("@/lib/processPayment", () => ({
 }));
 
 vi.mock("@/lib/bookOwnership", () => ({
+  CHECKOUT_CLAIM_TTL_MS: 6 * 60 * 60 * 1000,
+  isCheckoutClaimWindowOpen: (bookCreatedAt: Date, now: number = Date.now()) => {
+    const createdMs = bookCreatedAt.getTime();
+    return Number.isFinite(createdMs) && now - createdMs <= 6 * 60 * 60 * 1000;
+  },
   readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
   createBookOwnerCookie: mocks.createBookOwnerCookie,
   clearCheckoutClaimCookie: mocks.clearCheckoutClaimCookie,
@@ -91,6 +96,7 @@ const BASE_PAYMENT = {
 
 describe("checkout verify route: integrity check in fallback path", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
     vi.resetModules();
   });
@@ -207,7 +213,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(json.data.status).toBe("paid");
   });
 
-  it("sets the book owner cookie when checkout claim cookie is present", async () => {
+  it("sets the book owner cookie when checkout claim cookie is present and retains claim token for dropped-response retry within 6h (SUX-07)", async () => {
     const paidPayment = {
       ...BASE_PAYMENT,
       status: "paid",
@@ -216,7 +222,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     };
     mocks.paymentFindUnique.mockResolvedValue(paidPayment);
     mocks.readCheckoutClaimCookie.mockReturnValue("claim_token");
-    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
     mocks.createBookOwnerCookie.mockReturnValue({
       name: "ehon_owner_book_paid",
       value: "owner-cookie",
@@ -229,17 +235,89 @@ describe("checkout verify route: integrity check in fallback path", () => {
     });
 
     const { GET } = await import("@/app/api/checkout/verify/route");
-    const response = await GET(
-      new Request("http://localhost/api/checkout/verify?session_id=cs_paid")
+    const response1 = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_paid")
     );
-    const json = await response.json();
+    const json1 = await response1.json();
 
-    expect(json).toEqual({ success: true, data: { status: "paid", bookId: "book_paid" } });
+    expect(json1).toEqual({ success: true, data: { status: "paid", bookId: "book_paid" } });
     expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
-    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
-      where: { id: "pay_1" },
-      data: { ownerClaimToken: null },
+    expect(mocks.clearCheckoutClaimCookie).toHaveBeenCalledWith("cs_paid");
+    // SUX-07: Do NOT null ownerClaimToken before the client confirms receipt.
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+
+    // Simulated dropped response: client retries without ehon_owner_* but still holding ehon_checkout_claim_*.
+    const response2 = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_paid")
+    );
+    expect(await response2.json()).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_paid" },
     });
+    expect(mocks.createBookOwnerCookie).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows claiming a freshly created book even when Payment.createdAt is >6h old (UX-01 resumed 24h Stripe session)", async () => {
+    const resumedPayment = {
+      ...BASE_PAYMENT,
+      createdAt: new Date(Date.now() - 7 * 60 * 60 * 1000),
+      status: "paid",
+      bookId: "book_resumed",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(resumedPayment);
+    mocks.readCheckoutClaimCookie.mockReturnValue("claim_token");
+    mocks.bookFindUnique.mockResolvedValue({
+      ownerTokenSalt: "book_salt",
+      createdAt: new Date(Date.now() - 60 * 1000),
+    });
+    mocks.createBookOwnerCookie.mockReturnValue({
+      name: "ehon_owner_book_resumed",
+      value: "owner-cookie",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 1 },
+    });
+    mocks.clearCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_resumed",
+      value: "",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 0 },
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_resumed")
+    );
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_resumed" },
+    });
+  });
+
+  it("rejects checkout claim and existing owner claim once book.createdAt + 6h has elapsed (SUX-07)", async () => {
+    const expiredBookTime = new Date(Date.now() - (6 * 60 * 60 * 1000 + 60 * 1000));
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_expired",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.assertCanEditBook.mockResolvedValue(false);
+    mocks.readCheckoutClaimCookie.mockReturnValue("claim_token");
+    mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.bookFindUnique.mockResolvedValue({
+      ownerTokenSalt: "book_salt",
+      createdAt: expiredBookTime,
+    });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_expired")
+    );
+
+    expect(await response.json()).toEqual({ success: true, data: { status: "paid" } });
+    expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
   });
 
   it("recovers the book owner cookie from an existing interview owner cookie", async () => {
@@ -253,7 +331,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.readCheckoutClaimCookie.mockReturnValue(null);
     mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
     mocks.assertCanEditInterview.mockResolvedValue(true);
-    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
     mocks.createBookOwnerCookie.mockReturnValue({
       name: "ehon_owner_book_paid",
       value: "owner-cookie",
@@ -267,7 +345,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
 
     const { GET } = await import("@/app/api/checkout/verify/route");
     const response = await GET(
-      new Request("http://localhost/api/checkout/verify?session_id=cs_paid")
+      new Request("https://example.com/api/checkout/verify?session_id=cs_paid")
     );
     const json = await response.json();
 
@@ -278,10 +356,8 @@ describe("checkout verify route: integrity check in fallback path", () => {
       "interview_salt"
     );
     expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
-    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
-      where: { id: "pay_1" },
-      data: { ownerClaimToken: null },
-    });
+    expect(mocks.clearCheckoutClaimCookie).toHaveBeenCalledWith("cs_paid");
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
   it("recovers the book owner cookie on loopback development callbacks", async () => {
@@ -296,7 +372,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.readCheckoutClaimCookie.mockReturnValue(null);
     mocks.interviewFindUnique.mockResolvedValue({ ownerTokenSalt: "interview_salt" });
     mocks.assertCanEditInterview.mockResolvedValue(false);
-    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
     mocks.createBookOwnerCookie.mockReturnValue({
       name: "ehon_owner_book_paid",
       value: "owner-cookie",
@@ -316,10 +392,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
 
     expect(json.data).toEqual({ status: "paid", bookId: "book_paid" });
     expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
-    expect(mocks.paymentUpdate).toHaveBeenCalledWith({
-      where: { id: "pay_1" },
-      data: { ownerClaimToken: null },
-    });
+    expect(mocks.paymentUpdate).not.toHaveBeenCalled();
   });
 
   it("recovers the book owner cookie on loopback development callbacks after claim token was cleared", async () => {
@@ -331,7 +404,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
       ownerClaimToken: null,
     };
     mocks.paymentFindUnique.mockResolvedValue(paidPayment);
-    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
     mocks.createBookOwnerCookie.mockReturnValue({
       name: "ehon_owner_book_paid",
       value: "owner-cookie",
@@ -350,6 +423,34 @@ describe("checkout verify route: integrity check in fallback path", () => {
     expect(mocks.createBookOwnerCookie).toHaveBeenCalledWith("book_paid", "book_salt");
     expect(mocks.clearCheckoutClaimCookie).not.toHaveBeenCalled();
     expect(mocks.paymentUpdate).not.toHaveBeenCalled();
+  });
+
+  it("opportunistically clears ownerClaimToken once the browser proves it persisted ehon_owner_* (SUX-07)", async () => {
+    const paidPayment = {
+      ...BASE_PAYMENT,
+      status: "paid",
+      bookId: "book_paid",
+      ownerClaimToken: "claim_token",
+    };
+    mocks.paymentFindUnique.mockResolvedValue(paidPayment);
+    mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt", createdAt: new Date() });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const { GET } = await import("@/app/api/checkout/verify/route");
+    const response = await GET(
+      new Request("https://example.com/api/checkout/verify?session_id=cs_paid")
+    );
+
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { status: "paid", bookId: "book_paid" },
+    });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", ownerClaimToken: { not: null } },
+      data: { ownerClaimToken: null },
+    });
+    expect(mocks.createBookOwnerCookie).not.toHaveBeenCalled();
   });
 
   it("re-discloses bookId when the owner cookie is already present (success-page re-visit)", async () => {
@@ -500,6 +601,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
 
 describe("checkout verify route: stalled-generation recovery (review 2026-09-02, I-2)", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
     vi.resetModules();
   });

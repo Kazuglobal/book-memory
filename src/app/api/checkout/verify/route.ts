@@ -4,6 +4,7 @@ import {
   assertCanEditBook,
   clearCheckoutClaimCookie,
   createBookOwnerCookie,
+  isCheckoutClaimWindowOpen,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
 import { matchesOwnershipToken } from "@/lib/ownershipSigning";
@@ -130,7 +131,7 @@ export async function GET(request: Request) {
 
       const book = await prisma.book.findUnique({
         where: { id: bookId },
-        select: { ownerTokenSalt: true },
+        select: { ownerTokenSalt: true, createdAt: true },
       });
 
       if (!book?.ownerTokenSalt) {
@@ -138,30 +139,54 @@ export async function GET(request: Request) {
       }
 
       // Re-visiting the success page after the first verify already issued the
-      // owner cookie (and cleared the one-time claim token): the requester
-      // already owns the book, so re-disclose bookId to let the page navigate to
-      // /generate. No cookie re-issue or token mutation needed.
+      // owner cookie: the requester already owns the book, so re-disclose bookId
+      // to let the page navigate to /generate. Now that the browser has proven
+      // it persisted ehon_owner_<bookId>, opportunistically erase the plaintext
+      // claim token from D1 (SUX-07).
       if (await assertCanEditBook(request, bookId, book.ownerTokenSalt)) {
+        if (paymentForClaim?.ownerClaimToken) {
+          await prisma.payment
+            .updateMany({
+              where: { id: paymentForClaim.id, ownerClaimToken: { not: null } },
+              data: { ownerClaimToken: null },
+            })
+            .catch((error: unknown) => {
+              console.warn(
+                `[VERIFY] opportunistic ownerClaimToken clear failed paymentId=${paymentForClaim.id}`,
+                error
+              );
+            });
+        }
         await onAuthorized?.();
         return authorizedResponse();
       }
 
+      // SUX-07: Do not clear Payment.ownerClaimToken before the client confirms
+      // receipt of ehon_owner_<bookId> — a dropped HTTP response would lock the
+      // buyer out of self-recovery. Instead, bound claiming to book.createdAt + 6h
+      // (anchoring to book creation rather than payment creation preserves UX-01
+      // 24-hour resumed Stripe sessions), clear the client's claim cookie via
+      // Set-Cookie, and scrub expired tokens in the daily retention cron.
       const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
+      const claimWindowOpen =
+        book.createdAt instanceof Date && isCheckoutClaimWindowOpen(book.createdAt);
       const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
-      if (!ownerClaimToken && !hasLocalDevelopmentClaim) {
+      if ((!ownerClaimToken || !claimWindowOpen) && !hasLocalDevelopmentClaim) {
         return unauthorizedResponse();
       }
 
       const hasCheckoutClaim =
+        claimWindowOpen &&
         ownerClaimToken !== null &&
         matchesOwnershipToken(
           ownerClaimToken,
           readCheckoutClaimCookie(request, sessionId)
         );
-      const hasExistingOwnerClaim = ownerClaimToken
-        ? paymentForClaim !== null &&
-          (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim))
-        : false;
+      const hasExistingOwnerClaim =
+        claimWindowOpen &&
+        ownerClaimToken !== null &&
+        paymentForClaim !== null &&
+        (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim));
 
       if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
         return unauthorizedResponse();
@@ -180,13 +205,6 @@ export async function GET(request: Request) {
           clearedClaimCookie.value,
           clearedClaimCookie.options
         );
-      }
-
-      if (paymentForClaim && ownerClaimToken) {
-        await prisma.payment.update({
-          where: { id: paymentForClaim.id },
-          data: { ownerClaimToken: null },
-        });
       }
 
       return response;
