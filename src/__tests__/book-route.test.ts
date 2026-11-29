@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
   paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
+  pendingAssetDeletionUpsert: vi.fn(async () => ({ id: "pad_book_1" })),
   assertCanEditBook: vi.fn(),
   deleteBookAssets: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/prisma", () => ({
       delete: mocks.bookDelete,
     },
     payment: { findFirst: mocks.paymentFindFirst },
+    pendingAssetDeletion: { upsert: mocks.pendingAssetDeletionUpsert },
     $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate } }),
   },
 }));
@@ -598,6 +600,15 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(errorLog).toHaveBeenCalledWith(
       expect.stringContaining(`[ALERT][book_asset_sweep_failed] bookId=${bookId}`),
       expect.any(Error)
+    );
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind_target: { kind: "book_prefix", target: bookId } },
+        create: expect.objectContaining({
+          kind: "book_prefix",
+          target: bookId,
+        }),
+      })
     );
     errorLog.mockRestore();
   });

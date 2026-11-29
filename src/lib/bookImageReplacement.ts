@@ -9,6 +9,7 @@ import {
 import { moderateUploadedImage } from "./geminiText";
 import { BookPublicationError } from "./bookPublication";
 import { resolveCoverImagePath, resolveImagePath } from "./bookResponse";
+import { enqueuePendingAssetDeletion } from "./pendingAssetDeletion";
 import { PngUploadError, sanitizePngUpload } from "./pngUpload";
 
 // 持ち主が、AI の絵や表紙を自分の写真に替える・元に戻す（2026-11-19）。
@@ -70,7 +71,8 @@ async function reviewUpload(input: Uint8Array): Promise<Uint8Array> {
 
 /**
  * DB がもう指していない写真を消す。AI の絵（uploads/ でない鍵）は決して消さない。
- * 消せなくても処理自体は終わっているので、失敗は記録だけにする。
+ * 即時削除に失敗した場合は永続キュー（PendingAssetDeletion）へ記録し、
+ * 定期処理で削除が完了するまで再試行する。
  */
 async function discardUpload(storageKey: string | null): Promise<void> {
   if (!storageKey || !isUploadedAssetStorageKey(storageKey)) {
@@ -80,6 +82,7 @@ async function discardUpload(storageKey: string | null): Promise<void> {
     await bookAssetStorage.deleteUploadedImage(storageKey);
   } catch (error) {
     console.error("[bookImageReplacement] could not delete an unused upload", error);
+    await enqueuePendingAssetDeletion("uploaded_image", storageKey, error);
   }
 }
 

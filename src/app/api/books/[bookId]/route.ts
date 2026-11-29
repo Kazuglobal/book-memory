@@ -14,6 +14,7 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
+import { enqueuePendingAssetDeletion } from "@/lib/pendingAssetDeletion";
 import { editBookTitle, bookPublicationErrorResponse } from "@/lib/bookPublication";
 
 export async function GET(
@@ -231,11 +232,14 @@ export async function DELETE(
       await bookAssetStorage.deleteBookAssets(bookId);
     } catch (error) {
       // The book is deleted either way; do not tell the owner it failed.
+      // Persist the prefix in the retry queue so background cron removes any
+      // photo uploaded between the first sweep and row deletion.
       console.error(
         `[ALERT][book_asset_sweep_failed] bookId=${bookId}; the book row is deleted but the second ` +
           "asset sweep failed — check storage for books/" + bookId + "/",
         error
       );
+      await enqueuePendingAssetDeletion("book_prefix", bookId, error);
     }
     await purgeInterviewPreview(book.interviewId);
 

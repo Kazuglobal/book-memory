@@ -22,7 +22,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "4. 保存と削除",
-    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。アップロードされた写真は、作成者が「AIの絵にもどす」操作を行ったとき、別の写真へ差し替えたとき、または絵本本体を削除したときに削除されます。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
+    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。アップロードされた写真は、作成者が「AIの絵にもどす」操作を行ったとき、別の写真へ差し替えたとき、または絵本本体を削除したときに直ちに参照を解除して削除処理を行います。ストレージの一時的な障害等で即時削除に失敗した場合でも、アプリ上からは直ちに参照できなくなり、削除が完了するまで定期処理で自動的に再試行します。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
   },
   {
     heading: "5. 第三者提供",
@@ -127,8 +127,11 @@ function PrivacyEn() {
         <p className="leading-8 text-[#3f4a52]">
           You can delete your books from My library at any time. Cover previews
           are deleted when the book is completed or deleted. Uploaded photos are
-          deleted when you revert to the AI illustration, replace them with
-          another photo, or delete the book. Email addresses used
+          unlinked and deleted when you revert to the AI illustration, replace
+          them with another photo, or delete the book. If a temporary storage
+          error prevents immediate deletion, the photo becomes inaccessible in
+          the app immediately and is automatically retried in the background
+          until deletion succeeds. Email addresses used
           for payments and group payments are kept for three years for
           bookkeeping and then erased automatically. Cookies are used only for
           functions needed to provide the service, such as confirming book
