@@ -396,7 +396,7 @@ describe("processPaymentAndGenerateBook", () => {
       expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
     });
 
-    it("holds the refund (book delivered, payment stays paid) when the payer is over the limit", async () => {
+    it("holds the refund (book delivered, payment stays paid) and marks refundReviewStatus=required when over the limit (RR3-05)", async () => {
       mocks.partialRefundAllowed.mockResolvedValueOnce(false);
       await runInitialGeneration("partial");
 
@@ -405,6 +405,10 @@ describe("processPaymentAndGenerateBook", () => {
       });
       await vi.waitFor(() => {
         expect(mocks.generateBookCoverImage).toHaveBeenCalled();
+      });
+      expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+        where: { id: "pay_1", status: "paid", refundReviewStatus: "none" },
+        data: { refundReviewStatus: "required" },
       });
       expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
     });

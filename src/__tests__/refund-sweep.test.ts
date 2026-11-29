@@ -2,9 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   paymentFindMany: vi.fn(),
+  paymentUpdateMany: vi.fn(),
   retryRefundForFailedPayment: vi.fn(),
   handleGenerationFailure: vi.fn(),
   isPartialRefundWithinLimit: vi.fn(async (_paymentId: string) => true),
+  recoverStalePendingShelfPackPayments: vi.fn(async () => ({
+    scanned: 0,
+    refunded: 0,
+    stillFailed: 0,
+  })),
   paymentCount: vi.fn(async (_args: { where: { status?: string } }) => 0),
 }));
 
@@ -12,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     payment: {
       findMany: mocks.paymentFindMany,
+      updateMany: mocks.paymentUpdateMany,
       count: mocks.paymentCount,
     },
   },
@@ -27,6 +34,10 @@ vi.mock("@/lib/refund", () => ({
   handleGenerationFailure: mocks.handleGenerationFailure,
 }));
 
+vi.mock("@/lib/pendingShelfPackSweep", () => ({
+  recoverStalePendingShelfPackPayments: mocks.recoverStalePendingShelfPackPayments,
+}));
+
 describe("runRefundSweep", () => {
   it("keeps old held reviews visible without automatically refunding them", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -40,13 +51,33 @@ describe("runRefundSweep", () => {
     expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();
     const heldQuery = mocks.paymentCount.mock.calls.find(([args]) => args.where.status === "paid")?.[0];
     expect(heldQuery?.where).not.toHaveProperty("createdAt");
-    expect(heldQuery?.where).toMatchObject({ book: { is: { status: { in: ["partial", "failed"] } } } });
+    expect(heldQuery?.where).toEqual({
+      status: "paid",
+      OR: [
+        { refundReviewStatus: "required" },
+        {
+          refundReviewStatus: { not: "resolved" },
+          book: {
+            is: {
+              status: { in: ["partial", "failed"] },
+              pages: { some: { imageStatus: { in: ["failed", "pending"] } } },
+            },
+          },
+        },
+      ],
+    });
   });
   beforeEach(() => {
     mocks.paymentCount.mockResolvedValue(0);
     mocks.isPartialRefundWithinLimit.mockResolvedValue(true);
     mocks.paymentFindMany.mockResolvedValue([]);
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
     mocks.retryRefundForFailedPayment.mockResolvedValue("refunded");
+    mocks.recoverStalePendingShelfPackPayments.mockResolvedValue({
+      scanned: 0,
+      refunded: 0,
+      stillFailed: 0,
+    });
   });
 
   afterEach(() => {
@@ -65,11 +96,12 @@ describe("runRefundSweep", () => {
     const { runRefundSweep } = await import("@/lib/refundSweep");
     await runRefundSweep({ retryDelayMs: 0 });
 
-    // Recent payments only, and only books with a page that really failed.
+    // Recent payments only, excluding manually resolved reviews, and only books with a page that really failed.
     expect(mocks.paymentFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           status: "paid",
+          refundReviewStatus: { not: "resolved" },
           createdAt: { gte: expect.any(Date) },
           book: {
             is: { status: "partial", pages: { some: { imageStatus: "failed" } } },
@@ -82,7 +114,7 @@ describe("runRefundSweep", () => {
     });
   });
 
-  it("does not refund payments held by the per-payer limit", async () => {
+  it("does not refund payments held by the per-payer limit and persists refundReviewStatus=required (RR3-05)", async () => {
     mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
       args.where.status === "paid" ? [{ id: "held" }, { id: "ok" }] : []
     );
@@ -91,9 +123,33 @@ describe("runRefundSweep", () => {
     const { runRefundSweep } = await import("@/lib/refundSweep");
     const result = await runRefundSweep({ retryDelayMs: 0 });
 
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "held", status: "paid", refundReviewStatus: "none" },
+      data: { refundReviewStatus: "required" },
+    });
     expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);
     expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("ok", { retryDelayMs: 0 });
     expect(result.partialRefundsIssued).toBe(1);
+  });
+
+  it("recovers stale pending shelf-pack seat payments before scanning stuck paid_generation_failed rows (RR-06)", async () => {
+    const order: string[] = [];
+    mocks.recoverStalePendingShelfPackPayments.mockImplementation(async () => {
+      order.push("pendingShelfPack");
+      return { scanned: 2, refunded: 1, stillFailed: 1 };
+    });
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) => {
+      if (args.where.status === "paid_generation_failed") {
+        order.push("stuckScan");
+      }
+      return [];
+    });
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(order).toEqual(["pendingShelfPack", "stuckScan"]);
+    expect(result.pendingSeatsReturned).toBe(1);
   });
 
   it("raises [ALERT][partial_refund_spike] when a day has too many partial refunds", async () => {
@@ -172,6 +228,7 @@ describe("runRefundSweep", () => {
 
     expect(result).toEqual({
       partialRefundsIssued: 0,
+      pendingSeatsReturned: 0,
       scanned: 4,
       refunded: 1,
       stillFailed: 1,

@@ -29,30 +29,38 @@
   - キュー全体の最新心拍が 5 分以内 → 他の本の処理中(順番待ち)とみなして何もしない(max_concurrency=1 のため)
   - キュー全体も 5 分以上止まっている → 1 回だけ再投入(`Book.generationRequeuedAt` の CAS で重複防止)
   - 再投入から 7 分たっても心拍がなく、キュー全体も 7 分止まり、本自身も 12 分以上止まっている → `failed` にして自動返金(まとめ払いは枠を戻す)
-- **ログ**: `[GENERATION_WATCHDOG] scanned= requeued= failed=`、`[GENERATION_RECOVERY]`、`[STALE_GENERATION]`、失敗時 `[ALERT][generation_watchdog]` / `[ALERT][generation_requeue_failed]`。
-  返金が失敗した分は `paid_generation_failed` になり、下の日次スイープが拾う。
-- **前提**: D1 マイグレーション `0003_generation_liveness.sql` / `0004_generation_requeue_count.sql` が適用済みであること。
+- **ログ**: `[GENERATION_WATCHDOG] scanned= requeued= failed= pendingSeatsReturned=`、`[GENERATION_RECOVERY]`、`[STALE_GENERATION]`、失敗時 `[ALERT][generation_watchdog]` / `[ALERT][generation_requeue_failed]` / `[ALERT][pending_shelf_pack_sweep_failed]`。
+  返金が失敗した分は `paid_generation_failed` になり、下の日次スイープが拾う。また、`shelfPackId != NULL AND amountYen = 0 AND status = 'pending' AND bookId IS NULL` のまま 15 分超滞留したシート決済も 10 分周期で回収して枠を返却する（RR-06）。
+- **前提**: D1 マイグレーション `0003_generation_liveness.sql` / `0004_generation_requeue_count.sql` / `0005_payment_refund_review.sql` が適用済みであること。
 
 ---
 
-## partial（一部の挿絵が未生成）の返金（2026-10-04）
+## partial（一部の挿絵が未生成）の返金（2026-10-04 / RR3-05 更新 2026-11-29）
 
-- 通常購入・一部画像の欠けた作り直しは、メールアドレスを識別情報に使わず、すべて手動審査に回す。決済は paid のまま。[ALERT][partial_refund_review] を監視する。
-- 生成全体の失敗時の自動返金は維持する。まとめ払いはパック単位で直近30日に10件まで自動で枠返却する。超過は手動審査。
-- 日次スイープは保留を自動返金せず、3日を過ぎても manualRequired と [ALERT][refund_sweep_unresolved] に含める。
-- ローカルDBでは node scripts/list-stuck-refunds.mjs で一覧を確認できる。Cloudflare D1では以下の読み取り専用SQLを実行する（本番では --env production --remote）。
+- 通常購入・一部画像の欠けた作り直しは、メールアドレスを識別情報に使わず、すべて手動審査に回す。決済は `paid` のまま `refundReviewStatus = 'required'` を永続化する（持ち主が部分完成本を削除しても `DELETE /api/books/[bookId]` が削除前に `required` を記録するため審査待ちから落ちない）。`[ALERT][partial_refund_review]` を監視する。
+- 生成全体の失敗時の自動返金は維持する。まとめ払いはパック単位で直近30日に10件まで自動で枠返却する。超過は手動審査（`refundReviewStatus = 'required'`）。
+- 日次スイープは保留を自動返金せず、3日を過ぎても `manualRequired` と `[ALERT][refund_sweep_unresolved]` に含める。手動審査で解決済み（`refundReviewStatus = 'resolved'`）にした決済は対象から外れる。
+- ローカルDBでは `node scripts/list-stuck-refunds.mjs` で一覧を確認できる。Cloudflare D1では以下の読み取り専用SQLを実行する（本番では `--env production --remote`）。
 
 ```sql
-SELECT p.id, p.stripeSessionId, p.stripePaymentIntent, p.shelfPackId, p.createdAt
-FROM Payment p JOIN Book b ON b.id=p.bookId
-WHERE p.status='paid' AND b.status IN ('partial','failed')
-AND EXISTS (SELECT 1 FROM Page pg WHERE pg.bookId=b.id AND pg.imageStatus IN ('failed','pending'))
+SELECT p.id, p.stripeSessionId, p.stripePaymentIntent, p.shelfPackId, p.refundReviewStatus, p.createdAt
+FROM Payment p
+LEFT JOIN Book b ON b.id = p.bookId
+WHERE p.status = 'paid'
+  AND (
+    p.refundReviewStatus = 'required'
+    OR (
+      p.refundReviewStatus <> 'resolved'
+      AND b.status IN ('partial', 'failed')
+      AND EXISTS (SELECT 1 FROM Page pg WHERE pg.bookId = b.id AND pg.imageStatus IN ('failed', 'pending'))
+    )
+  )
 ORDER BY p.createdAt;
 ```
 
-- 内容を確認し、正当な不具合ならStripeダッシュボードで該当決済を全額返金する。金額・決済IDを照合してから Payment.status を refunded に更新する。二重返金を避け、Stripeとの整合を確認する。まとめ払いは既存の枠返却手順を使う。
-- 返金を否認する場合もサポートで個別に対応し、審査記録を残す。返金待ち一覧から自動で消す処理は追加していない。
-- [ALERT][partial_refund_spike] の急増監視を維持する。
+- 内容を確認し、正当な不具合なら Stripe ダッシュボードで該当決済を全額返金する。金額・決済 ID を照合してから `Payment.status = 'refunded', Payment.refundReviewStatus = 'resolved'` へ更新する（週次 `stripe-reconcile` も Stripe 全額返金検知時に両列を更新する）。二重返金を避け、Stripe との整合を確認する。まとめ払いは既存の枠返却手順を使う。
+- 返金を否認する場合もサポートで個別に対応し、審査記録を残したうえで `Payment.refundReviewStatus = 'resolved'`（`status = 'paid'` のまま）へ更新すると、日次 `[ALERT][refund_sweep_unresolved]` の対象から外れる。
+- `[ALERT][partial_refund_spike]` の急増監視を維持する。
 
 ---
 

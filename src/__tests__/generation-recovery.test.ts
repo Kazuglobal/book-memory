@@ -14,6 +14,11 @@ const mocks = vi.hoisted(() => ({
   processPaymentAndGenerateBook: vi.fn(),
   failStalledGeneration: vi.fn(),
   sessionsRetrieve: vi.fn(),
+  recoverStalePendingShelfPackPayments: vi.fn(async () => ({
+    scanned: 0,
+    refunded: 0,
+    stillFailed: 0,
+  })),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -39,6 +44,10 @@ vi.mock("@/lib/staleGeneration", () => ({
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({ checkout: { sessions: { retrieve: mocks.sessionsRetrieve } } }),
+}));
+
+vi.mock("@/lib/pendingShelfPackSweep", () => ({
+  recoverStalePendingShelfPackPayments: mocks.recoverStalePendingShelfPackPayments,
 }));
 
 const NOW = Date.UTC(2026, 8, 23, 12, 0, 0);
@@ -81,6 +90,11 @@ beforeEach(() => {
   mocks.processPaymentAndGenerateBook.mockResolvedValue("book_1");
   mocks.sessionsRetrieve.mockResolvedValue({ metadata: { locale: "en" } });
   mocks.failStalledGeneration.mockResolvedValue(true);
+  mocks.recoverStalePendingShelfPackPayments.mockResolvedValue({
+    scanned: 0,
+    refunded: 0,
+    stillFailed: 0,
+  });
 });
 
 afterEach(() => {
@@ -347,6 +361,11 @@ describe("runGenerationWatchdog", () => {
       scanned: 2,
       requeued: 1,
       failed: 1,
+      pendingSeatsReturned: 0,
+    });
+    expect(mocks.recoverStalePendingShelfPackPayments).toHaveBeenCalledWith({
+      limit: undefined,
+      now: NOW,
     });
     expect(mocks.bookFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -363,14 +382,21 @@ describe("runGenerationWatchdog", () => {
     );
   });
 
-  it("logs the routine summary at info level, and at warn only when books were acted on", async () => {
+  it("logs the routine summary at info level, and at warn only when books or pending seats were acted on", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     mocks.bookFindMany.mockResolvedValue([]);
+    mocks.recoverStalePendingShelfPackPayments.mockResolvedValue({
+      scanned: 0,
+      refunded: 0,
+      stillFailed: 0,
+    });
     const { runGenerationWatchdog } = await import("@/lib/generationWatchdog");
 
     await runGenerationWatchdog({ now: NOW });
-    expect(info).toHaveBeenCalledWith("[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0");
+    expect(info).toHaveBeenCalledWith(
+      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=0"
+    );
     expect(warn).not.toHaveBeenCalled();
     // A quiet run must never be counted as an error in Workers Logs.
     expect(console.error).not.toHaveBeenCalledWith(
@@ -381,7 +407,25 @@ describe("runGenerationWatchdog", () => {
     mocks.bookFindUnique.mockResolvedValue(book({ id: "book_b" }));
     queueHeartbeat(minutesAgo(20));
     await runGenerationWatchdog({ now: NOW });
-    expect(warn).toHaveBeenCalledWith("[GENERATION_WATCHDOG] scanned=1 requeued=1 failed=0");
+    expect(warn).toHaveBeenCalledWith(
+      "[GENERATION_WATCHDOG] scanned=1 requeued=1 failed=0 pendingSeatsReturned=0"
+    );
+
+    mocks.bookFindMany.mockResolvedValue([]);
+    mocks.recoverStalePendingShelfPackPayments.mockResolvedValueOnce({
+      scanned: 1,
+      refunded: 1,
+      stillFailed: 0,
+    });
+    await expect(runGenerationWatchdog({ now: NOW })).resolves.toEqual({
+      scanned: 0,
+      requeued: 0,
+      failed: 0,
+      pendingSeatsReturned: 1,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "[GENERATION_WATCHDOG] scanned=0 requeued=0 failed=0 pendingSeatsReturned=1"
+    );
   });
 
   it("keeps sweeping when one book throws", async () => {
@@ -389,6 +433,11 @@ describe("runGenerationWatchdog", () => {
     mocks.bookFindUnique
       .mockRejectedValueOnce(new Error("d1 hiccup"))
       .mockResolvedValueOnce(book({ id: "book_b" }));
+    mocks.recoverStalePendingShelfPackPayments.mockResolvedValue({
+      scanned: 0,
+      refunded: 0,
+      stillFailed: 0,
+    });
     queueHeartbeat(minutesAgo(20));
     const { runGenerationWatchdog } = await import("@/lib/generationWatchdog");
 
@@ -396,6 +445,7 @@ describe("runGenerationWatchdog", () => {
       scanned: 2,
       requeued: 1,
       failed: 0,
+      pendingSeatsReturned: 0,
     });
   });
 });

@@ -431,7 +431,15 @@ async function abandonPartialRegeneration(paymentId: string, bookId: string): Pr
 
 async function refundPartialBook(paymentId: string, bookId: string): Promise<void> {
   try {
-    if (!(await isPartialRefundWithinLimit(paymentId))) return;
+    if (!(await isPartialRefundWithinLimit(paymentId))) {
+      // RR3-05: Persist the held review on Payment itself so deleting the partial
+      // book later cannot drop the payment out of the refund review queue.
+      await prisma.payment.updateMany({
+        where: { id: paymentId, status: "paid", refundReviewStatus: "none" },
+        data: { refundReviewStatus: "required" },
+      });
+      return;
+    }
     await handleGenerationFailure(paymentId);
     console.warn(`[PARTIAL_REFUND] bookId=${bookId} paymentId=${paymentId} refund requested`);
   } catch (error) {

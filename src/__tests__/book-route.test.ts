@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
   paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
+  paymentUpdateMany: vi.fn(async () => ({ count: 1 })),
   assertCanEditBook: vi.fn(),
   deleteBookAssets: vi.fn(),
 }));
@@ -18,7 +19,10 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.bookUpdate,
       delete: mocks.bookDelete,
     },
-    payment: { findFirst: mocks.paymentFindFirst },
+    payment: {
+      findFirst: mocks.paymentFindFirst,
+      updateMany: mocks.paymentUpdateMany,
+    },
     $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate } }),
   },
 }));
@@ -498,9 +502,24 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookDelete).toHaveBeenCalled();
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
-      where: { bookId: "clxpartialbookabcdefghi", status: "paid" },
+      where: {
+        bookId: "clxpartialbookabcdefghi",
+        status: "paid",
+        refundReviewStatus: { not: "resolved" },
+      },
       select: { id: true },
     });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: "clxheldpaymentabcdefgh",
+        status: "paid",
+        refundReviewStatus: "none",
+      },
+      data: { refundReviewStatus: "required" },
+    });
+    expect(mocks.paymentUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.bookDelete.mock.invocationCallOrder[0]
+    );
     expect(alert.mock.calls.flat().join(" ")).toContain(
       "[ALERT][partial_refund_review_book_deleted] paymentId=clxheldpaymentabcdefgh"
     );

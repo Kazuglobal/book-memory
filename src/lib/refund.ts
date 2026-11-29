@@ -70,7 +70,7 @@ export async function handleGenerationFailure(
   if (refunded) {
     await prisma.payment.update({
       where: { id: paymentId },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
   }
 
@@ -164,7 +164,7 @@ export async function retryRefundForFailedPayment(
 
   await prisma.payment.update({
     where: { id: paymentId },
-    data: { status: "refunded" },
+    data: { status: "refunded", refundReviewStatus: "resolved" },
   });
 
   console.info(`[REFUND] Payment ${paymentId} refunded by retry sweep`);
@@ -187,7 +187,7 @@ async function refundShelfPackSeatPayment(
       // this exact UPDATE statement and aborts it if the seat cannot be returned.
       const claimed = await prisma.payment.updateMany({
         where: { id: paymentId, status: "paid_generation_failed" },
-        data: { status: "refunded" },
+        data: { status: "refunded", refundReviewStatus: "resolved" },
       });
       return claimed.count === 1 ? "refunded" : "already_resolved";
     }
@@ -196,7 +196,7 @@ async function refundShelfPackSeatPayment(
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.payment.updateMany({
         where: { id: paymentId, status: "paid_generation_failed" },
-        data: { status: "refunded" },
+        data: { status: "refunded", refundReviewStatus: "resolved" },
       });
       claimedCount = claimed.count;
       if (claimed.count === 1) {

@@ -200,15 +200,28 @@ export async function DELETE(
     }
 
     // Owners may delete a book at any time (privacy policy), including a
-    // partial one whose refund is held for review. That review list joins
-    // Payment to Book, so the payment would silently drop out of it: log it
-    // for the refund runbook first.
+    // partial one whose refund is held for review. Persist refundReviewStatus
+    // on Payment before deleting the book (closing any race where deletion
+    // happens before refundPartialBook/refundSweep marks it) and log it for
+    // the refund runbook (RR3-05).
     if (book.status === "partial") {
       const heldPayment = await prisma.payment.findFirst({
-        where: { bookId, status: "paid" },
+        where: {
+          bookId,
+          status: "paid",
+          refundReviewStatus: { not: "resolved" },
+        },
         select: { id: true },
       });
       if (heldPayment) {
+        await prisma.payment.updateMany({
+          where: {
+            id: heldPayment.id,
+            status: "paid",
+            refundReviewStatus: "none",
+          },
+          data: { refundReviewStatus: "required" },
+        });
         console.error(
           `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
             "the owner deleted a partial book whose refund is under review — review the payment by id " +
