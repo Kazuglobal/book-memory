@@ -85,7 +85,8 @@ describe("checkout success page outcomes", () => {
       .mockResolvedValueOnce(verifyAnswer(429, { success: false, error: "too many" }, { "Retry-After": "120" }))
       .mockResolvedValueOnce(
         verifyAnswer(200, { success: true, data: { status: "paid", bookId: "clpaidbook1234567890" } })
-      );
+      )
+      .mockResolvedValueOnce(verifyAnswer(200, { success: true, data: { acknowledged: true } }));
     vi.stubGlobal("fetch", fetchMock);
     await renderPage();
 
@@ -94,8 +95,30 @@ describe("checkout success page outcomes", () => {
     await act(() => vi.advanceTimersByTimeAsync(119_999));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // 3rd call: GET verify -> paid + bookId; 4th call: POST ack proving cookie receipt.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      "/api/checkout/verify?session_id=cs_test_paid",
+      { method: "POST", credentials: "same-origin", keepalive: true }
+    );
     expect(navigationMocks.push).toHaveBeenCalledWith("/generate/clpaidbook1234567890");
+  });
+
+  it("still navigates to /generate if the claim-ack POST fails", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        verifyAnswer(200, { success: true, data: { status: "paid", bookId: "clpaidbook1234567890" } })
+      )
+      .mockRejectedValueOnce(new Error("network blip"));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderPage();
+
+    await vi.waitFor(() => {
+      expect(navigationMocks.push).toHaveBeenCalledWith("/generate/clpaidbook1234567890");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it.each(["server errors", "pending payment"])("keeps payment unverified after repeated %s", async (outcome) => {

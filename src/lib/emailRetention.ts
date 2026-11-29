@@ -14,9 +14,13 @@ export const REDACTED_EMAIL = "redacted@retention.invalid";
 export const EMAIL_RETENTION_DAYS = 1095; // 3 years
 // Magic-link tokens are useless once expired; keep a short audit tail only.
 export const RECOVERY_TOKEN_RETENTION_DAYS = 30;
-// Stripe Checkout Sessions live up to 24h; wait 25h before clearing claim tokens
-// on unlinked/abandoned payments so an open UX-01 resumed checkout is never broken.
-const UNLINKED_CLAIM_TOKEN_EXPIRY_MS = 25 * 60 * 60 * 1000;
+// Unlinked payments that have reached a terminal status will never produce a Book.
+const TERMINAL_UNLINKED_CLAIM_STATUSES = [
+  "failed",
+  "refunded",
+  "paid_generation_failed",
+  "paid_integrity_mismatch",
+] as const;
 
 export interface EmailRetentionResult {
   cutoff: string;
@@ -49,14 +53,25 @@ export async function redactExpiredEmails(
     },
   });
 
-  // SUX-07: scrub plaintext checkout claim tokens once their 6h post-book window
-  // (or 25h unlinked checkout lifetime) has elapsed.
+  // SUX-07: scrub checkout claim verifiers once a linked book's 6h claim window
+  // has elapsed, or for unlinked rows confirmed terminal (never pending, because
+  // Stripe retries live webhooks for up to 3 days and a delayed payment can still
+  // create a book later).
+  const claimCutoff = new Date(now - CHECKOUT_CLAIM_TTL_MS);
   const expiredClaimTokens = await prisma.payment.updateMany({
     where: {
       ownerClaimToken: { not: null },
       OR: [
-        { book: { is: { createdAt: { lt: new Date(now - CHECKOUT_CLAIM_TTL_MS) } } } },
-        { bookId: null, createdAt: { lt: new Date(now - UNLINKED_CLAIM_TOKEN_EXPIRY_MS) } },
+        { book: { is: { createdAt: { lt: claimCutoff } } } },
+        {
+          bookId: null,
+          status: { in: [...TERMINAL_UNLINKED_CLAIM_STATUSES] },
+        },
+        {
+          bookId: null,
+          status: "paid",
+          createdAt: { lt: claimCutoff },
+        },
       ],
     },
     data: { ownerClaimToken: null },

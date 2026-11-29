@@ -5,9 +5,9 @@ import {
   clearCheckoutClaimCookie,
   createBookOwnerCookie,
   isCheckoutClaimWindowOpen,
+  matchesCheckoutClaimToken,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
-import { matchesOwnershipToken } from "@/lib/ownershipSigning";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe } from "@/lib/stripe";
 import {
@@ -17,7 +17,11 @@ import {
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { recoverStalledGeneration } from "@/lib/generationRecovery";
-import { internalServerError } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -178,7 +182,7 @@ export async function GET(request: Request) {
       const hasCheckoutClaim =
         claimWindowOpen &&
         ownerClaimToken !== null &&
-        matchesOwnershipToken(
+        matchesCheckoutClaimToken(
           ownerClaimToken,
           readCheckoutClaimCookie(request, sessionId)
         );
@@ -349,5 +353,77 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     return internalServerError(error, "api.checkout.verify.GET", locale);
+  }
+}
+
+/**
+ * Confirms the browser received and persisted ehon_owner_<bookId> during the
+ * normal /checkout/success flow, immediately invalidating Payment.ownerClaimToken
+ * instead of leaving it active for the 6-hour fallback recovery window.
+ */
+export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
+  try {
+    if (!assertSameOriginRequest(request).ok) {
+      return sameOriginError(locale);
+    }
+
+    const { searchParams } = new URL(request.url);
+    const sessionId = searchParams.get("session_id");
+    if (!sessionId) {
+      return NextResponse.json(
+        { success: false, error: "session_id is required" },
+        { status: 400 }
+      );
+    }
+
+    const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const payment = await prisma.payment.findUnique({
+      where: { stripeSessionId: sessionId },
+      select: { id: true, bookId: true, ownerClaimToken: true },
+    });
+
+    if (!payment?.bookId) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.notFound") },
+        { status: 404 }
+      );
+    }
+
+    const book = await prisma.book.findUnique({
+      where: { id: payment.bookId },
+      select: { ownerTokenSalt: true },
+    });
+
+    if (!book?.ownerTokenSalt || !(await assertCanEditBook(request, payment.bookId, book.ownerTokenSalt))) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.notFound") },
+        { status: 404 }
+      );
+    }
+
+    if (payment.ownerClaimToken) {
+      await prisma.payment.updateMany({
+        where: { id: payment.id, ownerClaimToken: { not: null } },
+        data: { ownerClaimToken: null },
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: { acknowledged: true },
+    });
+  } catch (error) {
+    return internalServerError(error, "api.checkout.verify.POST", locale);
   }
 }

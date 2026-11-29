@@ -5,6 +5,7 @@ import {
   assertCanEditBook,
   createCheckoutClaimCookie,
   createCheckoutClaimToken,
+  hashCheckoutClaimToken,
 } from "@/lib/bookOwnership";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { findActiveBookId } from "@/lib/funnelGate";
@@ -69,10 +70,10 @@ function getCustomPlanProductData(
 // UX-01: answers a request that is blocked by an earlier pending/paid Payment
 // for the same interview or source book (see lib/pendingCheckout.ts). Returns
 // null when the blocker is gone and a new Stripe session may be created.
-function respondToBlockingPayment(
+async function respondToBlockingPayment(
   resolution: BlockingPaymentResolution,
   busyError: string
-): NextResponse | null {
+): Promise<NextResponse | null> {
   switch (resolution.kind) {
     case "proceed":
       return null;
@@ -84,15 +85,27 @@ function respondToBlockingPayment(
         data: { verifySessionId: resolution.sessionId },
       });
     case "resume": {
+      // Re-issued only after the ownership check above. Rotate to a fresh raw
+      // claim token in the HttpOnly cookie while storing only its SHA-256
+      // verifier in D1 so the database never holds a replayable bearer secret.
+      const freshClaimToken = createCheckoutClaimToken();
+      const rotated = await prisma.payment.updateMany({
+        where: { id: resolution.paymentId, status: "pending" },
+        data: { ownerClaimToken: hashCheckoutClaimToken(freshClaimToken) },
+      });
+      if (rotated.count === 0) {
+        return NextResponse.json({
+          success: true,
+          data: { verifySessionId: resolution.sessionId },
+        });
+      }
       const response = NextResponse.json({
         success: true,
         data: { checkoutUrl: resolution.checkoutUrl },
       });
-      // Re-issued only after the ownership check above, so /checkout/success
-      // can still hand the finished book to this buyer.
       const claimCookie = createCheckoutClaimCookie(
         resolution.sessionId,
-        resolution.ownerClaimToken
+        freshClaimToken
       );
       response.cookies.set(claimCookie.name, claimCookie.value, claimCookie.options);
       return response;
@@ -282,7 +295,7 @@ export async function POST(request: Request) {
       });
 
       if (existingPayment && !(await regenerationEndedWithoutReplacing(existingPayment))) {
-        const blocked = respondToBlockingPayment(
+        const blocked = await respondToBlockingPayment(
           await resolveBlockingPayment({
             payment: existingPayment,
             requested: {
@@ -370,7 +383,7 @@ export async function POST(request: Request) {
       });
 
       if (existingPayment) {
-        const blocked = respondToBlockingPayment(
+        const blocked = await respondToBlockingPayment(
           await resolveBlockingPayment({
             payment: existingPayment,
             requested: {
@@ -451,7 +464,7 @@ export async function POST(request: Request) {
         data: {
           ...paymentData,
           stripeSessionId: session.id,
-          ownerClaimToken,
+          ownerClaimToken: hashCheckoutClaimToken(ownerClaimToken),
         },
       });
     } catch (error) {

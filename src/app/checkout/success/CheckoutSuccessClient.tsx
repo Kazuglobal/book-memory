@@ -123,6 +123,17 @@ function CheckoutSuccessContent() {
             `ehon_book_${json.data.bookId}`,
             JSON.stringify({ bookId: json.data.bookId, ts: Date.now() })
           );
+          // Prove the browser received ehon_owner_<bookId> so the server
+          // immediately invalidates the fallback checkout claim verifier.
+          try {
+            await fetch(
+              `/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`,
+              { method: "POST", credentials: "same-origin", keepalive: true }
+            );
+          } catch {
+            // Best effort: /generate status poll and the 6h TTL still bound exposure.
+          }
+          if (cancelled) return;
           setStatus("done");
           router.push(`/generate/${json.data.bookId}`);
           return;

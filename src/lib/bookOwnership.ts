@@ -1,7 +1,7 @@
 import "server-only";
 
 import { decodeCookieValue } from "@/lib/cookieHeader";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { matchesOwnershipToken, signOwnershipToken } from "@/lib/ownershipSigning";
 import { prisma } from "@/lib/prisma";
@@ -96,8 +96,32 @@ export function createBookOwnerCookie(bookId: string, ownerTokenSalt: string): {
   };
 }
 
+const CHECKOUT_CLAIM_HASH_PREFIX = "sha256:";
+
 export function createCheckoutClaimToken(): string {
   return randomUUID();
+}
+
+/**
+ * One-way verifier stored in D1 Payment.ownerClaimToken so a database read
+ * never yields a bearer token usable directly in ehon_checkout_claim_<sessionId>.
+ */
+export function hashCheckoutClaimToken(rawToken: string): string {
+  return `${CHECKOUT_CLAIM_HASH_PREFIX}${createHash("sha256").update(rawToken).digest("hex")}`;
+}
+
+/**
+ * Constant-time verification of a raw claim cookie against the stored sha256:
+ * verifier. Strictly refuses direct replay of stored values or unhashed tokens.
+ */
+export function matchesCheckoutClaimToken(
+  storedVerifier: string,
+  rawCookieToken: string | null
+): boolean {
+  if (!rawCookieToken || !storedVerifier.startsWith(CHECKOUT_CLAIM_HASH_PREFIX)) {
+    return false;
+  }
+  return matchesOwnershipToken(storedVerifier, hashCheckoutClaimToken(rawCookieToken));
 }
 
 export function createCheckoutClaimCookie(sessionId: string, claimToken: string): {

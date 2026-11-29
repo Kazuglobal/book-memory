@@ -44,7 +44,22 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
         ownerClaimToken: { not: null },
         OR: [
           { book: { is: { createdAt: { lt: new Date(now - 6 * 60 * 60 * 1000) } } } },
-          { bookId: null, createdAt: { lt: new Date(now - 25 * 60 * 60 * 1000) } },
+          {
+            bookId: null,
+            status: {
+              in: [
+                "failed",
+                "refunded",
+                "paid_generation_failed",
+                "paid_integrity_mismatch",
+              ],
+            },
+          },
+          {
+            bookId: null,
+            status: "paid",
+            createdAt: { lt: new Date(now - 6 * 60 * 60 * 1000) },
+          },
         ],
       },
       data: { ownerClaimToken: null },

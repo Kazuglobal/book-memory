@@ -63,4 +63,20 @@ describe("book ownership", () => {
     expect(isCheckoutClaimWindowOpen(new Date(now - CHECKOUT_CLAIM_TTL_MS - 1), now)).toBe(false);
     expect(isCheckoutClaimWindowOpen(new Date(Number.NaN), now)).toBe(false);
   });
+
+  it("stores only a one-way SHA-256 verifier for checkout claim tokens and refuses direct replay of the DB value", async () => {
+    const { hashCheckoutClaimToken, matchesCheckoutClaimToken } = await import(
+      "@/lib/bookOwnership"
+    );
+    const rawToken = "11111111-2222-4333-8444-555555555555";
+    const storedVerifier = hashCheckoutClaimToken(rawToken);
+
+    expect(storedVerifier).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(storedVerifier).not.toContain(rawToken);
+    expect(matchesCheckoutClaimToken(storedVerifier, rawToken)).toBe(true);
+    // A leaked DB value must NEVER work directly as a cookie value.
+    expect(matchesCheckoutClaimToken(storedVerifier, storedVerifier)).toBe(false);
+    expect(matchesCheckoutClaimToken(rawToken, rawToken)).toBe(false);
+    expect(matchesCheckoutClaimToken(storedVerifier, null)).toBe(false);
+  });
 });
