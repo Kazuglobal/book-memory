@@ -408,3 +408,32 @@ export async function ensurePublicShareLinkD1(
     )
     .run();
 }
+
+/**
+ * Atomically marks an unrefunded payment as requiring manual refund review (if
+ * still "none") and deletes the Book row in a single transactional D1 batch so
+ * a failed delete never flips refundReviewStatus alone (RR3-05).
+ */
+export async function deleteBookWithRefundReviewD1(
+  bookId: string,
+  heldPaymentId: string | null
+): Promise<void> {
+  const db = getD1();
+  if (!db) {
+    throw new Error("D1 is unavailable");
+  }
+  const now = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  if (heldPaymentId) {
+    statements.push(
+      db
+        .prepare(
+          'UPDATE "Payment" SET "refundReviewStatus" = \'required\', "updatedAt" = ? ' +
+            'WHERE "id" = ? AND "bookId" = ? AND "status" = \'paid\' AND "refundReviewStatus" = \'none\''
+        )
+        .bind(now, heldPaymentId, bookId)
+    );
+  }
+  statements.push(db.prepare('DELETE FROM "Book" WHERE "id" = ?').bind(bookId));
+  await db.batch(statements);
+}

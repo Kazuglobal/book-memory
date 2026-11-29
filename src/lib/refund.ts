@@ -15,6 +15,12 @@ const DEFAULT_RETRY_DELAY_MS = 1000;
 
 interface RefundOptions {
   retryDelayMs?: number;
+  /**
+   * For partial-book auto-refunds, atomically require refundReviewStatus="none"
+   * on the claim update so a concurrent manual denial ("resolved") or hold
+   * ("required") can never be bypassed.
+   */
+  requireUnreviewed?: boolean;
 }
 
 export async function handleGenerationFailure(
@@ -27,7 +33,9 @@ export async function handleGenerationFailure(
   // proceeds to issue a refund. Without this, the stale-generation watchdog and
   // the in-flight generation's own failure handler could race and double-refund.
   const claimed = await prisma.payment.updateMany({
-    where: { id: paymentId, status: "paid" },
+    where: options.requireUnreviewed
+      ? { id: paymentId, status: "paid", refundReviewStatus: "none" }
+      : { id: paymentId, status: "paid" },
     data: { status: "paid_generation_failed" },
   });
 

@@ -67,6 +67,20 @@ describe("handleGenerationFailure", () => {
     });
   });
 
+  it("atomically requires refundReviewStatus=none when requireUnreviewed is set (prevents racing manual denial)", async () => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 0 });
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_denied", { requireUnreviewed: true });
+
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_denied", status: "paid", refundReviewStatus: "none" },
+      data: { status: "paid_generation_failed" },
+    });
+    expect(mocks.paymentFindUnique).not.toHaveBeenCalled();
+    expect(mocks.refundsCreate).not.toHaveBeenCalled();
+  });
+
   it("records a payment Stripe already refunded as refunded (review A-6)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.refundsCreate.mockRejectedValue(

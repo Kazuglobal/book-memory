@@ -440,7 +440,7 @@ async function refundPartialBook(paymentId: string, bookId: string): Promise<voi
       });
       return;
     }
-    await handleGenerationFailure(paymentId);
+    await handleGenerationFailure(paymentId, { requireUnreviewed: true });
     console.warn(`[PARTIAL_REFUND] bookId=${bookId} paymentId=${paymentId} refund requested`);
   } catch (error) {
     console.error(

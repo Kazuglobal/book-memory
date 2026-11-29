@@ -113,6 +113,7 @@ describe("runRefundSweep", () => {
     );
     expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_partial", {
       retryDelayMs: 0,
+      requireUnreviewed: true,
     });
   });
 
@@ -130,7 +131,10 @@ describe("runRefundSweep", () => {
       data: { refundReviewStatus: "required" },
     });
     expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);
-    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("ok", { retryDelayMs: 0 });
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("ok", {
+      retryDelayMs: 0,
+      requireUnreviewed: true,
+    });
     expect(result.partialRefundsIssued).toBe(1);
   });
 

@@ -78,7 +78,10 @@ export async function runRefundSweep(
         });
         continue;
       }
-      await handleGenerationFailure(payment.id, { retryDelayMs: options.retryDelayMs });
+      await handleGenerationFailure(payment.id, {
+        retryDelayMs: options.retryDelayMs,
+        requireUnreviewed: true,
+      });
       partialRefundsIssued += 1;
     } catch (error) {
       // One bad payment must not stop the rest of the sweep.

@@ -15,6 +15,7 @@ import {
 } from "@/lib/apiSecurity";
 import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
 import { editBookTitle, bookPublicationErrorResponse } from "@/lib/bookPublication";
+import { deleteBookWithRefundReviewD1, isD1Runtime } from "@/lib/d1Atomic";
 
 export async function GET(
   request: Request,
@@ -201,46 +202,57 @@ export async function DELETE(
 
     // Owners may delete a book at any time (privacy policy), including a
     // partial or failed one whose payment is still "paid" (either held for
-    // review or caught in a crash before handleGenerationFailure ran). Persist
-    // refundReviewStatus="required" on Payment before deleting the book so
-    // ON DELETE SET NULL cannot drop the payment out of the review queue
-    // (RR3-05), and log it for the refund runbook.
-    if (book.status === "partial" || book.status === "failed") {
-      const heldPayment = await prisma.payment.findFirst({
-        where: {
-          bookId,
-          status: "paid",
-          refundReviewStatus: { not: "resolved" },
-        },
-        select: { id: true },
-      });
-      if (heldPayment) {
-        await prisma.payment.updateMany({
-          where: {
-            id: heldPayment.id,
-            status: "paid",
-            refundReviewStatus: "none",
-          },
-          data: { refundReviewStatus: "required" },
-        });
-        if (book.status === "partial") {
-          console.error(
-            `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
-              "the owner deleted a partial book whose refund is under review — review the payment by id " +
-              "(docs/operations/refund-recovery-runbook.md)"
-          );
-        } else {
-          console.error(
-            `[ALERT][failed_book_unrefunded_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
-              "the owner deleted a failed book whose payment is still paid — review and refund the payment by id " +
-              "(docs/operations/refund-recovery-runbook.md)"
-          );
-        }
-      }
-    }
+    // review or caught in a crash before handleGenerationFailure ran). Check
+    // read-only first, delete assets first (so storage failures leave the book
+    // and refund state intact), then atomically mark refundReviewStatus="required"
+    // and delete the Book row in the same DB transaction/D1 batch (RR3-05).
+    const heldPayment =
+      book.status === "partial" || book.status === "failed"
+        ? await prisma.payment.findFirst({
+            where: {
+              bookId,
+              status: "paid",
+              refundReviewStatus: { not: "resolved" },
+            },
+            select: { id: true },
+          })
+        : null;
 
     await bookAssetStorage.deleteBookAssets(bookId);
-    await prisma.book.delete({ where: { id: bookId } });
+
+    if (heldPayment) {
+      if (isD1Runtime()) {
+        await deleteBookWithRefundReviewD1(bookId, heldPayment.id);
+      } else {
+        await prisma.$transaction(async (tx) => {
+          await tx.payment.updateMany({
+            where: {
+              id: heldPayment.id,
+              bookId,
+              status: "paid",
+              refundReviewStatus: "none",
+            },
+            data: { refundReviewStatus: "required" },
+          });
+          await tx.book.delete({ where: { id: bookId } });
+        });
+      }
+      if (book.status === "partial") {
+        console.error(
+          `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+            "the owner deleted a partial book whose refund is under review — review the payment by id " +
+            "(docs/operations/refund-recovery-runbook.md)"
+        );
+      } else {
+        console.error(
+          `[ALERT][failed_book_unrefunded_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+            "the owner deleted a failed book whose payment is still paid — review and refund the payment by id " +
+            "(docs/operations/refund-recovery-runbook.md)"
+        );
+      }
+    } else {
+      await prisma.book.delete({ where: { id: bookId } });
+    }
     // Sweep the assets once more now that the row is gone. The owner can be
     // uploading a photo in another tab (lib/bookImageReplacement.ts): a photo
     // stored and attached between the first sweep and the row's deletion was
