@@ -106,6 +106,7 @@
   "freeBook": {
     "botCheckFailed": "Human verification failed. Please complete the check and try again.",
     "unavailable": "Free mini-book creation is currently unavailable. Please choose a paid plan.",
+    "shelfPackAvailable": "The organizer has already paid for books on this shelf. Reload this page and create your full book at no cost",
     "alreadyUsed": "This interview has already used its free mini-book. Please choose a paid plan to create another book.",
     "tooManyGenerations": "You've reached the free mini-book limit (up to 2 per 24 hours). Please try again later or choose a paid plan.",
     "dailyLimitReached": "Today's free mini-book limit has been reached. Please try again tomorrow (after 00:00 UTC) or choose a paid plan."

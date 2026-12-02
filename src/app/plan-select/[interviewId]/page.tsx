@@ -103,16 +103,19 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
           />
         </div>
       )}
-      <div className="mx-auto mb-8 w-full max-w-2xl">
-        <FreeBookCard
-          interviewId={interviewId}
-          illustrationStyle={style}
-          turnstileSiteKey={turnstileSiteKey}
-          nonce={nonce}
-          dailyQuotaAvailable={dailyQuotaAvailable}
-          isShelfInterview={Boolean(interview.shelfId)}
-        />
-      </div>
+      {/* Not beside a prepaid seat: a free book would put that seat out of reach. */}
+      {!packSeat && (
+        <div className="mx-auto mb-8 w-full max-w-2xl">
+          <FreeBookCard
+            interviewId={interviewId}
+            illustrationStyle={style}
+            turnstileSiteKey={turnstileSiteKey}
+            nonce={nonce}
+            dailyQuotaAvailable={dailyQuotaAvailable}
+            isShelfInterview={Boolean(interview.shelfId)}
+          />
+        </div>
+      )}
       <PlanSelector
         interviewId={interviewId}
         illustrationStyle={style}

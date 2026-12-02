@@ -33,6 +33,7 @@ import {
   type BlockingPaymentResolution,
 } from "@/lib/pendingCheckout";
 import { findActiveBookId } from "@/lib/funnelGate";
+import { getAvailableShelfPackSeat } from "@/lib/shelfPack";
 import {
   TURNSTILE_FREE_BOOK_ACTION,
   verifyTurnstileToken,
@@ -268,6 +269,19 @@ export async function POST(request: Request) {
               ? "checkout.alreadyInProgress"
               : "freeBook.alreadyUsed"
           ),
+        },
+        { status: 409 }
+      );
+    }
+
+    // A free book becomes this interview's live book, after which the prepaid
+    // seat can no longer be reached: while the organizer has one open, the
+    // participant gets the full book it already paid for instead.
+    if (interview.shelfId && (await getAvailableShelfPackSeat(interview.shelfId))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: apiErrorText(locale, "freeBook.shelfPackAvailable"),
         },
         { status: 409 }
       );
