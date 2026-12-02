@@ -315,7 +315,7 @@ describe("Cloudflare release readiness", () => {
     });
     expect(repoErrors.length).toBeGreaterThan(0);
 
-    // Status: verified in an unrelated section must not satisfy the email cutover gate.
+    // Status: verified in an unrelated section OR smuggled inside Evidence must not satisfy the header status gate.
     const wrongSection = `
 ## Other Section
 
@@ -330,6 +330,7 @@ Evidence:
 - Workers Paid plan: Active on account 123
 - Sending domain: omoidana.com SPF/DKIM/DMARC verified
 - Unverified external recipient recovery delivery: Delivered to external test inbox
+Status: verified
 `;
     expect(
       readiness.validateProductionEmailCutoverEvidence(wrongSection, "production", {

@@ -397,6 +397,21 @@ function extractMarkdownSection(markdown, headingLine) {
   return lines.slice(startIndex + 1, endIndex).join("\n");
 }
 
+function extractSectionStatus(sectionBody) {
+  const lines = sectionBody.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^(?:Required evidence|Evidence):/i.test(line)) {
+      break;
+    }
+    const match = /^Status:\s*(.+)$/i.exec(line);
+    if (match) {
+      return match[1].trim().toLowerCase();
+    }
+  }
+  return "";
+}
+
 function extractEvidenceFields(sectionBody) {
   const lines = sectionBody.split(/\r?\n/);
   const evidenceStart = lines.findIndex((line) => /^Evidence:\s*$/i.test(line.trim()));
@@ -404,7 +419,7 @@ function extractEvidenceFields(sectionBody) {
   const fields = new Map();
   for (let index = evidenceStart + 1; index < lines.length; index += 1) {
     const line = lines[index].trim();
-    const match = /^-\s*([^:]+):\s*(.*)$/.exec(line);
+    const match = /^-\s*\*{0,2}([^:*]+?)\*{0,2}:\s*(.*)$/.exec(line);
     if (match) {
       fields.set(match[1].trim().toLowerCase(), match[2].trim());
     }
@@ -436,7 +451,7 @@ export function validateProductionEmailCutoverEvidence(markdown, tier, options =
     ];
   }
 
-  if (!/^Status:\s*verified\s*$/im.test(section)) {
+  if (extractSectionStatus(section) !== "verified") {
     errors.push(
       `Cloudflare Email Service production cutover section must be marked "Status: verified" before cutover`
     );

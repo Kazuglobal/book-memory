@@ -154,7 +154,14 @@ export async function flushPendingAssetDeletions(options?: {
       console.error(
         `[ALERT][pending_asset_deletion_invalid_entry] id=${row.id} kind=${row.kind} target=${row.target}`
       );
-      await prisma.pendingAssetDeletion.deleteMany({ where: { id: row.id } });
+      try {
+        await prisma.pendingAssetDeletion.deleteMany({ where: { id: row.id } });
+      } catch (cleanupError) {
+        console.error(
+          `[ALERT][pending_asset_deletion_invalid_cleanup_failed] id=${row.id}`,
+          cleanupError
+        );
+      }
       result.skipped += 1;
       continue;
     }

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -339,5 +341,20 @@ describe("pendingAssetDeletion retry queue", () => {
     );
 
     errorLog.mockRestore();
+  });
+
+  it("defines the additive PendingAssetDeletion D1 migration with idempotent guards", async () => {
+    const migration = await readFile(
+      path.resolve("migrations/0006_pending_asset_deletion.sql"),
+      "utf8"
+    );
+
+    expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS "PendingAssetDeletion"/);
+    expect(migration).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS "PendingAssetDeletion_kind_target_key"/
+    );
+    expect(migration).toMatch(
+      /CREATE INDEX IF NOT EXISTS "PendingAssetDeletion_updatedAt_idx"/
+    );
   });
 });
