@@ -77,6 +77,9 @@ describe("japanese routes (unprefixed)", () => {
     expect(markup).toContain("公開・非公開の設定を問わず");
     expect(markup).toContain("「AIの絵にもどす」");
     expect(markup).toContain("定期処理で自動的に再試行します");
+    expect(markup).not.toContain("表紙プレビュー");
+    expect(markup).toContain("Turnstile");
+    expect(markup).toContain("IPアドレス");
     expect(markup).toContain("6. お問合せ");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toContain('href="/"');
@@ -161,6 +164,9 @@ describe("english routes (/en)", () => {
     expect(markup).toContain("revert to the AI illustration");
     expect(markup).toContain("automatically retried in the background until deletion succeeds");
     expect(markup).toContain("Deletion requests");
+    expect(markup.toLowerCase()).not.toContain("cover preview");
+    expect(markup).toContain("Turnstile");
+    expect(markup).toContain("IP address");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toMatchSnapshot();
   });
