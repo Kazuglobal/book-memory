@@ -41,7 +41,7 @@
     "description": "Regenerating is a paid purchase (from ¥{minPrice}). We'll create a new version while keeping the current one. Once it's ready, your shelf will show the new book.",
     "upgradeTeaser": "Your free 2-page mini-book is ready",
     "upgradeHeading": "Expand into a full picture book",
-    "upgradeDescription": "Keep your 2 generated illustrations and opening story while expanding to 6–30 pages plus a dedicated cover (from ¥{minPrice}). Your shelf updates automatically when ready.",
+    "upgradeDescription": "Keep your 2 generated illustrations and opening story while expanding to 6–30 pages plus a dedicated cover (from ¥{minPrice}). If you replaced one with a photo, or one is missing, every page is made anew instead. Your shelf updates automatically when ready.",
     "upgradeProceed": "Upgrade to a full book",
     "pagesCount": "{count, plural, one {# page} other {# pages}}",
     "customPlanName": "{label} plan",

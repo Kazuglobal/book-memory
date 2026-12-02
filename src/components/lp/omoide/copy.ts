@@ -159,7 +159,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       freeBanner: {
         badge: "無料お試し",
         title: "2ページ ミニ絵本（そのまま本棚公開OK）",
-        desc: "インタビュー後にすぐ無料で作成できます。もっと広げたくなったら、2枚の絵を引き継いで有料プランへアップグレード可能。",
+        desc: "インタビュー後にすぐ無料で作成できます。もっと広げたくなったら、完成した2枚の絵を引き継いで有料プランへアップグレード可能（写真に差し替えた場合を除く）。",
         price: "¥0",
       },
       fixed: [
@@ -277,7 +277,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       freeBanner: {
         badge: "Free trial",
         title: "2-page mini-book (shelf publishing included)",
-        desc: "Create one right after your interview at ¥0. Ready for more? Upgrade anytime and keep your 2 generated illustrations.",
+        desc: "Create one right after your interview at ¥0. Ready for more? Upgrade anytime and keep your 2 finished illustrations (unless you replaced one with a photo).",
         price: "¥0",
       },
       fixed: [
