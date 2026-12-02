@@ -76,6 +76,16 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+// The rate-limit key is the client address percent-encoded and length-capped.
+// Siteverify takes the address itself, and takes it as optional.
+function toRemoteIp(clientKey: string): string | null {
+  try {
+    return decodeURIComponent(clientKey);
+  } catch {
+    return null; // The cap cut an escape in half: not an address anyway.
+  }
+}
+
 /**
  * Creates a free 2-page mini-book (no dedicated cover image, shelf-publishable)
  * for a completed interview.
@@ -127,7 +137,7 @@ export async function POST(request: Request) {
     const turnstile = await verifyTurnstileToken({
       token: turnstileToken,
       expectedAction: TURNSTILE_FREE_BOOK_ACTION,
-      remoteIp: clientKey,
+      remoteIp: toRemoteIp(clientKey),
     });
     if (!turnstile.ok) {
       if (turnstile.reason === "misconfigured") {

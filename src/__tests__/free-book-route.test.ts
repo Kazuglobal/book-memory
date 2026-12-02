@@ -338,3 +338,34 @@ describe("POST /api/books/free", () => {
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/books/free: the address sent to Turnstile", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  // The rate-limit key is percent-encoded; siteverify wants the address itself.
+  it("sends an IPv6 address unencoded", async () => {
+    vi.stubEnv("RATELIMIT_TRUSTED_PROXY", "cloudflare");
+    setupHappyPath();
+
+    const { POST } = await import("@/app/api/books/free/route");
+    await POST(
+      new Request("http://localhost/api/books/free", {
+        method: "POST",
+        headers: { cookie: await ownerCookieHeader(), "cf-connecting-ip": "2001:db8::1" },
+        body: JSON.stringify({
+          interviewId: INTERVIEW_ID,
+          illustrationStyle: "watercolor",
+          turnstileToken: "valid-token",
+        }),
+      })
+    );
+
+    expect(mocks.verifyTurnstileToken).toHaveBeenCalledWith(
+      expect.objectContaining({ remoteIp: "2001:db8::1" })
+    );
+  });
+});
