@@ -10,7 +10,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   return [
   {
     heading: "1. 取得する情報",
-    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）を取得します。生成される挿絵や表紙には、入力内容をもとにご本人に似た人物が描かれる場合があります。また、絵本の作成者がページの挿絵や表紙を差し替えるためにアップロードした写真データ（位置情報等の付帯メタデータはブラウザおよびサーバー側で除去したうえで保存します）を取得します。無料ミニ絵本を作成するときは、自動化された不正利用を防ぐために Cloudflare, Inc.（米国）の Turnstile を利用します。このとき、IPアドレスやブラウザ・端末に関する情報が Cloudflare に送信されます。同社での取り扱いは、同社のプライバシーポリシーをご確認ください。",
+    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）を取得します。生成される挿絵や表紙には、入力内容をもとにご本人に似た人物が描かれる場合があります。また、絵本の作成者がページの挿絵や表紙を差し替えるためにアップロードした写真データ（位置情報等の付帯メタデータはブラウザおよびサーバー側で除去したうえで保存します）を取得します。自動化された不正利用を防ぐために Cloudflare, Inc.（米国）の Turnstile を利用します。プラン選択画面で無料ミニ絵本の欄が表示されると確認が始まり、IPアドレスやブラウザ・端末に関する情報が Cloudflare に送信されます。無料ミニ絵本の作成を申し込んだときは、当社のサーバーからも確認結果とIPアドレスを Cloudflare に送って照合します。同社での取り扱いは、同社のプライバシーポリシーをご確認ください。",
   },
   {
     heading: "2. 利用目的",
@@ -99,11 +99,13 @@ function PrivacyEn() {
           obligations.
         </p>
         <p className="text-sm leading-7 text-[#52616d]">
-          When you create a free mini-book, we use Turnstile by Cloudflare, Inc.
-          (United States) to block automated abuse. Your IP address and
-          information about your browser and device are sent to Cloudflare for
-          that check. See Cloudflare&apos;s privacy policy for how it handles
-          them.
+          We use Turnstile by Cloudflare, Inc. (United States) to block
+          automated abuse. The check starts as soon as the free mini-book section appears
+          on the plan selection page, and sends your IP address and information
+          about your browser and device to Cloudflare. When you ask for a free
+          mini-book, our server also sends the check result and your IP address
+          to Cloudflare to confirm it. See Cloudflare&apos;s privacy policy for
+          how it handles them.
         </p>
       </div>
 

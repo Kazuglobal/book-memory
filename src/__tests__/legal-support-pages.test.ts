@@ -80,6 +80,7 @@ describe("japanese routes (unprefixed)", () => {
     expect(markup).not.toContain("表紙プレビュー");
     expect(markup).toContain("Turnstile");
     expect(markup).toContain("IPアドレス");
+    expect(markup).toContain("プラン選択画面で無料ミニ絵本の欄が表示されると");
     expect(markup).toContain("6. お問合せ");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toContain('href="/"');
@@ -167,6 +168,7 @@ describe("english routes (/en)", () => {
     expect(markup.toLowerCase()).not.toContain("cover preview");
     expect(markup).toContain("Turnstile");
     expect(markup).toContain("IP address");
+    expect(markup).toContain("as soon as the free mini-book section appears");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toMatchSnapshot();
   });
