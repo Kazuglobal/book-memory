@@ -190,6 +190,7 @@ export default function ShareBookView() {
     text: p.text,
     imagePath: p.imagePath,
     imageStatus: p.imageStatus as PageData["imageStatus"],
+    imageUploaded: p.imageUploaded,
   }));
   const previousBook = navigation?.previous ?? null;
   const nextBook = navigation?.next ?? null;

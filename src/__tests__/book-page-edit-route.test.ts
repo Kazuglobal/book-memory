@@ -187,6 +187,7 @@ describe("PATCH /api/books/[bookId]/pages/[pageId]", () => {
       text: "新しいテキスト",
       imagePath: null,
       imageStatus: undefined,
+      imageUploaded: false,
     });
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveCoverImagePath, toBookResponse } from "@/lib/bookResponse";
+import { resolveCoverImagePath, toBookResponse, toPageResponse } from "@/lib/bookResponse";
 
 describe("toBookResponse", () => {
   it("prefers imageStorageKey-backed URLs over legacy imagePath", () => {
@@ -92,5 +92,30 @@ describe("resolveCoverImagePath", () => {
 
   it("returns null when neither a cover nor a first page exists", () => {
     expect(resolveCoverImagePath({ id: "book_1", coverStorageKey: null }, null)).toBeNull();
+  });
+});
+
+describe("toPageResponse: the owner's own photo", () => {
+  const page = (imageStorageKey: string | null) => ({
+    id: "page_1",
+    pageIndex: 0,
+    text: "本文",
+    imagePath: null,
+    imageStorageKey,
+    imageStatus: "completed",
+  });
+
+  // 共有ページと本棚の「よむ」はこの応答で読む。写真かどうかが届かないと、
+  // 写真も生成した絵と同じく枠いっぱいに切り抜かれ、顔が見切れる。
+  it("says the picture is the owner's photo", () => {
+    expect(
+      toPageResponse(page("books/book_1/uploads/pages/page_1.0123456789abcdef0123456789abcdef.png"))
+        .imageUploaded
+    ).toBe(true);
+  });
+
+  it("says a generated picture is not a photo", () => {
+    expect(toPageResponse(page("books/book_1/pages/page_1.png")).imageUploaded).toBe(false);
+    expect(toPageResponse(page(null)).imageUploaded).toBe(false);
   });
 });

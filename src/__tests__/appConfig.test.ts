@@ -305,14 +305,59 @@ describe("appConfig", () => {
     }
   });
 
-  it("requires Resend email delivery in production", async () => {
+  it("requires Resend or Cloudflare email delivery in production", async () => {
     stubEnv({ ...PRODUCTION_ENV, EMAIL_DRIVER: "console" });
 
     const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
 
     expect(() => assertProductionRuntimeConfig()).toThrow(
-      "Production EMAIL_DRIVER must be resend"
+      "Production EMAIL_DRIVER must be resend or cloudflare"
     );
+  });
+
+  it("accepts Cloudflare Email Service in Cloudflare production without RESEND_API_KEY", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      EMAIL_DRIVER: "cloudflare",
+      RESEND_API_KEY: "",
+      EMAIL_FROM: "noreply@example.com",
+    });
+
+    const { assertProductionRuntimeConfig } = await import("@/lib/appConfig");
+
+    expect(() => assertProductionRuntimeConfig()).not.toThrow();
+  });
+
+  it("rejects EMAIL_DRIVER=cloudflare outside Cloudflare or without EMAIL_FROM", async () => {
+    stubEnv({
+      ...PRODUCTION_ENV,
+      DEPLOYMENT_PLATFORM: "vercel",
+      DATABASE_URL: "file:./prod.db",
+      BOOK_STORAGE_DRIVER: "remote",
+      BOOK_STORAGE_BASE_URL: "https://assets.example.com",
+      BOOK_STORAGE_WRITE_TOKEN: "token",
+      KV_REST_API_URL: "https://kv.example.com",
+      KV_REST_API_TOKEN: "kv-token",
+      EMAIL_DRIVER: "cloudflare",
+      RESEND_API_KEY: "",
+      EMAIL_FROM: "noreply@example.com",
+    });
+
+    let mod = await import("@/lib/appConfig");
+    expect(() => mod.assertProductionRuntimeConfig()).toThrow(
+      "EMAIL_DRIVER=cloudflare requires DEPLOYMENT_PLATFORM=cloudflare"
+    );
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    stubEnv({
+      ...PRODUCTION_ENV,
+      EMAIL_DRIVER: "cloudflare",
+      RESEND_API_KEY: "",
+      EMAIL_FROM: "",
+    });
+    mod = await import("@/lib/appConfig");
+    expect(() => mod.assertProductionRuntimeConfig()).toThrow("EMAIL_FROM");
   });
 
   it("requires Resend credentials when configured in staging", async () => {

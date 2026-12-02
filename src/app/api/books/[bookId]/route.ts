@@ -14,8 +14,12 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
+import {
+  completePendingAssetDeletion,
+  recordPendingAssetDeletionError,
+} from "@/lib/pendingAssetDeletion";
+import { deleteBookWithAssetDeletionOutbox } from "@/lib/pendingAssetDeletionAtomic";
 import { editBookTitle, bookPublicationErrorResponse } from "@/lib/bookPublication";
-import { deleteBookWithRefundReviewD1, isD1Runtime } from "@/lib/d1Atomic";
 
 export async function GET(
   request: Request,
@@ -220,23 +224,15 @@ export async function DELETE(
 
     await bookAssetStorage.deleteBookAssets(bookId);
 
+    // Atomically mark refundReviewStatus="required" (if an unrefunded partial/
+    // failed payment exists, RR3-05), delete the Book row, and record a
+    // book_prefix sweep reservation in PendingAssetDeletion inside a single DB
+    // transaction / D1 batch so a failed delete never flips refundReviewStatus
+    // alone and a Worker stop or R2 failure during the second sweep can never
+    // orphan concurrent photo uploads.
+    await deleteBookWithAssetDeletionOutbox(bookId, heldPayment?.id ?? null);
+
     if (heldPayment) {
-      if (isD1Runtime()) {
-        await deleteBookWithRefundReviewD1(bookId, heldPayment.id);
-      } else {
-        await prisma.$transaction(async (tx) => {
-          await tx.payment.updateMany({
-            where: {
-              id: heldPayment.id,
-              bookId,
-              status: "paid",
-              refundReviewStatus: "none",
-            },
-            data: { refundReviewStatus: "required" },
-          });
-          await tx.book.delete({ where: { id: bookId } });
-        });
-      }
       if (book.status === "partial") {
         console.error(
           `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
@@ -250,8 +246,6 @@ export async function DELETE(
             "(docs/operations/refund-recovery-runbook.md)"
         );
       }
-    } else {
-      await prisma.book.delete({ where: { id: bookId } });
     }
     // Sweep the assets once more now that the row is gone. The owner can be
     // uploading a photo in another tab (lib/bookImageReplacement.ts): a photo
@@ -263,13 +257,17 @@ export async function DELETE(
     // survives and the owner can retry.
     try {
       await bookAssetStorage.deleteBookAssets(bookId);
+      await completePendingAssetDeletion("book_prefix", bookId);
     } catch (error) {
       // The book is deleted either way; do not tell the owner it failed.
+      // The book_prefix deletion reservation is already committed in D1 so the
+      // watchdog cron will retry until storage confirms removal.
       console.error(
         `[ALERT][book_asset_sweep_failed] bookId=${bookId}; the book row is deleted but the second ` +
           "asset sweep failed — check storage for books/" + bookId + "/",
         error
       );
+      await recordPendingAssetDeletionError("book_prefix", bookId, error);
     }
     await purgeInterviewPreview(book.interviewId);
 

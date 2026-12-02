@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   bookDelete: vi.fn(),
   paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   paymentUpdateMany: vi.fn(async () => ({ count: 1 })),
+  pendingAssetDeletionUpsert: vi.fn(async () => ({ id: "pad_book_1" })),
+  pendingAssetDeletionDeleteMany: vi.fn(async () => ({ count: 1 })),
+  pendingAssetDeletionUpdateMany: vi.fn(async () => ({ count: 1 })),
   assertCanEditBook: vi.fn(),
   deleteBookAssets: vi.fn(),
 }));
@@ -23,6 +26,11 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.paymentFindFirst,
       updateMany: mocks.paymentUpdateMany,
     },
+    pendingAssetDeletion: {
+      upsert: mocks.pendingAssetDeletionUpsert,
+      deleteMany: mocks.pendingAssetDeletionDeleteMany,
+      updateMany: mocks.pendingAssetDeletionUpdateMany,
+    },
     $transaction: async (fn: (tx: unknown) => unknown) =>
       fn({
         book: {
@@ -33,6 +41,7 @@ vi.mock("@/lib/prisma", () => ({
         payment: {
           updateMany: mocks.paymentUpdateMany,
         },
+        pendingAssetDeletion: { upsert: mocks.pendingAssetDeletionUpsert },
       }),
   },
 }));
@@ -142,6 +151,7 @@ describe("book route", () => {
             text: "本文",
             imagePath: null,
             imageStatus: "completed",
+            imageUploaded: false,
           },
         ],
       },
@@ -702,6 +712,20 @@ describe("DELETE /api/books/[bookId]", () => {
       expect.stringContaining(`[ALERT][book_asset_sweep_failed] bookId=${bookId}`),
       expect.any(Error)
     );
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind_target: { kind: "book_prefix", target: bookId } },
+        create: expect.objectContaining({
+          kind: "book_prefix",
+          target: bookId,
+        }),
+      })
+    );
+    // Outbox reservation must be recorded in the book-deletion transaction BEFORE the second sweep runs.
+    expect(mocks.pendingAssetDeletionUpsert.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteBookAssets.mock.invocationCallOrder[1]
+    );
+    expect(mocks.pendingAssetDeletionDeleteMany).not.toHaveBeenCalled();
     errorLog.mockRestore();
   });
 

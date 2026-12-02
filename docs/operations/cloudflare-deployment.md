@@ -84,18 +84,22 @@ Before `npm run deploy:production`:
 
 1. Replace the production D1 placeholder with the real ID.
 2. Add the exact custom-domain route and keep `workers_dev=false`.
-3. Register live Stripe, Resend, final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
-4. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
-5. Run the production Worker build and final security/diff scans.
+3. Register live Stripe, Cloudflare Email Service sender (`EMAIL_FROM` on an onboarded domain; or `RESEND_API_KEY` + `EMAIL_FROM` if using `EMAIL_DRIVER=resend`), final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
+4. When `EMAIL_DRIVER=cloudflare`, first upload a zero-traffic preview version (`npm run upload:production`) and verify all three Email Service production cutover prerequisites against that target Worker version, recording them under `## Production Email Delivery (Cloudflare Email Service)` in `docs/operations/external-release-evidence.md` with `Status: verified`:
+   - Cloudflare **Workers Paid** plan is active on the production account (Workers Free limits Cloudflare Email Service sends to Verified Destination Addresses only and fails arbitrary customer emails with `E_RECIPIENT_PLAN_RESTRICTED`).
+   - Sending domain matching `EMAIL_FROM` is onboarded to Cloudflare Email Sending (`npx wrangler email sending list` / `npx wrangler email sending settings <domain>`) with SPF, DKIM, and DMARC verified.
+   - Live book-recovery email delivery succeeds from the uploaded target Worker version to an **unverified external recipient address** (an address NOT listed in Cloudflare Dashboard → Email Service → Email Routing → Destination Addresses), confirming arbitrary buyers receive server-generated recovery links. Record the tested Worker Version ID alongside the delivery result.
+5. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
+6. Run the production Worker build and final security/diff scans.
 
-Run the authenticated fail-closed preflight immediately before either deploy:
+`npm run deploy:production` automatically executes the authenticated fail-closed preflight (`scripts/check-cloudflare-release-readiness.mjs --tier production --domain https://omoidana.com`) before building or deploying, so production cutover is blocked while `docs/operations/external-release-evidence.md` remains `Status: pending` (set `CLOUDFLARE_ACCOUNT_ID` if Wrangler can access multiple accounts). You can also run the preflight standalone before either deploy:
 
 ```bash
 npm run release:preflight:staging -- --account-id <cloudflare-account-id>
 npm run release:preflight:production -- --account-id <cloudflare-account-id> --domain https://<approved-domain>
 ```
 
-The preflight rejects placeholder D1 IDs, a missing or mismatched production custom-domain route, wrong tier/resource names, missing private R2/D1 bindings, missing cron or observability configuration, and missing remote Worker secret names. It then binds `whoami`, live `d1 info`, live `r2 bucket info`, and the remote D1 migration list to the configured environment. A passing local build is not a substitute for this authenticated gate.
+The preflight rejects placeholder D1 IDs, a missing or mismatched production custom-domain route, wrong tier/resource names, missing private R2/D1 bindings, missing cron or observability configuration, missing remote Worker secret names, and (for production `EMAIL_DRIVER=cloudflare`) unverified Email Service cutover evidence in `docs/operations/external-release-evidence.md` (Workers Paid plan, onboarded sending domain, and live recovery-email delivery to an unverified external recipient). It then binds `whoami`, live `d1 info`, live `r2 bucket info`, and the remote D1 migration list to the configured environment. A passing local build or `--local-only` preflight is not a substitute for this authenticated gate.
 
 Production rollback uses a previously uploaded Worker version. D1/R2 rollback restores one matching generation into new resources and rebinds only after reconciliation; never overwrite the only production database or bucket.
 

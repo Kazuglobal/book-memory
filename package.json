@@ -15,7 +15,7 @@
     "preview": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare preview",
     "deploy": "node -e \"console.error('Refusing to deploy without an environment. Use npm run deploy:staging or npm run deploy:production.'); process.exit(1)\"",
     "deploy:staging": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build --env=staging && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare deploy --env=staging -- --keep-vars",
-    "deploy:production": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build --env=production && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare deploy --env=production -- --keep-vars",
+    "deploy:production": "node scripts/check-cloudflare-release-readiness.mjs --tier production --domain https://omoidana.com && node scripts/check-private-assets.mjs && opennextjs-cloudflare build --env=production && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare deploy --env=production -- --keep-vars",
     "upload": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare upload -- --keep-vars",
     "upload:staging": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build --env=staging && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare upload --env=staging -- --keep-vars",
     "upload:production": "node scripts/check-private-assets.mjs && opennextjs-cloudflare build --env=production && node scripts/check-private-assets.mjs --built && opennextjs-cloudflare upload --env=production -- --keep-vars",

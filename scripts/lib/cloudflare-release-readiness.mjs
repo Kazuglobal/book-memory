@@ -39,7 +39,8 @@ const BASE_REQUIRED_SECRETS = [
   "SUPPORT_MONITORING_OWNER",
 ];
 
-const PRODUCTION_ONLY_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
+const RESEND_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
+const CLOUDFLARE_EMAIL_SECRETS = ["EMAIL_FROM"];
 const EXPECTED_CRONS = ["0 3 * * *", "0 4 * * 1", "*/10 * * * *", "30 3 * * *"];
 const STAGING_GENERATED_SECRETS = [
   "BOOK_OWNER_SECRET",
@@ -158,9 +159,29 @@ function normalizeDomain(value) {
   }
 }
 
-function requiredSecretNames(tier) {
+function requiredSecretNames(tier, emailDriver, { strict = false } = {}) {
+  const effectiveDriver =
+    typeof emailDriver === "string" && emailDriver.trim()
+      ? emailDriver.trim().toLowerCase()
+      : tier === "production"
+        ? "cloudflare"
+        : "console";
+  if (effectiveDriver === "resend") {
+    return [...BASE_REQUIRED_SECRETS, ...RESEND_SECRETS];
+  }
+  if (effectiveDriver === "cloudflare") {
+    return [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS];
+  }
+  if (effectiveDriver === "console") {
+    return tier === "production"
+      ? [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS]
+      : [...BASE_REQUIRED_SECRETS];
+  }
+  if (strict) {
+    throw new Error(`Unsupported emailDriver: ${effectiveDriver}`);
+  }
   return tier === "production"
-    ? [...BASE_REQUIRED_SECRETS, ...PRODUCTION_ONLY_SECRETS]
+    ? [...BASE_REQUIRED_SECRETS, ...CLOUDFLARE_EMAIL_SECRETS]
     : [...BASE_REQUIRED_SECRETS];
 }
 
@@ -197,8 +218,33 @@ export function validateReleaseConfig(config, tier, options = {}) {
   if (vars.CSP_MODE !== "enforce") {
     errors.push(`env.${tier}.vars.CSP_MODE must be enforce`);
   }
-  if (tier === "production" && vars.EMAIL_DRIVER !== "resend") {
-    errors.push("env.production.vars.EMAIL_DRIVER must be resend");
+  const emailDriver = String(vars.EMAIL_DRIVER ?? "").trim().toLowerCase();
+  if (tier === "production" && emailDriver !== "cloudflare" && emailDriver !== "resend") {
+    errors.push("env.production.vars.EMAIL_DRIVER must be cloudflare or resend");
+  }
+  if (
+    tier === "staging" &&
+    emailDriver !== "console" &&
+    emailDriver !== "cloudflare" &&
+    emailDriver !== "resend"
+  ) {
+    errors.push("env.staging.vars.EMAIL_DRIVER must be console, cloudflare, or resend");
+  }
+  if (emailDriver === "cloudflare") {
+    const emailBinding = Array.isArray(environment.send_email)
+      ? environment.send_email.find((binding) => binding?.name === "EMAIL")
+      : null;
+    if (!emailBinding) {
+      errors.push(`env.${tier} requires the EMAIL send_email binding`);
+    } else if (
+      tier === "production" &&
+      (emailBinding.destination_address !== undefined ||
+        emailBinding.allowed_destination_addresses !== undefined)
+    ) {
+      errors.push(
+        "env.production EMAIL send_email binding must not restrict destination addresses"
+      );
+    }
   }
 
   const d1 = Array.isArray(environment.d1_databases)
@@ -253,7 +299,7 @@ export function validateReleaseConfig(config, tier, options = {}) {
   }
 
   const required = new Set(environment.secrets?.required ?? []);
-  for (const name of requiredSecretNames(tier)) {
+  for (const name of requiredSecretNames(tier, emailDriver)) {
     if (!required.has(name)) errors.push(`env.${tier}.secrets.required is missing ${name}`);
   }
 
@@ -285,19 +331,167 @@ export function validateReleaseConfig(config, tier, options = {}) {
   return errors;
 }
 
-export function missingRemoteSecrets(payload, tier) {
+export function missingRemoteSecrets(payload, tier, options = {}) {
   const present = new Set(
     (Array.isArray(payload) ? payload : payload?.secrets ?? [])
       .map((entry) => (typeof entry === "string" ? entry : entry?.name))
       .filter(Boolean)
   );
-  return requiredSecretNames(tier).filter((name) => !present.has(name));
+  return requiredSecretNames(tier, options.emailDriver, { strict: true }).filter(
+    (name) => !present.has(name)
+  );
 }
 
 export function expectedReleaseResources(tier) {
   const expected = EXPECTED_RESOURCES[tier];
   if (!expected) throw new Error("tier must be staging or production");
   return { ...expected };
+}
+
+const EMAIL_CUTOVER_SECTION_HEADING =
+  "## Production Email Delivery (Cloudflare Email Service)";
+const PLACEHOLDER_EVIDENCE_RE =
+  /^(?:pending|tbd|todo|n\/a|none|unverified|unknown|placeholder)\b/i;
+const HOSTNAME_TOKEN_RE =
+  /(?<![a-z0-9.-])([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(?![a-z0-9.-])/gi;
+
+function effectiveEmailDriver(tier, emailDriver) {
+  return typeof emailDriver === "string" && emailDriver.trim()
+    ? emailDriver.trim().toLowerCase()
+    : tier === "production"
+      ? "cloudflare"
+      : "console";
+}
+
+function isConcreteEvidenceValue(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return false;
+  if (/<[^>]+>/.test(trimmed)) return false;
+  if (PLACEHOLDER_EVIDENCE_RE.test(trimmed)) return false;
+  return true;
+}
+
+function mentionsApprovedDomain(value, expectedDomain) {
+  if (!expectedDomain) return true;
+  const allowed = [expectedDomain];
+  if (expectedDomain.startsWith("www.") && expectedDomain.length > 4) {
+    allowed.push(expectedDomain.slice(4));
+  }
+  const matches = String(value ?? "").toLowerCase().match(HOSTNAME_TOKEN_RE) ?? [];
+  return matches.some((token) =>
+    allowed.some((domain) => token === domain || token.endsWith(`.${domain}`))
+  );
+}
+
+function extractMarkdownSection(markdown, headingLine) {
+  const lines = String(markdown ?? "").split(/\r?\n/);
+  const startIndex = lines.findIndex((line) => line.trim() === headingLine);
+  if (startIndex === -1) return null;
+  let endIndex = lines.length;
+  for (let index = startIndex + 1; index < lines.length; index += 1) {
+    if (/^##\s+/.test(lines[index])) {
+      endIndex = index;
+      break;
+    }
+  }
+  return lines.slice(startIndex + 1, endIndex).join("\n");
+}
+
+function extractSectionStatus(sectionBody) {
+  const lines = sectionBody.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^(?:Required evidence|Evidence):/i.test(line)) {
+      break;
+    }
+    const match = /^Status:\s*(.+)$/i.exec(line);
+    if (match) {
+      return match[1].trim().toLowerCase();
+    }
+  }
+  return "";
+}
+
+function extractEvidenceFields(sectionBody) {
+  const lines = sectionBody.split(/\r?\n/);
+  const evidenceStart = lines.findIndex((line) => /^Evidence:\s*$/i.test(line.trim()));
+  if (evidenceStart === -1) return null;
+  const fields = new Map();
+  for (let index = evidenceStart + 1; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    const match = /^-\s*\*{0,2}([^:*]+?)\*{0,2}:\s*(.*)$/.exec(line);
+    if (match) {
+      fields.set(match[1].trim().toLowerCase(), match[2].trim());
+    }
+  }
+  return fields;
+}
+
+export function manualProductionEmailChecks(tier, options = {}) {
+  if (tier !== "production") return [];
+  if (effectiveEmailDriver(tier, options.emailDriver) !== "cloudflare") return [];
+  const expectedDomain = normalizeDomain(options.domain);
+  const domainHint = expectedDomain || "<approved-domain>";
+  return [
+    "Verify Cloudflare Workers Paid plan is active on the target account (Workers Free limits Email Service sends to Verified Destination Addresses and rejects arbitrary buyers with E_RECIPIENT_PLAN_RESTRICTED).",
+    `Verify sending domain matching EMAIL_FROM (${domainHint}) is onboarded to Cloudflare Email Sending (npx wrangler email sending list) with SPF, DKIM, and DMARC verified.`,
+    "Send a live recovery email from the deployed production/preview Worker to an unverified external recipient address (NOT listed in Cloudflare Email Routing > Destination Addresses) and record all three results under '## Production Email Delivery (Cloudflare Email Service)' in docs/operations/external-release-evidence.md with 'Status: verified'.",
+  ];
+}
+
+export function validateProductionEmailCutoverEvidence(markdown, tier, options = {}) {
+  if (tier !== "production") return [];
+  if (effectiveEmailDriver(tier, options.emailDriver) !== "cloudflare") return [];
+
+  const errors = [];
+  const section = extractMarkdownSection(markdown, EMAIL_CUTOVER_SECTION_HEADING);
+  if (section === null) {
+    return [
+      `external-release-evidence.md is missing "${EMAIL_CUTOVER_SECTION_HEADING}"`,
+    ];
+  }
+
+  if (extractSectionStatus(section) !== "verified") {
+    errors.push(
+      `Cloudflare Email Service production cutover section must be marked "Status: verified" before cutover`
+    );
+  }
+
+  const fields = extractEvidenceFields(section);
+  if (!fields) {
+    errors.push(
+      `Cloudflare Email Service production cutover section is missing an "Evidence:" block`
+    );
+    return errors;
+  }
+
+  const workersPaid = fields.get("workers paid plan");
+  if (!isConcreteEvidenceValue(workersPaid)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Workers Paid plan"'
+    );
+  }
+
+  const expectedDomain = normalizeDomain(options.domain);
+  const sendingDomain = fields.get("sending domain");
+  if (!isConcreteEvidenceValue(sendingDomain)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Sending domain"'
+    );
+  } else if (expectedDomain && !mentionsApprovedDomain(sendingDomain, expectedDomain)) {
+    errors.push(
+      `Production email cutover evidence "Sending domain" must reference ${expectedDomain} (or a subdomain of it)`
+    );
+  }
+
+  const unverifiedRecipient = fields.get("unverified external recipient recovery delivery");
+  if (!isConcreteEvidenceValue(unverifiedRecipient)) {
+    errors.push(
+      'Production email cutover evidence is missing concrete confirmation for "Unverified external recipient recovery delivery"'
+    );
+  }
+
+  return errors;
 }
 
 export function buildStagingSecretPayload(source, options = {}) {

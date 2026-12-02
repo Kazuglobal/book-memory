@@ -56,3 +56,8 @@ export function requireBookAssetsBucket(): R2Bucket {
   }
   return bucket;
 }
+
+export function getEmailBinding(): SendEmail | null {
+  const binding = getCloudflareEnv()?.EMAIL;
+  return binding && typeof binding.send === "function" ? binding : null;
+}
