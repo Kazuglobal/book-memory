@@ -31,6 +31,7 @@ export interface BlockingPayment {
   pageCount: number;
   amountYen: number;
   sourceBookId: string | null;
+  createdAt?: Date;
 }
 
 /** What the buyer is asking for now. `email` must already be normalized. */
@@ -63,6 +64,21 @@ export type BlockingPaymentResolution =
 // Resuming a session that is about to expire would strand the buyer on
 // Stripe's "expired" page; replace it instead.
 const RESUME_MIN_REMAINING_MS = 5 * 60 * 1000;
+
+// A free book's Payment goes from `pending` to `paid` within the request that
+// created it. One still pending after this long was left behind by a Worker
+// that stopped in between, and nothing else would ever move it.
+const FREE_PENDING_STALE_MS = 5 * 60 * 1000;
+
+function isAbandonedFreePayment(payment: BlockingPayment, now: number): boolean {
+  return (
+    payment.status === "pending" &&
+    payment.plan === FREE_PLAN_KEY &&
+    !payment.bookId &&
+    payment.createdAt !== undefined &&
+    now - payment.createdAt.getTime() > FREE_PENDING_STALE_MS
+  );
+}
 
 /** The two calls this module makes on `stripe.checkout.sessions`. */
 interface CheckoutSessions {
@@ -169,6 +185,9 @@ export async function resolveBlockingPayment(input: {
 
   if (payment.status === "paid") {
     return resolvePaidPayment(payment, requested);
+  }
+  if (isAbandonedFreePayment(payment, now)) {
+    return failAbandonedPayment(payment);
   }
   // A pack seat or free 2-page book's ¥0 payment has no Stripe session: never touch it here.
   if (

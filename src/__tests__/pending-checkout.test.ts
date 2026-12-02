@@ -368,3 +368,51 @@ describe("failExpiredCheckoutPayment", () => {
     });
   });
 });
+
+// Review 2026-12-02: a free book's Payment has no Stripe session, so nothing
+// ever moved a row left `pending` by a crashed start. It blocked the free book,
+// the card checkout and the pack seat for that interview forever.
+describe("a free mini-book payment left pending by a crashed start", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const free: BlockingPayment = {
+    ...pending,
+    plan: "free",
+    amountYen: 0,
+    stripeSessionId: "free_abc",
+    ownerClaimToken: null,
+  };
+
+  it.each([
+    ["a card checkout", samePurchase],
+    ["a seat redemption", null],
+  ])("is failed after five minutes so %s can proceed", async (_label, requested) => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    const stripe = sessions([]);
+    const result = await resolveBlockingPayment({
+      payment: { ...free, createdAt: new Date(NOW - 6 * 60 * 1000) },
+      requested,
+      sessions: stripe as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "proceed" });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", status: "pending" },
+      data: { status: "failed" },
+    });
+    expect(stripe.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("still blocks while the start may be running", async () => {
+    const result = await resolveBlockingPayment({
+      payment: { ...free, createdAt: new Date(NOW - 60 * 1000) },
+      requested: samePurchase,
+      sessions: sessions([]) as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "busy" });
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+  });
+});

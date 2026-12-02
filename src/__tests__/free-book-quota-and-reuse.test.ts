@@ -419,3 +419,54 @@ describe("Free 2-page book generation, refund safety, recovery guard, and upgrad
     });
   });
 });
+
+// Review 2026-12-02: an error before the book was created left the free
+// Payment `pending`, because the refund path only claims `paid` rows.
+describe("a free book that fails before its book exists", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it("ends the payment as failed instead of leaving it pending", async () => {
+    const row = {
+      id: "pay_free_crash",
+      status: "pending",
+      plan: FREE_PLAN_KEY,
+      amountYen: 0,
+      stripePaymentIntent: null,
+      shelfPackId: null,
+      bookId: null,
+    };
+    vi.doMock("@/lib/prisma", () => ({
+      prisma: {
+        interview: { findUnique: vi.fn().mockRejectedValue(new Error("D1 unavailable")) },
+        payment: {
+          findUnique: vi.fn(async () => ({ ...row })),
+          updateMany: vi.fn(
+            async (args: { where: { status?: string }; data: { status: string } }) => {
+              if (args.where.status && args.where.status !== row.status) return { count: 0 };
+              row.status = args.data.status;
+              return { count: 1 };
+            }
+          ),
+        },
+      },
+    }));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+    const bookId = await processPaymentAndGenerateBook({
+      paymentId: row.id,
+      stripePaymentIntentId: null,
+      interviewId: "int_1",
+      illustrationStyle: "watercolor",
+      plan: FREE_PLAN_KEY,
+      pageCount: 2,
+    });
+
+    expect(bookId).toBeNull();
+    expect(row.status).toBe("failed");
+  });
+});

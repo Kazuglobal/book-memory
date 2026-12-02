@@ -1295,6 +1295,10 @@ export async function processPaymentAndGenerateBook(params: {
       // stay charged with nothing to show for it. Refund it now.
       await failPaymentPreparation(paymentId, stripePaymentIntentId);
     } else {
+      // A free book has no webhook or verify call that would try again, and
+      // handleGenerationFailure only claims `paid`: end a still-pending row
+      // here, or it blocks every later order for this interview.
+      if (plan === FREE_PLAN_KEY) await failPaymentPreparation(paymentId, null);
       await handleGenerationFailure(paymentId);
     }
     return null;
