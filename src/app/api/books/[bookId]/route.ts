@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { FREE_PLAN_KEY } from "@/lib/constants";
 import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
@@ -210,7 +211,7 @@ export async function DELETE(
     // for the refund runbook first.
     if (book.status === "partial") {
       const heldPayment = await prisma.payment.findFirst({
-        where: { bookId, status: "paid" },
+        where: { bookId, status: "paid", plan: { not: FREE_PLAN_KEY } },
         select: { id: true },
       });
       if (heldPayment) {

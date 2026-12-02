@@ -39,7 +39,7 @@ async function main() {
       where: {
         OR: [
           { status: "paid_generation_failed" },
-          { status: "paid", book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } } },
+          { status: "paid", plan: { not: "free" }, book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } } },
         ],
       },
       orderBy: { createdAt: "asc" },

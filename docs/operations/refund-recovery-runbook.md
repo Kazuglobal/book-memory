@@ -45,7 +45,7 @@
 ```sql
 SELECT p.id, p.stripeSessionId, p.stripePaymentIntent, p.shelfPackId, p.createdAt
 FROM Payment p JOIN Book b ON b.id=p.bookId
-WHERE p.status='paid' AND b.status IN ('partial','failed')
+WHERE p.status='paid' AND p.plan<>'free' AND b.status IN ('partial','failed')
 AND EXISTS (SELECT 1 FROM Page pg WHERE pg.bookId=b.id AND pg.imageStatus IN ('failed','pending'))
 ORDER BY p.createdAt;
 ```

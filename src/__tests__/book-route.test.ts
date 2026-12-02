@@ -514,7 +514,8 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookDelete).toHaveBeenCalled();
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
-      where: { bookId: "clxpartialbookabcdefghi", status: "paid" },
+      // A free book took no payment, so it is never under refund review.
+      where: { bookId: "clxpartialbookabcdefghi", status: "paid", plan: { not: "free" } },
       select: { id: true },
     });
     expect(alert.mock.calls.flat().join(" ")).toContain(
