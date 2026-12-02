@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   interviewFindUnique: vi.fn(),
   bookFindFirst: vi.fn(),
   canEditInterviewById: vi.fn(),
-  getAvailableShelfPackSeat: vi.fn(),
+  findRedeemableShelfPackSeat: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
@@ -33,8 +33,8 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/interviewOwnership", () => ({
   canEditInterviewById: mocks.canEditInterviewById,
 }));
-vi.mock("@/lib/shelfPack", () => ({
-  getAvailableShelfPackSeat: mocks.getAvailableShelfPackSeat,
+vi.mock("@/lib/shelfPackEligibility", () => ({
+  findRedeemableShelfPackSeat: mocks.findRedeemableShelfPackSeat,
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound }));
 vi.mock("@/components/FunnelSteps", () => ({ default: () => null }));
@@ -99,7 +99,7 @@ describe("plan step guards", () => {
   });
   it.each([
     ["a prepaid seat is open", { plan: "standard", seatsLeft: 2 }, ["pack"]],
-    ["no seat is open", null, ["free"]],
+    ["no seat is open, or none this participant may use", null, ["free"]],
   ])("offers only the right card when %s", async (_label, seat, cards) => {
     givenInterview("completed");
     mocks.interviewFindUnique.mockResolvedValue({
@@ -109,7 +109,7 @@ describe("plan step guards", () => {
       turns: [],
     });
     mocks.bookFindFirst.mockResolvedValue(null);
-    mocks.getAvailableShelfPackSeat.mockResolvedValue(seat);
+    mocks.findRedeemableShelfPackSeat.mockResolvedValue(seat);
 
     const markup = renderToStaticMarkup(await openPlanStep("crayon"));
 

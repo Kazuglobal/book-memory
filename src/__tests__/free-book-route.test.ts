@@ -17,13 +17,13 @@ const mocks = vi.hoisted(() => ({
   checkFreeBookRateLimit: vi.fn(),
   consumeFreeBookDailyQuota: vi.fn(),
   releaseFreeBookDailyQuota: vi.fn(),
-  getAvailableShelfPackSeat: vi.fn(
+  findRedeemableShelfPackSeat: vi.fn(
     async (): Promise<{ plan: string; seatsLeft: number } | null> => null
   ),
 }));
 
-vi.mock("@/lib/shelfPack", () => ({
-  getAvailableShelfPackSeat: mocks.getAvailableShelfPackSeat,
+vi.mock("@/lib/shelfPackEligibility", () => ({
+  findRedeemableShelfPackSeat: mocks.findRedeemableShelfPackSeat,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -317,7 +317,7 @@ describe("POST /api/books/free", () => {
   // still open hid the seat for good, and the participant paid a second time.
   it("refuses the free mini-book while the shelf still has a prepaid seat", async () => {
     setupHappyPath();
-    mocks.getAvailableShelfPackSeat.mockResolvedValueOnce({ plan: "standard", seatsLeft: 3 });
+    mocks.findRedeemableShelfPackSeat.mockResolvedValueOnce({ plan: "standard", seatsLeft: 3 });
 
     const { POST } = await import("@/app/api/books/free/route");
     const response = await POST(
@@ -333,6 +333,11 @@ describe("POST /api/books/free", () => {
     );
 
     expect(response.status).toBe(409);
+    expect(mocks.findRedeemableShelfPackSeat).toHaveBeenCalledWith({
+      shelfId: "clxshelfvalidabcdefgh12",
+      interviewId: INTERVIEW_ID,
+      cookieHeader: expect.stringContaining("ehon_interview_owner_"),
+    });
     expect(mocks.checkFreeBookRateLimit).not.toHaveBeenCalled();
     expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).not.toHaveBeenCalled();

@@ -8,17 +8,17 @@ import FunnelBackLink from "@/components/FunnelBackLink";
 import FreeBookCard from "@/components/FreeBookCard";
 import PackRedeemCard from "@/components/PackRedeemCard";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
-import { getAvailableShelfPackSeat } from "@/lib/shelfPack";
+import { findRedeemableShelfPackSeat } from "@/lib/shelfPackEligibility";
 import { findActiveBookId } from "@/lib/funnelGate";
 import { hasFreeBookDailyQuota } from "@/lib/geminiQuota";
 import { getTurnstileSiteKey } from "@/lib/turnstile";
 import { isValidIllustrationStyle } from "@/lib/validation";
 
-async function readRequestNonce(): Promise<string | undefined> {
+async function readRequestHeader(name: string): Promise<string | null> {
   try {
-    return (await headers()).get("x-nonce") ?? undefined;
+    return (await headers()).get(name);
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -67,10 +67,16 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
   }
   const style = requestedStyle;
   const answerCount = interview.turns.filter((turn) => turn.role === "user").length;
+  // Only a seat this participant can really redeem: offering one the redeem
+  // step refuses would hide the free card and leave card payment only.
   const packSeat = interview.shelfId
-    ? await getAvailableShelfPackSeat(interview.shelfId)
+    ? await findRedeemableShelfPackSeat({
+        shelfId: interview.shelfId,
+        interviewId,
+        cookieHeader: await readRequestHeader("cookie"),
+      })
     : null;
-  const nonce = await readRequestNonce();
+  const nonce = (await readRequestHeader("x-nonce")) ?? undefined;
   const turnstileSiteKey = getTurnstileSiteKey();
   const dailyQuotaAvailable = await hasFreeBookDailyQuota();
   const t = await getTranslations("planSelect");
