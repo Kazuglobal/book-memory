@@ -22,9 +22,11 @@ const PLAN_COLORS: Record<PricingPlan, string> = {
 export default function RegenerateCheckoutCard({
   bookId,
   illustrationStyle,
+  isFreeBook = false,
 }: {
   bookId: string;
   illustrationStyle: string;
+  isFreeBook?: boolean;
 }) {
   const t = useTranslations("book.regenerate");
   const tCommon = useTranslations("common");
@@ -111,9 +113,17 @@ export default function RegenerateCheckoutCard({
   return (
     <div className="bg-gradient-to-br from-candy/10 via-white to-lavender/10 rounded-3xl border border-candy/20 shadow-book p-6 flex flex-col gap-5">
       <div className="space-y-1">
-        <p className="text-sm font-bold text-candy-dark">{t("teaser")}</p>
-        <h3 className="text-xl font-bold text-charcoal">{t("heading")}</h3>
-        <p className="text-sm text-charcoal-light">{t("description", { minPrice: minPriceYen.toLocaleString() })}</p>
+        <p className="text-sm font-bold text-candy-dark">
+          {isFreeBook ? t("upgradeTeaser") : t("teaser")}
+        </p>
+        <h3 className="text-xl font-bold text-charcoal">
+          {isFreeBook ? t("upgradeHeading") : t("heading")}
+        </h3>
+        <p className="text-sm text-charcoal-light">
+          {t(isFreeBook ? "upgradeDescription" : "description", {
+            minPrice: minPriceYen.toLocaleString(),
+          })}
+        </p>
       </div>
 
       {/* 固定プラン: 3 列は 390px で「スタンダー/ド」と単語の途中で折れるので、狭い画面では縦に並べる */}
@@ -246,7 +256,11 @@ export default function RegenerateCheckoutCard({
         disabled={loading || !email.trim()}
         className="btn-primary disabled:opacity-50 self-start"
       >
-        {loading ? tCommon("checkoutRedirecting") : t("proceed")}
+        {loading
+          ? tCommon("checkoutRedirecting")
+          : isFreeBook
+            ? t("upgradeProceed")
+            : t("proceed")}
       </button>
       <PurchaseLegalNotice align="left" />
     </div>

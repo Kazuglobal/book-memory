@@ -70,6 +70,7 @@ describe("runRefundSweep", () => {
       expect.objectContaining({
         where: {
           status: "paid",
+          plan: { not: "free" },
           createdAt: { gte: expect.any(Date) },
           book: {
             is: { status: "partial", pages: { some: { imageStatus: "failed" } } },

@@ -201,7 +201,7 @@ describe("checkout route - custom plan validation", () => {
     expect(json).toEqual({
       success: false,
       error:
-        "For the custom plan, please specify a whole number of pages between 13 and 30.",
+        "For the custom plan, please specify a whole number of pages between 17 and 30.",
     });
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
   });
@@ -240,7 +240,7 @@ describe("checkout route - custom plan validation", () => {
     expect(response.status).toBe(400);
   });
 
-  it("creates checkout with price_data and unit_amount for custom plan (15 pages)", async () => {
+  it("creates checkout with price_data and unit_amount for custom plan (20 pages)", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",
       status: "completed",
@@ -258,7 +258,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })
@@ -270,7 +270,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 4880,
+              unit_amount: 1800,
             }),
           }),
         ],
@@ -280,8 +280,8 @@ describe("checkout route - custom plan validation", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           plan: "custom",
-          pageCount: 15,
-          amountYen: 4880,
+          pageCount: 20,
+          amountYen: 1800,
         }),
       })
     );
@@ -341,7 +341,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })
@@ -354,7 +354,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 4880,
+              unit_amount: 1800,
               tax_behavior: "inclusive",
             }),
           }),
@@ -385,7 +385,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })

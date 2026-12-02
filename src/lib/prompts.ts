@@ -130,10 +130,44 @@ Return an easy first question, one anyone can answer, asking what the person spe
 最近、何をして過ごす時間が多いかを尋ねる、誰でも答えやすい1問目を返してください。質問のみを出力してください。`;
 }
 
+export type ExistingOpeningPage = {
+  pageIndex: number;
+  text: string;
+};
+
+function buildOpeningContinuationBlockEn(
+  existingOpeningPages?: ExistingOpeningPage[]
+): string {
+  if (!existingOpeningPages || existingOpeningPages.length === 0) {
+    return "";
+  }
+  const lines = existingOpeningPages
+    .map((page) => `Page ${page.pageIndex + 1}: ${JSON.stringify(page.text)}`)
+    .join("\n");
+  return `\n\n## Existing opening pages to preserve (upgrade from free mini-book)
+The first ${existingOpeningPages.length} pages below already have finished illustrations that will be reused verbatim. Keep pages 1 through ${existingOpeningPages.length} faithful to these opening scenes and texts, then continue and expand the story smoothly from page ${existingOpeningPages.length + 1} onward without repeating what was already told:
+${lines}`;
+}
+
+function buildOpeningContinuationBlockJa(
+  existingOpeningPages?: ExistingOpeningPage[]
+): string {
+  if (!existingOpeningPages || existingOpeningPages.length === 0) {
+    return "";
+  }
+  const lines = existingOpeningPages
+    .map((page) => `${page.pageIndex + 1}ページ目: ${JSON.stringify(page.text)}`)
+    .join("\n");
+  return `\n\n## 引き継ぐ冒頭ページ（無料ミニ絵本からのアップグレード）
+最初の${existingOpeningPages.length}ページには既に完成した挿絵があり、そのまま引き継ぎます。1〜${existingOpeningPages.length}ページ目は以下の冒頭内容・場面の流れをそのまま保ち、${existingOpeningPages.length + 1}ページ目以降で重複なく物語を自然に広げて完結させてください:
+${lines}`;
+}
+
 function buildBookGenerationPromptEn(
   turns: TurnData[],
   style: IllustrationStyle,
-  pageCount: number
+  pageCount: number,
+  existingOpeningPages?: ExistingOpeningPage[]
 ): string {
   const conversation = turns
     .map((t) =>
@@ -154,7 +188,7 @@ ${conversation}
 ## Book rules
 - Page count: ${pageCount} pages (not counting the cover)
 - Body text per page: about 45-55 words — never more than 60 words (roughly 350 characters). Include rich episode details and description, in a natural narrative style that adult readers can enjoy, keeping a warm, familiar voice
-- Title: a short title for the whole book (English, 3-5 words, about 25 characters)
+- Title: a short title for the whole book (English, 3-5 words, about 25 characters)${buildOpeningContinuationBlockEn(existingOpeningPages)}
 
 ## Character sheet (characterSheet) — the key to image consistency across all pages
 Before writing the story, define a fixed design in English for every person or animal that appears repeatedly, and output it in the characterSheet field. The system automatically injects this description into every page's image prompt:
@@ -195,10 +229,11 @@ export function buildBookGenerationPrompt(
   turns: TurnData[],
   style: IllustrationStyle,
   pageCount: number,
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  existingOpeningPages?: ExistingOpeningPage[]
 ): string {
   if (locale === "en") {
-    return buildBookGenerationPromptEn(turns, style, pageCount);
+    return buildBookGenerationPromptEn(turns, style, pageCount, existingOpeningPages);
   }
   const conversation = turns
     .map((t) =>
@@ -219,7 +254,7 @@ ${conversation}
 ## 絵本のルール
 - ページ数: ${pageCount}ページ（表紙は含まない）
 - 各ページの本文: 1ページ200〜300文字程度。エピソードのディテールや描写をしっかりと含め、読み応えのある大人向けの自然な物語調にしてください。意味が伝わる一般的な漢字は自然に使い、ひらがなばかりにしない。「〜だった」「〜なんだ」のような親しみのある口語は維持する
-- タイトル: 絵本全体のタイトル（日本語、15文字以内）
+- タイトル: 絵本全体のタイトル（日本語、15文字以内）${buildOpeningContinuationBlockJa(existingOpeningPages)}
 
 ## キャラクターシート（characterSheet）— 全ページの画像一貫性の要
 本文を書く前に、絵本に繰り返し登場する人物・動物の「固定デザイン」を英語で決め、characterSheet フィールドに出力してください。この記述はシステムが全ページの画像プロンプトへ自動で挿入します:

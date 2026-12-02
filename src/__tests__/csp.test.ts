@@ -46,10 +46,12 @@ describe("buildCsp", () => {
     expect(buildCsp({ nonce: "n", isDev: false })).not.toContain("'unsafe-eval'");
   });
 
-  it("preserves the other hardening directives", () => {
+  it("preserves the other hardening directives and allows Cloudflare Turnstile", () => {
     const csp = buildCsp({ nonce: "n", isDev: false });
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-src 'self' https://challenges.cloudflare.com");
+    expect(csp).toContain("connect-src 'self' https://challenges.cloudflare.com");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self' https://checkout.stripe.com");
   });

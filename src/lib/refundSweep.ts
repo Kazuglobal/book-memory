@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { FREE_PLAN_KEY } from "./constants";
 import {
   isPartialRefundWithinLimit,
   PARTIAL_REFUND_SPIKE_THRESHOLD,
@@ -53,6 +54,7 @@ export async function runRefundSweep(
   const unrefundedPartial = await prisma.payment.findMany({
     where: {
       status: "paid",
+      plan: { not: FREE_PLAN_KEY },
       createdAt: { gte: new Date(Date.now() - PARTIAL_REFUND_WINDOW_MS) },
       // A page that really ended without an image, not just a status label.
       book: { is: { status: "partial", pages: { some: { imageStatus: "failed" } } } },
@@ -106,6 +108,7 @@ export async function runRefundSweep(
     manualRequired: await prisma.payment.count({
       where: {
         status: "paid",
+        plan: { not: FREE_PLAN_KEY },
         book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } },
       },
     }),

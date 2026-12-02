@@ -1,3 +1,9 @@
+import {
+  hasLoopbackTurnstileHostname,
+  isTurnstileTestingKey,
+  parseTurnstileHostnames,
+} from "./turnstile";
+
 const REQUIRED_TEXT = [
   "GEMINI_API_KEY",
   "GEMINI_DAILY_CALL_LIMIT",
@@ -110,6 +116,34 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   const dailyLimit = Number(requireText(env, "GEMINI_DAILY_CALL_LIMIT"));
   if (!Number.isInteger(dailyLimit) || dailyLimit <= 0) {
     throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
+  }
+  if (typeof env.FREE_BOOK_DAILY_LIMIT === "string" && env.FREE_BOOK_DAILY_LIMIT.trim()) {
+    const freeLimit = Number(env.FREE_BOOK_DAILY_LIMIT.trim());
+    if (!Number.isInteger(freeLimit) || freeLimit <= 0) {
+      throw new Error("FREE_BOOK_DAILY_LIMIT must be a positive integer");
+    }
+  }
+  if (tier === "production") {
+    const turnstileSiteKey =
+      typeof env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "string"
+        ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY.trim()
+        : "";
+    const turnstileSecret =
+      typeof env.TURNSTILE_SECRET === "string" ? env.TURNSTILE_SECRET.trim() : "";
+    const turnstileHostnames =
+      typeof env.TURNSTILE_HOSTNAMES === "string"
+        ? parseTurnstileHostnames(env.TURNSTILE_HOSTNAMES)
+        : new Set<string>();
+
+    if (turnstileSiteKey && isTurnstileTestingKey(turnstileSiteKey)) {
+      throw new Error("Production NEXT_PUBLIC_TURNSTILE_SITE_KEY must not be a test key");
+    }
+    if (turnstileSecret && isTurnstileTestingKey(turnstileSecret)) {
+      throw new Error("Production TURNSTILE_SECRET must not be a test key");
+    }
+    if (hasLoopbackTurnstileHostname(turnstileHostnames)) {
+      throw new Error("Production TURNSTILE_HOSTNAMES must not include localhost or 127.0.0.1");
+    }
   }
   const stripeKey = requireText(env, "STRIPE_SECRET_KEY");
   const stripePattern = tier === "staging" ? /^(sk|rk)_test_/ : /^(sk|rk)_live_/;

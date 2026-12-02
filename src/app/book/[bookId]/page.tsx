@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { FREE_PLAN_KEY } from "@/lib/constants";
 import { canEditBookById } from "@/lib/bookOwnership";
 import { resolveCoverImagePath, resolveImagePath } from "@/lib/bookResponse";
 import { getShelfVolumeNumber } from "@/lib/shelfVolume";
@@ -30,6 +31,7 @@ export default async function BookPage({ params }: Props) {
         select: { shelf: { select: { id: true, shareUuid: true, name: true } } },
       },
       shelfBooks: { select: { shelfId: true } },
+      payment: { select: { plan: true } },
     },
   });
 
@@ -146,6 +148,7 @@ export default async function BookPage({ params }: Props) {
               <RegenerateCheckoutCard
                 bookId={book.id}
                 illustrationStyle={book.illustrationStyle}
+                isFreeBook={book.payment?.plan === FREE_PLAN_KEY}
               />
             </div>
           )}

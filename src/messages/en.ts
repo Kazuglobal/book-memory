@@ -6,6 +6,7 @@ import common from "./en/common.json";
 import coverPreview from "./en/coverPreview.json";
 import errorPage from "./en/errorPage.json";
 import errors from "./en/errors.json";
+import freeBook from "./en/freeBook.json";
 import funnel from "./en/funnel.json";
 import generation from "./en/generation.json";
 import interview from "./en/interview.json";
@@ -32,6 +33,7 @@ const messages = {
   coverPreview,
   errorPage,
   errors,
+  freeBook,
   funnel,
   generation,
   interview,

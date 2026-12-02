@@ -72,6 +72,12 @@ export interface Copy {
     eyebrow: string;
     title: string;
     sub: string;
+    freeBanner: {
+      badge: string;
+      title: string;
+      desc: string;
+      price: string;
+    };
     fixed: PlanFixed[];
     customLabel: string;
     customDesc: string;
@@ -148,20 +154,26 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     plans: {
       eyebrow: "料金プラン",
-      title: "ページ数で選ぶ",
-      sub: "決済はStripe。アカウント不要、メールアドレスだけで完了します。",
+      title: "まずは2ページ無料で。もっと残すならページ数で選ぶ",
+      sub: "2ページの無料ミニ絵本はカード登録もメールも不要。有料プランの決済はStripeです。",
+      freeBanner: {
+        badge: "無料お試し",
+        title: "2ページ ミニ絵本（そのまま本棚公開OK）",
+        desc: "インタビュー後にすぐ無料で作成できます。もっと広げたくなったら、2枚の絵を引き継いで有料プランへアップグレード可能。",
+        price: "¥0",
+      },
       fixed: [
-        { id: "light", name: "ライト", pages: 4, price: 1280, tag: "気軽に1冊" },
-        { id: "standard", name: "スタンダード", pages: 6, price: 2480, tag: "いちばん人気", featured: true },
-        { id: "premium", name: "プレミアム", pages: 12, price: 3980, tag: "じっくり1冊" },
+        { id: "light", name: "ライト", pages: 6, price: 680, tag: "気軽に1冊" },
+        { id: "standard", name: "スタンダード", pages: 10, price: 980, tag: "いちばん人気", featured: true },
+        { id: "premium", name: "プレミアム", pages: 16, price: 1480, tag: "じっくり1冊" },
       ],
       customLabel: "カスタム",
-      customDesc: "13〜30ページで自由に。380円 + 300円 × ページ数",
+      customDesc: "17〜30ページで自由に。200円 + 80円 × ページ数",
       pagesLabel: "ページ数",
       includes: "ふくまれるもの",
-      bullets: ["本文 + イラスト生成", "共有リンク（無期限）", "いいね・コメント機能", "再生成（再決済）にも対応"],
+      bullets: ["本文 + イラスト生成", "共有リンク（無期限）", "いいね・コメント機能", "専用表紙（有料プラン）"],
       cta: "本棚をつくって始める",
-      ctaNote: "プランは、参加者がインタビューのあとに選びます。料金はそのときにお支払いください。",
+      ctaNote: "インタビューのあと、まずは無料2ページで試すことも、そのまま有料プランを選ぶこともできます。",
     },
     styles: {
       eyebrow: "イラストスタイル",
@@ -196,7 +208,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
         { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。絵本の持ち主と本棚の幹事は、共有ページからコメントを削除できます。通報を受けたコメントはサポートでも削除します。" },
         { q: "支払い方法は？", a: "Stripeでカード決済。メールアドレスのみで完結します。" },
-        { q: "料金はいくらですか？", a: "本棚づくりとインタビューは無料です。絵本の完成には有料プランが必要で、ライト¥1,280（4ページ）〜プレミアム¥3,980（12ページ）、カスタムは13〜30ページで選べます。" },
+        { q: "料金はいくらですか？", a: "本棚づくり・インタビュー・2ページのミニ絵本作成まで無料です（1日上限あり）。もっと詳しく残したいときは、ライト¥680（6ページ）〜プレミアム¥1,480（16ページ）、カスタムは17〜30ページ（¥200＋¥80×ページ数）で選べます。" },
         { q: "生成に失敗したら返金されますか？", a: "はい。絵本の生成に失敗した場合や、一部のページの挿絵が作れなかった場合は、自動的に全額返金されます。安心してお試しください。" },
         { q: "絵本ができるまでどのくらいかかりますか？", a: "決済後、およそ2〜5分で読める状態になります。生成中に画面を閉じても大丈夫。あとでマイライブラリからいつでも開けます。" },
       ],
@@ -260,20 +272,26 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     plans: {
       eyebrow: "Pricing",
-      title: "Pick your page count",
-      sub: "Pay with Stripe. No account required — just an email address.",
+      title: "Start with 2 free pages, then pick your length",
+      sub: "No card or email needed for your free 2-page mini-book. Paid upgrades use Stripe.",
+      freeBanner: {
+        badge: "Free trial",
+        title: "2-page mini-book (shelf publishing included)",
+        desc: "Create one right after your interview at ¥0. Ready for more? Upgrade anytime and keep your 2 generated illustrations.",
+        price: "¥0",
+      },
       fixed: [
-        { id: "light", name: "Light", pages: 4, price: 1280, tag: "Just the highlights" },
-        { id: "standard", name: "Standard", pages: 6, price: 2480, tag: "Most popular", featured: true },
-        { id: "premium", name: "Premium", pages: 12, price: 3980, tag: "The full story" },
+        { id: "light", name: "Light", pages: 6, price: 680, tag: "Just the highlights" },
+        { id: "standard", name: "Standard", pages: 10, price: 980, tag: "Most popular", featured: true },
+        { id: "premium", name: "Premium", pages: 16, price: 1480, tag: "The full story" },
       ],
       customLabel: "Custom",
-      customDesc: "13–30 pages, your way. ¥380 + ¥300 × pages.",
+      customDesc: "17–30 pages, your way. ¥200 + ¥80 × pages.",
       pagesLabel: "Pages",
       includes: "Everything included",
-      bullets: ["Text + illustration generation", "Shareable link, no expiry", "Reactions & comments", "Regenerate anytime"],
+      bullets: ["Text + illustration generation", "Shareable link, no expiry", "Reactions & comments", "Dedicated cover (paid plans)"],
       cta: "Start a shelf",
-      ctaNote: "Each participant picks a plan after their interview and pays then.",
+      ctaNote: "After the interview, start with a free 2-page mini-book or jump straight into a paid plan.",
     },
     styles: {
       eyebrow: "Illustration styles",
@@ -308,7 +326,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
         { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. The book's owner and the shelf organizer can delete comments from the share page, and our support team also removes reported comments." },
         { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
-        { q: "How much does it cost?", a: "Creating a shelf and the interview are free. Completing a book needs a paid plan: Light ¥1,280 (4 pages) to Premium ¥3,980 (12 pages), or Custom at 13–30 pages." },
+        { q: "How much does it cost?", a: "Creating a shelf, the interview, and a 2-page mini-book are all free (subject to a daily cap). For a full book, paid plans run from Light ¥680 (6 pages) to Premium ¥1,480 (16 pages), or Custom at 17–30 pages (¥200 + ¥80 × pages)." },
         { q: "Do I get a refund if generation fails?", a: "Yes. If your book fails to generate, you're automatically refunded in full — there's no risk in trying." },
         { q: "How long until my book is ready?", a: "About 2–5 minutes after checkout. You can safely close the tab while it generates and open it later from My Library." },
       ],

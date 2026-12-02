@@ -1,15 +1,26 @@
 import { prisma } from "@/lib/prisma";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import PlanSelector from "@/components/PlanSelector";
 import FunnelSteps from "@/components/FunnelSteps";
 import FunnelBackLink from "@/components/FunnelBackLink";
-import CoverPreviewCard from "@/components/CoverPreviewCard";
+import FreeBookCard from "@/components/FreeBookCard";
 import PackRedeemCard from "@/components/PackRedeemCard";
 import { canEditInterviewById } from "@/lib/interviewOwnership";
 import { getAvailableShelfPackSeat } from "@/lib/shelfPack";
 import { findActiveBookId } from "@/lib/funnelGate";
+import { hasFreeBookDailyQuota } from "@/lib/geminiQuota";
+import { getTurnstileSiteKey } from "@/lib/turnstile";
 import { isValidIllustrationStyle } from "@/lib/validation";
+
+async function readRequestNonce(): Promise<string | undefined> {
+  try {
+    return (await headers()).get("x-nonce") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 interface Props {
   params: Promise<{ interviewId: string }>;
@@ -59,6 +70,9 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
   const packSeat = interview.shelfId
     ? await getAvailableShelfPackSeat(interview.shelfId)
     : null;
+  const nonce = await readRequestNonce();
+  const turnstileSiteKey = getTurnstileSiteKey();
+  const dailyQuotaAvailable = await hasFreeBookDailyQuota();
   const t = await getTranslations("planSelect");
   const tBack = await getTranslations("funnel.back");
 
@@ -90,15 +104,13 @@ export default async function PlanSelectPage({ params, searchParams }: Props) {
         </div>
       )}
       <div className="mx-auto mb-8 w-full max-w-2xl">
-        <CoverPreviewCard
+        <FreeBookCard
           interviewId={interviewId}
           illustrationStyle={style}
-          // previewGeneratedAt はクレーム時（画像生成の前）にセットされるため、
-          // それ単独では「生成済み」を意味しない。画像が実在する場合のみ生成済みと
-          // 扱う（生成中リロードや失敗残留で壊れた画像を出さない）。
-          initiallyGenerated={Boolean(
-            interview.previewGeneratedAt && interview.previewStorageKey
-          )}
+          turnstileSiteKey={turnstileSiteKey}
+          nonce={nonce}
+          dailyQuotaAvailable={dailyQuotaAvailable}
+          isShelfInterview={Boolean(interview.shelfId)}
         />
       </div>
       <PlanSelector

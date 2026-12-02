@@ -41,7 +41,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/FunnelSteps", () => ({ default: () => null }));
 vi.mock("@/components/PlanSelector", () => ({ default: () => null }));
-vi.mock("@/components/CoverPreviewCard", () => ({ default: () => null }));
+vi.mock("@/components/FreeBookCard", () => ({ default: () => null }));
 vi.mock("@/components/PackRedeemCard", () => ({ default: () => null }));
 vi.mock("@/components/StyleSelector", () => ({
   default: (props: unknown) => {

@@ -111,4 +111,57 @@ describe("Cloudflare Worker entry configuration", () => {
       assertCloudflareRuntimeConfig(env({ ...cloudflareEmail, EMAIL_FROM: "not-an-email" }))
     ).toThrow("EMAIL_FROM must be a valid email address");
   });
+
+  it("rejects invalid FREE_BOOK_DAILY_LIMIT and production Turnstile test keys or localhost hostnames", () => {
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ FREE_BOOK_DAILY_LIMIT: "0" }))
+    ).toThrow("FREE_BOOK_DAILY_LIMIT");
+
+    const production = {
+      DEPLOYMENT_TIER: "production",
+      STRIPE_SECRET_KEY: "sk_live_value",
+      EMAIL_DRIVER: "resend",
+      RESEND_API_KEY: "re_key",
+      EMAIL_FROM: "ehon@example.com",
+      FREE_BOOK_DAILY_LIMIT: "300",
+    };
+
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({
+          ...production,
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAArealSiteKey",
+          TURNSTILE_SECRET: "0x4AAAAAAArealSecret",
+          TURNSTILE_HOSTNAMES: "omoidana.com",
+        })
+      )
+    ).not.toThrow();
+
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({
+          ...production,
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+        })
+      )
+    ).toThrow("NEXT_PUBLIC_TURNSTILE_SITE_KEY");
+
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({
+          ...production,
+          TURNSTILE_SECRET: "1x0000000000000000000000000000000AA",
+        })
+      )
+    ).toThrow("TURNSTILE_SECRET");
+
+    expect(() =>
+      assertCloudflareRuntimeConfig(
+        env({
+          ...production,
+          TURNSTILE_HOSTNAMES: "omoidana.com,localhost",
+        })
+      )
+    ).toThrow("TURNSTILE_HOSTNAMES");
+  });
 });

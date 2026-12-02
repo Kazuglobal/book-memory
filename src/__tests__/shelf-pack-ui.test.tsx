@@ -38,8 +38,8 @@ describe("ShelfPackPanel", () => {
     expect(markup).toContain("人数");
     expect(markup).toContain("領収メール送付先");
     expect(markup).toContain('placeholder="kanji@example.com"');
-    expect(markup).toContain("スタンダード（6ページ ¥2,480）");
-    expect(markup).toContain("10人分をまとめて支払う（¥24,800）");
+    expect(markup).toContain("スタンダード（10ページ ¥980）");
+    expect(markup).toContain("10人分をまとめて支払う（¥9,800）");
   });
 
   it("hides the pack list when no pack is paid yet", () => {
@@ -65,8 +65,8 @@ describe("ShelfPackPanel", () => {
       '<span class="font-bold">Standard plan</span>'
     );
     expect(markup).toContain("8 seats left (2 of 10 used)");
-    expect(markup).toContain("Standard (6 pages, ¥2,480)");
-    expect(markup).toContain("Pay for 10 people at once (¥24,800)");
+    expect(markup).toContain("Standard (10 pages, ¥980)");
+    expect(markup).toContain("Pay for 10 people at once (¥9,800)");
     expect(markup).toContain('placeholder="organizer@example.com"');
   });
 });
@@ -85,7 +85,7 @@ describe("PackRedeemCard", () => {
     expect(markup).toContain("幹事支払い済み");
     expect(markup).toContain("この本棚は、まとめ払いで作れます");
     expect(markup).toContain(
-      "幹事がスタンダードプラン（6ページ）を人数分支払い済みです。あなたの支払いは不要で、残り8枠です。"
+      "幹事がスタンダードプラン（10ページ）を人数分支払い済みです。あなたの支払いは不要で、残り8枠です。"
     );
     expect(markup).toContain("無料で絵本をつくる（まとめ払いを使う）");
   });
@@ -104,7 +104,7 @@ describe("PackRedeemCard", () => {
     expect(markup).toContain("Paid by your organizer");
     expect(markup).toContain("This shelf is covered by a shelf pack");
     expect(markup).toContain(
-      "Your organizer has already paid for the Premium plan (12 pages) for the group."
+      "Your organizer has already paid for the Premium plan (16 pages) for the group."
     );
     expect(markup).toContain("1 seat left.");
     expect(markup).toContain(

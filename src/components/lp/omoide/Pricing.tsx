@@ -22,7 +22,46 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
           {copy.plans.eyebrow}
         </div>
         <h2 style={{ fontSize: 44, margin: "0 0 12px", textWrap: "balance" }}>{copy.plans.title}</h2>
-        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 48px", maxWidth: 540 }}>{copy.plans.sub}</p>
+        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 28px", maxWidth: 580 }}>{copy.plans.sub}</p>
+
+        <div
+          style={{
+            marginBottom: 24,
+            padding: "20px 24px",
+            borderRadius: 18,
+            background: "var(--bg)",
+            border: "1px solid var(--line)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 720 }}>
+            <span
+              style={{
+                alignSelf: "flex-start",
+                padding: "2px 10px",
+                borderRadius: 999,
+                background: "var(--ink)",
+                color: "var(--paper)",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: ".04em",
+              }}
+            >
+              {copy.plans.freeBanner.badge}
+            </span>
+            <strong style={{ fontSize: 17, color: "var(--ink)" }}>{copy.plans.freeBanner.title}</strong>
+            <span style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6 }}>
+              {copy.plans.freeBanner.desc}
+            </span>
+          </div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 36, lineHeight: 1, color: "var(--ink)" }}>
+            {copy.plans.freeBanner.price}
+          </div>
+        </div>
 
         <div className="omoide-plans" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 20 }}>
           {copy.plans.fixed.map((p) => {

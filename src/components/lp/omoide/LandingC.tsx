@@ -54,8 +54,8 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
           </p>
           <p className="omoide-hero-pricenote" style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "4px auto 0", maxWidth: 540, lineHeight: 1.6 }}>
             {ja
-              ? "本棚づくりとインタビューは無料。絵本の完成には有料プラン（¥1,280〜）が必要です。"
-              : "Creating a shelf and the interview are free. Completing a book needs a paid plan (from ¥1,280)."}
+              ? "本棚づくり・インタビュー・2ページミニ絵本の作成まで無料。もっと詳しく残したいときは有料プラン（¥680〜）へ。"
+              : "Shelf creation, the interview, and a 2-page mini-book are free. Expand to a full book anytime (from ¥680)."}
           </p>
         </div>
 

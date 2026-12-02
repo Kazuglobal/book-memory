@@ -385,7 +385,7 @@ describe("processPaymentAndGenerateBook", () => {
       mocks.bookUpdateMany.mockResolvedValue({ count: 0 });
       await processBookGenerationQueueJob({
         type: "generate", paymentId: "pay_2", bookId: "book_regenerated",
-        interviewId: "clxinterviewabcdefghij", illustrationStyle: "storybook", pageCount: 4,
+        interviewId: "clxinterviewabcdefghij", illustrationStyle: "storybook", pageCount: 10,
         sourceBookId: "source_book", shelfId: null, locale: "ja",
       });
       await markBookGenerationFailed("pay_2", "book_regenerated");

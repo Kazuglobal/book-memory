@@ -79,7 +79,7 @@ describe("book namespace i18n", () => {
     expect(markup).toContain("メールアドレス（決済確認用）");
     expect(markup).toContain("再生成の決済へ進む");
     // 有料であることと金額の目安を、料金表より先に伝える（B-7）。
-    expect(markup).toContain("再生成は有料です（¥1,280〜）");
+    expect(markup).toContain("再生成は有料です（¥680〜）");
   });
 
   it("renders the regenerate card in English with plan labels and plurals", () => {
@@ -93,10 +93,37 @@ describe("book namespace i18n", () => {
 
     expect(markup).toContain("Regenerate this book");
     expect(markup).toContain("Standard");
-    expect(markup).toContain("4 pages");
+    expect(markup).toContain("6 pages");
+    expect(markup).toContain("10 pages");
+    expect(markup).toContain("16 pages");
     expect(markup).toContain("Custom plan");
     expect(markup).toContain("Continue to regeneration checkout");
-    expect(markup).toContain("Regenerating is a paid purchase (from ¥1,280)");
+    expect(markup).toContain("Regenerating is a paid purchase (from ¥680)");
     expect(markup).not.toContain("ページ");
+  });
+
+  it("renders tailored upgrade copy when upgrading a free 2-page mini-book", () => {
+    const jaMarkup = renderMarkupWithIntl(
+      <RegenerateCheckoutCard
+        bookId="clxbookidvalidabcde12345"
+        illustrationStyle="storybook"
+        isFreeBook
+      />
+    );
+    expect(jaMarkup).toContain("無料ミニ絵本（2ページ）が完成しました");
+    expect(jaMarkup).toContain("物語を広げて、フル絵本にアップグレード");
+    expect(jaMarkup).toContain("フル絵本へアップグレードする");
+
+    const enMarkup = renderMarkupWithIntl(
+      <RegenerateCheckoutCard
+        bookId="clxbookidvalidabcde12345"
+        illustrationStyle="storybook"
+        isFreeBook
+      />,
+      { locale: "en" }
+    );
+    expect(enMarkup).toContain("Your free 2-page mini-book is ready");
+    expect(enMarkup).toContain("Expand into a full picture book");
+    expect(enMarkup).toContain("Upgrade to a full book");
   });
 });

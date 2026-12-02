@@ -78,7 +78,7 @@ describe("claimShelfPackSeat", () => {
     expect(seat).toEqual({
       packId: "pack_open",
       plan: "standard",
-      pageCount: 6,
+      pageCount: 10,
       email: "b@example.com",
     });
     expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith({
@@ -297,7 +297,7 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
         shelfId: SHELF_ID,
         plan: "standard",
         seatsTotal: 10,
-        amountYen: 24800,
+        amountYen: 9800,
         stripeSessionId: "cs_pack_1",
         status: "pending",
       }),
@@ -437,14 +437,14 @@ describe("POST /api/shelf-packs/redeem", () => {
         interviewId: INTERVIEW_ID,
         amountYen: 0,
         plan: "standard",
-        pageCount: 6,
+        pageCount: 10,
         shelfPackId: "pack_1",
         status: "pending",
         stripeSessionId: expect.stringMatching(/^shelfpack_/),
       }),
     });
     expect(mocks.processPaymentAndGenerateBook).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentId: "payment_1", pageCount: 6 })
+      expect.objectContaining({ paymentId: "payment_1", pageCount: 10 })
     );
     // ja (default) keeps the historical 8-property call shape — no locale key.
     expect(mocks.processPaymentAndGenerateBook.mock.calls[0][0]).not.toHaveProperty(

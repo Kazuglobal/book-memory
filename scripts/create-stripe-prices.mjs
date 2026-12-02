@@ -25,9 +25,9 @@ const AUDIT_PATH = path.join(__dirname, "..", "docs", "operations", "stripe-acco
 // 期待金額は src/lib/constants.ts(PRICING_PLANS) および
 // scripts/verify-stripe-config.mjs と同一に保つこと。
 const PLANS = [
-  { key: "light", env: "STRIPE_PRICE_LIGHT", amount: 1280, productName: "ライトプラン" },
-  { key: "standard", env: "STRIPE_PRICE_STANDARD", amount: 2480, productName: "スタンダードプラン" },
-  { key: "premium", env: "STRIPE_PRICE_PREMIUM", amount: 3980, productName: "プレミアムプラン" },
+  { key: "light", env: "STRIPE_PRICE_LIGHT", amount: 680, productName: "ライトプラン" },
+  { key: "standard", env: "STRIPE_PRICE_STANDARD", amount: 980, productName: "スタンダードプラン" },
+  { key: "premium", env: "STRIPE_PRICE_PREMIUM", amount: 1480, productName: "プレミアムプラン" },
 ];
 
 const STRIPE_API_VERSION = "2026-03-25.dahlia";
@@ -73,7 +73,7 @@ const archiveOld = args.has("--archive-old");
 if (args.has("--help")) {
   console.log(`Usage: node scripts/create-stripe-prices.mjs (--test|--live) [options]
 
-新価格(light ¥1,280 / standard ¥2,480 / premium ¥3,980)の Stripe Price を作成する。
+新価格(light ¥680 / standard ¥980 / premium ¥1,480)の Stripe Price を作成する。
 
 Required:
   --test            .env.local のキーが sk_test_/rk_test_ であることを要求して作成

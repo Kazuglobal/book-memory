@@ -101,7 +101,7 @@ const CUSTOM_PLAN_BODY = {
   interviewId: INTERVIEW_ID,
   illustrationStyle: "watercolor",
   plan: "custom",
-  customPageCount: 15,
+  customPageCount: 20,
   email: "reader@example.com",
 };
 
@@ -120,7 +120,7 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "おもいだな カスタム (15ページ)",
+      name: "おもいだな カスタム (20ページ)",
       description: "ご指定ページ数で生成",
     });
   });
@@ -136,7 +136,7 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "Omoidana Custom (15 pages)",
+      name: "Omoidana Custom (20 pages)",
       description: "Generated with your chosen page count",
     });
   });

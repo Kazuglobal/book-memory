@@ -37,7 +37,7 @@ vi.mock("@/lib/shelfPack", () => ({
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound }));
 vi.mock("@/components/FunnelSteps", () => ({ default: () => null }));
 vi.mock("@/components/PlanSelector", () => ({ default: () => null }));
-vi.mock("@/components/CoverPreviewCard", () => ({ default: () => null }));
+vi.mock("@/components/FreeBookCard", () => ({ default: () => null }));
 vi.mock("@/components/PackRedeemCard", () => ({ default: () => null }));
 
 async function openPlanStep(style: string | undefined) {

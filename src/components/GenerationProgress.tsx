@@ -16,6 +16,7 @@ interface Props {
   retryHref: string;
   /** What the server already knows, so a failed book never flashes "writing". */
   initialStatus?: "generating" | "failed";
+  isFreeBook?: boolean;
 }
 
 type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
@@ -43,6 +44,7 @@ export default function GenerationProgress({
   bookId,
   retryHref,
   initialStatus = "generating",
+  isFreeBook = false,
 }: Props) {
   const t = useTranslations("generation");
   const tCommon = useTranslations("common");
@@ -138,14 +140,14 @@ export default function GenerationProgress({
         failedPages={generation.failedPages}
         activePages={generation.activePages}
         title={getStageTitle(t, generation)}
-        description={getStageDescription(t, generation)}
+        description={getStageDescription(t, generation, isFreeBook)}
         estimatedRemainingLabel={estimatedRemainingLabel}
         waiting={generation.status === "generating" && generation.phase !== "failed"}
       />
 
       {generation.status === "generating" && generation.phase !== "failed" && (
         <p className="w-full max-w-md text-center text-sm text-ink-3 leading-relaxed">
-          {t.rich("keepOpenNotice", {
+          {t.rich(isFreeBook ? "keepOpenNoticeFree" : "keepOpenNotice", {
             library: (chunks) => (
               <Link href="/library" className="underline">
                 {chunks}
@@ -159,7 +161,9 @@ export default function GenerationProgress({
         <div className="w-full max-w-md rounded-lg border border-line bg-paper-card px-5 py-4 text-center">
           {/* 舞台（GenerationBookStage）は完了後に説明文を出さないので、
               全額返金のお知らせはここで出す。 */}
-          <p className="text-base leading-relaxed text-ink-2">{t("stageDescription.partial")}</p>
+          <p className="text-base leading-relaxed text-ink-2">
+            {t(isFreeBook ? "stageDescription.partialFree" : "stageDescription.partial")}
+          </p>
           <button
             type="button"
             onClick={() => router.push(`/book/${bookId}`)}
@@ -173,7 +177,7 @@ export default function GenerationProgress({
       {generation.phase === "failed" && (
         <div className="w-full max-w-md rounded-lg border border-candy/20 bg-candy/10 px-5 py-4 text-center">
           <p className="text-base font-bold text-candy-dark">
-            {t("failedNotice")}
+            {t(isFreeBook ? "failedNoticeFree" : "failedNotice")}
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
             <Link href={retryHref} className="btn-primary">
@@ -227,14 +231,15 @@ function getStageTitle(
 
 function getStageDescription(
   t: GenerationTranslator,
-  generation: GenerationStatusPayload
+  generation: GenerationStatusPayload,
+  isFreeBook: boolean
 ): string {
   if (generation.status === "partial") {
-    return t("stageDescription.partial");
+    return t(isFreeBook ? "stageDescription.partialFree" : "stageDescription.partial");
   }
 
   if (generation.phase === "failed") {
-    return t("stageDescription.failed");
+    return t(isFreeBook ? "stageDescription.failedFree" : "stageDescription.failed");
   }
 
   if (generation.phase === "writing") {

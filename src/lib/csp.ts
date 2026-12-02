@@ -47,6 +47,7 @@ export function buildCsp({ nonce, isDev, reportUri }: BuildCspOptions): string {
     "'self'",
     `'nonce-${nonce}'`,
     "'strict-dynamic'",
+    "https://challenges.cloudflare.com",
     ...(isDev ? ["'unsafe-eval'"] : []),
   ].join(" ");
 
@@ -54,12 +55,13 @@ export function buildCsp({ nonce, isDev, reportUri }: BuildCspOptions): string {
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
+    "frame-src 'self' https://challenges.cloudflare.com",
     "object-src 'none'",
     "form-action 'self' https://checkout.stripe.com",
     // Private R2 objects are never public and are streamed only after the
     // same-origin route has re-checked ownership/share access.
     "img-src 'self' data: blob:",
-    "connect-src 'self'",
+    "connect-src 'self' https://challenges.cloudflare.com",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",

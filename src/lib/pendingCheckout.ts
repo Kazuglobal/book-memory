@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { FREE_PLAN_KEY } from "./constants";
 import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { prisma } from "./prisma";
 
@@ -169,8 +170,13 @@ export async function resolveBlockingPayment(input: {
   if (payment.status === "paid") {
     return resolvePaidPayment(payment, requested);
   }
-  // A pack seat's ¥0 payment has no Stripe session: never touch it here.
-  if (payment.status !== "pending" || payment.shelfPackId) {
+  // A pack seat or free 2-page book's ¥0 payment has no Stripe session: never touch it here.
+  if (
+    payment.status !== "pending" ||
+    payment.shelfPackId ||
+    payment.plan === FREE_PLAN_KEY ||
+    payment.stripeSessionId.startsWith("free_")
+  ) {
     return { kind: "busy" };
   }
 

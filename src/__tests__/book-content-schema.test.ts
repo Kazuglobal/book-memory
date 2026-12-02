@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { BookContentSchema } from "@/lib/schemas";
-import { CUSTOM_PLAN_CONFIG } from "@/lib/constants";
+import { CUSTOM_PLAN_CONFIG, FREE_BOOK_PAGES } from "@/lib/constants";
 import {
   MAX_IMAGE_PROMPT_LENGTH,
   MAX_PAGE_TEXT_LENGTH,
@@ -34,13 +34,22 @@ describe("BookContentSchema (Zod validation)", () => {
     expect(result.success).toBe(false);
   });
 
-  it("should reject fewer than 3 pages", () => {
+  it("should accept FREE_BOOK_PAGES (2) pages", () => {
+    const valid = {
+      title: "テスト",
+      pages: Array.from({ length: FREE_BOOK_PAGES }, (_, i) => ({
+        text: `page ${i}`,
+        imagePrompt: `prompt ${i}`,
+      })),
+    };
+    const result = BookContentSchema.safeParse(valid);
+    expect(result.success).toBe(true);
+  });
+
+  it("should reject fewer than FREE_BOOK_PAGES pages", () => {
     const invalid = {
       title: "テスト",
-      pages: [
-        { text: "a", imagePrompt: "a" },
-        { text: "b", imagePrompt: "b" },
-      ],
+      pages: [{ text: "a", imagePrompt: "a" }],
     };
     const result = BookContentSchema.safeParse(invalid);
     expect(result.success).toBe(false);

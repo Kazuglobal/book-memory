@@ -83,8 +83,8 @@ const pendingPayment = {
   type: "initial",
   illustrationStyle: "storybook",
   plan: "standard",
-  pageCount: 6,
-  amountYen: 2480,
+  pageCount: 10,
+  amountYen: 980,
   sourceBookId: null,
 };
 

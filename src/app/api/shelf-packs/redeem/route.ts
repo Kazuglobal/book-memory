@@ -28,7 +28,7 @@ import {
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { isD1Runtime } from "@/lib/d1Atomic";
 import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
-import { PRICING_PLANS } from "@/lib/constants";
+import { FREE_PLAN_KEY, PRICING_PLANS } from "@/lib/constants";
 import { getStripe } from "@/lib/stripe";
 import {
   peekCompletedCheckout,
@@ -210,7 +210,9 @@ export async function POST(request: Request) {
     // prepaid seat out of reach. Expiring it is destructive, so it waits until
     // every check below says the seat can really be used.
     const abandonedStripeCheckout =
-      existingPayment?.status === "pending" && !existingPayment.shelfPackId
+      existingPayment?.status === "pending" &&
+      !existingPayment.shelfPackId &&
+      existingPayment.plan !== FREE_PLAN_KEY
         ? existingPayment
         : null;
 

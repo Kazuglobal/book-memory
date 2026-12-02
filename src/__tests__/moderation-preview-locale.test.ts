@@ -441,39 +441,26 @@ describe("POST /api/interviews/[interviewId]/preview: cover prompt locale", () =
     );
   }
 
-  it("builds the English cover prompt when the middleware forwards x-locale: en", async () => {
+  it("returns localized 410 Gone when the middleware forwards x-locale: en (retired preview route)", async () => {
     const response = await postPreview({
       cookie: await previewOwnerCookieHeader(),
       "x-locale": "en",
     });
+    const json = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(mocks.generateText).toHaveBeenCalledWith(
-      buildCoverPreviewPrompt(
-        [
-          { id: "t1", turnIndex: 0, role: "assistant", content: "How have you been?" },
-          { id: "t2", turnIndex: 1, role: "user", content: "I opened a cafe in Fukuoka" },
-        ],
-        "watercolor",
-        "en"
-      )
-    );
+    expect(response.status).toBe(410);
+    expect(json.error).toContain("free 2-page mini-book");
+    expect(mocks.generateText).not.toHaveBeenCalled();
   });
 
-  it("keeps the ja cover prompt when no locale header is present", async () => {
+  it("returns Japanese 410 Gone when no locale header is present (retired preview route)", async () => {
     const response = await postPreview({
       cookie: await previewOwnerCookieHeader(),
     });
+    const json = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(mocks.generateText).toHaveBeenCalledWith(
-      buildCoverPreviewPrompt(
-        [
-          { id: "t1", turnIndex: 0, role: "assistant", content: "How have you been?" },
-          { id: "t2", turnIndex: 1, role: "user", content: "I opened a cafe in Fukuoka" },
-        ],
-        "watercolor"
-      )
-    );
+    expect(response.status).toBe(410);
+    expect(json.error).toContain("無料ミニ絵本");
+    expect(mocks.generateText).not.toHaveBeenCalled();
   });
 });

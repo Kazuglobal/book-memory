@@ -108,16 +108,16 @@ describe("Page count resolution", () => {
     return resolve(plan, customPageCount);
   }
 
-  it("should return 4 for light plan", async () => {
-    expect(await getPageCountForPlan("light")).toBe(4);
+  it("should return 6 for light plan", async () => {
+    expect(await getPageCountForPlan("light")).toBe(6);
   });
 
-  it("should return 6 for standard plan", async () => {
-    expect(await getPageCountForPlan("standard")).toBe(6);
+  it("should return 10 for standard plan", async () => {
+    expect(await getPageCountForPlan("standard")).toBe(10);
   });
 
-  it("should return 12 for premium plan", async () => {
-    expect(await getPageCountForPlan("premium")).toBe(12);
+  it("should return 16 for premium plan", async () => {
+    expect(await getPageCountForPlan("premium")).toBe(16);
   });
 
   it("should return null for invalid plan", async () => {
@@ -125,7 +125,7 @@ describe("Page count resolution", () => {
   });
 
   it("should return customPageCount for custom plan", async () => {
-    expect(await getPageCountForPlan("custom", 15)).toBe(15);
+    expect(await getPageCountForPlan("custom", 20)).toBe(20);
   });
 
   it("should return null for custom plan without customPageCount", async () => {
@@ -134,7 +134,7 @@ describe("Page count resolution", () => {
 
   it("should return null for custom plan with out-of-range customPageCount", async () => {
     expect(await getPageCountForPlan("custom", 41)).toBeNull();
-    expect(await getPageCountForPlan("custom", 3)).toBeNull();
+    expect(await getPageCountForPlan("custom", 16)).toBeNull();
   });
 });
 
@@ -148,27 +148,27 @@ describe("Price resolution", () => {
   }
 
   it("should return fixed price for light", async () => {
-    expect(await getPriceYenForPlan("light")).toBe(1280);
+    expect(await getPriceYenForPlan("light")).toBe(680);
   });
 
   it("should return fixed price for standard", async () => {
-    expect(await getPriceYenForPlan("standard")).toBe(2480);
+    expect(await getPriceYenForPlan("standard")).toBe(980);
   });
 
   it("should return fixed price for premium", async () => {
-    expect(await getPriceYenForPlan("premium")).toBe(3980);
+    expect(await getPriceYenForPlan("premium")).toBe(1480);
   });
 
-  it("should return dynamic price for custom (13 pages, min)", async () => {
-    expect(await getPriceYenForPlan("custom", 13)).toBe(4280);
+  it("should return dynamic price for custom (17 pages, min)", async () => {
+    expect(await getPriceYenForPlan("custom", 17)).toBe(1560);
   });
 
-  it("should return dynamic price for custom (15 pages)", async () => {
-    expect(await getPriceYenForPlan("custom", 15)).toBe(4880);
+  it("should return dynamic price for custom (20 pages)", async () => {
+    expect(await getPriceYenForPlan("custom", 20)).toBe(1800);
   });
 
   it("should return dynamic price for custom (30 pages, max)", async () => {
-    expect(await getPriceYenForPlan("custom", 30)).toBe(9380);
+    expect(await getPriceYenForPlan("custom", 30)).toBe(2600);
   });
 
   it("should return null for custom without pageCount", async () => {
@@ -192,16 +192,16 @@ describe("calculateCustomPriceYen", () => {
     );
   });
 
-  it("should compute correct price for 13 pages (min)", async () => {
-    expect(await calculateCustomPriceYen(13)).toBe(4280);
+  it("should compute correct price for 17 pages (min)", async () => {
+    expect(await calculateCustomPriceYen(17)).toBe(1560);
   });
 
-  it("should compute correct price for 18 pages", async () => {
-    expect(await calculateCustomPriceYen(18)).toBe(5780);
+  it("should compute correct price for 20 pages", async () => {
+    expect(await calculateCustomPriceYen(20)).toBe(1800);
   });
 
   it("should compute correct price for 30 pages (max)", async () => {
-    expect(await calculateCustomPriceYen(30)).toBe(9380);
+    expect(await calculateCustomPriceYen(30)).toBe(2600);
   });
 });
 
@@ -216,7 +216,7 @@ describe("validateCheckoutRequest - custom plan", () => {
       interviewId: "clx1234567890abcdefghij",
       illustrationStyle: "watercolor",
       plan: "custom",
-      customPageCount: 15,
+      customPageCount: 20,
       email: "test@example.com",
     });
     expect(result.valid).toBe(true);

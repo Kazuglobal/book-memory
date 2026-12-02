@@ -23,6 +23,8 @@
     "RATELIMIT_TRUSTED_PROXY": "cloudflare",
     "CSP_MODE": "enforce",
     "GEMINI_DAILY_CALL_LIMIT": "100",
+    "FREE_BOOK_DAILY_LIMIT": "30",
+    "TURNSTILE_HOSTNAMES": "localhost,127.0.0.1",
     "STRIPE_TAX_MODE": "manual",
     "EMAIL_DRIVER": "console"
   },
@@ -106,6 +108,8 @@
         "RATELIMIT_TRUSTED_PROXY": "cloudflare",
         "CSP_MODE": "enforce",
         "GEMINI_DAILY_CALL_LIMIT": "100",
+        "FREE_BOOK_DAILY_LIMIT": "30",
+        "TURNSTILE_HOSTNAMES": "omoide-ehon-staging.globalbunny.workers.dev",
         "STRIPE_TAX_MODE": "manual",
         "EMAIL_DRIVER": "console"
       },
@@ -194,6 +198,8 @@
         "RATELIMIT_TRUSTED_PROXY": "cloudflare",
         "CSP_MODE": "enforce",
         "GEMINI_DAILY_CALL_LIMIT": "1000",
+        "FREE_BOOK_DAILY_LIMIT": "300",
+        "TURNSTILE_HOSTNAMES": "omoidana.com",
         "STRIPE_TAX_MODE": "manual",
         "EMAIL_DRIVER": "cloudflare"
       },

@@ -54,7 +54,7 @@ describe("isValidCustomPageCount", () => {
   });
 
   it("accepts value in range", () => {
-    expect(isValidCustomPageCount(15)).toBe(true);
+    expect(isValidCustomPageCount(20)).toBe(true);
   });
 
   it("rejects below min", () => {
@@ -83,14 +83,15 @@ describe("isValidCustomPageCount", () => {
 });
 
 describe("isValidBookPageCount", () => {
-  it("accepts fixed-price plan page counts", () => {
-    expect(isValidBookPageCount(4)).toBe(true);
+  it("accepts free mini-book and fixed-price plan page counts", () => {
+    expect(isValidBookPageCount(2)).toBe(true);
     expect(isValidBookPageCount(6)).toBe(true);
-    expect(isValidBookPageCount(12)).toBe(true);
+    expect(isValidBookPageCount(10)).toBe(true);
+    expect(isValidBookPageCount(16)).toBe(true);
   });
 
   it("accepts custom page counts and rejects unsupported values", () => {
-    expect(isValidBookPageCount(13)).toBe(true);
+    expect(isValidBookPageCount(17)).toBe(true);
     expect(isValidBookPageCount(30)).toBe(true);
     expect(isValidBookPageCount(5)).toBe(false);
     expect(isValidBookPageCount(31)).toBe(false);

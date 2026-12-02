@@ -67,13 +67,17 @@
   },
   "stageDescription": {
     "partial": "Some images couldn't be generated. Refunds for individual purchases are reviewed by our team. Group-payment seats are returned subject to usage review. You can read your book with the pages that are ready.",
+    "partialFree": "Some illustrations couldn't be generated, but you can still read your free mini-book with the pages that are ready.",
     "failed": "Generation has stopped. Your payment will be refunded automatically. You can check the status on this page.",
+    "failedFree": "We couldn't finish creating your free mini-book. No payment was charged—please try again.",
     "writing": "Turning your interview answers into the story and page layout.",
     "illustrating": "Using the first page's art style as the guide while drawing the remaining pages in parallel.",
     "finishing": "Reviewing the finished pages and getting your book ready to read."
   },
   "keepOpenNotice": "It's okay to close this screen. Your book will keep generating, and you can open it later from <library>My library</library>. If generation fails, you'll be refunded automatically.",
+  "keepOpenNoticeFree": "It's okay to close this screen. Your free mini-book will keep generating, and you can open it later from <library>My library</library>.",
   "failedNotice": "We couldn't finish creating your book. Your payment will be refunded automatically (it can take a few days to appear on your statement). If you used a shelf-pack seat, the seat goes back to the shelf. If this was a regeneration, your original book is still in My library.",
+  "failedNoticeFree": "We couldn't finish creating your free mini-book. No payment was charged—please try again in a moment.",
   "retry": "Make it again",
   "viewSupport": "Visit support",
   "errors": {
