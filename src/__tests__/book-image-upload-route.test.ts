@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   pageFindUnique: vi.fn(),
   pageUpdate: vi.fn(),
+  pendingAssetDeletionUpsert: vi.fn(),
+  pendingAssetDeletionDeleteMany: vi.fn(),
+  pendingAssetDeletionUpdateMany: vi.fn(),
   assertCanEditBook: vi.fn(),
   savePageImage: vi.fn(),
   saveCoverImage: vi.fn(),
@@ -23,6 +26,17 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     book: { findUnique: mocks.bookFindUnique, updateMany: mocks.bookUpdate },
     page: { findUnique: mocks.pageFindUnique, updateMany: mocks.pageUpdate },
+    pendingAssetDeletion: {
+      upsert: mocks.pendingAssetDeletionUpsert,
+      deleteMany: mocks.pendingAssetDeletionDeleteMany,
+      updateMany: mocks.pendingAssetDeletionUpdateMany,
+    },
+    $transaction: async (fn: (tx: unknown) => unknown) =>
+      fn({
+        book: { updateMany: mocks.bookUpdate },
+        page: { updateMany: mocks.pageUpdate },
+        pendingAssetDeletion: { upsert: mocks.pendingAssetDeletionUpsert },
+      }),
   },
 }));
 vi.mock("@/lib/bookOwnership", () => ({ assertCanEditBook: mocks.assertCanEditBook }));
@@ -114,6 +128,9 @@ describe("owner photo upload API", () => {
     mocks.deleteUploadedImage.mockResolvedValue(undefined);
     mocks.pageUpdate.mockResolvedValue({ count: 1 });
     mocks.bookUpdate.mockResolvedValue({ count: 1 });
+    mocks.pendingAssetDeletionUpsert.mockResolvedValue({ id: "pad_1" });
+    mocks.pendingAssetDeletionDeleteMany.mockResolvedValue({ count: 1 });
+    mocks.pendingAssetDeletionUpdateMany.mockResolvedValue({ count: 1 });
   });
 
   afterEach(() => {
@@ -410,7 +427,8 @@ describe("owner photo upload API", () => {
     expect(mocks.pageUpdate).not.toHaveBeenCalled();
     expect(mocks.deleteUploadedImage).not.toHaveBeenCalled();
 
-    // 古い写真の削除に失敗しても、差し替え自体は成功として返す。
+    // 古い写真の削除予約は DB 参照解除と同じトランザクション内で記録し、
+    // 即時 R2 削除に失敗してもキュー行を消さずに残す（定期処理で必ず回収される）。
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.pageFindUnique.mockResolvedValue({
       id: PAGE_ID,
@@ -421,6 +439,44 @@ describe("owner photo upload API", () => {
     mocks.deleteUploadedImage.mockRejectedValue(new Error("storage down"));
     const response = await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
     expect(response.status).toBe(200);
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind_target: { kind: "uploaded_image", target: UPLOADED_PAGE_KEY } },
+        create: expect.objectContaining({
+          kind: "uploaded_image",
+          target: UPLOADED_PAGE_KEY,
+        }),
+      })
+    );
+    expect(mocks.pendingAssetDeletionUpsert.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteUploadedImage.mock.invocationCallOrder[0]
+    );
+    expect(mocks.pendingAssetDeletionDeleteMany).not.toHaveBeenCalled();
+
+    // 即時 R2 削除が成功すれば、事前にトランザクション登録した予約行を片付ける。
+    mocks.pendingAssetDeletionUpsert.mockClear();
+    mocks.pendingAssetDeletionDeleteMany.mockClear();
+    mocks.deleteUploadedImage.mockResolvedValueOnce(undefined);
+    const okRestore = await deletePage(new Request(PAGE_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
+    expect(okRestore.status).toBe(200);
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledTimes(1);
+    expect(mocks.pendingAssetDeletionDeleteMany).toHaveBeenCalledWith({
+      where: { kind: "uploaded_image", target: UPLOADED_PAGE_KEY },
+    });
+
+    // 差し替え時に競合（409）し、一時保存した写真の即時削除にも失敗した場合はキューへ積む。
+    mocks.pendingAssetDeletionUpsert.mockClear();
+    mocks.pendingAssetDeletionDeleteMany.mockClear();
+    mocks.deleteUploadedImage.mockRejectedValue(new Error("storage down"));
+    mocks.pageUpdate.mockResolvedValueOnce({ count: 0 });
+    const conflict = await putPage(upload(PAGE_URL, makePng()));
+    expect(conflict.status).toBe(409);
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind_target: { kind: "uploaded_image", target: UPLOADED_PAGE_KEY } },
+      })
+    );
+    expect(mocks.pendingAssetDeletionDeleteMany).not.toHaveBeenCalled();
     errorLog.mockRestore();
   });
 });

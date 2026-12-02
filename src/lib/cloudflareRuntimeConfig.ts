@@ -51,6 +51,21 @@ function requireHttps(env: Record<string, unknown>, name: string): void {
   }
 }
 
+const EMAIL_FROM_PLAIN_RE =
+  /^[^\x00-\x20\x7f@<>,;"\\()[\]:]+@[^\x00-\x20\x7f@<>,;"\\()[\]:]+\.[^\x00-\x20\x7f@<>,;"\\()[\]:]+$/;
+const EMAIL_FROM_NAMED_RE =
+  /^[^<>]*<[^\x00-\x20\x7f@<>,;"\\()[\]:]+@[^\x00-\x20\x7f@<>,;"\\()[\]:]+\.[^\x00-\x20\x7f@<>,;"\\()[\]:]+>$/;
+
+function assertValidEmailFrom(raw: string): void {
+  if (/[\x00-\x1f\x7f]/.test(raw)) {
+    throw new Error("EMAIL_FROM must be a valid email address");
+  }
+  const trimmed = raw.trim();
+  if (!EMAIL_FROM_PLAIN_RE.test(trimmed) && !EMAIL_FROM_NAMED_RE.test(trimmed)) {
+    throw new Error("EMAIL_FROM must be a valid email address");
+  }
+}
+
 export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   const env = envValue as unknown as Record<string, unknown>;
   for (const name of REQUIRED_TEXT) requireText(env, name);
@@ -111,14 +126,21 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   }
 
   const emailDriver = requireText(env, "EMAIL_DRIVER").toLowerCase();
-  if (tier === "production" && emailDriver !== "resend") {
-    throw new Error("Production EMAIL_DRIVER must be resend");
+  if (tier === "production" && emailDriver !== "resend" && emailDriver !== "cloudflare") {
+    throw new Error("Production EMAIL_DRIVER must be resend or cloudflare");
   }
-  if (emailDriver !== "console" && emailDriver !== "resend") {
-    throw new Error("EMAIL_DRIVER must be console or resend");
+  if (emailDriver !== "console" && emailDriver !== "resend" && emailDriver !== "cloudflare") {
+    throw new Error("EMAIL_DRIVER must be console, resend, or cloudflare");
   }
   if (emailDriver === "resend") {
     requireText(env, "RESEND_API_KEY");
-    requireText(env, "EMAIL_FROM");
+    assertValidEmailFrom(requireText(env, "EMAIL_FROM"));
+  }
+  if (emailDriver === "cloudflare") {
+    const emailBinding = env.EMAIL as { send?: unknown } | undefined;
+    if (!emailBinding || typeof emailBinding.send !== "function") {
+      throw new Error("EMAIL_DRIVER=cloudflare requires the EMAIL send_email binding");
+    }
+    assertValidEmailFrom(requireText(env, "EMAIL_FROM"));
   }
 }

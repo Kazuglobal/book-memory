@@ -159,17 +159,38 @@ function requireStrongSecret(
   }
 }
 
+const EMAIL_FROM_PLAIN_RE =
+  /^[^\x00-\x20\x7f@<>,;"\\()[\]:]+@[^\x00-\x20\x7f@<>,;"\\()[\]:]+\.[^\x00-\x20\x7f@<>,;"\\()[\]:]+$/;
+const EMAIL_FROM_NAMED_RE =
+  /^[^<>]*<[^\x00-\x20\x7f@<>,;"\\()[\]:]+@[^\x00-\x20\x7f@<>,;"\\()[\]:]+\.[^\x00-\x20\x7f@<>,;"\\()[\]:]+>$/;
+
+function assertValidEmailFrom(raw: string): void {
+  if (/[\x00-\x1f\x7f]/.test(raw)) {
+    throw new Error("EMAIL_FROM must be a valid email address");
+  }
+  const trimmed = raw.trim();
+  if (!EMAIL_FROM_PLAIN_RE.test(trimmed) && !EMAIL_FROM_NAMED_RE.test(trimmed)) {
+    throw new Error("EMAIL_FROM must be a valid email address");
+  }
+}
+
 function requireHostedEmailConfig(tier: DeploymentTier): void {
   const driver = requireEnv("EMAIL_DRIVER").toLowerCase();
-  if (tier === "production" && driver !== "resend") {
-    throw new Error("Production EMAIL_DRIVER must be resend");
+  if (tier === "production" && driver !== "resend" && driver !== "cloudflare") {
+    throw new Error("Production EMAIL_DRIVER must be resend or cloudflare");
   }
-  if (driver !== "console" && driver !== "resend") {
-    throw new Error("Hosted EMAIL_DRIVER must be console or resend");
+  if (driver !== "console" && driver !== "resend" && driver !== "cloudflare") {
+    throw new Error("Hosted EMAIL_DRIVER must be console, resend, or cloudflare");
   }
   if (driver === "resend") {
     requireEnv("RESEND_API_KEY");
-    requireEnv("EMAIL_FROM");
+    assertValidEmailFrom(requireEnv("EMAIL_FROM"));
+  }
+  if (driver === "cloudflare") {
+    if (process.env.DEPLOYMENT_PLATFORM !== "cloudflare") {
+      throw new Error("EMAIL_DRIVER=cloudflare requires DEPLOYMENT_PLATFORM=cloudflare");
+    }
+    assertValidEmailFrom(requireEnv("EMAIL_FROM"));
   }
 }
 

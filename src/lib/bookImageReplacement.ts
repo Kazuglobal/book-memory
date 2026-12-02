@@ -9,6 +9,15 @@ import {
 import { moderateUploadedImage } from "./geminiText";
 import { BookPublicationError } from "./bookPublication";
 import { resolveCoverImagePath, resolveImagePath } from "./bookResponse";
+import {
+  completePendingAssetDeletion,
+  enqueuePendingAssetDeletion,
+  recordPendingAssetDeletionError,
+} from "./pendingAssetDeletion";
+import {
+  swapCoverImageWithDeletionOutbox,
+  swapPageImageWithDeletionOutbox,
+} from "./pendingAssetDeletionAtomic";
 import { PngUploadError, sanitizePngUpload } from "./pngUpload";
 
 // 持ち主が、AI の絵や表紙を自分の写真に替える・元に戻す（2026-11-19）。
@@ -69,10 +78,27 @@ async function reviewUpload(input: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * DB がもう指していない写真を消す。AI の絵（uploads/ でない鍵）は決して消さない。
- * 消せなくても処理自体は終わっているので、失敗は記録だけにする。
+ * トランザクション内で PendingAssetDeletion へ削除予約済みの写真を即時削除する。
+ * 成功すれば予約行を片付け、失敗しても予約行は D1 に確定済みのため定期処理で必ず回収される。
  */
-async function discardUpload(storageKey: string | null): Promise<void> {
+async function deleteReservedUpload(storageKey: string | null): Promise<void> {
+  if (!storageKey || !isUploadedAssetStorageKey(storageKey)) {
+    return;
+  }
+  try {
+    await bookAssetStorage.deleteUploadedImage(storageKey);
+    await completePendingAssetDeletion("uploaded_image", storageKey);
+  } catch (error) {
+    console.error("[bookImageReplacement] could not delete an unused upload", error);
+    await recordPendingAssetDeletionError("uploaded_image", storageKey, error);
+  }
+}
+
+/**
+ * DB トランザクション自体が例外で失敗したときに、直前に保存した未予約の写真を片付ける。
+ * 即時削除に失敗した場合は永続キューへフォールバック登録する。
+ */
+async function discardUnreservedUpload(storageKey: string | null): Promise<void> {
   if (!storageKey || !isUploadedAssetStorageKey(storageKey)) {
     return;
   }
@@ -80,27 +106,29 @@ async function discardUpload(storageKey: string | null): Promise<void> {
     await bookAssetStorage.deleteUploadedImage(storageKey);
   } catch (error) {
     console.error("[bookImageReplacement] could not delete an unused upload", error);
+    await enqueuePendingAssetDeletion("uploaded_image", storageKey, error);
   }
 }
 
 /**
- * 「前の鍵のままなら書き換える」を実行する。書き換えた行が無ければ（別の操作が先に鍵を
- * 変えた・本やページが消えた）、いま保存した写真 written を消して 409 を返す。DB の更新
- * 自体が失敗したときも written を消す。written はこの操作だけの鍵なので、消して困る人はいない。
+ * 「前の鍵のままなら書き換え、外れた古い写真（または競合で不要になった新しい写真）の
+ * 削除予約を同じ D1 トランザクション内で記録する」を実行する。
+ * 書き換えられなかった側（先を越された・本が消えた）は、予約済みの written を即時削除して 409。
+ * DB トランザクション自体が例外で失敗したときは未予約の written を片付ける。
  */
 async function swapOrDiscard(
   written: string | null,
-  swap: () => Promise<{ count: number }>
+  swap: () => Promise<{ updated: boolean }>
 ): Promise<void> {
-  let count: number;
+  let updated: boolean;
   try {
-    count = (await swap()).count;
+    updated = (await swap()).updated;
   } catch (error) {
-    await discardUpload(written);
+    await discardUnreservedUpload(written);
     throw error;
   }
-  if (count !== 1) {
-    await discardUpload(written);
+  if (!updated) {
+    await deleteReservedUpload(written);
     throw new BookPublicationError(409, "book.contentChanged");
   }
 }
@@ -158,12 +186,14 @@ export async function replacePageImage(
     source: "uploaded",
   });
   await swapOrDiscard(storageKey, () =>
-    prisma.page.updateMany({
-      where: { id: pageId, bookId, imageStorageKey: page.imageStorageKey },
-      data: { imageStorageKey: storageKey },
+    swapPageImageWithDeletionOutbox({
+      pageId,
+      bookId,
+      expectedKey: page.imageStorageKey,
+      nextKey: storageKey,
     })
   );
-  await discardUpload(page.imageStorageKey);
+  await deleteReservedUpload(page.imageStorageKey);
   return {
     imagePath: resolveImagePath({ imagePath: null, imageStorageKey: storageKey }),
     uploaded: true,
@@ -178,12 +208,14 @@ export async function restorePageImage(bookId: string, pageId: string): Promise<
   const nextKey = exists ? generatedKey : null;
   if (page.imageStorageKey !== nextKey) {
     await swapOrDiscard(null, () =>
-      prisma.page.updateMany({
-        where: { id: pageId, bookId, imageStorageKey: page.imageStorageKey },
-        data: { imageStorageKey: nextKey },
+      swapPageImageWithDeletionOutbox({
+        pageId,
+        bookId,
+        expectedKey: page.imageStorageKey,
+        nextKey,
       })
     );
-    await discardUpload(page.imageStorageKey);
+    await deleteReservedUpload(page.imageStorageKey);
   }
   return {
     imagePath: resolveImagePath({ imagePath: null, imageStorageKey: nextKey }),
@@ -201,12 +233,13 @@ export async function replaceCoverImage(bookId: string, input: Uint8Array): Prom
     source: "uploaded",
   });
   await swapOrDiscard(storageKey, () =>
-    prisma.book.updateMany({
-      where: { id: bookId, coverStorageKey: book.coverStorageKey },
-      data: { coverStorageKey: storageKey },
+    swapCoverImageWithDeletionOutbox({
+      bookId,
+      expectedKey: book.coverStorageKey,
+      nextKey: storageKey,
     })
   );
-  await discardUpload(book.coverStorageKey);
+  await deleteReservedUpload(book.coverStorageKey);
   return {
     imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: storageKey }, book.pages[0] ?? null),
     uploaded: true,
@@ -221,12 +254,13 @@ export async function restoreCoverImage(bookId: string): Promise<ImageChange> {
   const nextKey = exists ? generatedKey : null;
   if (book.coverStorageKey !== nextKey) {
     await swapOrDiscard(null, () =>
-      prisma.book.updateMany({
-        where: { id: bookId, coverStorageKey: book.coverStorageKey },
-        data: { coverStorageKey: nextKey },
+      swapCoverImageWithDeletionOutbox({
+        bookId,
+        expectedKey: book.coverStorageKey,
+        nextKey,
       })
     );
-    await discardUpload(book.coverStorageKey);
+    await deleteReservedUpload(book.coverStorageKey);
   }
   return {
     imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: nextKey }, book.pages[0] ?? null),

@@ -236,3 +236,20 @@ model RateLimitBucket {
 
   @@index([expiresAt])
 }
+
+// Persistent retry queue for private R2 asset deletions that failed after DB
+// references were already updated or removed (uploaded photo replace/revert or
+// post-book-delete sweep). Drained every 10 minutes by the generation watchdog
+// cron until storage confirms deletion.
+model PendingAssetDeletion {
+  id        String   @id @default(cuid())
+  kind      String // uploaded_image | book_prefix
+  target    String // uploaded R2 storage key or deleted bookId
+  attempts  Int      @default(1)
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([kind, target])
+  @@index([updatedAt])
+}

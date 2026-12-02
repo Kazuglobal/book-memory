@@ -55,7 +55,7 @@ describe("Cloudflare Worker entry configuration", () => {
     ).toThrow("GEMINI_DAILY_CALL_LIMIT");
   });
 
-  it("rejects Stripe test mode in production and requires Resend", () => {
+  it("rejects Stripe test mode in production and requires a production email driver", () => {
     expect(() =>
       assertCloudflareRuntimeConfig(env({ DEPLOYMENT_TIER: "production" }))
     ).toThrow("Stripe key mode");
@@ -87,5 +87,28 @@ describe("Cloudflare Worker entry configuration", () => {
     expect(() =>
       assertCloudflareRuntimeConfig(env({ STAGING_FORCE_IMAGE_FAILURE_PAGES: "1" }))
     ).not.toThrow();
+  });
+
+  it("accepts EMAIL_DRIVER=cloudflare when EMAIL binding and EMAIL_FROM are present", () => {
+    const cloudflareEmail = {
+      DEPLOYMENT_TIER: "production",
+      STRIPE_SECRET_KEY: "sk_live_value",
+      EMAIL_DRIVER: "cloudflare",
+      EMAIL_FROM: "noreply@example.com",
+      EMAIL: { send: async () => ({ messageId: "msg-1" }) },
+    };
+    expect(() => assertCloudflareRuntimeConfig(env(cloudflareEmail))).not.toThrow();
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ ...cloudflareEmail, EMAIL: undefined }))
+    ).toThrow("EMAIL send_email binding");
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ ...cloudflareEmail, EMAIL: {} }))
+    ).toThrow("EMAIL send_email binding");
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ ...cloudflareEmail, EMAIL_FROM: "" }))
+    ).toThrow("EMAIL_FROM");
+    expect(() =>
+      assertCloudflareRuntimeConfig(env({ ...cloudflareEmail, EMAIL_FROM: "not-an-email" }))
+    ).toThrow("EMAIL_FROM must be a valid email address");
   });
 });

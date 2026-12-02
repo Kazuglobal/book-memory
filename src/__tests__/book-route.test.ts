@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
   paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
+  pendingAssetDeletionUpsert: vi.fn(async () => ({ id: "pad_book_1" })),
+  pendingAssetDeletionDeleteMany: vi.fn(async () => ({ count: 1 })),
+  pendingAssetDeletionUpdateMany: vi.fn(async () => ({ count: 1 })),
   assertCanEditBook: vi.fn(),
   deleteBookAssets: vi.fn(),
 }));
@@ -19,7 +22,20 @@ vi.mock("@/lib/prisma", () => ({
       delete: mocks.bookDelete,
     },
     payment: { findFirst: mocks.paymentFindFirst },
-    $transaction: async (fn: (tx: unknown) => unknown) => fn({ book: { findUnique: mocks.bookFindUnique, update: mocks.bookUpdate } }),
+    pendingAssetDeletion: {
+      upsert: mocks.pendingAssetDeletionUpsert,
+      deleteMany: mocks.pendingAssetDeletionDeleteMany,
+      updateMany: mocks.pendingAssetDeletionUpdateMany,
+    },
+    $transaction: async (fn: (tx: unknown) => unknown) =>
+      fn({
+        book: {
+          findUnique: mocks.bookFindUnique,
+          update: mocks.bookUpdate,
+          delete: mocks.bookDelete,
+        },
+        pendingAssetDeletion: { upsert: mocks.pendingAssetDeletionUpsert },
+      }),
   },
 }));
 
@@ -600,6 +616,20 @@ describe("DELETE /api/books/[bookId]", () => {
       expect.stringContaining(`[ALERT][book_asset_sweep_failed] bookId=${bookId}`),
       expect.any(Error)
     );
+    expect(mocks.pendingAssetDeletionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind_target: { kind: "book_prefix", target: bookId } },
+        create: expect.objectContaining({
+          kind: "book_prefix",
+          target: bookId,
+        }),
+      })
+    );
+    // Outbox reservation must be recorded in the book-deletion transaction BEFORE the second sweep runs.
+    expect(mocks.pendingAssetDeletionUpsert.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteBookAssets.mock.invocationCallOrder[1]
+    );
+    expect(mocks.pendingAssetDeletionDeleteMany).not.toHaveBeenCalled();
     errorLog.mockRestore();
   });
 
