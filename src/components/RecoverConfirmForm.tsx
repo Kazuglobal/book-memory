@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 
 // The recovery token is single-use: a double click used to post it twice and
 // the browser showed the second answer ("invalid token") even though the first
@@ -13,26 +13,17 @@ export default function RecoverConfirmForm({
   token: string;
   label: string;
 }) {
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setSubmitting(false);
-    };
-    window.addEventListener("pageshow", handlePageShow);
-    return () => window.removeEventListener("pageshow", handlePageShow);
-  }, []);
+  const { submitting, acquire } = useSubmitLock();
 
   return (
     <form
       method="post"
       action="/api/books/recover/redeem"
       onSubmit={(event) => {
-        if (submitting) {
+        if (!acquire()) {
           event.preventDefault();
           return;
         }
-        setSubmitting(true);
       }}
     >
       <input type="hidden" name="token" value={token} />

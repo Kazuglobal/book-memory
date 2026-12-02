@@ -191,6 +191,7 @@ export function LandingShelf3D({
               stageClassName={stageClassName}
               fallback={null}
               onReady={handleReady}
+              onContextLost={handleError}
             />
           </Shelf3DBoundary>
         </div>

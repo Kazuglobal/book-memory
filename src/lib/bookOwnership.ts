@@ -1,7 +1,7 @@
 import "server-only";
 
 import { decodeCookieValue } from "@/lib/cookieHeader";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { matchesOwnershipToken, signOwnershipToken } from "@/lib/ownershipSigning";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +17,19 @@ type CookieOptions = {
 const COOKIE_PREFIX = "ehon_owner_";
 const CHECKOUT_CLAIM_COOKIE_PREFIX = "ehon_checkout_claim_";
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
-const CHECKOUT_CLAIM_MAX_AGE_SECONDS = 60 * 60 * 6;
+export const CHECKOUT_CLAIM_MAX_AGE_SECONDS = 60 * 60 * 6;
+export const CHECKOUT_CLAIM_TTL_MS = CHECKOUT_CLAIM_MAX_AGE_SECONDS * 1000;
+
+export function isCheckoutClaimWindowOpen(
+  bookCreatedAt: Date,
+  now: number = Date.now()
+): boolean {
+  const createdMs = bookCreatedAt.getTime();
+  if (!Number.isFinite(createdMs)) {
+    return false;
+  }
+  return now - createdMs <= CHECKOUT_CLAIM_TTL_MS;
+}
 
 export function getBookOwnerCookieName(bookId: string): string {
   return `${COOKIE_PREFIX}${bookId}`;
@@ -84,8 +96,32 @@ export function createBookOwnerCookie(bookId: string, ownerTokenSalt: string): {
   };
 }
 
+const CHECKOUT_CLAIM_HASH_PREFIX = "sha256:";
+
 export function createCheckoutClaimToken(): string {
   return randomUUID();
+}
+
+/**
+ * One-way verifier stored in D1 Payment.ownerClaimToken so a database read
+ * never yields a bearer token usable directly in ehon_checkout_claim_<sessionId>.
+ */
+export function hashCheckoutClaimToken(rawToken: string): string {
+  return `${CHECKOUT_CLAIM_HASH_PREFIX}${createHash("sha256").update(rawToken).digest("hex")}`;
+}
+
+/**
+ * Constant-time verification of a raw claim cookie against the stored sha256:
+ * verifier. Strictly refuses direct replay of stored values or unhashed tokens.
+ */
+export function matchesCheckoutClaimToken(
+  storedVerifier: string,
+  rawCookieToken: string | null
+): boolean {
+  if (!rawCookieToken || !storedVerifier.startsWith(CHECKOUT_CLAIM_HASH_PREFIX)) {
+    return false;
+  }
+  return matchesOwnershipToken(storedVerifier, hashCheckoutClaimToken(rawCookieToken));
 }
 
 export function createCheckoutClaimCookie(sessionId: string, claimToken: string): {

@@ -94,7 +94,7 @@ export async function runStripeReconciliation(
         // refund sweep / a late webhook.
         const claimed = await prisma.payment.updateMany({
           where: { id: payment.id, status: payment.status },
-          data: { status: "refunded" },
+          data: { status: "refunded", refundReviewStatus: "resolved" },
         });
         if (claimed.count > 0) {
           console.warn(

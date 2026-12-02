@@ -49,7 +49,7 @@ export type BlockingPaymentResolution =
   /** No usable blocker remains: create a new session. */
   | { kind: "proceed" }
   /** The same purchase is still open on Stripe: send the buyer back to it. */
-  | { kind: "resume"; checkoutUrl: string; sessionId: string; ownerClaimToken: string }
+  | { kind: "resume"; checkoutUrl: string; sessionId: string; paymentId: string }
   /** Stripe took the money; let /checkout/success finish the order. */
   | { kind: "verify"; sessionId: string }
   /** The order is complete and its book exists. */
@@ -199,7 +199,7 @@ export async function resolveBlockingPayment(input: {
         kind: "resume",
         checkoutUrl: session.url,
         sessionId: session.id,
-        ownerClaimToken: payment.ownerClaimToken,
+        paymentId: payment.id,
       };
     }
 

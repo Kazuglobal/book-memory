@@ -1,6 +1,6 @@
 // Rename queue 2026-09-28, S-1〜S-3: search-engine surface.
 import type { Metadata } from "next";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PUBLIC_PAGES, publicPageMetadata } from "@/lib/seo";
 
 vi.mock("next/font/local", () => ({
@@ -46,15 +46,29 @@ describe("root layout", () => {
 });
 
 describe("public pages", () => {
+  type PageMetadataModule = {
+    metadata?: Metadata;
+    generateMetadata?: () => Promise<Metadata>;
+  };
+  const loadedModules = new Map<string, PageMetadataModule>();
+
+  // Preload once so heavy client trees (e.g. /shelf/new) do not time out
+  // individual tests under high CPU load (AUDIT_REPORT_2026-10-27 §5).
+  beforeAll(async () => {
+    for (const path of publicPaths) {
+      const loader = PAGE_MODULES[path];
+      if (loader) {
+        loadedModules.set(path, (await loader()) as PageMetadataModule);
+      }
+    }
+  }, 30_000);
+
   it("has a page module for every public path", () => {
     expect(Object.keys(PAGE_MODULES).sort()).toEqual([...publicPaths].sort());
   });
 
   it.each(publicPaths)("%s is indexable with its own canonical", async (path) => {
-    const mod = (await PAGE_MODULES[path]()) as {
-      metadata?: Metadata;
-      generateMetadata?: () => Promise<Metadata>;
-    };
+    const mod = loadedModules.get(path)!;
     const metadata = mod.metadata ?? (await mod.generateMetadata?.());
 
     expect(metadata).toMatchObject({

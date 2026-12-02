@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import { PRICING_PLANS, SHELF_PACK_CONFIG } from "@/lib/constants";
 import type { PricingPlan } from "@/lib/constants";
@@ -90,7 +91,7 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const [plan, setPlan] = useState<PricingPlan>("standard");
   const [seats, setSeats] = useState(10);
   const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { submitting: loading, acquire, release } = useSubmitLock();
   const [error, setError] = useState<string | null>(null);
 
   const returnState = usePackReturnState(packs);
@@ -99,19 +100,11 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
   const paidPacks = packs.filter((pack) => pack.status === "paid");
   const totalYen = PRICING_PLANS[plan].priceYen * seats;
 
-  // Coming back from Stripe with the browser's back button restores this page
-  // from the back/forward cache, still showing "redirecting".
-  useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setLoading(false);
-    };
-    window.addEventListener("pageshow", handlePageShow);
-    return () => window.removeEventListener("pageshow", handlePageShow);
-  }, []);
-
   const handlePurchase = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setLoading(true);
+    if (purchaseBlocked || !email.trim()) return;
+    const lock = acquire();
+    if (!lock) return;
     setError(null);
 
     try {
@@ -126,14 +119,14 @@ export default function ShelfPackPanel({ shelfId, packs }: Props) {
       if (!json.success || !json.data?.checkoutUrl) {
         setError(json.error || t("errors.checkoutStartFailed"));
         // Give the button back so the organizer can fix the input and retry (UX-04).
-        setLoading(false);
+        release(lock);
         return;
       }
 
       window.location.href = json.data.checkoutUrl;
     } catch {
       setError(tCommon("errors.network"));
-      setLoading(false);
+      release(lock);
     }
   };
 

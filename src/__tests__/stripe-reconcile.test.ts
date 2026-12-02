@@ -61,7 +61,7 @@ describe("runStripeReconciliation", () => {
 
     expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
       where: { id: "p1", status: "paid_generation_failed" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
     expect(result.healed).toBe(1);
     expect(result.mismatches).toBe(0);

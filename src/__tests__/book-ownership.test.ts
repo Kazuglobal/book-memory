@@ -52,4 +52,31 @@ describe("book ownership", () => {
       "Missing required environment variable: BOOK_OWNER_SECRET"
     );
   });
+
+  it("enforces the 6-hour checkout claim window relative to book creation and fails closed on invalid dates (SUX-07)", async () => {
+    const { CHECKOUT_CLAIM_TTL_MS, isCheckoutClaimWindowOpen } = await import(
+      "@/lib/bookOwnership"
+    );
+    const now = Date.UTC(2026, 10, 29, 12, 0, 0);
+
+    expect(isCheckoutClaimWindowOpen(new Date(now - CHECKOUT_CLAIM_TTL_MS), now)).toBe(true);
+    expect(isCheckoutClaimWindowOpen(new Date(now - CHECKOUT_CLAIM_TTL_MS - 1), now)).toBe(false);
+    expect(isCheckoutClaimWindowOpen(new Date(Number.NaN), now)).toBe(false);
+  });
+
+  it("stores only a one-way SHA-256 verifier for checkout claim tokens and refuses direct replay of the DB value", async () => {
+    const { hashCheckoutClaimToken, matchesCheckoutClaimToken } = await import(
+      "@/lib/bookOwnership"
+    );
+    const rawToken = "11111111-2222-4333-8444-555555555555";
+    const storedVerifier = hashCheckoutClaimToken(rawToken);
+
+    expect(storedVerifier).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(storedVerifier).not.toContain(rawToken);
+    expect(matchesCheckoutClaimToken(storedVerifier, rawToken)).toBe(true);
+    // A leaked DB value must NEVER work directly as a cookie value.
+    expect(matchesCheckoutClaimToken(storedVerifier, storedVerifier)).toBe(false);
+    expect(matchesCheckoutClaimToken(rawToken, rawToken)).toBe(false);
+    expect(matchesCheckoutClaimToken(storedVerifier, null)).toBe(false);
+  });
 });

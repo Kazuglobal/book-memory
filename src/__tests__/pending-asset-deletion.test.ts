@@ -381,6 +381,7 @@ describe("pendingAssetDeletion retry queue", () => {
       "migrations/0002_gemini_daily_quota.sql",
       "migrations/0003_generation_liveness.sql",
       "migrations/0004_generation_requeue_count.sql",
+      "migrations/0005_payment_refund_review.sql",
       "migrations/0006_pending_asset_deletion.sql",
     ]) {
       db.exec(await readFile(path.resolve(file), "utf8"));
@@ -399,6 +400,8 @@ describe("pendingAssetDeletion retry queue", () => {
         VALUES ('${BOOK_ID}', 'clxintidvalidabcde12345', 'T', 'completed', 1, '${oldCoverUpload}', datetime('now'), datetime('now'));
       INSERT INTO "Page" ("id", "bookId", "pageIndex", "text", "imageStorageKey", "imageStatus", "createdAt")
         VALUES ('${PAGE_ID}', '${BOOK_ID}', 0, 'hello', '${oldPageUpload}', 'completed', datetime('now'));
+      INSERT INTO "Payment" ("id", "interviewId", "email", "type", "illustrationStyle", "plan", "pageCount", "amountYen", "stripeSessionId", "status", "bookId", "refundReviewStatus", "createdAt", "updatedAt")
+        VALUES ('clxpayidvalidabcde12345', 'clxintidvalidabcde12345', 'a@b.test', 'initial', 'watercolor', 'light', 4, 1280, 'cs_batch_test', 'paid', '${BOOK_ID}', 'none', datetime('now'), datetime('now'));
     `);
 
     const makeD1Shim = () => {
@@ -484,9 +487,18 @@ describe("pendingAssetDeletion retry queue", () => {
       db.prepare('SELECT "target" FROM "PendingAssetDeletion" WHERE "target" = ?').get(oldCoverUpload)
     ).toEqual({ target: oldCoverUpload });
 
-    // 5. Book delete: atomically deletes Book AND queues book_prefix in the same D1 batch.
-    await deleteBookWithAssetDeletionOutboxD1(d1 as unknown as D1Database, BOOK_ID);
+    // 5. Book delete: atomically marks heldPayment refundReviewStatus='required', deletes Book (setting Payment.bookId=NULL), AND queues book_prefix in the same D1 batch.
+    await deleteBookWithAssetDeletionOutboxD1(
+      d1 as unknown as D1Database,
+      BOOK_ID,
+      "clxpayidvalidabcde12345"
+    );
     expect(db.prepare('SELECT "id" FROM "Book" WHERE "id" = ?').get(BOOK_ID)).toBeUndefined();
+    expect(
+      db
+        .prepare('SELECT "refundReviewStatus", "bookId" FROM "Payment" WHERE "id" = ?')
+        .get("clxpayidvalidabcde12345")
+    ).toEqual({ refundReviewStatus: "required", bookId: null });
     expect(
       db.prepare('SELECT "kind", "target" FROM "PendingAssetDeletion" WHERE "kind" = ?').all("book_prefix")
     ).toEqual([{ kind: "book_prefix", target: BOOK_ID }]);

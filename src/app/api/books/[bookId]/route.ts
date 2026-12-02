@@ -205,29 +205,48 @@ export async function DELETE(
     }
 
     // Owners may delete a book at any time (privacy policy), including a
-    // partial one whose refund is held for review. That review list joins
-    // Payment to Book, so the payment would silently drop out of it: log it
-    // for the refund runbook first.
-    if (book.status === "partial") {
-      const heldPayment = await prisma.payment.findFirst({
-        where: { bookId, status: "paid" },
-        select: { id: true },
-      });
-      if (heldPayment) {
+    // partial or failed one whose payment is still "paid" (either held for
+    // review or caught in a crash before handleGenerationFailure ran). Check
+    // read-only first, delete assets first (so storage failures leave the book
+    // and refund state intact), then atomically mark refundReviewStatus="required"
+    // and delete the Book row in the same DB transaction/D1 batch (RR3-05).
+    const heldPayment =
+      book.status === "partial" || book.status === "failed"
+        ? await prisma.payment.findFirst({
+            where: {
+              bookId,
+              status: "paid",
+              refundReviewStatus: { not: "resolved" },
+            },
+            select: { id: true },
+          })
+        : null;
+
+    await bookAssetStorage.deleteBookAssets(bookId);
+
+    // Atomically mark refundReviewStatus="required" (if an unrefunded partial/
+    // failed payment exists, RR3-05), delete the Book row, and record a
+    // book_prefix sweep reservation in PendingAssetDeletion inside a single DB
+    // transaction / D1 batch so a failed delete never flips refundReviewStatus
+    // alone and a Worker stop or R2 failure during the second sweep can never
+    // orphan concurrent photo uploads.
+    await deleteBookWithAssetDeletionOutbox(bookId, heldPayment?.id ?? null);
+
+    if (heldPayment) {
+      if (book.status === "partial") {
         console.error(
           `[ALERT][partial_refund_review_book_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
             "the owner deleted a partial book whose refund is under review — review the payment by id " +
             "(docs/operations/refund-recovery-runbook.md)"
         );
+      } else {
+        console.error(
+          `[ALERT][failed_book_unrefunded_deleted] paymentId=${heldPayment.id} bookId=${bookId}; ` +
+            "the owner deleted a failed book whose payment is still paid — review and refund the payment by id " +
+            "(docs/operations/refund-recovery-runbook.md)"
+        );
       }
     }
-
-    await bookAssetStorage.deleteBookAssets(bookId);
-    // Atomically delete the Book row and record a book_prefix sweep reservation
-    // in PendingAssetDeletion in the same DB transaction/D1 batch so a Worker
-    // crash or R2 outage during the second sweep can never orphan photos
-    // uploaded between the first sweep and row deletion.
-    await deleteBookWithAssetDeletionOutbox(bookId);
     // Sweep the assets once more now that the row is gone. The owner can be
     // uploading a photo in another tab (lib/bookImageReplacement.ts): a photo
     // stored and attached between the first sweep and the row's deletion was

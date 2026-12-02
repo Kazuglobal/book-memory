@@ -4,9 +4,10 @@ import {
   assertCanEditBook,
   clearCheckoutClaimCookie,
   createBookOwnerCookie,
+  isCheckoutClaimWindowOpen,
+  matchesCheckoutClaimToken,
   readCheckoutClaimCookie,
 } from "@/lib/bookOwnership";
-import { matchesOwnershipToken } from "@/lib/ownershipSigning";
 import { assertCanEditInterview } from "@/lib/interviewOwnership";
 import { getStripe } from "@/lib/stripe";
 import {
@@ -16,7 +17,11 @@ import {
 import { isValidPaymentType } from "@/lib/validation";
 import { processPaymentAndGenerateBook } from "@/lib/processPayment";
 import { recoverStalledGeneration } from "@/lib/generationRecovery";
-import { internalServerError } from "@/lib/apiSecurity";
+import {
+  assertSameOriginRequest,
+  internalServerError,
+  sameOriginError,
+} from "@/lib/apiSecurity";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { checkCheckoutVerifyRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -130,7 +135,7 @@ export async function GET(request: Request) {
 
       const book = await prisma.book.findUnique({
         where: { id: bookId },
-        select: { ownerTokenSalt: true },
+        select: { ownerTokenSalt: true, createdAt: true },
       });
 
       if (!book?.ownerTokenSalt) {
@@ -138,30 +143,54 @@ export async function GET(request: Request) {
       }
 
       // Re-visiting the success page after the first verify already issued the
-      // owner cookie (and cleared the one-time claim token): the requester
-      // already owns the book, so re-disclose bookId to let the page navigate to
-      // /generate. No cookie re-issue or token mutation needed.
+      // owner cookie: the requester already owns the book, so re-disclose bookId
+      // to let the page navigate to /generate. Now that the browser has proven
+      // it persisted ehon_owner_<bookId>, opportunistically erase the plaintext
+      // claim token from D1 (SUX-07).
       if (await assertCanEditBook(request, bookId, book.ownerTokenSalt)) {
+        if (paymentForClaim?.ownerClaimToken) {
+          await prisma.payment
+            .updateMany({
+              where: { id: paymentForClaim.id, ownerClaimToken: { not: null } },
+              data: { ownerClaimToken: null },
+            })
+            .catch((error: unknown) => {
+              console.warn(
+                `[VERIFY] opportunistic ownerClaimToken clear failed paymentId=${paymentForClaim.id}`,
+                error
+              );
+            });
+        }
         await onAuthorized?.();
         return authorizedResponse();
       }
 
+      // SUX-07: Do not clear Payment.ownerClaimToken before the client confirms
+      // receipt of ehon_owner_<bookId> — a dropped HTTP response would lock the
+      // buyer out of self-recovery. Instead, bound claiming to book.createdAt + 6h
+      // (anchoring to book creation rather than payment creation preserves UX-01
+      // 24-hour resumed Stripe sessions), clear the client's claim cookie via
+      // Set-Cookie, and scrub expired tokens in the daily retention cron.
       const ownerClaimToken = paymentForClaim?.ownerClaimToken ?? null;
+      const claimWindowOpen =
+        book.createdAt instanceof Date && isCheckoutClaimWindowOpen(book.createdAt);
       const hasLocalDevelopmentClaim = isDevelopmentLoopbackRequest(request);
-      if (!ownerClaimToken && !hasLocalDevelopmentClaim) {
+      if ((!ownerClaimToken || !claimWindowOpen) && !hasLocalDevelopmentClaim) {
         return unauthorizedResponse();
       }
 
       const hasCheckoutClaim =
+        claimWindowOpen &&
         ownerClaimToken !== null &&
-        matchesOwnershipToken(
+        matchesCheckoutClaimToken(
           ownerClaimToken,
           readCheckoutClaimCookie(request, sessionId)
         );
-      const hasExistingOwnerClaim = ownerClaimToken
-        ? paymentForClaim !== null &&
-          (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim))
-        : false;
+      const hasExistingOwnerClaim =
+        claimWindowOpen &&
+        ownerClaimToken !== null &&
+        paymentForClaim !== null &&
+        (await canClaimGeneratedBookFromExistingOwner(request, paymentForClaim));
 
       if (!hasCheckoutClaim && !hasExistingOwnerClaim && !hasLocalDevelopmentClaim) {
         return unauthorizedResponse();
@@ -180,13 +209,6 @@ export async function GET(request: Request) {
           clearedClaimCookie.value,
           clearedClaimCookie.options
         );
-      }
-
-      if (paymentForClaim && ownerClaimToken) {
-        await prisma.payment.update({
-          where: { id: paymentForClaim.id },
-          data: { ownerClaimToken: null },
-        });
       }
 
       return response;
@@ -331,5 +353,84 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     return internalServerError(error, "api.checkout.verify.GET", locale);
+  }
+}
+
+/**
+ * Confirms the browser received and persisted ehon_owner_<bookId> during the
+ * normal /checkout/success flow, immediately invalidating Payment.ownerClaimToken
+ * instead of leaving it active for the 6-hour fallback recovery window.
+ */
+export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
+  try {
+    if (!assertSameOriginRequest(request).ok) {
+      return sameOriginError(locale);
+    }
+
+    const { searchParams } = new URL(request.url);
+    const sessionId = searchParams.get("session_id");
+    if (!sessionId) {
+      return NextResponse.json(
+        { success: false, error: "session_id is required" },
+        { status: 400 }
+      );
+    }
+
+    const rateLimit = await checkCheckoutVerifyRateLimit(getClientKey(request));
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const payment = await prisma.payment.findUnique({
+      where: { stripeSessionId: sessionId },
+      select: { id: true, bookId: true, ownerClaimToken: true },
+    });
+
+    if (!payment?.bookId) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.notFound") },
+        { status: 404 }
+      );
+    }
+
+    const book = await prisma.book.findUnique({
+      where: { id: payment.bookId },
+      select: { ownerTokenSalt: true },
+    });
+
+    if (!book?.ownerTokenSalt || !(await assertCanEditBook(request, payment.bookId, book.ownerTokenSalt))) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "book.notFound") },
+        { status: 404 }
+      );
+    }
+
+    if (payment.ownerClaimToken) {
+      await prisma.payment.updateMany({
+        where: { id: payment.id, ownerClaimToken: { not: null } },
+        data: { ownerClaimToken: null },
+      });
+    }
+
+    const response = NextResponse.json({
+      success: true,
+      data: { acknowledged: true },
+    });
+    const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
+    response.cookies.set(
+      clearedClaimCookie.name,
+      clearedClaimCookie.value,
+      clearedClaimCookie.options
+    );
+    return response;
+  } catch (error) {
+    return internalServerError(error, "api.checkout.verify.POST", locale);
   }
 }

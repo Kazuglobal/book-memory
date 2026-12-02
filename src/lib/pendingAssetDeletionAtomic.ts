@@ -268,19 +268,35 @@ export async function swapCoverImageWithDeletionOutbox(
 }
 
 /**
- * Atomically deletes the Book row and records a book_prefix sweep reservation
- * in PendingAssetDeletion in the same D1 batch so a Worker stop or R2 failure
- * during the post-delete second sweep can never orphan concurrent uploads.
+ * Atomically:
+ * 1. Marks an unrefunded held payment as refundReviewStatus="required" (RR3-05)
+ *    when heldPaymentId is supplied and still paid/none.
+ * 2. Deletes the Book row (which sets Payment.bookId = NULL via FK).
+ * 3. Records a book_prefix sweep reservation in PendingAssetDeletion in the
+ *    exact same D1 batch so a Worker stop or R2 failure during the post-delete
+ *    second sweep can never orphan concurrent uploads.
  */
 export async function deleteBookWithAssetDeletionOutboxD1(
   db: D1Database,
-  bookId: string
+  bookId: string,
+  heldPaymentId: string | null = null
 ): Promise<void> {
   if (!isValidId(bookId)) {
     throw new Error(`Invalid bookId for asset deletion outbox: ${bookId}`);
   }
   const now = new Date().toISOString();
-  await db.batch([
+  const statements: D1PreparedStatement[] = [];
+  if (heldPaymentId) {
+    statements.push(
+      db
+        .prepare(
+          'UPDATE "Payment" SET "refundReviewStatus" = \'required\', "updatedAt" = ? ' +
+            'WHERE "id" = ? AND "bookId" = ? AND "status" = \'paid\' AND "refundReviewStatus" = \'none\''
+        )
+        .bind(now, heldPaymentId, bookId)
+    );
+  }
+  statements.push(
     db.prepare('DELETE FROM "Book" WHERE "id" = ?').bind(bookId),
     db
       .prepare(
@@ -289,12 +305,14 @@ export async function deleteBookWithAssetDeletionOutboxD1(
           "SELECT ?, 'book_prefix', ?, 1, NULL, ?, ? " +
           'WHERE NOT EXISTS (SELECT 1 FROM "Book" WHERE "id" = ?)'
       )
-      .bind(createDatabaseId(), bookId, now, now, bookId),
-  ]);
+      .bind(createDatabaseId(), bookId, now, now, bookId)
+  );
+  await db.batch(statements);
 }
 
 export async function deleteBookWithAssetDeletionOutbox(
-  bookId: string
+  bookId: string,
+  heldPaymentId: string | null = null
 ): Promise<void> {
   if (!isValidId(bookId)) {
     throw new Error(`Invalid bookId for asset deletion outbox: ${bookId}`);
@@ -302,12 +320,23 @@ export async function deleteBookWithAssetDeletionOutbox(
   if (isD1Runtime()) {
     const db = getD1();
     if (!db) throw new Error("D1 is unavailable");
-    await deleteBookWithAssetDeletionOutboxD1(db, bookId);
+    await deleteBookWithAssetDeletionOutboxD1(db, bookId, heldPaymentId);
     return;
   }
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
+    if (heldPaymentId) {
+      await tx.payment.updateMany({
+        where: {
+          id: heldPaymentId,
+          bookId,
+          status: "paid",
+          refundReviewStatus: "none",
+        },
+        data: { refundReviewStatus: "required" },
+      });
+    }
     await tx.book.delete({ where: { id: bookId } });
     await tx.pendingAssetDeletion.upsert({
       where: { kind_target: { kind: "book_prefix", target: bookId } },

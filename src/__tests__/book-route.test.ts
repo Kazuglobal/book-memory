@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookDelete: vi.fn(),
   paymentFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
+  paymentUpdateMany: vi.fn(async () => ({ count: 1 })),
   pendingAssetDeletionUpsert: vi.fn(async () => ({ id: "pad_book_1" })),
   pendingAssetDeletionDeleteMany: vi.fn(async () => ({ count: 1 })),
   pendingAssetDeletionUpdateMany: vi.fn(async () => ({ count: 1 })),
@@ -21,7 +22,10 @@ vi.mock("@/lib/prisma", () => ({
       update: mocks.bookUpdate,
       delete: mocks.bookDelete,
     },
-    payment: { findFirst: mocks.paymentFindFirst },
+    payment: {
+      findFirst: mocks.paymentFindFirst,
+      updateMany: mocks.paymentUpdateMany,
+    },
     pendingAssetDeletion: {
       upsert: mocks.pendingAssetDeletionUpsert,
       deleteMany: mocks.pendingAssetDeletionDeleteMany,
@@ -33,6 +37,9 @@ vi.mock("@/lib/prisma", () => ({
           findUnique: mocks.bookFindUnique,
           update: mocks.bookUpdate,
           delete: mocks.bookDelete,
+        },
+        payment: {
+          updateMany: mocks.paymentUpdateMany,
         },
         pendingAssetDeletion: { upsert: mocks.pendingAssetDeletionUpsert },
       }),
@@ -515,11 +522,100 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookDelete).toHaveBeenCalled();
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
-      where: { bookId: "clxpartialbookabcdefghi", status: "paid" },
+      where: {
+        bookId: "clxpartialbookabcdefghi",
+        status: "paid",
+        refundReviewStatus: { not: "resolved" },
+      },
       select: { id: true },
     });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: "clxheldpaymentabcdefgh",
+        bookId: "clxpartialbookabcdefghi",
+        status: "paid",
+        refundReviewStatus: "none",
+      },
+      data: { refundReviewStatus: "required" },
+    });
+    expect(mocks.deleteBookAssets.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.paymentUpdateMany.mock.invocationCallOrder[0]
+    );
+    expect(mocks.paymentUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.bookDelete.mock.invocationCallOrder[0]
+    );
     expect(alert.mock.calls.flat().join(" ")).toContain(
       "[ALERT][partial_refund_review_book_deleted] paymentId=clxheldpaymentabcdefgh"
+    );
+    alert.mockRestore();
+  });
+
+  it("marks refundReviewStatus=required atomically with book delete for a failed book whose payment is still paid (RR3-05)", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxfailedbookabcdefghi",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      status: "failed",
+      isLatest: true,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValueOnce({ id: "clxunrefundedpaymentab" });
+    mocks.deleteBookAssets.mockResolvedValue(undefined);
+    mocks.bookDelete.mockResolvedValue({ id: "clxfailedbookabcdefghi" });
+    const alert = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId: "clxfailedbookabcdefghi" }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: "clxunrefundedpaymentab",
+        bookId: "clxfailedbookabcdefghi",
+        status: "paid",
+        refundReviewStatus: "none",
+      },
+      data: { refundReviewStatus: "required" },
+    });
+    expect(mocks.deleteBookAssets.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.paymentUpdateMany.mock.invocationCallOrder[0]
+    );
+    expect(mocks.paymentUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.bookDelete.mock.invocationCallOrder[0]
+    );
+    expect(alert.mock.calls.flat().join(" ")).toContain(
+      "[ALERT][failed_book_unrefunded_deleted] paymentId=clxunrefundedpaymentab"
+    );
+    alert.mockRestore();
+  });
+
+  it("does NOT flip refundReviewStatus to required when asset deletion fails before DB delete", async () => {
+    mocks.bookFindUnique.mockResolvedValue({
+      id: "clxpartialbookabcdefghi",
+      interviewId: "clxinterviewabcdefghij",
+      ownerTokenSalt: "salt_123",
+      status: "partial",
+      isLatest: true,
+    });
+    mocks.assertCanEditBook.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValueOnce({ id: "clxheldpaymentabcdefgh" });
+    mocks.deleteBookAssets.mockRejectedValueOnce(new Error("r2 unavailable"));
+    const alert = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { DELETE } = await import("@/app/api/books/[bookId]/route");
+    const response = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { origin: "http://localhost" } }),
+      { params: Promise.resolve({ bookId: "clxpartialbookabcdefghi" }) }
+    );
+
+    expect(response.status).toBe(500);
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.bookDelete).not.toHaveBeenCalled();
+    expect(alert.mock.calls.flat().join(" ")).not.toContain(
+      "[ALERT][partial_refund_review_book_deleted]"
     );
     alert.mockRestore();
   });
