@@ -419,10 +419,17 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { acknowledged: true },
     });
+    const clearedClaimCookie = clearCheckoutClaimCookie(sessionId);
+    response.cookies.set(
+      clearedClaimCookie.name,
+      clearedClaimCookie.value,
+      clearedClaimCookie.options
+    );
+    return response;
   } catch (error) {
     return internalServerError(error, "api.checkout.verify.POST", locale);
   }

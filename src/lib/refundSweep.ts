@@ -78,11 +78,17 @@ export async function runRefundSweep(
         });
         continue;
       }
+      let claimed = true;
       await handleGenerationFailure(payment.id, {
         retryDelayMs: options.retryDelayMs,
         requireUnreviewed: true,
+        onClaimResult: (wasClaimed) => {
+          claimed = wasClaimed;
+        },
       });
-      partialRefundsIssued += 1;
+      if (claimed) {
+        partialRefundsIssued += 1;
+      }
     } catch (error) {
       // One bad payment must not stop the rest of the sweep.
       console.error(`[ALERT][partial_refund_failed] sweep paymentId=${payment.id}`, error);

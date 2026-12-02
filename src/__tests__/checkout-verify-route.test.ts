@@ -288,6 +288,11 @@ describe("checkout verify route: integrity check in fallback path", () => {
     mocks.bookFindUnique.mockResolvedValue({ ownerTokenSalt: "book_salt" });
     mocks.assertCanEditBook.mockResolvedValue(true);
     mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.clearCheckoutClaimCookie.mockReturnValue({
+      name: "ehon_checkout_claim_cs_paid",
+      value: "",
+      options: { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: 0 },
+    });
 
     const { POST } = await import("@/app/api/checkout/verify/route");
     const response = await POST(
@@ -303,6 +308,7 @@ describe("checkout verify route: integrity check in fallback path", () => {
       where: { id: "pay_1", ownerClaimToken: { not: null } },
       data: { ownerClaimToken: null },
     });
+    expect(mocks.clearCheckoutClaimCookie).toHaveBeenCalledWith("cs_paid");
   });
 
   it("POST /api/checkout/verify rejects unauthenticated and cross-origin acknowledgments without clearing token", async () => {

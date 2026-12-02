@@ -21,6 +21,8 @@ interface RefundOptions {
    * ("required") can never be bypassed.
    */
   requireUnreviewed?: boolean;
+  /** Reports whether this caller won the atomic paid -> paid_generation_failed claim. */
+  onClaimResult?: (claimed: boolean) => void;
 }
 
 export async function handleGenerationFailure(
@@ -39,7 +41,11 @@ export async function handleGenerationFailure(
     data: { status: "paid_generation_failed" },
   });
 
-  if (claimed.count === 0) return;
+  if (claimed.count === 0) {
+    options.onClaimResult?.(false);
+    return;
+  }
+  options.onClaimResult?.(true);
 
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },

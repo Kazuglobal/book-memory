@@ -69,14 +69,19 @@ describe("handleGenerationFailure", () => {
 
   it("atomically requires refundReviewStatus=none when requireUnreviewed is set (prevents racing manual denial)", async () => {
     mocks.paymentUpdateMany.mockResolvedValue({ count: 0 });
+    const onClaimResult = vi.fn();
     const { handleGenerationFailure } = await import("@/lib/refund");
 
-    await handleGenerationFailure("pay_denied", { requireUnreviewed: true });
+    await handleGenerationFailure("pay_denied", {
+      requireUnreviewed: true,
+      onClaimResult,
+    });
 
     expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
       where: { id: "pay_denied", status: "paid", refundReviewStatus: "none" },
       data: { status: "paid_generation_failed" },
     });
+    expect(onClaimResult).toHaveBeenCalledWith(false);
     expect(mocks.paymentFindUnique).not.toHaveBeenCalled();
     expect(mocks.refundsCreate).not.toHaveBeenCalled();
   });

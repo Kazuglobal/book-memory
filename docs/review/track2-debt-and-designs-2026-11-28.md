@@ -125,3 +125,9 @@
 - 独立敵対的レビュー:
   - Track 2 前半（`ISS-05`・`ISS-08`・設計案）: 2 ラウンド実施 → **READY TO COMMIT（CONFIRMED 0 件）**。
   - Track 2 後半（`ISS-06`・`ISS-07`・`BookDetailSheet`）: 新規コンテキストで 3 ラウンド実施 → **PASS（CONFIRMED 0 件・PLAUSIBLE 0 件・NIT 0 件）**。
+
+## PR #38 Codex レビュー対応（2026-11-29〜2026-12-02 追記）
+- **[P2] 引き換えトークンのハッシュ検証値化と受領確認による即時失効**: `Payment.ownerClaimToken` に `sha256:` 検証値のみ保存し（`hashCheckoutClaimToken` / `matchesCheckoutClaimToken`）、通常フローの `CheckoutSuccessClient` から `POST /api/checkout/verify`（同一オリジン＋所有者 Cookie 検証）で即時失効＋引き換え Cookie 削除を実施（`/api/books/[bookId]/status` も機会的バックストップとして失効）。UX-01 `resume` も新規トークンへローテーションして D1 に生値を残さない。
+- **[P2] 遅延 Stripe Webhook 保護**: `emailRetention.ts` の未連携トークン掃除対象を終端ステータス（`failed` / `refunded` / `paid_generation_failed` / `paid_integrity_mismatch`）および削除済み `paid`（6 時間経過）に限定し、Stripe 最大 3 日間再送され得る `pending` 行を除外。
+- **[P2] 部分返金 claim の `refundReviewStatus = 'none'` 原子強制**: `handleGenerationFailure` に `requireUnreviewed: true` を導入して `processPayment.ts` / `refundSweep.ts` から指定し、手動否認（`resolved`）との競合による意図しない自動返金・カウント計上を防止。
+- **[P3] 絵本削除と `refundReviewStatus = 'required'` 更新の同一トランザクション化**: 初回 `deleteBookAssets` の成功後に D1 `deleteBookWithRefundReviewD1`（`db.batch`）または `prisma.$transaction` で審査状態更新と絵本行削除を原子的に実行。

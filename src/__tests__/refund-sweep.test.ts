@@ -73,6 +73,11 @@ describe("runRefundSweep", () => {
     mocks.isPartialRefundWithinLimit.mockResolvedValue(true);
     mocks.paymentFindMany.mockResolvedValue([]);
     mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.handleGenerationFailure.mockImplementation(
+      async (_id: string, opts?: { onClaimResult?: (claimed: boolean) => void }) => {
+        opts?.onClaimResult?.(true);
+      }
+    );
     mocks.retryRefundForFailedPayment.mockResolvedValue("refunded");
     mocks.recoverStalePendingShelfPackPayments.mockResolvedValue({
       scanned: 0,
@@ -111,10 +116,13 @@ describe("runRefundSweep", () => {
         },
       })
     );
-    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("pay_partial", {
-      retryDelayMs: 0,
-      requireUnreviewed: true,
-    });
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith(
+      "pay_partial",
+      expect.objectContaining({
+        retryDelayMs: 0,
+        requireUnreviewed: true,
+      })
+    );
   });
 
   it("does not refund payments held by the per-payer limit and persists refundReviewStatus=required (RR3-05)", async () => {
@@ -131,10 +139,13 @@ describe("runRefundSweep", () => {
       data: { refundReviewStatus: "required" },
     });
     expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);
-    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith("ok", {
-      retryDelayMs: 0,
-      requireUnreviewed: true,
-    });
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith(
+      "ok",
+      expect.objectContaining({
+        retryDelayMs: 0,
+        requireUnreviewed: true,
+      })
+    );
     expect(result.partialRefundsIssued).toBe(1);
   });
 
@@ -237,7 +248,11 @@ describe("runRefundSweep", () => {
     );
     mocks.handleGenerationFailure
       .mockRejectedValueOnce(new Error("stripe down"))
-      .mockResolvedValueOnce(undefined);
+      .mockImplementationOnce(
+        async (_id: string, opts?: { onClaimResult?: (claimed: boolean) => void }) => {
+          opts?.onClaimResult?.(true);
+        }
+      );
 
     const { runRefundSweep } = await import("@/lib/refundSweep");
     const result = await runRefundSweep({ retryDelayMs: 0 });
@@ -249,6 +264,29 @@ describe("runRefundSweep", () => {
       expect.any(Error)
     );
     errorSpy.mockRestore();
+  });
+
+  it("does not count partialRefundsIssued when the atomic refund claim loses to a concurrent manual denial", async () => {
+    mocks.paymentFindMany.mockImplementation(async (args: { where: { status: string } }) =>
+      args.where.status === "paid" ? [{ id: "p_denied_concurrently" }] : []
+    );
+    mocks.handleGenerationFailure.mockImplementationOnce(
+      async (_id: string, opts?: { onClaimResult?: (claimed: boolean) => void }) => {
+        opts?.onClaimResult?.(false);
+      }
+    );
+
+    const { runRefundSweep } = await import("@/lib/refundSweep");
+    const result = await runRefundSweep({ retryDelayMs: 0 });
+
+    expect(mocks.handleGenerationFailure).toHaveBeenCalledWith(
+      "p_denied_concurrently",
+      expect.objectContaining({
+        retryDelayMs: 0,
+        requireUnreviewed: true,
+      })
+    );
+    expect(result.partialRefundsIssued).toBe(0);
   });
 
   it("only scans payments stuck in paid_generation_failed", async () => {
