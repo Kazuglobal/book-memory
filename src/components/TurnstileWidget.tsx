@@ -111,6 +111,8 @@ export default function TurnstileWidget({
         strategy="afterInteractive"
         nonce={nonce}
         onReady={renderWidget}
+        // A blocked script never renders the widget, so it never reports.
+        onError={() => onErrorRef.current?.()}
       />
       <div ref={containerRef} className="min-h-[65px]" />
     </>

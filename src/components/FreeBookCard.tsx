@@ -31,6 +31,10 @@ export default function FreeBookCard({
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error`: a fresh token clears this one, but must not wipe
+  // the answer to the last submit (the widget resets right after it).
+  const [widgetFailed, setWidgetFailed] = useState(false);
+  const shownError = error ?? (widgetFailed ? t("turnstileError") : null);
 
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -149,8 +153,11 @@ export default function FreeBookCard({
             action={TURNSTILE_FREE_BOOK_ACTION}
             nonce={nonce}
             resetKey={turnstileResetKey}
-            onTokenChange={setTurnstileToken}
-            onError={() => setError(t("turnstileError"))}
+            onTokenChange={(token) => {
+              setTurnstileToken(token);
+              if (token) setWidgetFailed(false);
+            }}
+            onError={() => setWidgetFailed(true)}
           />
           {!turnstileToken && !loading && (
             <p className="text-xs text-ink-3" role="status">
@@ -168,12 +175,12 @@ export default function FreeBookCard({
         </div>
       )}
 
-      {error && (
+      {shownError && (
         <p
           role="alert"
           className="mt-3 rounded-xl border border-[#c0392b]/20 bg-[#fff1ee] px-4 py-3 text-sm text-[#9d3328]"
         >
-          {error}
+          {shownError}
         </p>
       )}
     </div>
