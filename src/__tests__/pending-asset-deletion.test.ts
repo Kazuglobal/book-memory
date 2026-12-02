@@ -1,6 +1,21 @@
+import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+interface NodeSqliteDatabase {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    all(...params: unknown[]): unknown[];
+    get(...params: unknown[]): unknown;
+    run(...params: unknown[]): { changes: number | bigint };
+  };
+}
+
+const require = createRequire(import.meta.url);
+const { DatabaseSync } = require("node:sqlite") as {
+  DatabaseSync: new (location: string) => NodeSqliteDatabase;
+};
 
 const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
@@ -356,5 +371,124 @@ describe("pendingAssetDeletion retry queue", () => {
     expect(migration).toMatch(
       /CREATE INDEX IF NOT EXISTS "PendingAssetDeletion_updatedAt_idx"/
     );
+  });
+
+  it("atomically unlinks references and reserves PendingAssetDeletion rows inside a single D1 SQLite batch", async () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const file of [
+      "migrations/0001_cloudflare_d1_baseline.sql",
+      "migrations/0002_gemini_daily_quota.sql",
+      "migrations/0003_generation_liveness.sql",
+      "migrations/0004_generation_requeue_count.sql",
+      "migrations/0006_pending_asset_deletion.sql",
+    ]) {
+      db.exec(await readFile(path.resolve(file), "utf8"));
+    }
+
+    const oldPageUpload = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.11111111111111111111111111111111.png`;
+    const newPageUpload = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.22222222222222222222222222222222.png`;
+    const losingPageUpload = `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.33333333333333333333333333333333.png`;
+    const oldCoverUpload = `books/${BOOK_ID}/uploads/cover.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png`;
+    const newCoverUpload = `books/${BOOK_ID}/uploads/cover.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png`;
+
+    db.exec(`
+      INSERT INTO "Interview" ("id", "status", "createdAt", "updatedAt")
+        VALUES ('clxintidvalidabcde12345', 'completed', datetime('now'), datetime('now'));
+      INSERT INTO "Book" ("id", "interviewId", "title", "status", "isLatest", "coverStorageKey", "createdAt", "updatedAt")
+        VALUES ('${BOOK_ID}', 'clxintidvalidabcde12345', 'T', 'completed', 1, '${oldCoverUpload}', datetime('now'), datetime('now'));
+      INSERT INTO "Page" ("id", "bookId", "pageIndex", "text", "imageStorageKey", "imageStatus", "createdAt")
+        VALUES ('${PAGE_ID}', '${BOOK_ID}', 0, 'hello', '${oldPageUpload}', 'completed', datetime('now'));
+    `);
+
+    const makeD1Shim = () => {
+      const makeStmt = (sql: string, bound: unknown[] = []) => ({
+        bind: (...params: unknown[]) => makeStmt(sql, params),
+        _sql: sql,
+        _bound: bound,
+      });
+      return {
+        prepare: (sql: string) => makeStmt(sql),
+        batch: async (stmts: Array<{ _sql: string; _bound: unknown[] }>) => {
+          db.exec("BEGIN");
+          try {
+            const results = stmts.map((s) => {
+              const info = db.prepare(s._sql).run(...s._bound);
+              return { success: true, results: [], meta: { changes: Number(info.changes ?? 0) } };
+            });
+            db.exec("COMMIT");
+            return results;
+          } catch (err) {
+            db.exec("ROLLBACK");
+            throw err;
+          }
+        },
+      };
+    };
+
+    const d1 = makeD1Shim();
+    const {
+      swapPageImageWithDeletionOutboxD1,
+      swapCoverImageWithDeletionOutboxD1,
+      deleteBookWithAssetDeletionOutboxD1,
+    } = await import("@/lib/pendingAssetDeletionAtomic");
+
+    // 1. Page replace WIN: updates Page and atomically queues oldPageUpload (not newPageUpload).
+    const winRes = await swapPageImageWithDeletionOutboxD1(d1 as unknown as D1Database, {
+      pageId: PAGE_ID,
+      bookId: BOOK_ID,
+      expectedKey: oldPageUpload,
+      nextKey: newPageUpload,
+    });
+    expect(winRes.updated).toBe(true);
+    let queued = db.prepare('SELECT "kind", "target" FROM "PendingAssetDeletion" ORDER BY "target"').all();
+    expect(queued).toEqual([{ kind: "uploaded_image", target: oldPageUpload }]);
+
+    // 2. Page replace LOSE (stale expectedKey): leaves Page on newPageUpload and atomically queues losingPageUpload.
+    const loseRes = await swapPageImageWithDeletionOutboxD1(d1 as unknown as D1Database, {
+      pageId: PAGE_ID,
+      bookId: BOOK_ID,
+      expectedKey: oldPageUpload,
+      nextKey: losingPageUpload,
+    });
+    expect(loseRes.updated).toBe(false);
+    queued = db.prepare('SELECT "kind", "target" FROM "PendingAssetDeletion" ORDER BY "target"').all();
+    expect(queued).toEqual([
+      { kind: "uploaded_image", target: oldPageUpload },
+      { kind: "uploaded_image", target: losingPageUpload },
+    ]);
+
+    // 3. Page restore WIN: restores to GENERATED_PAGE_KEY and atomically queues newPageUpload.
+    const restoreWin = await swapPageImageWithDeletionOutboxD1(d1 as unknown as D1Database, {
+      pageId: PAGE_ID,
+      bookId: BOOK_ID,
+      expectedKey: newPageUpload,
+      nextKey: GENERATED_PAGE_KEY,
+    });
+    expect(restoreWin.updated).toBe(true);
+    queued = db.prepare('SELECT "kind", "target" FROM "PendingAssetDeletion" ORDER BY "target"').all();
+    expect(queued).toEqual([
+      { kind: "uploaded_image", target: oldPageUpload },
+      { kind: "uploaded_image", target: newPageUpload },
+      { kind: "uploaded_image", target: losingPageUpload },
+    ]);
+
+    // 4. Cover replace WIN: updates Book.coverStorageKey and atomically queues oldCoverUpload.
+    const coverWin = await swapCoverImageWithDeletionOutboxD1(d1 as unknown as D1Database, {
+      bookId: BOOK_ID,
+      expectedKey: oldCoverUpload,
+      nextKey: newCoverUpload,
+    });
+    expect(coverWin.updated).toBe(true);
+    expect(
+      db.prepare('SELECT "target" FROM "PendingAssetDeletion" WHERE "target" = ?').get(oldCoverUpload)
+    ).toEqual({ target: oldCoverUpload });
+
+    // 5. Book delete: atomically deletes Book AND queues book_prefix in the same D1 batch.
+    await deleteBookWithAssetDeletionOutboxD1(d1 as unknown as D1Database, BOOK_ID);
+    expect(db.prepare('SELECT "id" FROM "Book" WHERE "id" = ?').get(BOOK_ID)).toBeUndefined();
+    expect(
+      db.prepare('SELECT "kind", "target" FROM "PendingAssetDeletion" WHERE "kind" = ?').all("book_prefix")
+    ).toEqual([{ kind: "book_prefix", target: BOOK_ID }]);
   });
 });

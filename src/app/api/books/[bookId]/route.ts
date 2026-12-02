@@ -14,7 +14,11 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { purgeInterviewPreview } from "@/lib/interviewPreviewCleanup";
-import { enqueuePendingAssetDeletion } from "@/lib/pendingAssetDeletion";
+import {
+  completePendingAssetDeletion,
+  recordPendingAssetDeletionError,
+} from "@/lib/pendingAssetDeletion";
+import { deleteBookWithAssetDeletionOutbox } from "@/lib/pendingAssetDeletionAtomic";
 import { editBookTitle, bookPublicationErrorResponse } from "@/lib/bookPublication";
 
 export async function GET(
@@ -219,7 +223,11 @@ export async function DELETE(
     }
 
     await bookAssetStorage.deleteBookAssets(bookId);
-    await prisma.book.delete({ where: { id: bookId } });
+    // Atomically delete the Book row and record a book_prefix sweep reservation
+    // in PendingAssetDeletion in the same DB transaction/D1 batch so a Worker
+    // crash or R2 outage during the second sweep can never orphan photos
+    // uploaded between the first sweep and row deletion.
+    await deleteBookWithAssetDeletionOutbox(bookId);
     // Sweep the assets once more now that the row is gone. The owner can be
     // uploading a photo in another tab (lib/bookImageReplacement.ts): a photo
     // stored and attached between the first sweep and the row's deletion was
@@ -230,16 +238,17 @@ export async function DELETE(
     // survives and the owner can retry.
     try {
       await bookAssetStorage.deleteBookAssets(bookId);
+      await completePendingAssetDeletion("book_prefix", bookId);
     } catch (error) {
       // The book is deleted either way; do not tell the owner it failed.
-      // Persist the prefix in the retry queue so background cron removes any
-      // photo uploaded between the first sweep and row deletion.
+      // The book_prefix deletion reservation is already committed in D1 so the
+      // watchdog cron will retry until storage confirms removal.
       console.error(
         `[ALERT][book_asset_sweep_failed] bookId=${bookId}; the book row is deleted but the second ` +
           "asset sweep failed — check storage for books/" + bookId + "/",
         error
       );
-      await enqueuePendingAssetDeletion("book_prefix", bookId, error);
+      await recordPendingAssetDeletionError("book_prefix", bookId, error);
     }
     await purgeInterviewPreview(book.interviewId);
 

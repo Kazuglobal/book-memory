@@ -85,14 +85,14 @@ Before `npm run deploy:production`:
 1. Replace the production D1 placeholder with the real ID.
 2. Add the exact custom-domain route and keep `workers_dev=false`.
 3. Register live Stripe, Cloudflare Email Service sender (`EMAIL_FROM` on an onboarded domain; or `RESEND_API_KEY` + `EMAIL_FROM` if using `EMAIL_DRIVER=resend`), final legal/contact, monitoring, HTTPS URL, owner, recovery, shelf, engagement, cron, and Gemini values under `--env production`.
-4. When `EMAIL_DRIVER=cloudflare`, verify all three Email Service production cutover prerequisites and record them under `## Production Email Delivery (Cloudflare Email Service)` in `docs/operations/external-release-evidence.md` with `Status: verified`:
+4. When `EMAIL_DRIVER=cloudflare`, first upload a zero-traffic preview version (`npm run upload:production`) and verify all three Email Service production cutover prerequisites against that target Worker version, recording them under `## Production Email Delivery (Cloudflare Email Service)` in `docs/operations/external-release-evidence.md` with `Status: verified`:
    - Cloudflare **Workers Paid** plan is active on the production account (Workers Free limits Cloudflare Email Service sends to Verified Destination Addresses only and fails arbitrary customer emails with `E_RECIPIENT_PLAN_RESTRICTED`).
    - Sending domain matching `EMAIL_FROM` is onboarded to Cloudflare Email Sending (`npx wrangler email sending list` / `npx wrangler email sending settings <domain>`) with SPF, DKIM, and DMARC verified.
-   - Live book-recovery email delivery succeeds to an **unverified external recipient address** (an address NOT listed in Cloudflare Dashboard → Email Service → Email Routing → Destination Addresses), confirming arbitrary buyers receive server-generated recovery links.
+   - Live book-recovery email delivery succeeds from the uploaded target Worker version to an **unverified external recipient address** (an address NOT listed in Cloudflare Dashboard → Email Service → Email Routing → Destination Addresses), confirming arbitrary buyers receive server-generated recovery links. Record the tested Worker Version ID alongside the delivery result.
 5. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
 6. Run the production Worker build and final security/diff scans.
 
-Run the authenticated fail-closed preflight immediately before either deploy:
+`npm run deploy:production` automatically executes the authenticated fail-closed preflight (`scripts/check-cloudflare-release-readiness.mjs --tier production --domain https://omoidana.com`) before building or deploying, so production cutover is blocked while `docs/operations/external-release-evidence.md` remains `Status: pending` (set `CLOUDFLARE_ACCOUNT_ID` if Wrangler can access multiple accounts). You can also run the preflight standalone before either deploy:
 
 ```bash
 npm run release:preflight:staging -- --account-id <cloudflare-account-id>

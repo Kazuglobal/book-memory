@@ -75,7 +75,7 @@ Required evidence:
 
 - Cloudflare Workers Paid plan active on the production Cloudflare account (Workers Free limits Email Service sends to Verified Destination Addresses only and rejects arbitrary buyer addresses with `E_RECIPIENT_PLAN_RESTRICTED`).
 - Sending domain matching `EMAIL_FROM` (e.g. `omoidana.com`) onboarded to Cloudflare Email Sending (`npx wrangler email sending list` / `npx wrangler email sending settings <domain>`) with SPF, DKIM, and DMARC verified.
-- Live book-recovery email delivered via `/api/books/recover` from the deployed production/preview Worker to an **unverified external recipient address** (an address NOT registered under Cloudflare Email Routing → Destination Addresses), proving arbitrary buyers receive server-generated recovery links.
+- Live book-recovery email delivered via `/api/books/recover` from the target production/preview Worker version (`npm run upload:production` Version Preview URL, recording the tested Worker Version ID) to an **unverified external recipient address** (an address NOT registered under Cloudflare Email Routing → Destination Addresses), proving arbitrary buyers receive server-generated recovery links. `npm run deploy:production` enforces this gate and blocks deployment until `Status: verified` is recorded.
 
 Evidence:
 

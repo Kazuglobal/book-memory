@@ -404,4 +404,20 @@ Evidence:
       })
     ).toEqual([]);
   });
+
+  it("wires the fail-closed production release preflight into npm run deploy:production before deploy", async () => {
+    const pkg = JSON.parse(await readFile(path.resolve("package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    const deployProd = pkg.scripts["deploy:production"] ?? "";
+    const preflightIndex = deployProd.indexOf(
+      "node scripts/check-cloudflare-release-readiness.mjs --tier production"
+    );
+    const deployIndex = deployProd.indexOf("opennextjs-cloudflare deploy");
+
+    expect(preflightIndex).toBeGreaterThanOrEqual(0);
+    expect(deployIndex).toBeGreaterThan(preflightIndex);
+    expect(deployProd).not.toContain("--local-only");
+    expect(deployProd).toMatch(/--domain\s+https:\/\/omoidana\.com\b/);
+  });
 });

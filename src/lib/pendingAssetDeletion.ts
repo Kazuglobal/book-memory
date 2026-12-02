@@ -126,6 +126,57 @@ export async function enqueuePendingAssetDeletion(
 }
 
 /**
+ * Clears an already-reserved outbox entry once immediate storage deletion
+ * succeeds. Best effort: never throws so a succeeded R2 deletion is never
+ * misreported as a failure (cron retry is idempotent if this DB call fails).
+ */
+export async function completePendingAssetDeletion(
+  kind: PendingAssetDeletionKind,
+  target: string
+): Promise<void> {
+  if (!isValidTarget(kind, target)) {
+    return;
+  }
+  try {
+    await prisma.pendingAssetDeletion.deleteMany({
+      where: { kind, target },
+    });
+  } catch (dbError) {
+    console.warn(
+      `[pendingAssetDeletion] failed to clear completed reservation kind=${kind} target=${target}`,
+      dbError
+    );
+  }
+}
+
+/**
+ * Records the latest storage error on an already-reserved outbox entry after
+ * immediate R2 deletion failed. Best effort: the reservation is already safely
+ * committed in D1 for the watchdog cron to retry.
+ */
+export async function recordPendingAssetDeletionError(
+  kind: PendingAssetDeletionKind,
+  target: string,
+  error?: unknown
+): Promise<void> {
+  if (!isValidTarget(kind, target)) {
+    return;
+  }
+  const lastError = formatLastError(error);
+  try {
+    await prisma.pendingAssetDeletion.updateMany({
+      where: { kind, target },
+      data: { lastError, updatedAt: new Date() },
+    });
+  } catch (dbError) {
+    console.warn(
+      `[pendingAssetDeletion] failed to record error on reservation kind=${kind} target=${target}`,
+      dbError
+    );
+  }
+}
+
+/**
  * Retries queued private R2 deletions in round-robin order (oldest updatedAt
  * first) so persistently failing items cannot starve newly queued deletions.
  */

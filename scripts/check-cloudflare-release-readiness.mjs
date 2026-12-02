@@ -102,13 +102,18 @@ function runText(commandArgs, label) {
 
 const whoami = runJson(["whoami", "--json"], "Wrangler authentication");
 const accountId =
-  typeof args["account-id"] === "string"
+  typeof args["account-id"] === "string" && args["account-id"].trim()
     ? args["account-id"].trim()
-    : Array.isArray(whoami.accounts) && whoami.accounts.length === 1
-      ? String(whoami.accounts[0].id)
-      : "";
+    : typeof process.env.CLOUDFLARE_ACCOUNT_ID === "string" &&
+        process.env.CLOUDFLARE_ACCOUNT_ID.trim()
+      ? process.env.CLOUDFLARE_ACCOUNT_ID.trim()
+      : Array.isArray(whoami.accounts) && whoami.accounts.length === 1
+        ? String(whoami.accounts[0].id)
+        : "";
 if (!accountId) {
-  throw new Error("Pass --account-id when Wrangler can access zero or multiple Cloudflare accounts");
+  throw new Error(
+    "Pass --account-id or set CLOUDFLARE_ACCOUNT_ID when Wrangler can access zero or multiple Cloudflare accounts"
+  );
 }
 assertAuthenticatedAccount(whoami, accountId);
 console.log(`OK   authenticated Cloudflare account ${accountId}`);
