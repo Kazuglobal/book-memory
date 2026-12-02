@@ -162,3 +162,43 @@ describe("geminiText locale-aware fallbacks", () => {
     warnSpy.mockRestore();
   });
 });
+
+// Review 2026-12-02: the floor for every plan had become the free book's two
+// pages, so a 16-page order could be delivered, unrefunded, with two.
+describe("generateBookContent page count", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+  });
+
+  function givenPages(count: number) {
+    mocks.generateTextWithJson.mockResolvedValue({
+      title: "思い出",
+      pages: Array.from({ length: count }, (_, i) => ({
+        text: `本文 ${i + 1}`,
+        imagePrompt: `Scene ${i + 1}`,
+      })),
+    });
+  }
+
+  it.each([
+    [2, 6],
+    [8, 10],
+  ])("rejects %i pages for a %i-page order", async (returned, ordered) => {
+    givenPages(returned);
+    const { generateBookContent } = await import("@/lib/geminiText");
+    await expect(generateBookContent(turns, "watercolor", ordered)).rejects.toThrow(
+      `Too few valid pages: ${returned}`
+    );
+  });
+
+  it.each([
+    [2, 2],
+    [11, 10],
+  ])("accepts %i pages for a %i-page order", async (returned, ordered) => {
+    givenPages(returned);
+    const { generateBookContent } = await import("@/lib/geminiText");
+    const content = await generateBookContent(turns, "watercolor", ordered);
+    expect(content.pages).toHaveLength(ordered);
+  });
+});

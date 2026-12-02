@@ -1,5 +1,5 @@
 import type { TurnData, BookContent } from "@/types";
-import { FREE_BOOK_PAGES, type IllustrationStyle } from "@/lib/constants";
+import type { IllustrationStyle } from "@/lib/constants";
 import { generateJsonFromImage, generateText, generateTextWithJson } from "./geminiClient";
 import { BookContentSchema } from "./schemas";
 import {
@@ -129,7 +129,9 @@ export async function generateBookContent(
     (p) => p.text && p.imagePrompt
   );
 
-  if (validPages.length < FREE_BOOK_PAGES) {
+  // The buyer ordered this many pages: a shorter book is a failed generation
+  // (retried by the queue, then refunded), never a finished one.
+  if (validPages.length < pageCount) {
     throw new Error(`Too few valid pages: ${validPages.length}`);
   }
 
