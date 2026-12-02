@@ -59,7 +59,20 @@ ORDER BY p.createdAt;
 ```
 
 - 内容を確認し、正当な不具合なら Stripe ダッシュボードで該当決済を全額返金する。金額・決済 ID を照合してから `Payment.status = 'refunded', Payment.refundReviewStatus = 'resolved'` へ更新する（週次 `stripe-reconcile` も Stripe 全額返金検知時に両列を更新する）。二重返金を避け、Stripe との整合を確認する。まとめ払いは既存の枠返却手順を使う。
-- 返金を否認する場合もサポートで個別に対応し、審査記録を残したうえで `Payment.refundReviewStatus = 'resolved'`（`status = 'paid'` のまま）へ更新すると、日次 `[ALERT][refund_sweep_unresolved]` の対象から外れる。
+- 返金を否認する場合もサポートで個別に対応し、審査記録を残したうえで必ず `status = 'paid'` を条件に含めて更新し、**更新件数が 1 件であること（`changes` / `rows_written` = 1）を確認する**。自動返金処理が先に決済を確保して `paid_generation_failed` や `refunded` へ遷移済みの場合は審査状態だけ書き換えても進行中の返金は止まらないため、**更新件数が 0 件なら否認未成立**として扱い、直ちに `Payment.status` と Stripe / まとめ払いパックの実態を確認する。
+
+```sql
+-- 返金否認の確定（必ず status = 'paid' を条件に含め、更新件数 = 1 を確認する）
+UPDATE "Payment"
+SET "refundReviewStatus" = 'resolved', "updatedAt" = CURRENT_TIMESTAMP
+WHERE "id" = '<paymentId>' AND "status" = 'paid';
+
+-- 更新後の状態確認（0件更新だった場合は否認未成立: status と Stripe / ShelfPack を確認）
+SELECT "id", "status", "refundReviewStatus", "stripePaymentIntent", "shelfPackId"
+FROM "Payment"
+WHERE "id" = '<paymentId>';
+```
+
 - `[ALERT][partial_refund_spike]` の急増監視を維持する。
 
 ---
@@ -117,7 +130,7 @@ node scripts/list-stuck-refunds.mjs --json # 機械可読
 
 1. Stripe ダッシュボード → Payments で、一覧の `stripeSessionId`(Checkout Session)から該当 charge を開く。
 2. 金額(`¥amountYen`)が一致することを確認して **Refund** を実行。
-3. 返金後、当該 Payment の `status = 'refunded'` と `refundReviewStatus = 'resolved'` を更新(DB を直接、または Prisma Studio。返金を否認した場合は `status = 'paid'` のまま `refundReviewStatus = 'resolved'` のみ更新)。
+3. 返金後、当該 Payment の `status = 'refunded'` と `refundReviewStatus = 'resolved'` を更新（DB を直接、または Prisma Studio。返金を否認する場合は必ず `WHERE "id" = '<paymentId>' AND "status" = 'paid'` を条件に `refundReviewStatus = 'resolved'` を更新し、更新件数が 1 件であることを確認する。0 件なら自動返金が先に決済を確保済みのため否認未成立として扱い、Stripe / ShelfPack の状態を確認する）。
    - 注: このスクリプトは DB を書き換えない。返金・審査完了後の更新は手動。
 
 ### 3. 解消確認

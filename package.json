@@ -29,6 +29,8 @@
     "db:migrate:deploy": "npm run db:migrate:production",
     "db:migrate:status:staging": "wrangler d1 migrations list omoide-ehon-staging-db --env staging --remote",
     "db:migrate:status:production": "wrangler d1 migrations list omoide-ehon-production-db --env production --remote",
+    "db:migrate-claim-tokens:staging": "node scripts/migrate-legacy-claim-tokens.mjs --env staging --remote",
+    "db:migrate-claim-tokens:production": "node scripts/migrate-legacy-claim-tokens.mjs --env production --remote",
     "backup:cloudflare": "node scripts/backup-cloudflare-generation.mjs",
     "migration:export": "node scripts/export-legacy-postgres.mjs",
     "migration:inventory": "node scripts/build-object-inventory.mjs",

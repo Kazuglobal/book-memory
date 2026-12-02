@@ -131,3 +131,7 @@
 - **[P2] 遅延 Stripe Webhook 保護**: `emailRetention.ts` の未連携トークン掃除対象を終端ステータス（`failed` / `refunded` / `paid_generation_failed` / `paid_integrity_mismatch`）および削除済み `paid`（6 時間経過）に限定し、Stripe 最大 3 日間再送され得る `pending` 行を除外。
 - **[P2] 部分返金 claim の `refundReviewStatus = 'none'` 原子強制**: `handleGenerationFailure` に `requireUnreviewed: true` を導入して `processPayment.ts` / `refundSweep.ts` から指定し、手動否認（`resolved`）との競合による意図しない自動返金・カウント計上を防止。
 - **[P3] 絵本削除と `refundReviewStatus = 'required'` 更新の同一トランザクション化**: 初回 `deleteBookAssets` の成功後に D1 `deleteBookWithRefundReviewD1`（`db.batch`）または `prisma.$transaction` で審査状態更新と絵本行削除を原子的に実行。
+- **[P2 追補] 既存平文トークンの切替前移行スクリプト**: `scripts/migrate-legacy-claim-tokens.mjs`（`npm run db:migrate-claim-tokens:staging` / `:production`）を追加し、有効な未処理・期限内決済の既存平文 `Payment.ownerClaimToken` を楽観的 CAS（`WHERE id = ? AND ownerClaimToken = ?`）で `sha256:` 検証値へハッシュ化、期限切れ・終端行は `NULL` 化して残件 0 を確認可能にした（デプロイ直前＋直後の 2 回冪等実行でロールアウト中も取りこぼしなし）。
+- **[P2 追補] 受領確認 POST の待機上限設定**: `CheckoutSuccessClient.tsx` の確認 POST に `CLAIM_ACK_TIMEOUT_MS = 1500ms` の上限（`keepalive: true` を維持したまま `Promise.race`）を設け、応答遅延・停止時でも `/generate/[bookId]` 遷移および遷移先 `/status` の失効処理が止まらないように修正。
+- **[P3・運用 追補] 返金否認手順の条件付き更新と結果確認**: `docs/operations/refund-recovery-runbook.md` に `WHERE "id" = '<paymentId>' AND "status" = 'paid'` の SQL と、更新 0 件時は否認未成立として Stripe / まとめ払い状態を確認する手順を明記。
+- **[回帰修正]**: `checkout-locale-metadata.test.ts`・`checkout-product-data-locale.test.ts`・`checkout-route-duplicate-payment.test.ts` の `@/lib/bookOwnership` モックへ `vi.importActual` を適用し、全 9 件の失敗を解消。

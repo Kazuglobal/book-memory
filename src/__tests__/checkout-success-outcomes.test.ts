@@ -121,6 +121,25 @@ describe("checkout success page outcomes", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("navigates to /generate after the bounded timeout even when the claim-ack POST hangs", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        verifyAnswer(200, { success: true, data: { status: "paid", bookId: "clpaidbook1234567890" } })
+      )
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderPage();
+
+    await act(() => vi.advanceTimersByTimeAsync(1_499));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(navigationMocks.push).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(navigationMocks.push).toHaveBeenCalledWith("/generate/clpaidbook1234567890");
+  });
+
   it.each(["server errors", "pending payment"])("keeps payment unverified after repeated %s", async (outcome) => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(async () => outcome === "server errors"
