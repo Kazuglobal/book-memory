@@ -58,7 +58,10 @@ function isProductionTier(): boolean {
  * sitekey so developers can exercise the flow without live credentials.
  */
 export function getTurnstileSiteKey(): string | null {
-  const configured = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
+  // Not NEXT_PUBLIC_*: Next inlines those at build time, server code included,
+  // so the build machine's value would override the Worker's secret. The page
+  // reads the key here and hands it to the widget as a prop.
+  const configured = process.env.TURNSTILE_SITE_KEY?.trim() ?? "";
   if (configured) {
     if (isProductionTier() && isTurnstileTestingKey(configured)) {
       return null;

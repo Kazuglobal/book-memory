@@ -21,7 +21,7 @@ describe("Cloudflare Turnstile verification", () => {
   });
 
   it("falls back to Cloudflare testing sitekey in local non-hosted dev and returns null in hosted production without keys", () => {
-    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    vi.stubEnv("TURNSTILE_SITE_KEY", "");
     vi.stubEnv("DEPLOYMENT_PLATFORM", "local");
     vi.stubEnv("DEPLOYMENT_TIER", "");
     expect(getTurnstileSiteKey()).toBe(TURNSTILE_TEST_SITEKEY);
@@ -30,10 +30,10 @@ describe("Cloudflare Turnstile verification", () => {
     vi.stubEnv("DEPLOYMENT_TIER", "production");
     expect(getTurnstileSiteKey()).toBeNull();
 
-    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", TURNSTILE_TEST_SITEKEY);
+    vi.stubEnv("TURNSTILE_SITE_KEY", TURNSTILE_TEST_SITEKEY);
     expect(getTurnstileSiteKey()).toBeNull();
 
-    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "0x4AAAAAAArealSiteKey");
+    vi.stubEnv("TURNSTILE_SITE_KEY", "0x4AAAAAAArealSiteKey");
     expect(getTurnstileSiteKey()).toBe("0x4AAAAAAArealSiteKey");
   });
 

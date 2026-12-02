@@ -36,6 +36,8 @@ Staging requires a test `sk_test_`/`rk_test_` key. Production requires a live `s
 
 `NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_SITE_URL` must also be available to the Next build process because `NEXT_PUBLIC_*` values can be inlined. Use the exact `workers.dev` staging URL while building staging; use the approved custom domain while building production. Do not use a placeholder URL.
 
+The free mini-book is protected by Cloudflare Turnstile. Create a widget for each environment's hostname and register both values as Worker secrets before deploying: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. The hostname list is the `TURNSTILE_HOSTNAMES` var in `wrangler.jsonc`. Cloudflare's test keys are rejected on a deployed Worker. The site key is deliberately not a `NEXT_PUBLIC_*` variable, so it is read at runtime and never baked into the build. `scripts/bootstrap-cloudflare-staging.mjs` copies both from `.env.local`.
+
 ## Staging release
 
 ```bash

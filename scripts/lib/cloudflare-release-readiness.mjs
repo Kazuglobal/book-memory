@@ -37,6 +37,8 @@ const BASE_REQUIRED_SECRETS = [
   "LEGAL_ADDRESS",
   "LEGAL_CONTACT_EMAIL",
   "SUPPORT_MONITORING_OWNER",
+  "TURNSTILE_SITE_KEY",
+  "TURNSTILE_SECRET",
 ];
 
 const RESEND_SECRETS = ["RESEND_API_KEY", "EMAIL_FROM"];
@@ -61,6 +63,8 @@ const STAGING_SOURCE_SECRETS = [
   "LEGAL_OPERATOR_NAME",
   "LEGAL_ADDRESS",
   "LEGAL_CONTACT_EMAIL",
+  "TURNSTILE_SITE_KEY",
+  "TURNSTILE_SECRET",
 ];
 
 export function stripJsonComments(source) {
@@ -534,6 +538,14 @@ export function buildStagingSecretPayload(source, options = {}) {
   for (const name of ["STRIPE_PRICE_LIGHT", "STRIPE_PRICE_STANDARD", "STRIPE_PRICE_PREMIUM"]) {
     if (!payload[name].startsWith("price_")) {
       throw new Error(`staging requires a Stripe Price ID for ${name}`);
+    }
+  }
+
+  // A deployed Worker refuses Cloudflare's test keys (their reply carries no
+  // matching hostname), so uploading them would only disable the free book.
+  for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"]) {
+    if (/^[123]x0{10,}/.test(payload[name])) {
+      throw new Error(`staging requires a real Turnstile key for ${name}, not a test key`);
     }
   }
 

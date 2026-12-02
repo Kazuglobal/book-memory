@@ -133,7 +133,9 @@
           "LEGAL_OPERATOR_NAME",
           "LEGAL_ADDRESS",
           "LEGAL_CONTACT_EMAIL",
-          "SUPPORT_MONITORING_OWNER"
+          "SUPPORT_MONITORING_OWNER",
+          "TURNSTILE_SITE_KEY",
+          "TURNSTILE_SECRET"
         ]
       },
       "d1_databases": [
@@ -224,6 +226,8 @@
           "LEGAL_ADDRESS",
           "LEGAL_CONTACT_EMAIL",
           "SUPPORT_MONITORING_OWNER",
+          "TURNSTILE_SITE_KEY",
+          "TURNSTILE_SECRET",
           "EMAIL_FROM"
         ]
       },

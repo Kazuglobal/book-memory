@@ -124,21 +124,18 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
     }
   }
   if (tier === "production") {
-    const turnstileSiteKey =
-      typeof env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "string"
-        ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY.trim()
-        : "";
-    const turnstileSecret =
-      typeof env.TURNSTILE_SECRET === "string" ? env.TURNSTILE_SECRET.trim() : "";
-    const turnstileHostnames =
-      typeof env.TURNSTILE_HOSTNAMES === "string"
-        ? parseTurnstileHostnames(env.TURNSTILE_HOSTNAMES)
-        : new Set<string>();
+    // Required, not optional: without them the free mini-book the landing page
+    // advertises answers "not available".
+    const turnstileSiteKey = requireText(env, "TURNSTILE_SITE_KEY");
+    const turnstileSecret = requireText(env, "TURNSTILE_SECRET");
+    const turnstileHostnames = parseTurnstileHostnames(
+      requireText(env, "TURNSTILE_HOSTNAMES")
+    );
 
-    if (turnstileSiteKey && isTurnstileTestingKey(turnstileSiteKey)) {
-      throw new Error("Production NEXT_PUBLIC_TURNSTILE_SITE_KEY must not be a test key");
+    if (isTurnstileTestingKey(turnstileSiteKey)) {
+      throw new Error("Production TURNSTILE_SITE_KEY must not be a test key");
     }
-    if (turnstileSecret && isTurnstileTestingKey(turnstileSecret)) {
+    if (isTurnstileTestingKey(turnstileSecret)) {
       throw new Error("Production TURNSTILE_SECRET must not be a test key");
     }
     if (hasLoopbackTurnstileHostname(turnstileHostnames)) {

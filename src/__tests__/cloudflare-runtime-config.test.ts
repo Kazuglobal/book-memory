@@ -25,6 +25,9 @@ function env(overrides: Record<string, unknown> = {}): CloudflareEnv {
     STRIPE_PRICE_LIGHT: "price_light",
     STRIPE_PRICE_STANDARD: "price_standard",
     STRIPE_PRICE_PREMIUM: "price_premium",
+    TURNSTILE_SITE_KEY: "0x4AAAAAAArealSiteKey",
+    TURNSTILE_SECRET: "0x4AAAAAAArealSecret",
+    TURNSTILE_HOSTNAMES: "omoidana.com",
     NEXT_PUBLIC_BASE_URL: "https://staging.example.com",
     NEXT_PUBLIC_SITE_URL: "https://staging.example.com",
     LEGAL_SELLER_NAME: "seller",
@@ -130,7 +133,7 @@ describe("Cloudflare Worker entry configuration", () => {
       assertCloudflareRuntimeConfig(
         env({
           ...production,
-          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAArealSiteKey",
+          TURNSTILE_SITE_KEY: "0x4AAAAAAArealSiteKey",
           TURNSTILE_SECRET: "0x4AAAAAAArealSecret",
           TURNSTILE_HOSTNAMES: "omoidana.com",
         })
@@ -141,10 +144,10 @@ describe("Cloudflare Worker entry configuration", () => {
       assertCloudflareRuntimeConfig(
         env({
           ...production,
-          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+          TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
         })
       )
-    ).toThrow("NEXT_PUBLIC_TURNSTILE_SITE_KEY");
+    ).toThrow("TURNSTILE_SITE_KEY");
 
     expect(() =>
       assertCloudflareRuntimeConfig(
@@ -163,5 +166,17 @@ describe("Cloudflare Worker entry configuration", () => {
         })
       )
     ).toThrow("TURNSTILE_HOSTNAMES");
+
+    // Without them the free mini-book the landing page advertises is dead.
+    const keys: Record<string, string> = {
+      TURNSTILE_SITE_KEY: "0x4AAAAAAArealSiteKey",
+      TURNSTILE_SECRET: "0x4AAAAAAArealSecret",
+      TURNSTILE_HOSTNAMES: "omoidana.com",
+    };
+    for (const missing of Object.keys(keys)) {
+      expect(() =>
+        assertCloudflareRuntimeConfig(env({ ...production, ...keys, [missing]: "" }))
+      ).toThrow(missing);
+    }
   });
 });
