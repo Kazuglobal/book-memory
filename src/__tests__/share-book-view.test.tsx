@@ -93,7 +93,7 @@ describe("ShareBookView i18n", () => {
     expect(screen.getByTestId("engagement-panel")).toBeTruthy();
   });
 
-  // 共有ページで写真が枠に切り抜かれないよう、写真かどうかを読む部品まで渡す。
+  // 写真かどうかは読む部品まで渡す（API の値をそのまま。絵の見せ方は写真も生成した絵も同じ）。
   it("tells the reader which page pictures are the owner's photos", async () => {
     stubShareFetch(null, [
       { id: "p0", pageIndex: 0, text: "a", imagePath: "/x/0", imageStatus: "completed", imageUploaded: true },
@@ -120,6 +120,82 @@ describe("ShareBookView i18n", () => {
 
     await screen.findByText("花子さんのおもいでが、一冊の絵本になりました");
     expect(screen.queryByText(/の本棚でみんなの本を見る/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /本棚へもどる/ })).toBeNull();
+  });
+});
+
+// 2026-12-05 の報告: 本棚から本を開いて「いいね・かんそう」で共有ページへ来ると、本棚へ
+// 戻るボタンが無かった。API は棚を持ち主と幹事にしか教えない（棚 URL は参加リンクを
+// 載せる。AR-001）ので、本棚のページから来た人にだけ、来た棚へ戻るリンクを出す。
+describe("ShareBookView way back to the shelf the visitor came from", () => {
+  const SHELF_UUID = "660e8400-e29b-41d4-a716-446655440000";
+
+  function stubReferrer(referrer: string) {
+    vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  it("links back to the shelf page the visitor opened the book from", async () => {
+    stubReferrer(`${window.location.origin}/shelf/${SHELF_UUID}`);
+    stubShareFetch(null);
+    renderWithIntl(<ShareBookView />);
+
+    const link = await screen.findByRole("link", { name: "本棚へもどる" });
+    expect(link.getAttribute("href")).toBe(`/shelf/${SHELF_UUID}`);
+    // The title (the author's name) stays next to the short link.
+    expect(screen.getByText("花子さんのおもいでが、一冊の絵本になりました")).toBeTruthy();
+  });
+
+  it("says it in English in the en locale", async () => {
+    stubReferrer(`${window.location.origin}/shelf/${SHELF_UUID}`);
+    stubShareFetch(null);
+    renderWithIntl(<ShareBookView />, { locale: "en" });
+
+    const link = await screen.findByRole("link", { name: "Back to the shelf" });
+    expect(link.getAttribute("href")).toBe(`/shelf/${SHELF_UUID}`);
+  });
+
+  it("shows only the named link when the API names the shelf (owner / organizer)", async () => {
+    stubReferrer(`${window.location.origin}/shelf/${SHELF_UUID}`);
+    stubShareFetch({ shareUuid: SHELF_UUID, name: "3年B組" });
+    renderWithIntl(<ShareBookView />);
+
+    await screen.findByText("『3年B組』の本棚でみんなの本を見る →");
+    expect(screen.queryByRole("link", { name: "本棚へもどる" })).toBeNull();
+  });
+
+  it.each([
+    ["another site's shelf path", `https://example.com/shelf/${SHELF_UUID}`],
+    ["the new-shelf page", `${window.location.origin}/shelf/new`],
+    ["a page that is not a shelf", `${window.location.origin}/library`],
+    ["no referrer", ""],
+  ])("shows no way back from %s", async (_label, referrer) => {
+    stubReferrer(referrer);
+    stubShareFetch(null);
+    renderWithIntl(<ShareBookView />);
+
+    await screen.findByText("花子さんのおもいでが、一冊の絵本になりました");
+    expect(screen.queryByRole("link", { name: "本棚へもどる" })).toBeNull();
+  });
+
+  it("offers the way back when the book cannot be shown either", async () => {
+    stubReferrer(`${window.location.origin}/shelf/${SHELF_UUID}`);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({ success: false, error: "この絵本は非公開です" }) }))
+    );
+    renderWithIntl(<ShareBookView />);
+
+    await screen.findByText("この絵本は非公開です");
+    expect(screen.getByRole("link", { name: "本棚へもどる" }).getAttribute("href")).toBe(
+      `/shelf/${SHELF_UUID}`
+    );
   });
 });
 

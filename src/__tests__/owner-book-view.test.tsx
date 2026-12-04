@@ -303,6 +303,58 @@ describe("OwnerBookView", () => {
     expect(within(sheet()).getByRole("heading", { level: 2, name: BOOK.title })).toBeTruthy();
   });
 
+  // 2026-12-05 の要望: タイトルと本文を「どこで、どうやって」直せるかが分からなかった
+  // （直せるのはリーダーの中だけで、最初の画面から 3 段奥）。最初の画面で言い、直接開く。
+  it("says on the first screen where the title and text are edited, and opens the reader straight away", async () => {
+    renderOwner();
+
+    expect(
+      screen.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。")
+    ).toBeTruthy();
+    // 表紙を縮めて案内を 1 画面目に入れる印（ownerBook.module.css）。
+    expect(screen.getByTestId("owner-book").getAttribute("data-editable")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "タイトル・本文を編集する" }));
+
+    expect(sheet().hasAttribute("open")).toBe(true);
+    // 詳細（「この絵本をよむ」）を飛ばして、編集できるリーダーが開く。
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    expect(screen.queryByTestId("shelf-archive-read")).toBeNull();
+    expect(readerProps.at(-1)).toMatchObject({ bookId: BOOK.id, editable: true });
+  });
+
+  it("returns focus to the edit button when the reader opened from it closes, and opens the details next time from ▶", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+
+    await closeSheet();
+    expect(document.activeElement).toBe(screen.getByTestId("owner-book-edit"));
+
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+    await waitFor(() =>
+      expect((screen.getByTestId("shelf-archive-read") as HTMLButtonElement).disabled).toBe(false)
+    );
+    expect(screen.queryByTestId("shelf-inline-reader")).toBeNull();
+  });
+
+  it("tells the owner on the details that reading is where the title and text are edited", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+
+    expect(within(sheet()).getByTestId("shelf-archive-edit-hint").textContent).toBe(
+      "「この絵本をよむ」でひらくと、タイトルと本文を編集できます。"
+    );
+  });
+
+  it("offers no editing on a read-only view", () => {
+    renderOwner({ editable: false });
+
+    expect(screen.queryByRole("button", { name: "タイトル・本文を編集する" })).toBeNull();
+    expect(screen.getByTestId("owner-book").hasAttribute("data-editable")).toBe(false);
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+    expect(screen.queryByTestId("shelf-archive-edit-hint")).toBeNull();
+  });
+
   it("closes back to the play button", async () => {
     renderOwner();
     fireEvent.click(screen.getByTestId("owner-book-cover"));

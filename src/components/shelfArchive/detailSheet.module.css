@@ -230,6 +230,15 @@
   text-underline-offset: 4px;
 }
 
+/* 持ち主だけ: 「よむ」の中でタイトルと本文を直せる、と先に言っておく。 */
+.sheetEditHint {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--cobalt);
+}
+
 .sheetError {
   margin: 0;
   font-size: 14px;

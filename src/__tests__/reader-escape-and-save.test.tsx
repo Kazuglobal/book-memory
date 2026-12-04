@@ -170,7 +170,11 @@ describe("Esc while the owner is editing on the shelf's sheet", () => {
       <ShelfInlineReader variant="sheet" title="北へ" pages={PAGES} shareHref="/share/u" onClose={vi.fn()} />
     );
     expect(screen.queryByTestId("shelf-inline-reader-close")).toBeNull();
-    expect(screen.getByRole("link", { name: "いいね・かんそう" }).getAttribute("href")).toBe("/share/u");
+    const shareLink = screen.getByRole("link", { name: "いいね・かんそう" });
+    expect(shareLink.getAttribute("href")).toBe("/share/u");
+    // 素の <a>: 共有ページは referrer で「← 本棚へもどる」を出す（shelfReferrer.ts）。
+    expect(shareLink.getAttribute("rel")).toBeNull();
+    expect(shareLink.getAttribute("target")).toBeNull();
   });
 });
 
@@ -200,6 +204,8 @@ describe("editing page text on a phone", () => {
     expect(document.querySelector(".mobile-book-page")).toBeTruthy();
 
     const editButton = () => screen.getByRole("button", { name: "1ページ目の本文を編集できます" });
+    // 「編集」だけでなく、何を直すのかを見える文字で言う（2026-12-05）。
+    expect(editButton().textContent).toBe("本文を編集");
     fireEvent.click(editButton());
     const field = screen.getByRole("textbox", { name: "1ページ目の本文を編集できます" });
     expect((field as HTMLTextAreaElement).value).toBe("1ページ目の本文です。");

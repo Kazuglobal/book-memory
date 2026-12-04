@@ -207,6 +207,69 @@
   text-transform: none;
 }
 
+/* 持ち主だけ: タイトルと本文はここから直せる、と最初の画面で言う。そのぶん表紙を
+   小さくして、案内（ボタン + 2 行の説明、約 110px）を 1 画面目に入れる。表紙は飾り
+   なので縮めてよい（読むのはシートの上）。見込みを変えたら e2e の
+   "finding where to edit" で 1 画面目に入るかを測り直す。 */
+.root[data-editable="true"] {
+  --cover-w: clamp(150px, min(68vw, calc((100svh - 470px) * 0.714)), 320px);
+}
+
+@media (min-width: 768px) {
+  .root[data-editable="true"] {
+    --cover-w: clamp(200px, calc((100svh - 510px) * 0.714), 340px);
+  }
+}
+
+.editGuide {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: min(92cqw, 520px);
+  margin-top: 4px;
+  text-align: center;
+}
+
+.editButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 1px solid var(--cobalt);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--cobalt);
+  font-family: var(--jp-sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+.editButton:hover {
+  background: var(--cobalt);
+  color: var(--sheet);
+}
+
+.editNote {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+  /* 語の途中（「各ペー/ジ」）で折り返さない。globals.css の見出しと同じ組み合わせ:
+     中身の幅で決まる箱なので、長い 1 語が箱を広げないよう anywhere も付ける。 */
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
 @media (min-width: 768px) {
   .root {
     --cover-w: clamp(240px, calc((100svh - 380px) * 0.714), 340px);

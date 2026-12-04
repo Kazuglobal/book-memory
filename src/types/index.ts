@@ -47,9 +47,10 @@ export interface PageData {
   imagePath: string | null;
   imageStatus: ImageStatus;
   /**
-   * 持ち主がアップロードした写真が出ているか。リーダーは写真を切り抜かずに全体を見せる
-   * （PageArtImage）。持ち主の /book、共有 API（toPageResponse）を読む共有ページと本棚の
-   * 「よむ」が渡す。無ければ生成した絵として扱う（枠いっぱいに切り抜く）。
+   * 持ち主がアップロードした写真が出ているか。持ち主の「絵をかえる」（OwnerImageTools）が
+   * 「AI の絵にもどす」を出すのに使う。持ち主の /book、共有 API（toPageResponse）を読む
+   * 共有ページと本棚の「よむ」が渡す。絵の見せ方には関わらない（PageArtImage は写真も
+   * 生成した絵も、切り抜かずに全体を見せる）。
    */
   imageUploaded?: boolean;
 }

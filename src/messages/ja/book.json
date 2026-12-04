@@ -11,7 +11,7 @@
     "swipeHint": "← スワイプでめくれます →",
     "prev": "まえ",
     "next": "つぎ",
-    "edit": "編集",
+    "editBodyLabel": "本文を編集",
     "save": "保存",
     "cancel": "キャンセル",
     "editBodyTooltip": "本文を編集",
@@ -25,7 +25,7 @@
     "brand": "おもいだな",
     "editTitleTooltip": "タイトルを編集",
     "editTitleAria": "タイトルを編集できます",
-    "edit": "編集",
+    "editTitleLabel": "タイトルを編集",
     "save": "保存",
     "cancelTooltip": "キャンセル",
     "cancelShort": "取消"
@@ -82,6 +82,8 @@
     "kanjiRight": "の一冊",
     "openBook": "『{title}』をひらく",
     "openHint": "表紙をおすと、ひらきます",
+    "editButton": "タイトル・本文を編集する",
+    "editNote": "ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。",
     "settingsHeading": "この絵本の設定"
   }
 }
