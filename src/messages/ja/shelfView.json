@@ -99,7 +99,8 @@
     "cursorOpen": "ひらく",
     "cursorOpenSub": "OPEN",
     "kanjiLeft": "思い出",
-    "kanjiRight": "の本棚"
+    "kanjiRight": "の本棚",
+    "ownerEditHint": "「この絵本をよむ」でひらくと、タイトルと本文を編集できます。"
   },
   "shelfLabel": "本棚: {shelfName}"
 }

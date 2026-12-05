@@ -226,6 +226,21 @@ describe("ShelfArchive (curved shelf)", () => {
     expect(within(screen.getByTestId("shelf-archive-sheet")).queryByRole("heading")).toBeNull();
   });
 
+  // 共有ページの「← 本棚へもどる」は document.referrer で本棚から来たことを知る
+  // （shelfReferrer.ts）。本棚から共有ページへのリンクは、referrer を送る素の <a> のまま。
+  it("links to the share page with a plain link that keeps the referrer", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(SHARE_RESPONSE));
+    renderShelf();
+    fireEvent.click(screen.getByTestId("shelf-archive-open"));
+
+    const link = within(screen.getByTestId("shelf-archive-sheet")).getByRole("link", {
+      name: "いいね・かんそう",
+    });
+    expect(link.getAttribute("href")).toBe("/share/share-new");
+    expect(link.getAttribute("rel")).toBeNull();
+    expect(link.getAttribute("target")).toBeNull();
+  });
+
   // 写真のページは、リーダーが切り抜かずに全体を見せる。本棚の「よむ」でもそれが届くこと。
   it("tells the reader which page pictures are the owner's photos", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(SHARE_RESPONSE));

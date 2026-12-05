@@ -125,7 +125,7 @@ export default function CoverFace({
                   aria-label={t("editTitleAria")}
                 >
                   <PencilIcon size={12} />
-                  <span>{t("edit")}</span>
+                  <span>{t("editTitleLabel")}</span>
                 </button>
               )}
             </div>

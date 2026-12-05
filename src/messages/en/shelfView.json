@@ -99,7 +99,8 @@
     "cursorOpen": "OPEN",
     "cursorOpenSub": "ひらく",
     "kanjiLeft": "思い出",
-    "kanjiRight": "の本棚"
+    "kanjiRight": "の本棚",
+    "ownerEditHint": "Open it with “Read this book” to edit the title and text."
   },
   "shelfLabel": "Shelf: {shelfName}"
 }

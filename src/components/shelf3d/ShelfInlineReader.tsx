@@ -128,6 +128,9 @@ export default function ShelfInlineReader({
             </button>
           )}
           {shareHref && (
+            // A plain full-page link on purpose: the share page reads the shelf
+            // URL from document.referrer to offer "← 本棚へもどる"
+            // (shelfReferrer.ts). rel="noreferrer" or next/link would drop it.
             <a
               href={shareHref}
               className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-paper-card px-3.5 text-sm font-bold text-ink shadow-book"

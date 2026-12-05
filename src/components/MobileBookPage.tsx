@@ -66,7 +66,6 @@ export default function MobileBookPage({
           <PageArtImage
             src={page.imagePath}
             alt={t("illustrationAlt", { pageNumber: page.pageIndex + 1 })}
-            uploaded={page.imageUploaded}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-sm text-charcoal-light bg-charcoal/5 font-serif">

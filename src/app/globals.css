@@ -11550,6 +11550,13 @@ body:has(.share-reader-shell) > footer {
   font-size: 12px;
 }
 
+/* "← back to the shelf" for a visitor who came from it: before the title, and
+   it never shrinks — the title gives way (ellipsis) instead. Three classes:
+   the phone rules for .shelf-return below must not win. */
+.share-reader-shell .shelf-return.shelf-return--back {
+  flex: none;
+}
+
 .share-reader-layout {
   display: grid;
   min-height: 0;
@@ -11731,11 +11738,14 @@ body:has(.share-reader-shell) > footer {
     font-size: 14px;
   }
 
-  /* The owner and the organizer also get the way back to the shelf, and one
-     line cannot hold both: the link takes the row (the title stays for screen
-     readers). Everyone else has no link and keeps the title, the only place
-     the author's name appears. */
-  .share-reader-shell .share-hero:has(.shelf-return) .share-hero__title {
+  /* The owner and the organizer also get the way back to the shelf, named
+     after it, and one line cannot hold both: the link takes the row (the title
+     stays for screen readers). A visitor who came from the shelf gets the
+     short "← back to the shelf" (.shelf-return--back), which leaves room for
+     the title, the only place the author's name appears. */
+  .share-reader-shell
+    .share-hero:has(.shelf-return:not(.shelf-return--back))
+    .share-hero__title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -11940,9 +11950,10 @@ body:has(.share-reader-shell) > footer {
   position: relative;
 }
 
-/* The owner's photo in a page frame (PageArtImage): the whole photo, never
-   cropped — a portrait photo in the phone's wide frame lost the face — over
-   the same photo blurred, so the frame has no empty bars. */
+/* A page's picture in its frame (PageArtImage), generated or the owner's
+   photo: the whole picture, never cropped — the pictures come landscape,
+   portrait or 4:3, and filling the phone's wide frame cut off faces and
+   heads — over the same picture blurred, so the frame has no empty bars. */
 .page-photo {
   position: relative;
   width: 100%;

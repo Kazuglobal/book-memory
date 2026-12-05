@@ -391,6 +391,42 @@ for (const phone of PHONES) {
       await shot(page, `share-${phone.name}-no-shelf`);
     });
 
+    // 2026-12-05 の報告: 本棚から開いた本の共有ページに、本棚へ戻るボタンが無かった。
+    // API は棚を持ち主と幹事にしか返さない（AR-001）ので、本棚のページから来た人には
+    // 来た棚へ戻る短いリンクを出す。作者の名前の見出しは同じ行に残る。
+    test("a visitor who came from the shelf gets the way back and still sees whose book it is", async ({
+      page,
+      baseURL,
+    }) => {
+      test.slow();
+      const shelfPath = "/shelf/55555555-2222-4333-8444-555555555555";
+      await mockShare(page, false);
+      await page.goto(`/share/${SHARE_UUID}`, { referer: `${baseURL}${shelfPath}` });
+      await expect(page.locator(".picture-book-cover").first()).toBeVisible({ timeout: 30_000 });
+
+      const back = page.getByRole("link", { name: "本棚へもどる" });
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute("href", shelfPath);
+      const backBox = (await back.boundingBox())!;
+      expect(backBox.height).toBeLessThanOrEqual(40);
+      expect(backBox.width).toBeGreaterThanOrEqual(44);
+
+      const title = page.getByRole("heading", { name: /和史さんのおもいで/ });
+      await expect(title).toBeVisible();
+      const titleBox = (await title.boundingBox())!;
+      expect(titleBox.width).toBeGreaterThan(80);
+      expect(titleBox.height).toBeLessThanOrEqual(32);
+      expect(titleBox.x).toBeGreaterThanOrEqual(backBox.x + backBox.width);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(phone.width);
+      // 同じ行。
+      expect(Math.abs(backBox.y + backBox.height / 2 - (titleBox.y + titleBox.height / 2))).toBeLessThan(4);
+      await expectNoHorizontalScroll(page);
+      await shot(page, `share-${phone.name}-from-shelf`);
+
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`${shelfPath}$`));
+    });
+
     test("scrolling the shared book does not flip to another book", async ({ page }) => {
       test.slow();
       await mockShare(page);

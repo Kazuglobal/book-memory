@@ -67,6 +67,11 @@ interface Props {
   /** 閉じるアニメーションが終わったとき。 */
   onClosed(): void;
   readerOptions?: SheetReaderOptions;
+  /**
+   * 詳細を飛ばして、ページが届きしだいリーダーを開く（持ち主の「タイトル・本文を
+   * 編集する」から）。閉じるまで続く。
+   */
+  openInReader?: boolean;
 }
 
 function insetFrom(rect: DOMRect | null): string {
@@ -120,6 +125,7 @@ export default function BookDetailSheet({
   onRemove,
   onClosed,
   readerOptions,
+  openInReader = false,
 }: Props) {
   const t = useTranslations("shelfView");
   const format = useFormatter();
@@ -136,7 +142,11 @@ export default function BookDetailSheet({
   const bookId = book?.id ?? null;
   const pagesForBook: PagesState =
     pagesState.bookId === bookId ? pagesState : { bookId, status: "loading" };
-  const reading = bookId !== null && readerBookId === bookId && pagesForBook.status === "ready";
+  const reading =
+    bookId !== null &&
+    pagesForBook.status === "ready" &&
+    // 「よむ」と同じく、ページの無い本はリーダーを開かない（詳細のまま）。
+    (readerBookId === bookId || (openInReader && pagesForBook.pages.length > 0));
 
   const latest = useRef({ getOriginRect, onClosed, reducedMotion });
   latest.current = { getOriginRect, onClosed, reducedMotion };
@@ -220,6 +230,11 @@ export default function BookDetailSheet({
   // 冒頭のページ（と、よむときのページ）を取る。
   useEffect(() => {
     if (!book) {
+      // 閉じたら、前に開いたときのページは捨てる。残すと同じ本を開き直したとき、
+      // その古い「ready」で一度描いてから下の setPagesState で「loading」に戻る:
+      // openInReader ではリーダーが付いて外れてまた付き（PR #39 の Codex レビュー）、
+      // 詳細では冒頭の文が一瞬「読み込み中」に変わっていた。
+      setPagesState({ bookId: null, status: "loading" });
       return;
     }
     let cancelled = false;
@@ -498,6 +513,9 @@ export default function BookDetailSheet({
                       {pagesForBook.status === "loading" && !shareMissing ? t("shelf3d.opening") : t("shelf3d.read")}
                     </button>
                     {book.publicShareUuid && (
+                      // A plain full-page link on purpose: the share page reads the
+                      // shelf URL from document.referrer to offer "← 本棚へもどる"
+                      // (shelfReferrer.ts). rel="noreferrer" or next/link would drop it.
                       <a className={`${styles.lbl} ${styles.sheetLink}`} href={`/share/${book.publicShareUuid}`}>
                         <ChatBubbleIcon className="h-4 w-4" size={16} />
                         {t("shelf3d.openSharePage")}
@@ -516,6 +534,11 @@ export default function BookDetailSheet({
                     )}
                   </div>
                 </div>
+                {readerOptions?.editable && (
+                  <p className={styles.sheetEditHint} data-testid="shelf-archive-edit-hint">
+                    {t("archive.ownerEditHint")}
+                  </p>
+                )}
                 {pagesForBook.status === "error" && !shareMissing && (
                   <p className={styles.sheetError} role="alert">
                     {pagesForBook.message}
