@@ -133,6 +133,38 @@ test.describe("share critical path (local D1)", () => {
     ).toHaveAttribute("href", `/shelf/${seeded.shelfShareUuid}`);
   });
 
+  // 2026-12-05: a visitor who opened a book from the shelf and went on to its
+  // share page (「いいね・かんそう」) had no way back. The page offers one from
+  // document.referrer (shelfReferrer.ts) — this walks the real navigation, so a
+  // shelf link that stops sending the referrer (rel="noreferrer", next/link)
+  // fails here. The visitor holds no cookie: the API still names no shelf.
+  test("a visitor who opened the book from the shelf can go back to it", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`/shelf/${seeded.shelfShareUuid}`);
+
+    await page.getByTestId("shelf-archive-open").click({ timeout: 30_000 });
+    const sheet = page.getByTestId("shelf-archive-sheet");
+    await expect(sheet).toHaveAttribute("open", "");
+    await sheet.getByRole("link", { name: "いいね・かんそう" }).click();
+
+    await slowExpect(page).toHaveURL(new RegExp(`/share/${seeded.shareUuid}$`));
+    await slowExpect(page.getByText(`${seeded.authorName}さんのおもいで`)).toBeVisible();
+    await expect(page.getByRole("link", { name: /の本棚でみんなの本を見る/ })).toHaveCount(0);
+    const back = page.getByRole("link", { name: "本棚へもどる" });
+    await expect(back).toHaveAttribute("href", `/shelf/${seeded.shelfShareUuid}`);
+
+    await back.click();
+    await slowExpect(page).toHaveURL(new RegExp(`/shelf/${seeded.shelfShareUuid}$`));
+    await slowExpect(page.getByTestId("shelf-archive-open")).toBeVisible();
+  });
+
+  test("a visitor who came straight to the share URL gets no way to the shelf", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`/share/${seeded.shareUuid}`);
+    await slowExpect(page.getByText(`${seeded.authorName}さんのおもいで`)).toBeVisible();
+    await expect(page.getByRole("link", { name: "本棚へもどる" })).toHaveCount(0);
+  });
+
   test("an unpublished or missing share URL is not readable", async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(`/share/${MISSING_UUID}`);

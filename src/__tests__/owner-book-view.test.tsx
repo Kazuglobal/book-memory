@@ -9,6 +9,8 @@ import OwnerBookView, { type OwnerBook } from "@/components/ownerBook/OwnerBookV
 import type { PageData } from "@/types";
 
 const readerProps = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+// リーダーがマウントされた回数（描画の回数ではなく）。
+const readerMounts = vi.hoisted(() => ({ count: 0 }));
 const routerRefresh = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
@@ -27,6 +29,9 @@ vi.mock("@/components/shelf3d/ShelfInlineReader", () => ({
     }
   ) => {
     readerProps.push(props);
+    React.useEffect(() => {
+      readerMounts.count += 1;
+    }, []);
     return (
       <section data-testid="shelf-inline-reader">
         <button type="button" onClick={() => props.onTitleSaved?.("なおした題名")}>
@@ -335,6 +340,28 @@ describe("OwnerBookView", () => {
       expect((screen.getByTestId("shelf-archive-read") as HTMLButtonElement).disabled).toBe(false)
     );
     expect(screen.queryByTestId("shelf-inline-reader")).toBeNull();
+  });
+
+  // Codex review of PR #39: the sheet kept the last opening's "ready" pages after it
+  // closed. Reopening the same book from the edit button drew the reader from those
+  // stale pages, the load effect then set "loading" (back to the details), and the
+  // reader mounted a second time when the pages came back.
+  it("mounts the reader once when the same book is opened from the edit button again", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    await closeSheet();
+
+    readerMounts.count = 0;
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    // Let any late state change (a second mount) happen before counting.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(readerMounts.count).toBe(1);
+    expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy();
   });
 
   it("tells the owner on the details that reading is where the title and text are edited", async () => {

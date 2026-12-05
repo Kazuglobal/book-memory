@@ -230,6 +230,11 @@ export default function BookDetailSheet({
   // 冒頭のページ（と、よむときのページ）を取る。
   useEffect(() => {
     if (!book) {
+      // 閉じたら、前に開いたときのページは捨てる。残すと同じ本を開き直したとき、
+      // その古い「ready」で一度描いてから下の setPagesState で「loading」に戻る:
+      // openInReader ではリーダーが付いて外れてまた付き（PR #39 の Codex レビュー）、
+      // 詳細では冒頭の文が一瞬「読み込み中」に変わっていた。
+      setPagesState({ bookId: null, status: "loading" });
       return;
     }
     let cancelled = false;
