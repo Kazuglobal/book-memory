@@ -49,12 +49,22 @@ export const STUCK_REFUND_SELECT = {
 };
 
 export function classifyStuckRefunds(stuck) {
+  // A free mini-book took no payment, so there is nothing to refund. The daily
+  // sweep moves such a row to "failed" (refund.ts retryRefundForFailedPayment,
+  // same condition). Listing it as manual would tell an operator to refund it.
+  const isFreeNoCharge = (p) =>
+    p.status === "paid_generation_failed" &&
+    p.plan === "free" &&
+    p.amountYen === 0 &&
+    !p.stripePaymentIntent;
   const isAutoRetryable = (p) =>
     p.status === "paid_generation_failed" &&
     (Boolean(p.stripePaymentIntent) || (Boolean(p.shelfPackId) && p.amountYen === 0));
+  const rest = stuck.filter((p) => !isFreeNoCharge(p));
   return {
-    manual: stuck.filter((p) => !isAutoRetryable(p)),
-    autoRetry: stuck.filter(isAutoRetryable),
+    manual: rest.filter((p) => !isAutoRetryable(p)),
+    autoRetry: rest.filter(isAutoRetryable),
+    freeNoCharge: stuck.filter(isFreeNoCharge),
   };
 }
 
@@ -85,12 +95,17 @@ async function main() {
       select: STUCK_REFUND_SELECT,
     });
 
-    const { manual, autoRetry } = classifyStuckRefunds(stuck);
+    const { manual, autoRetry, freeNoCharge } = classifyStuckRefunds(stuck);
 
     if (args.json) {
       process.stdout.write(
         JSON.stringify(
-          { total: stuck.length, manualRequired: manual, autoRetryable: autoRetry },
+          {
+            total: stuck.length,
+            manualRequired: manual,
+            autoRetryable: autoRetry,
+            freeNoCharge,
+          },
           null,
           2
         ) + "\n"
@@ -114,6 +129,16 @@ async function main() {
         console.log(
           `  - ${p.id}  ${p.stripeSessionId}  ${p.plan}  ¥${p.amountYen}  ${p.email}${packInfo}${reviewInfo}  (${ageDays(p.createdAt)}d old)`
         );
+      }
+    }
+    console.log("");
+
+    console.log(`== Free mini-books (no payment; the daily sweep marks them failed): ${freeNoCharge.length} ==`);
+    if (freeNoCharge.length === 0) {
+      console.log("  (none)");
+    } else {
+      for (const p of freeNoCharge) {
+        console.log(`  - ${p.id}  ${p.plan}  ¥${p.amountYen}  (${ageDays(p.createdAt)}d old)`);
       }
     }
     console.log("");
