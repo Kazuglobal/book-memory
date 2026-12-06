@@ -195,6 +195,15 @@ export function filterBooksByShelfGroup<T extends { groupName?: string | null }>
   return books.filter((book) => (book.groupName?.trim() || "") === groupName);
 }
 
+/**
+ * The class name asked for in ?group=. Next passes a repeated key
+ * (?group=a&group=b) as an array; take the first value instead of crashing.
+ */
+export function requestedShelfGroup(raw: string | string[] | undefined): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === "string" ? value.trim() : "";
+}
+
 export function appendShelfGroupQuery(href: string, groupName: string | null | undefined): string {
   const trimmed = groupName?.trim();
   if (!trimmed) {

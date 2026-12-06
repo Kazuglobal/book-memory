@@ -4,7 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import ShelfJoinForm from "@/components/ShelfJoinForm";
 import { prisma } from "@/lib/prisma";
 import { isAnswerDeadlinePassed } from "@/lib/shelfDeadline";
-import { deserializeShelfGroups } from "@/lib/shelfGroups";
+import { deserializeShelfGroups, requestedShelfGroup } from "@/lib/shelfGroups";
 import { isValidUuid } from "@/lib/validation";
 
 export const metadata: Metadata = {
@@ -19,7 +19,7 @@ export default async function JoinShelfPage({
   searchParams,
 }: {
   params: Promise<{ joinToken: string }>;
-  searchParams?: Promise<{ group?: string }>;
+  searchParams?: Promise<{ group?: string | string[] }>;
 }) {
   const { joinToken } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
@@ -44,7 +44,7 @@ export default async function JoinShelfPage({
   }
 
   const groups = deserializeShelfGroups(shelf.groupsJson);
-  const requestedGroup = resolvedSearchParams?.group?.trim() ?? "";
+  const requestedGroup = requestedShelfGroup(resolvedSearchParams?.group);
   const initialGroup = requestedGroup && groups.includes(requestedGroup) ? requestedGroup : null;
 
   const t = await getTranslations("shelfJoin.page");

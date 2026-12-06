@@ -10,7 +10,7 @@ import ShelfPackPanel from "@/components/ShelfPackPanel";
 import ShelfReminderCard from "@/components/ShelfReminderCard";
 import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
-import { deserializeShelfGroups } from "@/lib/shelfGroups";
+import { deserializeShelfGroups, requestedShelfGroup } from "@/lib/shelfGroups";
 import { isShelfOwner } from "@/lib/shelfOwnership";
 import {
   countShelfParticipants,
@@ -82,7 +82,7 @@ export default async function ShelfPage({
   searchParams,
 }: {
   params: Promise<{ shareUuid: string }>;
-  searchParams?: Promise<{ group?: string }>;
+  searchParams?: Promise<{ group?: string | string[] }>;
 }) {
   const now = new Date();
   const { shareUuid } = await params;
@@ -167,7 +167,7 @@ export default async function ShelfPage({
   }
 
   const shelfGroups = deserializeShelfGroups(shelf.groupsJson);
-  const requestedGroup = resolvedSearchParams?.group?.trim() ?? "";
+  const requestedGroup = requestedShelfGroup(resolvedSearchParams?.group);
   const initialGroup = requestedGroup && shelfGroups.includes(requestedGroup) ? requestedGroup : null;
 
   const books = shelf.books.map(({ book }) => ({
