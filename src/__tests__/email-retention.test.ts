@@ -20,10 +20,12 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
     vi.resetModules();
   });
 
-  it("redacts payment and shelf-pack emails older than three years", async () => {
+  it("redacts payment and shelf-pack emails older than three years and clears expired checkout claim tokens", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.paymentUpdateMany.mockResolvedValue({ count: 2 });
+    mocks.paymentUpdateMany
+      .mockResolvedValueOnce({ count: 2 })
+      .mockResolvedValueOnce({ count: 3 });
     mocks.shelfPackUpdateMany.mockResolvedValue({ count: 1 });
     mocks.recoveryTokenDeleteMany.mockResolvedValue({ count: 4 });
     const { redactExpiredEmails, REDACTED_EMAIL } = await import("@/lib/emailRetention");
@@ -36,7 +38,32 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
       where: { createdAt: { lt: cutoff }, email: { not: REDACTED_EMAIL } },
       data: { email: REDACTED_EMAIL },
     };
-    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith(expected);
+    expect(mocks.paymentUpdateMany).toHaveBeenNthCalledWith(1, expected);
+    expect(mocks.paymentUpdateMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        ownerClaimToken: { not: null },
+        OR: [
+          { book: { is: { createdAt: { lt: new Date(now - 6 * 60 * 60 * 1000) } } } },
+          {
+            bookId: null,
+            status: {
+              in: [
+                "failed",
+                "refunded",
+                "paid_generation_failed",
+                "paid_integrity_mismatch",
+              ],
+            },
+          },
+          {
+            bookId: null,
+            status: "paid",
+            createdAt: { lt: new Date(now - 6 * 60 * 60 * 1000) },
+          },
+        ],
+      },
+      data: { ownerClaimToken: null },
+    });
     expect(mocks.shelfPackUpdateMany).toHaveBeenCalledWith(expected);
     expect(mocks.recoveryTokenDeleteMany).toHaveBeenCalledWith({
       where: { expiresAt: { lt: new Date(now - 30 * 24 * 60 * 60 * 1000) } },
@@ -49,6 +76,7 @@ describe("redactExpiredEmails (review 2026-09-02, P-1)", () => {
       payments: 2,
       shelfPacks: 1,
       recoveryTokens: 4,
+      expiredClaimTokens: 3,
     });
   });
 });

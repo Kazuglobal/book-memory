@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 import { trackShelfEngagement } from "@/components/ShelfJoinCta";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import { localizedPathname } from "@/lib/localeResolution";
@@ -38,10 +39,7 @@ export default function ShelfJoinForm({
   );
   const [consented, setConsented] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  // Set synchronously: each join creates an interview (and a Gemini call), so
-  // a second press before React re-renders must not send another request.
-  const submittingRef = useRef(false);
+  const { submitting: loading, acquire, release } = useSubmitLock();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,9 +53,9 @@ export default function ShelfJoinForm({
 
   const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!consented || !termsAccepted || (hasGroups && !groupName) || submittingRef.current) return;
-    submittingRef.current = true;
-    setLoading(true);
+    if (!consented || !termsAccepted || (hasGroups && !groupName)) return;
+    const lock = acquire();
+    if (!lock) return;
     setError(null);
 
     try {
@@ -75,8 +73,7 @@ export default function ShelfJoinForm({
 
       if (!json.success) {
         setError(json.error || t("errors.joinFailed"));
-        submittingRef.current = false;
-        setLoading(false);
+        release(lock);
         return;
       }
 
@@ -94,8 +91,7 @@ export default function ShelfJoinForm({
       router.push(`/interview/${json.data.interviewId}`);
     } catch {
       setError(tCommon("errors.network"));
-      submittingRef.current = false;
-      setLoading(false);
+      release(lock);
     }
   };
 

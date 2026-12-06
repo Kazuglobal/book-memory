@@ -11550,6 +11550,13 @@ body:has(.share-reader-shell) > footer {
   font-size: 12px;
 }
 
+/* "← back to the shelf" for a visitor who came from it: before the title, and
+   it never shrinks — the title gives way (ellipsis) instead. Three classes:
+   the phone rules for .shelf-return below must not win. */
+.share-reader-shell .shelf-return.shelf-return--back {
+  flex: none;
+}
+
 .share-reader-layout {
   display: grid;
   min-height: 0;
@@ -11731,11 +11738,14 @@ body:has(.share-reader-shell) > footer {
     font-size: 14px;
   }
 
-  /* The owner and the organizer also get the way back to the shelf, and one
-     line cannot hold both: the link takes the row (the title stays for screen
-     readers). Everyone else has no link and keeps the title, the only place
-     the author's name appears. */
-  .share-reader-shell .share-hero:has(.shelf-return) .share-hero__title {
+  /* The owner and the organizer also get the way back to the shelf, named
+     after it, and one line cannot hold both: the link takes the row (the title
+     stays for screen readers). A visitor who came from the shelf gets the
+     short "← back to the shelf" (.shelf-return--back), which leaves room for
+     the title, the only place the author's name appears. */
+  .share-reader-shell
+    .share-hero:has(.shelf-return:not(.shelf-return--back))
+    .share-hero__title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -11938,6 +11948,41 @@ body:has(.share-reader-shell) > footer {
    of the page, so the phone's one-screen reader gives up no height. */
 .book-viewer__toolbar {
   position: relative;
+}
+
+/* A page's picture in its frame (PageArtImage), generated or the owner's
+   photo: the whole picture, never cropped — the pictures come landscape,
+   portrait or 4:3, and filling the phone's wide frame cut off faces and
+   heads — over the same picture blurred, so the frame has no empty bars. */
+.page-photo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e9e4da;
+}
+
+.page-photo__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Scaled up so the blur's soft edge falls outside the frame. */
+  transform: scale(1.2);
+  filter: blur(18px) saturate(1.05);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.page-photo__image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
 }
 
 .owner-image-tools {

@@ -151,7 +151,8 @@ describe("interviews route", () => {
     expect(response.status).toBe(200);
     expect(mocks.shelfFindUnique).toHaveBeenCalledWith({
       where: { joinToken: "550e8400-e29b-41d4-a716-446655440000" },
-      select: { id: true },
+      // groupsJson: a shelf with class/group tabs requires the participant to pick one.
+      select: { id: true, groupsJson: true },
     });
     expect(mocks.interviewCreate).toHaveBeenCalledWith({
       data: {

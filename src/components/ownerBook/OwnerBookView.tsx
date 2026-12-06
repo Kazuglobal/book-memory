@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import CoverFace from "@/components/CoverFace";
+import { PencilIcon } from "@/components/Icons";
 import ShareDialog from "@/components/ShareDialog";
 import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import BookDetailSheet from "@/components/shelfArchive/BookDetailSheet";
@@ -96,10 +97,13 @@ export default function OwnerBookView({
     path: book.coverImagePath,
     uploaded: book.coverUploaded === true,
   });
-  const [open, setOpen] = useState(false);
+  // null = closed. "reader" skips the details and opens the book to edit it.
+  const [openTo, setOpenTo] = useState<"detail" | "reader" | null>(null);
+  const open = openTo !== null;
   const rootRef = useRef<HTMLElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLButtonElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setTitle(book.title);
@@ -157,14 +161,17 @@ export default function OwnerBookView({
     [book, title, publicShareUuid, cover.path]
   );
 
-  const openSheet = useCallback(() => setOpen(true), []);
+  const openSheet = useCallback(() => setOpenTo("detail"), []);
+  // 「タイトル・本文を編集する」: 詳細を飛ばして、編集できるリーダーをすぐ開く。
+  const openForEditing = useCallback(() => setOpenTo("reader"), []);
 
-  // 閉じたら ▶ へフォーカスを戻す。表紙（フォーカスできない）を押して開いた
-  // ときも同じ場所へ戻る。
+  // 閉じたら、開いたボタンへフォーカスを戻す。表紙（フォーカスできない）を押して
+  // 開いたときは ▶ へ戻る。
   const handleClosed = useCallback(() => {
-    setOpen(false);
-    ringRef.current?.focus({ preventScroll: true });
-  }, []);
+    const opener = openTo === "reader" ? editRef.current : ringRef.current;
+    setOpenTo(null);
+    opener?.focus({ preventScroll: true });
+  }, [openTo]);
 
   // The sheet loads the pages each time it opens (closing sets its book to
   // null), so it always gets the latest saved text.
@@ -241,6 +248,8 @@ export default function OwnerBookView({
         className={styles.root}
         aria-labelledby="owner-book-title"
         data-testid="owner-book"
+        // The edit guide below the caption: the cover shrinks to keep it on the first screen.
+        data-editable={editable ? "true" : undefined}
       >
         <div className={styles.grain} aria-hidden="true" />
         <p className={`${styles.kanji} ${styles.kanjiLeft}`} aria-hidden="true">
@@ -302,6 +311,25 @@ export default function OwnerBookView({
           </p>
           <p className={`${styles.lbl} ${styles.hint}`}>{t("openHint")}</p>
         </div>
+
+        {/* The title and text can be fixed only inside the reader (the cover's
+            「タイトルを編集」, each page's 「本文を編集」), three steps away from
+            here. Say so on the first screen, and offer the way straight in. */}
+        {editable && (
+          <div className={styles.editGuide}>
+            <button
+              ref={editRef}
+              type="button"
+              className={styles.editButton}
+              onClick={openForEditing}
+              data-testid="owner-book-edit"
+            >
+              <PencilIcon size={16} />
+              {t("editButton")}
+            </button>
+            <p className={styles.editNote}>{t("editNote")}</p>
+          </div>
+        )}
       </section>
 
       {/* The settings below sit under the title (h1); the share and regenerate
@@ -337,6 +365,7 @@ export default function OwnerBookView({
         loadPages={loadPages}
         onClosed={handleClosed}
         readerOptions={readerOptions}
+        openInReader={openTo === "reader"}
       />
     </>
   );

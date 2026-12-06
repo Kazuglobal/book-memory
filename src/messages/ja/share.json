@@ -11,7 +11,8 @@
     "title": "おもいでが、一冊の絵本になりました",
     "lead": "インタビューに答えるだけで思い出が絵本になるサービスです。表紙をめくって、ゆっくり読んでみてください。",
     "position": "本棚の{current}冊目 / 全{total}冊",
-    "shelfLink": "『{name}』の本棚でみんなの本を見る →"
+    "shelfLink": "『{name}』の本棚でみんなの本を見る →",
+    "shelfBackLink": "本棚へもどる"
   },
   "navigation": {
     "regionAria": "本棚内の絵本移動",

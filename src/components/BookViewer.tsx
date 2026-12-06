@@ -575,7 +575,8 @@ export default function BookViewer({
               aria-label={t("editBodyAria", { pageNumber: page.pageIndex + 1 })}
             >
               <PencilIcon size={14} />
-              <span>{t("edit")}</span>
+              {/* What it edits, not just "編集": the owner looks for where to fix the text. */}
+              <span>{t("editBodyLabel")}</span>
             </button>
           </div>
         )}

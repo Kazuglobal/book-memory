@@ -50,11 +50,17 @@ vi.mock("@/lib/appConfig", () => ({
   getStripeTaxMode: mocks.getStripeTaxMode,
 }));
 
-vi.mock("@/lib/bookOwnership", () => ({
-  assertCanEditBook: mocks.assertCanEditBook,
-  createCheckoutClaimToken: mocks.createCheckoutClaimToken,
-  createCheckoutClaimCookie: mocks.createCheckoutClaimCookie,
-}));
+vi.mock("@/lib/bookOwnership", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/bookOwnership")>(
+    "@/lib/bookOwnership"
+  );
+  return {
+    assertCanEditBook: mocks.assertCanEditBook,
+    hashCheckoutClaimToken: actual.hashCheckoutClaimToken,
+    createCheckoutClaimToken: mocks.createCheckoutClaimToken,
+    createCheckoutClaimCookie: mocks.createCheckoutClaimCookie,
+  };
+});
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({
@@ -154,7 +160,7 @@ describe("checkout route regenerate flow", () => {
         pageCount: 16,
         amountYen: 1480,
         stripeSessionId: "cs_test_regen",
-        ownerClaimToken: expect.any(String),
+        ownerClaimToken: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
         status: "pending",
         sourceBookId: "clxsourcebookabcdefghijk",
       },

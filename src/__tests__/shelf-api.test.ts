@@ -699,6 +699,7 @@ describe("shelf APIs", () => {
               text: "本文",
               imagePath: "/api/books/book_completed/pages/page_1/image",
               imageStatus: "completed",
+              imageUploaded: false,
             },
           ],
           // 専用表紙の無い本は、棚・/book と同じく1ページ目の絵が表紙。

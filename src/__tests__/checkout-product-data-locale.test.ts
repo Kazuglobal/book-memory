@@ -42,11 +42,17 @@ vi.mock("@/lib/interviewOwnership", () => ({
   assertCanEditInterview: mocks.assertCanEditInterview,
 }));
 
-vi.mock("@/lib/bookOwnership", () => ({
-  assertCanEditBook: vi.fn(),
-  createCheckoutClaimToken: mocks.createCheckoutClaimToken,
-  createCheckoutClaimCookie: mocks.createCheckoutClaimCookie,
-}));
+vi.mock("@/lib/bookOwnership", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/bookOwnership")>(
+    "@/lib/bookOwnership"
+  );
+  return {
+    ...actual,
+    assertCanEditBook: vi.fn(),
+    createCheckoutClaimToken: mocks.createCheckoutClaimToken,
+    createCheckoutClaimCookie: mocks.createCheckoutClaimCookie,
+  };
+});
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({

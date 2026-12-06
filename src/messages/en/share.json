@@ -11,7 +11,8 @@
     "title": "These memories became a picture book",
     "lead": "Answer a simple interview and your memories become a picture book. Open the cover and take your time reading.",
     "position": "Book {current} of {total} on this shelf",
-    "shelfLink": "See everyone's books on the “{name}” shelf →"
+    "shelfLink": "See everyone's books on the “{name}” shelf →",
+    "shelfBackLink": "Back to the shelf"
   },
   "navigation": {
     "regionAria": "Move between books on this shelf",

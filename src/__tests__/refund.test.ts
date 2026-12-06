@@ -63,8 +63,27 @@ describe("handleGenerationFailure", () => {
     expect(mocks.refundsCreate).toHaveBeenCalledWith({ payment_intent: "pi_123" });
     expect(mocks.paymentUpdate).toHaveBeenCalledWith({
       where: { id: "pay_1" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
+  });
+
+  it("atomically requires refundReviewStatus=none when requireUnreviewed is set (prevents racing manual denial)", async () => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 0 });
+    const onClaimResult = vi.fn();
+    const { handleGenerationFailure } = await import("@/lib/refund");
+
+    await handleGenerationFailure("pay_denied", {
+      requireUnreviewed: true,
+      onClaimResult,
+    });
+
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_denied", status: "paid", refundReviewStatus: "none" },
+      data: { status: "paid_generation_failed" },
+    });
+    expect(onClaimResult).toHaveBeenCalledWith(false);
+    expect(mocks.paymentFindUnique).not.toHaveBeenCalled();
+    expect(mocks.refundsCreate).not.toHaveBeenCalled();
   });
 
   it("records a payment Stripe already refunded as refunded (review A-6)", async () => {
@@ -81,7 +100,7 @@ describe("handleGenerationFailure", () => {
     expect(mocks.refundsCreate).toHaveBeenCalledTimes(1);
     expect(mocks.paymentUpdate).toHaveBeenCalledWith({
       where: { id: "pay_1" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
   });
 
@@ -131,7 +150,7 @@ describe("handleGenerationFailure", () => {
     expect(mocks.refundsCreate).toHaveBeenCalledTimes(3);
     expect(mocks.paymentUpdate).toHaveBeenCalledWith({
       where: { id: "pay_4" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
   });
 
@@ -188,7 +207,7 @@ describe("retryRefundForFailedPayment", () => {
     expect(mocks.refundsCreate).toHaveBeenCalledWith({ payment_intent: "pi_123" });
     expect(mocks.paymentUpdate).toHaveBeenCalledWith({
       where: { id: "pay_1" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
   });
 
@@ -282,7 +301,7 @@ describe("shelf-pack seat refunds (audit P-3)", () => {
     expect(mocks.transaction).toHaveBeenCalledTimes(1);
     expect(mocks.txPaymentUpdateMany).toHaveBeenCalledWith({
       where: { id: "pay_seat", status: "paid_generation_failed" },
-      data: { status: "refunded" },
+      data: { status: "refunded", refundReviewStatus: "resolved" },
     });
     expect(mocks.txShelfPackUpdateMany).toHaveBeenCalledWith({
       where: { id: "pack_1", seatsUsed: { gt: 0 } },

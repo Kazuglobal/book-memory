@@ -180,7 +180,7 @@ describe("resolveBlockingPayment", () => {
       kind: "resume",
       checkoutUrl: "https://checkout.stripe.com/c/old",
       sessionId: "cs_test_old",
-      ownerClaimToken: "claim-old",
+      paymentId: "pay_1",
     });
     expect(stripe.expire).not.toHaveBeenCalled();
     expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();

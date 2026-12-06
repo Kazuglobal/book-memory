@@ -106,7 +106,8 @@
     "groupBookCount": "{count, plural, one {# book} other {# books}}",
     "groupEmptyTitle": "No books in {groupName} yet",
     "groupEmptyDescription": "Be the first in this group to add a picture book.",
-    "groupAddBook": "Add a book to {groupName}"
+    "groupAddBook": "Add a book to {groupName}",
+    "ownerEditHint": "Open it with “Read this book” to edit the title and text."
   },
   "shelfLabel": "Shelf: {shelfName}"
 }

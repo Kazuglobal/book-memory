@@ -1,4 +1,4 @@
-import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import {
   executeLocalD1,
   isLocalApp,
@@ -221,6 +221,65 @@ test.describe("editing on a phone", () => {
   });
 });
 
+// 2026-12-05 の要望: タイトルと本文を「どこで、どうやって」直せるか分かるように。
+// 直せるのはリーダーの中だけ（表紙の「タイトルを編集」・各ページの「本文を編集」）なので、
+// 最初の画面でそう言い、そこから直接リーダーを開く。
+for (const phone of PHONES) {
+  test.describe(`finding where to edit on a ${phone.name} phone`, () => {
+    test.use({
+      locale: "ja-JP",
+      viewport: { width: phone.width, height: phone.height },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test("the first screen names the edit buttons and opens the reader straight to them", async ({ page }) => {
+      test.slow();
+      await openHero(page, "?edit=1");
+
+      // スクロールせずに、最初の画面にボタンがまるごと入っている（表紙を縮めて場所を空ける）。
+      const edit = page.getByRole("button", { name: "タイトル・本文を編集する" });
+      await expect(edit).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const note = page.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。");
+      await expect(note).toBeVisible();
+      // 説明は、背の低い 320x640 では下端にかかってよい（ボタンが先）。
+      if (phone.height >= 800) {
+        await expect(note).toBeInViewport({ ratio: 1 });
+      }
+      const box = (await edit.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(phone.width);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      await shot(page, `owner-${phone.name}-edit-guide`);
+
+      // 詳細を飛ばしてリーダーが開き、表紙に「タイトルを編集」が見えている。
+      await edit.tap();
+      await expect(page.getByTestId("shelf-inline-reader")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("shelf-archive-read")).toHaveCount(0);
+      const titleEdit = page.getByRole("button", { name: "タイトルを編集できます" });
+      await expect(titleEdit).toHaveText("タイトルを編集");
+      await page.waitForTimeout(1_200);
+      await expect(titleEdit).toBeInViewport({ ratio: 1 });
+      // 表紙の題箋の中に収まっている（ブランド名と並んでも切れない）。
+      const label = (await page.locator(".book-viewer .archive-cover__label").boundingBox())!;
+      const titleEditBox = (await titleEdit.boundingBox())!;
+      expect(titleEditBox.x + titleEditBox.width).toBeLessThanOrEqual(label.x + label.width + 1);
+      await shot(page, `owner-${phone.name}-edit-cover`);
+
+      // 1ページ目には「本文を編集」。
+      await page.getByRole("button", { name: "つぎ" }).tap();
+      await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "1ページ目の本文を編集できます" })).toHaveText("本文を編集");
+      await shot(page, `owner-${phone.name}-edit-page`);
+    });
+  });
+}
+
 // 持ち主が、表紙を自分の写真に替える。写真はブラウザで PNG に描き直してから送る。
 // サーバー（所有者の確認・PNG の検査・審査）は単体テストで確かめている。ここは実ブラウザでの
 // 変換と画面の流れ: QA ページには保存先が無いので、送信だけを差し替えて中身を調べる。
@@ -392,6 +451,19 @@ test.describe("the real /book page (local D1)", () => {
 test.describe("desktop", () => {
   test.use({ locale: "ja-JP", viewport: { width: 1280, height: 800 } });
 
+  // 編集の案内（ボタンと説明）は、背の低いノート PC でもスクロールせずに見える。
+  for (const height of [800, 720]) {
+    test(`shows where to edit on the first screen (1280x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height });
+      await openHero(page, "?edit=1");
+      await expect(page.getByRole("button", { name: "タイトル・本文を編集する" })).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。")
+      ).toBeInViewport({ ratio: 1 });
+      await shot(page, `owner-1280x${height}-edit-guide`);
+    });
+  }
+
   test("opens from the cover and reads the two-page spread on the sheet", async ({ page }) => {
     test.slow();
     await openHero(page);
@@ -466,5 +538,96 @@ test.describe("desktop", () => {
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
     await page.getByTestId("owner-book-open").click();
     await expect(sheet).toHaveAttribute("open", "");
+  });
+});
+
+// 縦長（1024x1536）の絵。リポジトリに入っているものを使う（public/lp/generated/ は未追跡）。
+const PORTRAIT_IMAGE_PATH = "/lp/covers/life/classA-firefighter.webp";
+const PORTRAIT_IMAGE_FILE = `public${PORTRAIT_IMAGE_PATH}`;
+
+/** 描かれる絵の大きさ（object-fit: contain のとき）と、その枠。 */
+async function drawnFit(img: Locator) {
+  return img.evaluate((node: HTMLImageElement) => {
+    const frame = node.getBoundingClientRect();
+    const scale = Math.min(frame.width / node.naturalWidth, frame.height / node.naturalHeight);
+    return {
+      frameWidth: frame.width,
+      frameHeight: frame.height,
+      drawnWidth: node.naturalWidth * scale,
+      drawnHeight: node.naturalHeight * scale,
+    };
+  });
+}
+
+// 2026-11-26 の報告: 縦の写真をページの絵にすると、スマホの横長の枠で顔が切れた。
+// 2026-12-05 の報告: 生成した縦長の絵でも、人物の頭が切れた（画像モデルは横長・縦長・4:3 を
+// ばらばらに返す）。写真も生成した絵も全体を見せる（余りはぼかした同じ絵で埋める）。
+test.describe("a portrait picture on a phone page", () => {
+  test.use({ locale: "ja-JP", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a generated portrait picture is shown whole inside the wide picture frame", async ({ page }) => {
+    test.slow();
+    // 1ページ目の生成した絵を、縦長（1024x1536）の絵に差し替えて返す。
+    await page.route("**/style-previews/storybook.png", (route) =>
+      route.fulfill({ path: PORTRAIT_IMAGE_FILE, contentType: "image/webp" })
+    );
+
+    await openHero(page);
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+    await page.getByRole("button", { name: "つぎ" }).tap();
+    // めくりのアニメーションが終わってから測る。
+    await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
+
+    const picture = page.getByRole("img", { name: "1ページ目のイラスト" });
+    await expect(picture).toHaveCSS("object-fit", "contain");
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
+
+    // 枠の高さいっぱいで、幅は枠に収まる = 上（頭）も下も切れていない。
+    const fit = await drawnFit(picture);
+    expect(fit.frameHeight).toBeGreaterThan(100);
+    expect(fit.drawnHeight).toBeCloseTo(fit.frameHeight, 0);
+    expect(fit.drawnWidth).toBeLessThan(fit.frameWidth);
+    await expect(page.locator(".mobile-book-page .page-photo__backdrop")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeInViewport({ ratio: 1 });
+    await shot(page, "owner-390-portrait-generated-page");
+  });
+
+  test("the owner's portrait photo is shown whole inside the wide picture frame", async ({ page }) => {
+    test.slow();
+    await page.route("**/api/books/qa_owner_book/pages/qa-owner-page-0/image", async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        // 1024x1536 の縦長の絵を「写真」として返す。
+        body: JSON.stringify({ success: true, data: { imagePath: PORTRAIT_IMAGE_PATH, uploaded: true } }),
+      });
+    });
+
+    await openHero(page, "?edit=1");
+    await page.getByTestId("owner-book-open").tap();
+    await startReading(page, "tap");
+    await page.getByRole("button", { name: "つぎ" }).tap();
+
+    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    const panel = page.getByRole("group", { name: "1ページ目の絵を自分の写真にかえる" });
+    await panel.locator('input[type="file"]').setInputFiles(PORTRAIT_IMAGE_FILE);
+    await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+    const photo = page.getByRole("img", { name: "1ページ目のイラスト" });
+    await expect(photo).toHaveAttribute("src", new RegExp(`^${PORTRAIT_IMAGE_PATH}\\?v=\\d+$`));
+    await expect(photo).toHaveCSS("object-fit", "contain");
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+    // 描かれる絵の大きさ（contain）: 枠の高さいっぱいで、幅は枠に収まる = どこも切れていない。
+    const fit = await drawnFit(photo);
+    expect(fit.frameHeight).toBeGreaterThan(100);
+    expect(fit.drawnHeight).toBeCloseTo(fit.frameHeight, 0);
+    expect(fit.drawnWidth).toBeLessThan(fit.frameWidth);
+    // 余白を埋めるぼかしは飾り（読み上げに出ない）。
+    await expect(page.locator(".mobile-book-page .page-photo__backdrop")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.getByRole("button", { name: "つぎ" })).toBeInViewport({ ratio: 1 });
+    await shot(page, "owner-390-portrait-photo-page");
   });
 });

@@ -9,6 +9,8 @@ import OwnerBookView, { type OwnerBook } from "@/components/ownerBook/OwnerBookV
 import type { PageData } from "@/types";
 
 const readerProps = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+// リーダーがマウントされた回数（描画の回数ではなく）。
+const readerMounts = vi.hoisted(() => ({ count: 0 }));
 const routerRefresh = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
@@ -27,6 +29,9 @@ vi.mock("@/components/shelf3d/ShelfInlineReader", () => ({
     }
   ) => {
     readerProps.push(props);
+    React.useEffect(() => {
+      readerMounts.count += 1;
+    }, []);
     return (
       <section data-testid="shelf-inline-reader">
         <button type="button" onClick={() => props.onTitleSaved?.("なおした題名")}>
@@ -301,6 +306,80 @@ describe("OwnerBookView", () => {
     fireEvent.click(screen.getByTestId("owner-book-open"));
     expect(sheet().hasAttribute("open")).toBe(true);
     expect(within(sheet()).getByRole("heading", { level: 2, name: BOOK.title })).toBeTruthy();
+  });
+
+  // 2026-12-05 の要望: タイトルと本文を「どこで、どうやって」直せるかが分からなかった
+  // （直せるのはリーダーの中だけで、最初の画面から 3 段奥）。最初の画面で言い、直接開く。
+  it("says on the first screen where the title and text are edited, and opens the reader straight away", async () => {
+    renderOwner();
+
+    expect(
+      screen.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。")
+    ).toBeTruthy();
+    // 表紙を縮めて案内を 1 画面目に入れる印（ownerBook.module.css）。
+    expect(screen.getByTestId("owner-book").getAttribute("data-editable")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "タイトル・本文を編集する" }));
+
+    expect(sheet().hasAttribute("open")).toBe(true);
+    // 詳細（「この絵本をよむ」）を飛ばして、編集できるリーダーが開く。
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    expect(screen.queryByTestId("shelf-archive-read")).toBeNull();
+    expect(readerProps.at(-1)).toMatchObject({ bookId: BOOK.id, editable: true });
+  });
+
+  it("returns focus to the edit button when the reader opened from it closes, and opens the details next time from ▶", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+
+    await closeSheet();
+    expect(document.activeElement).toBe(screen.getByTestId("owner-book-edit"));
+
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+    await waitFor(() =>
+      expect((screen.getByTestId("shelf-archive-read") as HTMLButtonElement).disabled).toBe(false)
+    );
+    expect(screen.queryByTestId("shelf-inline-reader")).toBeNull();
+  });
+
+  // Codex review of PR #39: the sheet kept the last opening's "ready" pages after it
+  // closed. Reopening the same book from the edit button drew the reader from those
+  // stale pages, the load effect then set "loading" (back to the details), and the
+  // reader mounted a second time when the pages came back.
+  it("mounts the reader once when the same book is opened from the edit button again", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    await closeSheet();
+
+    readerMounts.count = 0;
+    fireEvent.click(screen.getByTestId("owner-book-edit"));
+    await waitFor(() => expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy());
+    // Let any late state change (a second mount) happen before counting.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(readerMounts.count).toBe(1);
+    expect(screen.getByTestId("shelf-inline-reader")).toBeTruthy();
+  });
+
+  it("tells the owner on the details that reading is where the title and text are edited", async () => {
+    renderOwner();
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+
+    expect(within(sheet()).getByTestId("shelf-archive-edit-hint").textContent).toBe(
+      "「この絵本をよむ」でひらくと、タイトルと本文を編集できます。"
+    );
+  });
+
+  it("offers no editing on a read-only view", () => {
+    renderOwner({ editable: false });
+
+    expect(screen.queryByRole("button", { name: "タイトル・本文を編集する" })).toBeNull();
+    expect(screen.getByTestId("owner-book").hasAttribute("data-editable")).toBe(false);
+    fireEvent.click(screen.getByTestId("owner-book-open"));
+    expect(screen.queryByTestId("shelf-archive-edit-hint")).toBeNull();
   });
 
   it("closes back to the play button", async () => {

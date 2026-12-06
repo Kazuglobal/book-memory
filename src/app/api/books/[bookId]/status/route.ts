@@ -32,6 +32,9 @@ export async function GET(
           orderBy: { pageIndex: "asc" },
           select: { pageIndex: true, imageStatus: true },
         },
+        payment: {
+          select: { id: true, ownerClaimToken: true },
+        },
       },
     });
 
@@ -53,6 +56,23 @@ export async function GET(
         { success: false, error: apiErrorText(locale, "book.notFound") },
         { status: 404 }
       );
+    }
+
+    // Backstop for SUX-07: if the browser reached /generate directly after
+    // receiving ehon_owner_<bookId> (e.g. tab closed before verify POST ack),
+    // clear any remaining checkout claim verifier now that ownership is proven.
+    if (book.payment?.ownerClaimToken) {
+      await prisma.payment
+        .updateMany({
+          where: { id: book.payment.id, ownerClaimToken: { not: null } },
+          data: { ownerClaimToken: null },
+        })
+        .catch((error: unknown) => {
+          console.warn(
+            `[BOOK_STATUS] opportunistic ownerClaimToken clear failed paymentId=${book.payment?.id}`,
+            error
+          );
+        });
     }
 
     // Lost queue chain: re-enqueued once, and failed + refunded only if that

@@ -30,6 +30,21 @@ describe("CoverFace accessibility", () => {
     expect(screen.getByRole("img", { name: "アルバムの約束 の表紙" })).toBeTruthy();
   });
 
+  // 2026-12-05: ボタンは「編集」だけでは何を直すのか分からなかった。見える文字で言い、
+  // その文字は読み上げの名前にも含まれる（label-in-name）。
+  it.each([
+    ["ja", "タイトルを編集"],
+    ["en", "Edit title"],
+  ] as const)("labels the edit button with what it edits (%s)", (locale, label) => {
+    renderWithIntl(
+      <CoverFace title="アルバムの約束" coverImagePath={null} editable onStartTitleEdit={vi.fn()} />,
+      { locale }
+    );
+
+    const button = screen.getByRole("button", { name: new RegExp(label) });
+    expect(button.textContent).toBe(label);
+  });
+
   // 本棚の表紙と同じ作り: 右上の巻数の札（棚に並んでいる本だけ）と、題箋の名前。
   it("shows the shelf volume tag and the author like the shelf's cover", () => {
     const { container, rerender } = renderWithIntl(

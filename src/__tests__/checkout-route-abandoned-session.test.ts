@@ -41,15 +41,21 @@ vi.mock("@/lib/interviewOwnership", () => ({
   assertCanEditInterview: mocks.assertCanEditInterview,
 }));
 
-vi.mock("@/lib/bookOwnership", () => ({
-  assertCanEditBook: mocks.assertCanEditBook,
-  createCheckoutClaimCookie: vi.fn((sessionId: string, token: string) => ({
-    name: `ehon_checkout_claim_${sessionId}`,
-    value: token,
-    options: { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 },
-  })),
-  createCheckoutClaimToken: vi.fn(() => "claim-new"),
-}));
+vi.mock("@/lib/bookOwnership", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/bookOwnership")>(
+    "@/lib/bookOwnership"
+  );
+  return {
+    assertCanEditBook: mocks.assertCanEditBook,
+    hashCheckoutClaimToken: actual.hashCheckoutClaimToken,
+    createCheckoutClaimCookie: vi.fn((sessionId: string, token: string) => ({
+      name: `ehon_checkout_claim_${sessionId}`,
+      value: token,
+      options: { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 },
+    })),
+    createCheckoutClaimToken: vi.fn(() => "claim-new"),
+  };
+});
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({
@@ -134,8 +140,9 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
     mocks.paymentCreate.mockResolvedValue({ id: "pay_new" });
   }
 
-  it("returns the same Stripe page for the same purchase, without a second session", async () => {
+  it("returns the same Stripe page for the same purchase, rotates stored claim hash, and re-issues raw cookie", async () => {
     givenAbandonedCheckout({});
+    const { hashCheckoutClaimToken } = await import("@/lib/bookOwnership");
     const { POST } = await import("@/app/api/checkout/route");
 
     const response = await POST(checkoutRequest());
@@ -148,8 +155,12 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
     });
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
-    // The claim cookie is re-issued so /checkout/success can hand over the book.
-    expect(response.headers.get("set-cookie")).toContain("ehon_checkout_claim_cs_test_old=claim-old");
+    // D1 only ever stores the hashed verifier; the raw token goes only to the HttpOnly cookie.
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_old", status: "pending" },
+      data: { ownerClaimToken: hashCheckoutClaimToken("claim-new") },
+    });
+    expect(response.headers.get("set-cookie")).toContain("ehon_checkout_claim_cs_test_old=claim-new");
   });
 
   it("expires the old session and starts a new one when the buyer changed the plan", async () => {

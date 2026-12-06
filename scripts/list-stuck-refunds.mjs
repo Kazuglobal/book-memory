@@ -12,7 +12,51 @@
 //   node scripts/list-stuck-refunds.mjs            # list all stuck payments
 //   node scripts/list-stuck-refunds.mjs --json     # machine-readable output
 
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { PrismaClient } from "@prisma/client";
+
+// Free mini-books took no payment, so a "paid" free row is never a refund to chase.
+export const STUCK_REFUND_WHERE = {
+  OR: [
+    { status: "paid_generation_failed" },
+    { status: "paid", plan: { not: "free" }, refundReviewStatus: "required" },
+    {
+      status: "paid",
+      plan: { not: "free" },
+      refundReviewStatus: { not: "resolved" },
+      book: {
+        is: {
+          status: { in: ["partial", "failed"] },
+          pages: { some: { imageStatus: { in: ["failed", "pending"] } } },
+        },
+      },
+    },
+  ],
+};
+
+export const STUCK_REFUND_SELECT = {
+  id: true,
+  status: true,
+  refundReviewStatus: true,
+  email: true,
+  plan: true,
+  amountYen: true,
+  shelfPackId: true,
+  stripeSessionId: true,
+  stripePaymentIntent: true,
+  createdAt: true,
+};
+
+export function classifyStuckRefunds(stuck) {
+  const isAutoRetryable = (p) =>
+    p.status === "paid_generation_failed" &&
+    (Boolean(p.stripePaymentIntent) || (Boolean(p.shelfPackId) && p.amountYen === 0));
+  return {
+    manual: stuck.filter((p) => !isAutoRetryable(p)),
+    autoRetry: stuck.filter(isAutoRetryable),
+  };
+}
 
 function parseArgs(argv) {
   const args = { json: false };
@@ -36,31 +80,12 @@ async function main() {
 
   try {
     const stuck = await prisma.payment.findMany({
-      where: {
-        OR: [
-          { status: "paid_generation_failed" },
-          { status: "paid", plan: { not: "free" }, book: { is: { status: { in: ["partial", "failed"] }, pages: { some: { imageStatus: { in: ["failed", "pending"] } } } } } },
-        ],
-      },
+      where: STUCK_REFUND_WHERE,
       orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        status: true,
-        email: true,
-        plan: true,
-        amountYen: true,
-        stripeSessionId: true,
-        stripePaymentIntent: true,
-        createdAt: true,
-      },
+      select: STUCK_REFUND_SELECT,
     });
 
-    // No payment_intent on record => no automatic refund is possible; an
-    // operator must refund the charge from the Stripe dashboard by session id.
-    const manual = stuck.filter((p) => p.status === "paid" || !p.stripePaymentIntent);
-    // Has a payment_intent => the daily cron will keep retrying automatically;
-    // listed so an operator can refund sooner if Stripe has been down a while.
-    const autoRetry = stuck.filter((p) => p.status === "paid_generation_failed" && p.stripePaymentIntent);
+    const { manual, autoRetry } = classifyStuckRefunds(stuck);
 
     if (args.json) {
       process.stdout.write(
@@ -81,11 +106,13 @@ async function main() {
       console.log("  (none)");
     } else {
       console.log(
-        "  Refund these in the Stripe dashboard by session id, then update status."
+        "  Refund card payments in Stripe by session id (or return held shelf-pack seats), then update status and refundReviewStatus='resolved'."
       );
       for (const p of manual) {
+        const packInfo = p.shelfPackId ? `  pack=${p.shelfPackId}` : "";
+        const reviewInfo = p.refundReviewStatus ? `  review=${p.refundReviewStatus}` : "";
         console.log(
-          `  - ${p.id}  ${p.stripeSessionId}  ${p.plan}  ¥${p.amountYen}  ${p.email}  (${ageDays(p.createdAt)}d old)`
+          `  - ${p.id}  ${p.stripeSessionId}  ${p.plan}  ¥${p.amountYen}  ${p.email}${packInfo}${reviewInfo}  (${ageDays(p.createdAt)}d old)`
         );
       }
     }
@@ -96,8 +123,11 @@ async function main() {
       console.log("  (none)");
     } else {
       for (const p of autoRetry) {
+        const ref = p.stripePaymentIntent
+          ? `pi=${p.stripePaymentIntent}`
+          : `pack=${p.shelfPackId}`;
         console.log(
-          `  - ${p.id}  pi=${p.stripePaymentIntent}  ${p.plan}  ¥${p.amountYen}  (${ageDays(p.createdAt)}d old)`
+          `  - ${p.id}  ${ref}  ${p.plan}  ¥${p.amountYen}  (${ageDays(p.createdAt)}d old)`
         );
       }
     }
@@ -106,7 +136,13 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+const isEntryPoint =
+  typeof process.argv[1] === "string" &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isEntryPoint) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

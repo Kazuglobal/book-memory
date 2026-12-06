@@ -110,6 +110,10 @@ model Payment {
   ownerClaimToken     String?
   sourceBookId        String?
   status              String     @default("pending") // pending | paid | paid_generation_failed | paid_integrity_mismatch | failed | refunded
+  // RR3-05: partial 返金の手動審査状態を Payment 側に永続化する。
+  // 持ち主が部分完成本を削除しても審査待ちから消えず、手動審査で返金不要と
+  // 判断した場合も "resolved" でアラート再発を防げる（none | required | resolved）。
+  refundReviewStatus  String     @default("none")
   // 施策5: まとめ払いシート消費で生成された決済（amountYen=0）の紐付け。
   // 生成失敗時は Stripe 返金ではなくシートをパックへ戻す（refund.ts 参照）。
   shelfPackId         String?
@@ -130,6 +134,7 @@ model Payment {
   @@index([interviewId])
   @@index([sourceBookId])
   @@index([shelfPackId])
+  @@index([refundReviewStatus, status])
 }
 
 model RecoveryToken {

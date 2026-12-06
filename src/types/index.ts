@@ -46,7 +46,12 @@ export interface PageData {
   text: string;
   imagePath: string | null;
   imageStatus: ImageStatus;
-  /** 持ち主がアップロードした写真が出ているか（持ち主のページだけが渡す）。 */
+  /**
+   * 持ち主がアップロードした写真が出ているか。持ち主の「絵をかえる」（OwnerImageTools）が
+   * 「AI の絵にもどす」を出すのに使う。持ち主の /book、共有 API（toPageResponse）を読む
+   * 共有ページと本棚の「よむ」が渡す。絵の見せ方には関わらない（PageArtImage は写真も
+   * 生成した絵も、切り抜かずに全体を見せる）。
+   */
   imageUploaded?: boolean;
 }
 

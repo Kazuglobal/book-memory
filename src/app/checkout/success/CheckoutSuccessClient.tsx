@@ -28,6 +28,10 @@ type PageStatus =
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_ATTEMPTS = 30;
+// Bound how long the success screen waits for the auxiliary claim-ack POST so
+// a slow/stalled response never traps the buyer before navigating to /generate
+// (where /api/books/[bookId]/status also clears any remaining claim verifier).
+const CLAIM_ACK_TIMEOUT_MS = 1500;
 
 const richTags = {
   br: () => <br />,
@@ -81,6 +85,7 @@ function CheckoutSuccessContent() {
     // otherwise navigate the reader away from wherever they went next.
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let ackTimer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
     let paymentConfirmed = false;
 
@@ -123,6 +128,27 @@ function CheckoutSuccessContent() {
             `ehon_book_${json.data.bookId}`,
             JSON.stringify({ bookId: json.data.bookId, ts: Date.now() })
           );
+          // Prove the browser received ehon_owner_<bookId> so the server
+          // immediately invalidates the fallback checkout claim verifier.
+          // Cap the wait so a stalled response never blocks navigation; keepalive
+          // lets the POST finish in the background and /generate status polling
+          // also clears the verifier if the ack arrived late or failed.
+          try {
+            const ackPromise = fetch(
+              `/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`,
+              { method: "POST", credentials: "same-origin", keepalive: true }
+            ).catch(() => undefined);
+            const timeoutPromise = new Promise<void>((resolve) => {
+              ackTimer = setTimeout(resolve, CLAIM_ACK_TIMEOUT_MS);
+            });
+            await Promise.race([ackPromise, timeoutPromise]);
+          } finally {
+            if (ackTimer !== null) {
+              clearTimeout(ackTimer);
+              ackTimer = null;
+            }
+          }
+          if (cancelled) return;
           setStatus("done");
           router.push(`/generate/${json.data.bookId}`);
           return;
@@ -157,6 +183,7 @@ function CheckoutSuccessContent() {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      if (ackTimer) clearTimeout(ackTimer);
     };
   }, [sessionId, router]);
 

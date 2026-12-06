@@ -39,11 +39,20 @@ vi.mock("@/lib/processPayment", () => ({
   processPaymentAndGenerateBook: mocks.processPaymentAndGenerateBook,
 }));
 
-vi.mock("@/lib/bookOwnership", () => ({
-  createBookOwnerCookie: mocks.createBookOwnerCookie,
-  readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
-  assertCanEditBook: mocks.assertCanEditBook,
-}));
+vi.mock("@/lib/bookOwnership", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/bookOwnership")>(
+    "@/lib/bookOwnership"
+  );
+  return {
+    CHECKOUT_CLAIM_TTL_MS: actual.CHECKOUT_CLAIM_TTL_MS,
+    isCheckoutClaimWindowOpen: actual.isCheckoutClaimWindowOpen,
+    hashCheckoutClaimToken: actual.hashCheckoutClaimToken,
+    matchesCheckoutClaimToken: actual.matchesCheckoutClaimToken,
+    createBookOwnerCookie: mocks.createBookOwnerCookie,
+    readCheckoutClaimCookie: mocks.readCheckoutClaimCookie,
+    assertCanEditBook: mocks.assertCanEditBook,
+  };
+});
 
 describe("checkout route regressions", () => {
   afterEach(() => {

@@ -7,6 +7,7 @@ import BookViewer from "@/components/BookViewer";
 import ShareEngagementPanel from "@/components/ShareEngagementPanel";
 import { SpinnerIcon, AlertCircleIcon } from "@/components/Icons";
 import { markBookAsRead } from "@/lib/readBooks";
+import { shelfPathFromReferrer } from "@/lib/shelfReferrer";
 import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import type { PageData, BookWithPages, ShareNavigation, ShelfLink } from "@/types";
 import { readApiResponse } from "@/lib/clientApi";
@@ -42,8 +43,17 @@ export default function ShareBookView() {
   const [shelf, setShelf] = useState<ShelfLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // The shelf page this visitor opened the book from, if any: the way back for
+  // everyone the API does not name the shelf to (see shelfReferrer.ts). Read
+  // once — moving to the next book on the shelf is a client-side navigation and
+  // keeps the document's referrer.
+  const [shelfPathBack, setShelfPathBack] = useState<string | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const navigatingRef = useRef(false);
+
+  useEffect(() => {
+    setShelfPathBack(shelfPathFromReferrer(document.referrer, window.location.origin));
+  }, []);
 
   useEffect(() => {
     async function fetchBook() {
@@ -175,6 +185,11 @@ export default function ShareBookView() {
         </div>
         <p className="text-ink text-xl font-bold">{error}</p>
         <p className="text-ink-3 text-sm max-w-sm">{t("errorHint")}</p>
+        {shelfPathBack && (
+          <a href={shelfPathBack} className="btn-primary mt-2">
+            {t("hero.shelfBackLink")}
+          </a>
+        )}
         <a href="/" className="btn-secondary mt-2" aria-label={t("errorHomeAria")}>
           {t("errorHomeLink")}
         </a>
@@ -190,6 +205,7 @@ export default function ShareBookView() {
     text: p.text,
     imagePath: p.imagePath,
     imageStatus: p.imageStatus as PageData["imageStatus"],
+    imageUploaded: p.imageUploaded,
   }));
   const previousBook = navigation?.previous ?? null;
   const nextBook = navigation?.next ?? null;
@@ -215,6 +231,13 @@ export default function ShareBookView() {
           </span>
           {t("hero.brand")}
         </a>
+        {!shelf && shelfPathBack && (
+          <p className="shelf-return shelf-return--back">
+            <a href={shelfPathBack} className="shelf-return__link">
+              <span aria-hidden="true">←</span> {t("hero.shelfBackLink")}
+            </a>
+          </p>
+        )}
         <h1 className="share-hero__title app-display">
           {book.authorName
             ? t("hero.titleWithAuthor", { authorName: book.authorName })

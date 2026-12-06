@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { PageData } from "@/types";
 import type { ViewerSheetContent } from "@/lib/bookLayout";
+import PageArtImage from "./PageArtImage";
 
 interface SpreadSheetProps {
   sheet: ViewerSheetContent;
@@ -56,11 +57,9 @@ export default function SpreadSheet({
       >
         <div className="w-full h-full relative">
           {page.imagePath ? (
-            <img
+            <PageArtImage
               src={page.imagePath}
               alt={t("illustrationAlt", { pageNumber: page.pageIndex + 1 })}
-              className="h-full w-full object-cover select-none"
-              draggable={false}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm text-charcoal-light bg-charcoal/5">
