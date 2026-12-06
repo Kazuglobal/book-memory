@@ -11,9 +11,10 @@ import { wantsSameOriginStream } from "@/lib/imageDelivery";
 import { handleOwnerImageChange } from "@/lib/bookImageRoutes";
 import { replaceCoverImage, restoreCoverImage } from "@/lib/bookImageReplacement";
 import {
-  parseCoverImageStorageKey,
-  parsePageImageStorageKey,
-} from "@/lib/storage/storageKey";
+  COVER_FALLBACK_PAGE_QUERY,
+  getCoverFallbackCandidates,
+  getDedicatedCoverKey,
+} from "@/lib/bookCover";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -56,11 +57,7 @@ export async function GET(
           take: 1,
           select: { id: true },
         },
-        pages: {
-          where: { pageIndex: 0 },
-          take: 1,
-          select: { id: true, imageStorageKey: true },
-        },
+        pages: COVER_FALLBACK_PAGE_QUERY,
       },
     });
 
@@ -75,24 +72,9 @@ export async function GET(
       return imageNotFound(locale);
     }
 
-    // 専用表紙がまだ無い（生成前・生成失敗・移行前の既存の絵本）場合は、
-    // 従来どおり本文1ページ目の画像で代替する。
-    const storageKey = book.coverStorageKey ?? book.pages[0]?.imageStorageKey ?? null;
+    const storageKey = getDedicatedCoverKey(bookId, book.coverStorageKey);
 
-    if (!storageKey) {
-      return imageNotFound(locale);
-    }
-    const coverKey = parseCoverImageStorageKey(storageKey);
-    const pageKey = parsePageImageStorageKey(storageKey);
-    const firstPage = book.pages[0];
-    const keyBelongsToBook =
-      coverKey?.bookId === bookId ||
-      (pageKey?.bookId === bookId && pageKey.pageId === firstPage?.id);
-    if (!keyBelongsToBook) {
-      return imageNotFound(locale);
-    }
-
-    if (!wantsSameOriginStream(request) && supportsSignedReadUrls()) {
+    if (storageKey && !wantsSameOriginStream(request) && supportsSignedReadUrls()) {
       const signedUrl = await bookAssetStorage.createSignedReadUrl?.(
         storageKey,
         SIGNED_URL_TTL_SECONDS
@@ -108,7 +90,13 @@ export async function GET(
       }
     }
 
-    const image = await bookAssetStorage.readPageImage(storageKey);
+    let image = storageKey ? await bookAssetStorage.readPageImage(storageKey) : null;
+    if (!image) {
+      for (const { key } of getCoverFallbackCandidates(bookId, book.pages)) {
+        image = await bookAssetStorage.readPageImage(key);
+        if (image) break;
+      }
+    }
 
     if (!image) {
       return imageNotFound(locale);

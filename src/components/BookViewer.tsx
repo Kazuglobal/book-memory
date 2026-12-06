@@ -63,11 +63,6 @@ interface Props {
   onCoverImageChanged?: (change: OwnerImageChange) => void;
 }
 
-/** 配信ルートの URL から、読み直し用の印（?v=…）を除いたもの。 */
-function pathOnly(path: string | null | undefined): string | null {
-  return path ? path.split("?")[0] : null;
-}
-
 /** めくり始めたときに読んでいた本文の位置。めくった紙の表と、戻ったときに使う。 */
 interface ScrollMemory {
   pageId: string;
@@ -588,8 +583,9 @@ export default function BookViewer({
 
   const canGoNext = totalPages > 0 && displayPage < totalPages - 1;
   const canGoPrev = !isOnCover;
-  const coverArt =
-    (coverOverride ? coverOverride.path : coverImagePath) ?? localPages[0]?.imagePath ?? null;
+  // The cover never borrows a page's current picture: which picture stands in
+  // for a missing cover is the server's call (resolveCoverImagePath).
+  const coverArt = (coverOverride ? coverOverride.path : coverImagePath) ?? null;
   const coverIsUploaded = coverOverride ? coverOverride.uploaded : coverUploaded;
 
   // The picture the owner can replace right now: the cover, the phone's page,
@@ -622,12 +618,6 @@ export default function BookViewer({
       setCoverOverride({ path: change.imagePath, uploaded: change.uploaded });
       onCoverImageChanged?.(change);
       return;
-    }
-    const first = localPages[0];
-    // A book without a dedicated cover shows its first page's picture on the
-    // cover: keep the cover in step when that picture changes.
-    if (first?.id === target.pageId && !coverIsUploaded && pathOnly(coverArt) === pathOnly(first.imagePath)) {
-      setCoverOverride({ path: change.imagePath, uploaded: false });
     }
     setLocalPages((previous) =>
       previous.map((page) =>

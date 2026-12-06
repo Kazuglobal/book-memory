@@ -97,6 +97,14 @@ export function createR2BookAssetStorage(bucket: R2Bucket): BookAssetStorage {
       };
     },
 
+    async hasPageImage(storageKey: string): Promise<boolean> {
+      if (!isSupportedAssetStorageKey(storageKey)) {
+        return false;
+      }
+      // head は本体を転送しない。
+      return (await bucket.head(storageKey)) !== null;
+    },
+
     async deleteBookAssets(bookId: string): Promise<void> {
       assertSafePathSegment(bookId, "bookId");
       await deletePrefix(bucket, `books/${bookId}/`);

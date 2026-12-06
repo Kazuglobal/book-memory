@@ -94,7 +94,7 @@ describe("/book/[bookId] ownership gating", () => {
         pageIndex: 0,
         text: "本文",
         imagePath: "/legacy/books/book_1/page-00.png",
-        imageStorageKey: "books/book_1/pages/clxpageidvalidabcde12345.png",
+        imageStorageKey: "books/clxbookidvalidabcde12345/pages/clxpageidvalidabcde12345.png",
         imageStatus: "completed",
       },
     ],
@@ -167,7 +167,7 @@ describe("/book/[bookId] ownership gating", () => {
         editable: true,
         pages: [
           expect.objectContaining({
-            imagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
+            imagePath: "/api/books/clxbookidvalidabcde12345/pages/clxpageidvalidabcde12345/image",
           }),
         ],
         // 専用表紙の無い本は、棚と同じく1ページ目の絵を表紙にする。
@@ -176,7 +176,7 @@ describe("/book/[bookId] ownership gating", () => {
           title: completedBook.title,
           authorName: "太郎",
           createdAt: "2026-05-02T00:00:00.000Z",
-          coverImagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
+          coverImagePath: "/api/books/clxbookidvalidabcde12345/cover",
           publicShareUuid: null,
         }),
         volumeLabel: null,

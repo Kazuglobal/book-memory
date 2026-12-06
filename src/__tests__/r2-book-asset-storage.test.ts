@@ -17,6 +17,7 @@ function fakeBucket() {
       ? { arrayBuffer: async () => bytes.slice().buffer }
       : null;
   });
+  const head = vi.fn(async (key: string) => (objects.has(key) ? { key } : null));
   const list = vi.fn(async ({ prefix }: { prefix: string }) => ({
     objects: [...objects.keys()]
       .filter((key) => key.startsWith(prefix))
@@ -28,10 +29,11 @@ function fakeBucket() {
   });
 
   return {
-    bucket: { put, get, list, delete: remove } as unknown as R2Bucket,
+    bucket: { put, get, head, list, delete: remove } as unknown as R2Bucket,
     objects,
     put,
     get,
+    head,
     list,
     remove,
   };
@@ -62,6 +64,24 @@ describe("r2BookAssetStorage", () => {
       bytes: new Uint8Array([1, 2, 3]),
       contentType: "image/png",
     });
+  });
+
+  // 表紙の代わりの絵があるかを、画像を読まずに確かめる（一覧の表示ごとに画像全体を読まない）。
+  it("checks that a picture exists with head, without downloading it", async () => {
+    const r2 = fakeBucket();
+    const storage = createR2BookAssetStorage(r2.bucket);
+    const saved = await storage.savePageImage({
+      bookId: "book_1",
+      pageId: "page_1",
+      bytes: new Uint8Array([1, 2, 3]),
+      contentType: "image/png",
+    });
+
+    await expect(storage.hasPageImage(saved.storageKey)).resolves.toBe(true);
+    await expect(storage.hasPageImage("books/book_1/pages/page_2.png")).resolves.toBe(false);
+    await expect(storage.hasPageImage("../../etc/passwd")).resolves.toBe(false);
+    expect(r2.head).toHaveBeenCalledTimes(2);
+    expect(r2.get).not.toHaveBeenCalled();
   });
 
   it("stores and deletes owner-only interview previews", async () => {

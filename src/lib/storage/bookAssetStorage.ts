@@ -58,6 +58,12 @@ export interface BookAssetStorage {
    * 受け付けるドライバ非依存の読み取り口（`isSupportedAssetStorageKey` で形状を検証）。
    */
   readPageImage(storageKey: string): Promise<PageImageData | null>;
+  /**
+   * キーのアセットがあるかだけを確かめる（バイト列は読まない）。表紙の代わりの絵の
+   * 有無を、一覧を表示するたびに画像全体を読まずに判定するために使う。
+   * 形の不正なキーは false。
+   */
+  hasPageImage(storageKey: string): Promise<boolean>;
   /** 本文ページ画像と専用表紙を含む、その Book のアセットをすべて削除する。 */
   deleteBookAssets(bookId: string): Promise<void>;
   deleteInterviewPreviewImage(storageKey: string): Promise<void>;

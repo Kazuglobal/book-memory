@@ -399,19 +399,19 @@ describe("owner photo upload API", () => {
     });
   });
 
-  it("restores the cover; a book without a dedicated cover falls back to its first page", async () => {
+  it("restores the cover; a book without a dedicated cover falls back to page 1's AI picture", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       id: BOOK_ID,
       ownerTokenSalt: "salt",
       status: "completed",
       coverStorageKey: UPLOADED_COVER_KEY,
-      pages: [{ imagePath: null, imageStorageKey: GENERATED_PAGE_KEY }],
+      pages: [{ id: PAGE_ID, imageStorageKey: GENERATED_PAGE_KEY, imageStatus: "completed" }],
     });
     mocks.readPageImage.mockResolvedValue(null);
     const response = await deleteCover(new Request(COVER_URL, { method: "DELETE", headers: { origin: ORIGIN } }));
 
     expect((await response.json()).data).toEqual({
-      imagePath: `/api/books/${BOOK_ID}/pages/${PAGE_ID}/image`,
+      imagePath: `/api/books/${BOOK_ID}/cover`,
       uploaded: false,
     });
     expect(mocks.bookUpdate).toHaveBeenCalledWith({

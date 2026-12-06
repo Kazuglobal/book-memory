@@ -16,15 +16,6 @@ vi.mock("@/lib/prisma", () => ({
   prisma: { shareLink: { findUnique: mocks.findUnique } },
 }));
 
-vi.mock("@/lib/bookResponse", () => ({
-  resolveImagePath: () => "/api/books/book_1/pages/page_1/image",
-  // 専用表紙があればそちら、無ければ従来どおり1ページ目へフォールバックする
-  resolveCoverImagePath: (book: { id: string; coverStorageKey?: string | null }) =>
-    book.coverStorageKey
-      ? `/api/books/${book.id}/cover`
-      : "/api/books/book_1/pages/page_1/image",
-}));
-
 vi.mock("@/components/ShareBookView", () => ({
   default: () => null,
 }));
@@ -46,7 +37,7 @@ function stubShareLink(coverStorageKey: string | null = null) {
       title: "なつのぼうけん",
       authorName: "花子",
       coverStorageKey,
-      pages: [{ imagePath: "/x.png", imageStorageKey: null }],
+      pages: [{ id: "page_1", imageStorageKey: "books/book_1/pages/page_1.png", imageStatus: "completed" }],
     },
   });
 }
@@ -71,7 +62,7 @@ describe("share page generateMetadata i18n", () => {
     expect(metadata.openGraph?.title).toBe("なつのぼうけん — おもいだな");
     expect(metadata.openGraph?.images).toEqual([
       {
-        url: "/api/books/book_1/pages/page_1/image",
+        url: "/api/books/book_1/cover",
         alt: "なつのぼうけんの表紙",
       },
     ]);
