@@ -111,25 +111,29 @@ describe("remoteBookAssetStorage", () => {
     );
   });
 
-  // 汎用の HTTP 置き場は HEAD を受けないことがある。そのときは GET で確かめる。
-  it("falls back to GET when the origin does not accept HEAD", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: false, status: 405 })
-      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1]).buffer });
-    vi.stubGlobal("fetch", fetchMock);
+  // 汎用の HTTP 置き場は HEAD を受けない・GET 専用の署名 URL へ飛ばす（HEAD は 403）ことがある。
+  // 404 以外の HEAD の失敗は GET で確かめ直す: GET で取れる絵を「無い」「故障」と言わない。
+  it.each([405, 501, 403])(
+    "falls back to GET when HEAD answers %i",
+    async (headStatus) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: headStatus })
+        .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1]).buffer });
+      vi.stubGlobal("fetch", fetchMock);
 
-    const { createRemoteBookAssetStorage } = await import(
-      "@/lib/storage/remoteBookAssetStorage"
-    );
-    const storage = createRemoteBookAssetStorage({
-      baseUrl: "https://assets.example.com/ehon",
-      writeToken: "token",
-    });
+      const { createRemoteBookAssetStorage } = await import(
+        "@/lib/storage/remoteBookAssetStorage"
+      );
+      const storage = createRemoteBookAssetStorage({
+        baseUrl: "https://assets.example.com/ehon",
+        writeToken: "token",
+      });
 
-    await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).resolves.toBe(true);
-    expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual(["HEAD", "GET"]);
-  });
+      await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).resolves.toBe(true);
+      expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual(["HEAD", "GET"]);
+    }
+  );
 
   it("fails closed when a remote existence check fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
@@ -142,8 +146,9 @@ describe("remoteBookAssetStorage", () => {
       writeToken: "token",
     });
 
+    // HEAD も GET も失敗するなら本当の故障: 「無い」にせず例外にする（fail-closed）。
     await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).rejects.toThrow(
-      "Book storage check failed with status 500"
+      "Book storage read failed with status 500"
     );
   });
 

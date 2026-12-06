@@ -171,14 +171,13 @@ export function createRemoteBookAssetStorage({
       if (response.status === 404) {
         return false;
       }
-      // 汎用の置き場は HEAD を受けないことがある。そのときだけ GET で確かめる。
-      if (response.status === 405 || response.status === 501) {
-        return (await storage.readPageImage(storageKey)) !== null;
+      if (response.ok) {
+        return true;
       }
-      if (!response.ok) {
-        throw new Error(`Book storage check failed with status ${response.status}`);
-      }
-      return true;
+      // 汎用の置き場は HEAD を受けない（405/501）、GET 専用の署名 URL へ飛ばして HEAD が
+      // 403 になる、などがある。404 以外の HEAD の失敗は GET で確かめ直す。本当の故障なら
+      // GET も失敗して readPageImage が例外を投げる（fail-closed のまま）。
+      return (await storage.readPageImage(storageKey)) !== null;
     },
 
     async deleteBookAssets(bookId: string): Promise<void> {
