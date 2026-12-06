@@ -311,6 +311,7 @@ export default function Shelf3DExperience({
       setLoading(true);
       setError(null);
       try {
+        let coverImagePath = book.coverImagePath;
         let nextPages: PageSource[];
         let nextReaderPages: PageData[] = [];
         if (loadPages) {
@@ -323,6 +324,7 @@ export default function Shelf3DExperience({
             setError(json.error ?? t("card.loadFailed"));
             return;
           }
+          coverImagePath = json.data.book.coverImagePath ?? null;
           nextPages = json.data.book.pages.map((page) => ({
             index: page.pageIndex,
             text: page.text,
@@ -338,7 +340,7 @@ export default function Shelf3DExperience({
         }
         setPages(nextPages);
         setReaderPages(nextReaderPages);
-        setReadingBook(book);
+        setReadingBook({ ...book, coverImagePath });
         setSpread(0);
         setReading(true);
         if (!demo) {

@@ -463,6 +463,7 @@ describe("shelf APIs", () => {
             createdAt: new Date("2026-04-10T01:00:00.000Z"),
             pages: [
               {
+                id: "page_1",
                 imagePath: "/legacy/books/book_completed/page-00.png",
                 imageStorageKey: "books/book_completed/pages/page_1.png",
                 imageStatus: "completed",
@@ -519,7 +520,6 @@ describe("shelf APIs", () => {
                 pages: {
                   where: { imageStatus: "completed", imageStorageKey: { not: null } },
                   orderBy: { pageIndex: "asc" },
-                  take: 1,
                   select: { id: true, imageStorageKey: true, imageStatus: true },
                 },
                 shareLinks: {

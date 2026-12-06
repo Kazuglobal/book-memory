@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { pickCoverFallbackPage, resolveCoverImagePath, toBookResponse } from "@/lib/bookResponse";
+import { toBookResponse } from "@/lib/bookResponse";
+import { resolveCoverImagePath } from "@/lib/bookCover";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -179,12 +180,12 @@ export async function GET(
           ...toBookResponse(shareLink.book),
           // /book・本棚と同じ表紙（専用表紙、無ければ AI の絵が付いた最初のページ）。返さないと
           // 共有ページだけ1ページ目の絵が表紙になり、同じ本なのに絵が違って見える。
-          coverImagePath: resolveCoverImagePath(
+          coverImagePath: await resolveCoverImagePath(
             {
               id: shareLink.book.id,
               coverStorageKey: shareLink.book.coverStorageKey ?? null,
             },
-            pickCoverFallbackPage(shareLink.book.pages)
+            shareLink.book.pages
           ),
         },
         navigation,

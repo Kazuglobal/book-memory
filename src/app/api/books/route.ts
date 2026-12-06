@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
-import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import { internalServerError } from "@/lib/apiSecurity";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 
@@ -38,16 +38,18 @@ export async function GET(request: Request) {
       },
     });
 
-    const data = books.map((b) => ({
-      id: b.id,
-      title: b.title,
-      authorName: b.authorName,
-      isLatest: b.isLatest,
-      illustrationStyle: b.illustrationStyle,
-      status: b.status,
-      createdAt: b.createdAt.toISOString(),
-      coverImagePath: resolveCoverImagePath(b, b.pages[0] ?? null),
-    }));
+    const data = await Promise.all(
+      books.map(async (b) => ({
+        id: b.id,
+        title: b.title,
+        authorName: b.authorName,
+        isLatest: b.isLatest,
+        illustrationStyle: b.illustrationStyle,
+        status: b.status,
+        createdAt: b.createdAt.toISOString(),
+        coverImagePath: await resolveCoverImagePath(b, b.pages),
+      }))
+    );
 
     return NextResponse.json({ success: true, data: { books: data } });
   } catch (error) {

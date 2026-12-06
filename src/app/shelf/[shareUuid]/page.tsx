@@ -8,7 +8,7 @@ import ShelfJoinCta from "@/components/ShelfJoinCta";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
 import ShelfPackPanel from "@/components/ShelfPackPanel";
 import ShelfReminderCard from "@/components/ShelfReminderCard";
-import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
 import {
@@ -126,8 +126,6 @@ export default async function ShelfPage({
         include: {
           book: {
             include: {
-              // 表紙は Book.coverStorageKey が本命。まだ専用表紙を
-              // 持っていない絵本のために1ページ目もあわせて引く。
               pages: COVER_FALLBACK_PAGE_QUERY,
               shareLinks: {
                 where: {
@@ -155,19 +153,21 @@ export default async function ShelfPage({
     notFound();
   }
 
-  const books = shelf.books.map(({ book }) => ({
-    id: book.id,
-    title: book.title,
-    authorName: book.authorName,
-    isLatest: book.isLatest,
-    illustrationStyle: book.illustrationStyle,
-    status: book.status as BookSummary["status"],
-    createdAt: book.createdAt.toISOString(),
-    coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
-    likeCount: book._count?.likes ?? 0,
-    commentCount: book._count?.comments ?? 0,
-    publicShareUuid: book.shareLinks[0]?.uuid ?? null,
-  }));
+  const books = await Promise.all(
+    shelf.books.map(async ({ book }) => ({
+      id: book.id,
+      title: book.title,
+      authorName: book.authorName,
+      isLatest: book.isLatest,
+      illustrationStyle: book.illustrationStyle,
+      status: book.status as BookSummary["status"],
+      createdAt: book.createdAt.toISOString(),
+      coverImagePath: await resolveCoverImagePath(book, book.pages),
+      likeCount: book._count?.likes ?? 0,
+      commentCount: book._count?.comments ?? 0,
+      publicShareUuid: book.shareLinks[0]?.uuid ?? null,
+    }))
+  );
 
   const visibleBookIds = books.map((book) => book.id);
   const participants = shelf.interviews.map(toShelfParticipant);

@@ -55,7 +55,7 @@ describe("GET /api/books/[bookId]/cover", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
-  it("asks for the first AI picture, the same page the URL builder is given", async () => {
+  it("queries the same fallback candidates as the URL builder", async () => {
     mocks.bookFindUnique.mockResolvedValue({
       coverStorageKey: `books/${BOOK_ID}/cover.png`,
       ownerTokenSalt: "salt",
@@ -65,7 +65,7 @@ describe("GET /api/books/[bookId]/cover", () => {
 
     await invoke();
 
-    const { COVER_FALLBACK_PAGE_QUERY } = await import("@/lib/bookResponse");
+    const { COVER_FALLBACK_PAGE_QUERY } = await import("@/lib/bookCover");
     expect(mocks.bookFindUnique.mock.calls[0][0].select.pages).toBe(COVER_FALLBACK_PAGE_QUERY);
   });
 
@@ -93,7 +93,7 @@ describe("GET /api/books/[bookId]/cover", () => {
   it("falls back to page 1's AI picture, not the photo now on that page", async () => {
     mocks.bookFindUnique.mockResolvedValue(
       withoutCover({
-        imageStorageKey: `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.upload01.png`,
+        imageStorageKey: `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.0123456789abcdef.png`,
         imageStatus: "completed",
       })
     );
@@ -102,6 +102,30 @@ describe("GET /api/books/[bookId]/cover", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.readPageImage).toHaveBeenCalledWith(`books/${BOOK_ID}/pages/${PAGE_ID}.png`);
+  });
+
+  it("skips an uploaded legacy page with no original and serves the next AI picture", async () => {
+    const legacy = withoutCover({
+      imageStorageKey: `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.0123456789abcdef.png`,
+      imageStatus: "completed",
+    });
+    const secondKey = `books/${BOOK_ID}/pages/page_2.png`;
+    mocks.bookFindUnique.mockResolvedValue({
+      ...legacy,
+      pages: [
+        ...legacy.pages,
+        { id: "page_2", imageStorageKey: secondKey, imageStatus: "completed" },
+      ],
+    });
+    mocks.readPageImage.mockResolvedValueOnce(null);
+
+    const response = await invoke();
+
+    expect(response.status).toBe(200);
+    expect(mocks.readPageImage.mock.calls).toEqual([
+      [`books/${BOOK_ID}/pages/${PAGE_ID}.png`],
+      [secondKey],
+    ]);
   });
 
   // URL を作る側（resolveCoverImagePath）が代用を選ぶ記録は、配信側も代用を返す。
@@ -124,7 +148,7 @@ describe("GET /api/books/[bookId]/cover", () => {
   );
 
   it.each([
-    ["never got an AI picture", `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.upload01.png`, "failed"],
+    ["never got an AI picture", `books/${BOOK_ID}/uploads/pages/${PAGE_ID}.0123456789abcdef.png`, "failed"],
     ["has no storage key", null, "completed"],
   ])("has no fallback cover when page 1 %s", async (_label, imageStorageKey, imageStatus) => {
     mocks.bookFindUnique.mockResolvedValue(withoutCover({ imageStorageKey, imageStatus }));

@@ -8,7 +8,8 @@ import {
 } from "./storage/storageKey";
 import { moderateUploadedImage } from "./geminiText";
 import { BookPublicationError } from "./bookPublication";
-import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath, resolveImagePath } from "./bookResponse";
+import { resolveImagePath } from "./bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "./bookCover";
 import {
   completePendingAssetDeletion,
   enqueuePendingAssetDeletion,
@@ -237,7 +238,7 @@ export async function replaceCoverImage(bookId: string, input: Uint8Array): Prom
   );
   await deleteReservedUpload(book.coverStorageKey);
   return {
-    imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: storageKey }, book.pages[0] ?? null),
+    imagePath: await resolveCoverImagePath({ id: bookId, coverStorageKey: storageKey }, book.pages),
     uploaded: true,
   };
 }
@@ -248,6 +249,10 @@ export async function restoreCoverImage(bookId: string): Promise<ImageChange> {
   const generatedKey = buildCoverImageStorageKey(bookId);
   const exists = (await bookAssetStorage.readPageImage(generatedKey)) !== null;
   const nextKey = exists ? generatedKey : null;
+  const imagePath = await resolveCoverImagePath(
+    { id: bookId, coverStorageKey: nextKey },
+    book.pages
+  );
   if (book.coverStorageKey !== nextKey) {
     await swapOrDiscard(null, () =>
       swapCoverImageWithDeletionOutbox({
@@ -259,7 +264,7 @@ export async function restoreCoverImage(bookId: string): Promise<ImageChange> {
     await deleteReservedUpload(book.coverStorageKey);
   }
   return {
-    imagePath: resolveCoverImagePath({ id: bookId, coverStorageKey: nextKey }, book.pages[0] ?? null),
+    imagePath,
     uploaded: false,
   };
 }

@@ -70,6 +70,7 @@ describe("/shelf/[shareUuid] page", () => {
             createdAt: new Date("2026-04-22T00:00:00.000Z"),
             pages: [
               {
+                id: "page_1",
                 imagePath: "/legacy/books/book_1/page-00.png",
                 imageStorageKey: "books/book_1/pages/page_1.png",
                 imageStatus: "completed",
@@ -128,6 +129,7 @@ describe("/shelf/[shareUuid] page", () => {
             coverStorageKey: "books/book_1/cover.png",
             pages: [
               {
+                id: "page_1",
                 imagePath: "/legacy/books/book_1/page-00.png",
                 imageStorageKey: "books/book_1/pages/page_1.png",
                 imageStatus: "completed",

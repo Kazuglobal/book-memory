@@ -10,8 +10,11 @@ import { internalServerError } from "@/lib/apiSecurity";
 import { wantsSameOriginStream } from "@/lib/imageDelivery";
 import { handleOwnerImageChange } from "@/lib/bookImageRoutes";
 import { replaceCoverImage, restoreCoverImage } from "@/lib/bookImageReplacement";
-import { buildPageImageStorageKey } from "@/lib/storage/storageKey";
-import { COVER_FALLBACK_PAGE_QUERY, coverSource } from "@/lib/bookResponse";
+import {
+  COVER_FALLBACK_PAGE_QUERY,
+  getCoverFallbackCandidates,
+  getDedicatedCoverKey,
+} from "@/lib/bookCover";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -69,23 +72,9 @@ export async function GET(
       return imageNotFound(locale);
     }
 
-    // 専用表紙が無い（無料のミニ絵本・表紙の生成失敗・移行前の絵本）場合は、
-    // AI の絵が付いた最初のページの絵で代替する。ページの「いまの鍵」は使わず、生成の鍵を
-    // 組み立てる（写真で上書きされない）。どの鍵もこの本のものになる。
-    const firstPage = book.pages[0];
-    const source = coverSource(bookId, book.coverStorageKey, firstPage);
-    const storageKey =
-      source === "dedicated"
-        ? book.coverStorageKey
-        : source === "firstPage" && firstPage
-          ? buildPageImageStorageKey(bookId, firstPage.id)
-          : null;
+    const storageKey = getDedicatedCoverKey(bookId, book.coverStorageKey);
 
-    if (!storageKey) {
-      return imageNotFound(locale);
-    }
-
-    if (!wantsSameOriginStream(request) && supportsSignedReadUrls()) {
+    if (storageKey && !wantsSameOriginStream(request) && supportsSignedReadUrls()) {
       const signedUrl = await bookAssetStorage.createSignedReadUrl?.(
         storageKey,
         SIGNED_URL_TTL_SECONDS
@@ -101,7 +90,13 @@ export async function GET(
       }
     }
 
-    const image = await bookAssetStorage.readPageImage(storageKey);
+    let image = storageKey ? await bookAssetStorage.readPageImage(storageKey) : null;
+    if (!image) {
+      for (const { key } of getCoverFallbackCandidates(bookId, book.pages)) {
+        image = await bookAssetStorage.readPageImage(key);
+        if (image) break;
+      }
+    }
 
     if (!image) {
       return imageNotFound(locale);

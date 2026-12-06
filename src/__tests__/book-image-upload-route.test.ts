@@ -405,7 +405,7 @@ describe("owner photo upload API", () => {
       ownerTokenSalt: "salt",
       status: "completed",
       coverStorageKey: UPLOADED_COVER_KEY,
-      pages: [{ imagePath: null, imageStorageKey: GENERATED_PAGE_KEY, imageStatus: "completed" }],
+      pages: [{ id: PAGE_ID, imageStorageKey: GENERATED_PAGE_KEY, imageStatus: "completed" }],
     });
     mocks.readPageImage.mockResolvedValue(null);
     const response = await deleteCover(new Request(COVER_URL, { method: "DELETE", headers: { origin: ORIGIN } }));

@@ -57,7 +57,6 @@ describe("GET /api/books", () => {
         pages: {
           where: { imageStatus: "completed", imageStorageKey: { not: null } },
           orderBy: { pageIndex: "asc" },
-          take: 1,
           select: { id: true, imageStorageKey: true, imageStatus: true },
         },
       },
@@ -77,6 +76,7 @@ describe("GET /api/books", () => {
         createdAt: new Date("2026-04-22T00:00:00.000Z"),
         pages: [
           {
+            id: "page_1",
             imagePath: "/legacy/books/book_1/page-00.png",
             imageStorageKey: "books/book_1/pages/page_1.png",
             imageStatus: "completed",
