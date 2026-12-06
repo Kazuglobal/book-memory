@@ -95,7 +95,7 @@ describe("library page", () => {
           {
             id: "page_1",
             imagePath: "/legacy/books/book_1/page-00.png",
-            imageStorageKey: "books/book_1/pages/page_1.png",
+            imageStorageKey: "books/clxownedbookabcdefghijk1/pages/page_1.png",
             imageStatus: "completed",
           },
         ],
