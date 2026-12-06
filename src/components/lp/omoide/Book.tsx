@@ -368,9 +368,9 @@ export function Book({
                 padding: 9,
                 border: 0,
                 cursor: "pointer",
+                backgroundColor: i < flipped ? "var(--cobalt)" : "var(--line)",
                 backgroundClip: "content-box",
-                background: i < flipped ? "var(--ink)" : "var(--line)",
-                transition: "background .15s",
+                transition: "background-color .15s",
               }}
               aria-label={locale === "ja" ? `見開き${i + 1}へ` : `Go to spread ${i + 1}`}
               aria-pressed={flipped === i}

@@ -1,11 +1,19 @@
 "use client";
 
-// Share & comments section with a readable sample book. Ported from the handoff
-// (sections.jsx).
+// Share & comments section styled as an archival reading desk + comment ledger.
 
 import { useEffect, useState } from "react";
 import type { Copy, ShareComment } from "./copy";
 import { Book } from "./Book";
+import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
+
+function CommentIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path d="M2.5 3.5h11v8h-6l-3 2.5v-2.5h-2v-8Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export function ShareSection({ copy }: { copy: Copy }) {
   const ja = copy.locale === "ja";
@@ -15,49 +23,90 @@ export function ShareSection({ copy }: { copy: Copy }) {
 
   useEffect(() => {
     setComments(copy.share.comments);
-  }, [copy.locale]);
+  }, [copy.locale, copy.share.comments]);
   const [input, setInput] = useState("");
 
   const submit = () => {
     if (!input.trim()) return;
-    setComments((c) => [{ who: ja ? "あなた" : "You", when: ja ? "たった今" : "just now", txt: input.trim() }, ...c]);
+    setComments((c) => [
+      { who: ja ? "あなた" : "You", when: ja ? "たった今" : "just now", txt: input.trim() },
+      ...c,
+    ]);
     setInput("");
   };
 
   return (
-    <section id="share" className="omoide-pad" style={{ padding: "88px 56px" }}>
-      <div style={{ maxWidth: 1180, margin: "0 auto" }}>
-        <div className="eyebrow" style={{ marginBottom: 12 }}>
-          {copy.share.eyebrow}
-        </div>
-        <h2 style={{ fontSize: 44, margin: "0 0 12px", textWrap: "balance", maxWidth: 700 }}>{copy.share.title}</h2>
-        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 8px", maxWidth: 540 }}>{copy.share.sub}</p>
-        <p role="note" style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 40px", maxWidth: 540 }}>
-          {copy.share.sampleNote}
-        </p>
+    <section
+      id="share"
+      className="omoide-pad"
+      style={{
+        padding: "88px 56px",
+        background: "var(--bg)",
+        borderBottom: "1px solid var(--line)",
+      }}
+    >
+      <div style={{ maxWidth: 1240, margin: "0 auto" }}>
+        <ArchiveReveal>
+          <ArchiveEyebrow index="06" label={copy.share.eyebrow} />
+          <h2 style={{ fontSize: 40, margin: "0 0 12px", textWrap: "balance", maxWidth: 700 }}>
+            {copy.share.title}
+          </h2>
+          <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 8px", maxWidth: 560, lineHeight: 1.75 }}>
+            {copy.share.sub}
+          </p>
+          <p role="note" style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "0 0 36px", maxWidth: 560 }}>
+            {copy.share.sampleNote}
+          </p>
+        </ArchiveReveal>
 
-        <div className="omoide-grid-2" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 48, alignItems: "start" }}>
-          <div style={{ display: "flex", justifyContent: "center", padding: 40, background: "var(--paper)", borderRadius: 20, border: "1px solid var(--line-2)" }}>
-            <Book width={460} height={300} locale={copy.locale} initialLeaf={2} controls={true} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ display: "flex", gap: 12 }}>
+        <div
+          className="omoide-grid-2"
+          style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 48, alignItems: "start" }}
+        >
+          <ArchiveReveal>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                padding: "44px 48px 54px",
+                background: "var(--paper)",
+                borderRadius: 4,
+                border: "1px solid var(--line)",
+              }}
+            >
+              <Book width={460} height={300} locale={copy.locale} initialLeaf={2} controls={true} />
+            </div>
+          </ArchiveReveal>
+
+          <ArchiveReveal delayMs={100} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button
+                type="button"
                 aria-pressed={liked}
                 onClick={() => {
                   setLiked(!liked);
                   setLikes((l) => l + (liked ? -1 : 1));
                 }}
                 className="pill"
-                style={{ cursor: "pointer", padding: "8px 14px", fontSize: 13, background: liked ? "var(--accent-soft)" : "var(--paper-2)", borderColor: liked ? "var(--accent)" : "var(--line-2)" }}
+                style={{
+                  cursor: "pointer",
+                  minHeight: 38,
+                  padding: "7px 14px",
+                  fontSize: 12.5,
+                  background: liked ? "var(--cobalt)" : "var(--paper)",
+                  color: liked ? "var(--paper)" : "var(--cobalt)",
+                  borderColor: "var(--cobalt)",
+                  transition: "background-color 0.25s var(--ease), color 0.25s var(--ease)",
+                }}
               >
-                <span style={{ color: liked ? "var(--accent)" : "var(--ink-3)" }}>{liked ? "♥" : "♡"}</span>
+                <span aria-hidden="true">{liked ? "♥" : "♡"}</span>
                 {likes} {copy.share.reactions.like}
               </button>
-              <span className="pill" style={{ padding: "8px 14px", fontSize: 13 }}>
-                💬 {comments.length} {copy.share.reactions.comment}
+              <span className="pill" style={{ minHeight: 38, padding: "7px 14px", fontSize: 12.5 }}>
+                <CommentIcon /> {comments.length} {copy.share.reactions.comment}
               </span>
             </div>
+
             <div style={{ display: "flex", gap: 8 }}>
               <input
                 type="text"
@@ -68,43 +117,80 @@ export function ShareSection({ copy }: { copy: Copy }) {
                 }}
                 aria-label={copy.share.input}
                 placeholder={copy.share.input}
-                style={{ flex: 1, minWidth: 0, padding: "12px 16px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--paper)", fontSize: 16, fontFamily: "inherit", color: "var(--ink)" }}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: "11px 14px",
+                  borderRadius: 2,
+                  border: "1px solid var(--line)",
+                  background: "var(--paper)",
+                  fontSize: 15,
+                  fontFamily: "inherit",
+                  color: "var(--ink)",
+                }}
               />
-              <button className="btn btn-primary" aria-label={copy.share.send} disabled={!input.trim()} onClick={submit} style={{ padding: "10px 18px", fontSize: 13 }}>
+              <button
+                type="button"
+                className="btn btn-accent"
+                aria-label={copy.share.send}
+                disabled={!input.trim()}
+                onClick={submit}
+                style={{ padding: "10px 18px", fontSize: 13 }}
+              >
                 ↑
               </button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 8 }}>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                marginTop: 6,
+                borderTop: "1px solid var(--line)",
+              }}
+            >
               {comments.map((c, i) => (
-                <div key={i} style={{ display: "flex", gap: 12 }}>
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    gap: 12,
+                    padding: "14px 0",
+                    borderBottom: "1px solid var(--line)",
+                  }}
+                >
                   <div
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: "50%",
-                      background: ["var(--leaf)", "var(--gold)", "var(--accent)", "var(--ink-2)"][i % 4],
-                      color: "#fff",
+                      width: 30,
+                      height: 30,
+                      borderRadius: 2,
+                      border: "1px solid var(--cobalt)",
+                      background: i % 2 === 0 ? "var(--cobalt)" : "var(--paper)",
+                      color: i % 2 === 0 ? "var(--paper)" : "var(--cobalt)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       fontFamily: "var(--font-display)",
                       fontSize: 13,
+                      fontWeight: 700,
                       flexShrink: 0,
                     }}
                   >
                     {c.who[0]}
                   </div>
                   <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", marginBottom: 2 }}>
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{c.who}</span>
-                      <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>{c.when}</span>
+                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", marginBottom: 3 }}>
+                      <span style={{ fontWeight: 700, fontSize: 13, color: "var(--ink)" }}>{c.who}</span>
+                      <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
+                        {c.when}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 14, color: "var(--ink-2)", lineHeight: 1.6 }}>{c.txt}</div>
+                    <div style={{ fontSize: 14, color: "var(--ink-2)", lineHeight: 1.7 }}>{c.txt}</div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </ArchiveReveal>
         </div>
       </div>
     </section>

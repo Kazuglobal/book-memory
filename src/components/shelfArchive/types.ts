@@ -1,7 +1,11 @@
 import type { BookSummary } from "@/types";
 
 /** 曲面の本棚に並べる絵本。棚ページが渡す形（Shelf3DCard と同じ）。 */
-export type ArchiveBook = BookSummary & { publicShareUuid?: string | null };
+export type ArchiveBook = BookSummary & {
+  publicShareUuid?: string | null;
+  /** 見本の本棚（LP）でキャプションに出す副題。実本棚では未設定。 */
+  subtitle?: string | null;
+};
 
 /** 巻数の表記。1 → "01"。100 冊を超えても桁を落とさない。 */
 export function volumeNumber(index: number): string {

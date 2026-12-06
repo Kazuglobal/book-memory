@@ -56,6 +56,8 @@ interface Props {
   onOpen(index: number): void;
   /** 毎フレーム呼ぶ。React の state は動かさず、DOM を直接書く用途だけに使う。 */
   onFrame(frame: ArcFrame): void;
+  /** 利用者がドラッグ・ホイール・クリックで棚を操作したとき（自動送りを止める用）。 */
+  onUserInteract?(): void;
   onKeyDown: KeyboardEventHandler<HTMLDivElement>;
 }
 
@@ -102,6 +104,7 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
     onActiveChange,
     onOpen,
     onFrame,
+    onUserInteract,
     onKeyDown,
   },
   ref
@@ -132,8 +135,8 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
   });
 
   // 最新の props をループから読むための箱。ループを作り直さずに済む。
-  const latest = useRef({ count, reducedMotion, paused, onActiveChange, onOpen, onFrame });
-  latest.current = { count, reducedMotion, paused, onActiveChange, onOpen, onFrame };
+  const latest = useRef({ count, reducedMotion, paused, onActiveChange, onOpen, onFrame, onUserInteract });
+  latest.current = { count, reducedMotion, paused, onActiveChange, onOpen, onFrame, onUserInteract };
 
   const register = useCallback((slot: number, elements: TapeElements | null) => {
     if (elements) {
@@ -304,11 +307,14 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
       if (!(height > 0)) {
         return;
       }
-      const compact = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches;
+      const compact =
+        (shelf.clientWidth > 0 && shelf.clientWidth < 768) ||
+        (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches);
       const metrics = arcMetrics(height, compact);
       runtime.current.metrics = metrics;
       runtime.current.table = buildScreenTable(metrics.falloff);
       writePoses();
+      latest.current.onFrame({ position: runtime.current.s, target: runtime.current.target });
       kick();
     };
     measure();
@@ -348,14 +354,31 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
     };
   }, []);
 
-  // 本の数が変わった（除名など）ら目標を収め直す。
+  // 本の並びが変わったとき（除名で減った／LP でクラスを切り替えた）に配置を揃え直す。
+  const bookIdsKey = books.map((book) => book.id).join("|");
+  const previousIdsRef = useRef<string[]>(books.map((book) => book.id));
   useEffect(() => {
     const rt = runtime.current;
-    rt.target = clampTarget(Math.round(rt.target), count);
-    rt.active = Math.min(rt.active, Math.max(0, count - 1));
+    const ids = bookIdsKey ? bookIdsKey.split("|") : [];
+    const prevSet = new Set(previousIdsRef.current);
+    const replaced = previousIdsRef.current.length > 0 && ids.length > 0 && !ids.some((id) => prevSet.has(id));
+    previousIdsRef.current = ids;
+
+    if (replaced) {
+      const center = Math.min(Math.max(0, count - 1), Math.max(0, initialIndex));
+      rt.s = center;
+      rt.target = center;
+      rt.active = center;
+      rt.lifts.clear();
+      rt.hover = null;
+    } else {
+      rt.target = clampTarget(Math.round(rt.target), count);
+      rt.active = Math.min(rt.active, Math.max(0, count - 1));
+    }
     writePoses();
+    latest.current.onFrame({ position: rt.s, target: rt.target });
     kick();
-  }, [count, kick, writePoses]);
+  }, [bookIdsKey, count, initialIndex, kick, writePoses]);
 
   // 詳細シートの開閉で傾き・持ち上げを戻す。
   useEffect(() => {
@@ -390,6 +413,7 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
         if (!d.moved && Math.abs(dx) > 5) {
           d.moved = true;
           rt.dragging = true;
+          latest.current.onUserInteract?.();
         }
         if (d.moved) {
           rt.target = clampTarget(
@@ -445,6 +469,7 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
         return;
       }
       event.preventDefault();
+      latest.current.onUserInteract?.();
       rt.target = clampTarget(
         rt.target + (event.deltaX / (rt.metrics.spine + rt.metrics.gap)) * 0.5,
         latest.current.count,
@@ -521,10 +546,12 @@ const ArcStage = forwardRef<ArcStageHandle, Props>(function ArcStage(
       // （Chromium では overflow 付きの面で実際に起きた）。押されたのが棚そのもの
       // でも、位置が正面の表紙の上なら表紙を押したことにする。
       if (isOnActiveCover(event.clientX, event.clientY)) {
+        latest.current.onUserInteract?.();
         latest.current.onOpen(rt.active);
       }
       return;
     }
+    latest.current.onUserInteract?.();
     const settled = Math.abs(rt.target - rt.s) < 0.3;
     if (slot === rt.active && settled && slot >= 0 && slot < latest.current.count) {
       latest.current.onOpen(slot);

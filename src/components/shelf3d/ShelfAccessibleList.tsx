@@ -16,6 +16,8 @@ interface Props {
   showUnread?: boolean;
   /** 見本の棚（LP）: 共有ページへのリンクも、未読・準備中の注記も付けない。 */
   demo?: boolean;
+  /** 複数の棚が同じページに並ぶとき、nav のランドマーク名を区別する。 */
+  navLabel?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * 実際の棚では表紙を並べた一覧も見せる。スクリーンリーダー向けの
  * 共有リンク一覧は引き続き残す。
  */
-export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0, onSelect, sortKey, onSortChange, showSort = false, showUnread = false, demo = false }: Props) {
+export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0, onSelect, sortKey, onSortChange, showSort = false, showUnread = false, demo = false, navLabel }: Props) {
   const t = useTranslations("shelfView");
   const railRef = useRef<HTMLDivElement>(null);
   const previousIndex = useRef(selectedIndex);
@@ -102,7 +104,7 @@ export default function ShelfAccessibleList({ books, readSet, selectedIndex = 0,
         <div className="h-2" />
       </section>
     )}
-    <nav className="sr-only" aria-label={t("shelf3d.listTitle")}>
+    <nav className="sr-only" aria-label={navLabel ?? t("shelf3d.listTitle")}>
       <h2>{t("shelf3d.listTitle")}</h2>
       <p>{t("shelf3d.listHint")}</p>
       <ul>
