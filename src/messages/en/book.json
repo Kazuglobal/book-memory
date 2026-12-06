@@ -21,7 +21,6 @@
   "cover": {
     "coverAria": "Cover of {title}",
     "titleInputAria": "Book title",
-    "coverPreparing": "Preparing the cover illustration",
     "brand": "Omoidana",
     "editTitleTooltip": "Edit title",
     "editTitleAria": "Edit title",

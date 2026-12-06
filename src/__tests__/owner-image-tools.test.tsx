@@ -164,6 +164,39 @@ describe("replacing a picture with your own photo", () => {
     expect(onPageImageChanged.mock.calls[1][1].uploaded).toBe(false);
   });
 
+  // 表紙とページは別々の絵。1 ページ目を写真にしても表紙は替わらない（2026-12-06）。
+  it("leaves the cover alone when the first page gets a photo", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ success: true, data: { imagePath: "/api/books/b1/pages/page-0/image", uploaded: true } })
+      )
+    );
+    const onPageImageChanged = vi.fn();
+    renderWithIntl(
+      <BookViewer
+        title="北へ"
+        pages={PAGES}
+        showShareButton={false}
+        bookId="b1"
+        editable
+        coverImagePath={null}
+        onPageImageChanged={onPageImageChanged}
+      />
+    );
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "つぎ" }));
+    });
+    openPanel();
+    pickPhoto();
+    await waitFor(() => expect(onPageImageChanged).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "まえ" }));
+    });
+    expect(document.querySelector(".archive-cover__art")).toBeNull();
+  });
+
   it("shows the server's reason and keeps the picture when the photo is refused", async () => {
     vi.stubGlobal(
       "fetch",

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import type { BookSummary } from "@/types";
 
 /**
@@ -20,10 +20,7 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
     include: {
       book: {
         include: {
-          pages: {
-            where: { pageIndex: 0 },
-            select: { imagePath: true, imageStorageKey: true },
-          },
+          pages: COVER_FALLBACK_PAGE_QUERY,
           interview: {
             select: {
               groupName: true,
@@ -40,17 +37,19 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
     },
   });
 
-  return shelfBooks.map(({ book }) => ({
-    id: book.id,
-    title: book.title,
-    authorName: book.authorName,
-    groupName: book.interview?.groupName ?? null,
-    isLatest: book.isLatest,
-    illustrationStyle: book.illustrationStyle,
-    status: book.status as BookSummary["status"],
-    createdAt: book.createdAt.toISOString(),
-    coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
-    likeCount: book._count?.likes ?? 0,
-    commentCount: book._count?.comments ?? 0,
-  }));
+  return Promise.all(
+    shelfBooks.map(async ({ book }) => ({
+      id: book.id,
+      title: book.title,
+      authorName: book.authorName,
+      groupName: book.interview?.groupName ?? null,
+      isLatest: book.isLatest,
+      illustrationStyle: book.illustrationStyle,
+      status: book.status as BookSummary["status"],
+      createdAt: book.createdAt.toISOString(),
+      coverImagePath: await resolveCoverImagePath(book, book.pages),
+      likeCount: book._count?.likes ?? 0,
+      commentCount: book._count?.comments ?? 0,
+    }))
+  );
 }

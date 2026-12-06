@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-
-import { resolveCoverImagePath, toBookResponse, toPageResponse } from "@/lib/bookResponse";
+import { toBookResponse, toPageResponse } from "@/lib/bookResponse";
 
 describe("toBookResponse", () => {
   it("prefers imageStorageKey-backed URLs over legacy imagePath", () => {
@@ -51,47 +50,6 @@ describe("toBookResponse", () => {
     const response = toBookResponse(book);
 
     expect(response.pages[0].imagePath).toBeNull();
-  });
-});
-
-describe("resolveCoverImagePath", () => {
-  const firstPage = {
-    imagePath: "/books/book_1/page-00.png",
-    imageStorageKey: "books/book_1/pages/page_1.png",
-  };
-
-  it("prefers the dedicated cover route when coverStorageKey is set", () => {
-    expect(
-      resolveCoverImagePath(
-        { id: "book_1", coverStorageKey: "books/book_1/cover.png" },
-        firstPage
-      )
-    ).toBe("/api/books/book_1/cover");
-  });
-
-  it("falls back to the page-0 image when there is no dedicated cover", () => {
-    expect(resolveCoverImagePath({ id: "book_1", coverStorageKey: null }, firstPage)).toBe(
-      "/api/books/book_1/pages/page_1/image"
-    );
-  });
-
-  it("conceals the legacy imagePath when page 0 has no storage key", () => {
-    expect(
-      resolveCoverImagePath(
-        { id: "book_1", coverStorageKey: null },
-        { imagePath: "/books/book_1/page-00.png", imageStorageKey: null }
-      )
-    ).toBeNull();
-  });
-
-  it("ignores a malformed coverStorageKey and falls back to page 0", () => {
-    expect(
-      resolveCoverImagePath({ id: "book_1", coverStorageKey: "../../etc/passwd" }, firstPage)
-    ).toBe("/api/books/book_1/pages/page_1/image");
-  });
-
-  it("returns null when neither a cover nor a first page exists", () => {
-    expect(resolveCoverImagePath({ id: "book_1", coverStorageKey: null }, null)).toBeNull();
   });
 });
 

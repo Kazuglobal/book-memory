@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import type { BookSummary, ShelfLink } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
@@ -145,10 +145,7 @@ export default async function LibraryPage({
     },
     orderBy: { createdAt: "desc" },
     include: {
-      pages: {
-        where: { pageIndex: 0 },
-        select: { imagePath: true, imageStorageKey: true },
-      },
+      pages: COVER_FALLBACK_PAGE_QUERY,
       interview: {
         select: { shelf: { select: { shareUuid: true, name: true } } },
       },
@@ -159,18 +156,20 @@ export default async function LibraryPage({
     books.map(({ interview }) => interview?.shelf ?? null)
   );
 
-  const bookSummaries: BookSummary[] = books.map((b) => ({
-    id: b.id,
-    title: b.title,
-    authorName: b.authorName,
-    isLatest: b.isLatest,
-    illustrationStyle: b.illustrationStyle as BookSummary["illustrationStyle"],
-    status: b.status as BookSummary["status"],
-    createdAt: b.createdAt.toISOString(),
-    coverImagePath: resolveCoverImagePath(b, b.pages[0] ?? null),
-    likeCount: 0,
-    commentCount: 0,
-  }));
+  const bookSummaries: BookSummary[] = await Promise.all(
+    books.map(async (b) => ({
+      id: b.id,
+      title: b.title,
+      authorName: b.authorName,
+      isLatest: b.isLatest,
+      illustrationStyle: b.illustrationStyle as BookSummary["illustrationStyle"],
+      status: b.status as BookSummary["status"],
+      createdAt: b.createdAt.toISOString(),
+      coverImagePath: await resolveCoverImagePath(b, b.pages),
+      likeCount: 0,
+      commentCount: 0,
+    }))
+  );
   const shelfRows = getShelfRows(bookSummaries, 4);
 
   return (

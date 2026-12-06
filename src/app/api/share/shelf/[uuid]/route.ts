@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -55,10 +55,7 @@ export async function GET(
           include: {
             book: {
               include: {
-                pages: {
-                  where: { pageIndex: 0 },
-                  select: { imagePath: true, imageStorageKey: true },
-                },
+                pages: COVER_FALLBACK_PAGE_QUERY,
                 interview: {
                   select: { groupName: true },
                 },
@@ -102,20 +99,22 @@ export async function GET(
           groups: deserializeShelfGroups(shelf.groupsJson),
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),
-          books: shelf.books.map(({ book }) => ({
-            id: book.id,
-            title: book.title,
-            authorName: book.authorName,
-            groupName: book.interview?.groupName ?? null,
-            isLatest: book.isLatest,
-            illustrationStyle: book.illustrationStyle,
-            status: book.status,
-            createdAt: book.createdAt.toISOString(),
-            coverImagePath: resolveCoverImagePath(book, book.pages[0] ?? null),
-            likeCount: book._count?.likes ?? 0,
-            commentCount: book._count?.comments ?? 0,
-            publicShareUuid: book.shareLinks[0]?.uuid ?? null,
-          })),
+          books: await Promise.all(
+            shelf.books.map(async ({ book }) => ({
+              id: book.id,
+              title: book.title,
+              authorName: book.authorName,
+              groupName: book.interview?.groupName ?? null,
+              isLatest: book.isLatest,
+              illustrationStyle: book.illustrationStyle,
+              status: book.status,
+              createdAt: book.createdAt.toISOString(),
+              coverImagePath: await resolveCoverImagePath(book, book.pages),
+              likeCount: book._count?.likes ?? 0,
+              commentCount: book._count?.comments ?? 0,
+              publicShareUuid: book.shareLinks[0]?.uuid ?? null,
+            }))
+          ),
         },
       },
     });

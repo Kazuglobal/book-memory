@@ -186,16 +186,6 @@ export default function OwnerBookView({
   }, []);
   const handlePageImageChanged = useCallback(
     (pageId: string, change: OwnerImageChange) => {
-      const first = currentPages[0];
-      // A book without a dedicated cover shows its first page's picture on the
-      // cover: keep the hero's cover in step when that picture changes.
-      if (
-        first?.id === pageId &&
-        !cover.uploaded &&
-        cover.path?.split("?")[0] === first.imagePath?.split("?")[0]
-      ) {
-        setCover({ path: change.imagePath, uploaded: false });
-      }
       setCurrentPages((previous) =>
         previous.map((page) =>
           page.id === pageId
@@ -208,7 +198,7 @@ export default function OwnerBookView({
         )
       );
     },
-    [currentPages, cover]
+    []
   );
   const readerOptions = useMemo(
     () => ({

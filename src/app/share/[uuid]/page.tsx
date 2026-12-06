@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ShareBookView from "@/components/ShareBookView";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCover";
 import { prisma } from "@/lib/prisma";
 import { isValidUuid } from "@/lib/validation";
 
@@ -33,11 +33,7 @@ export async function generateMetadata({
             title: true,
             authorName: true,
             coverStorageKey: true,
-            pages: {
-              where: { pageIndex: 0 },
-              select: { imagePath: true, imageStorageKey: true },
-              take: 1,
-            },
+            pages: COVER_FALLBACK_PAGE_QUERY,
           },
         },
       },
@@ -62,7 +58,7 @@ export async function generateMetadata({
     ? t("descriptionWithAuthor", { authorName: book.authorName })
     : t("description");
   const fullTitle = t("fullTitle", { title: book.title });
-  const coverImage = resolveCoverImagePath(book, book.pages[0] ?? null);
+  const coverImage = await resolveCoverImagePath(book, book.pages);
 
   return {
     ...NOINDEX,

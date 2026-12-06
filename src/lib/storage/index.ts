@@ -72,6 +72,9 @@ export const bookAssetStorage: BookAssetStorage = {
   readPageImage(storageKey) {
     return getBookAssetStorage().readPageImage(storageKey);
   },
+  hasPageImage(storageKey) {
+    return getBookAssetStorage().hasPageImage(storageKey);
+  },
   deleteBookAssets(bookId) {
     return getBookAssetStorage().deleteBookAssets(bookId);
   },

@@ -59,8 +59,9 @@ describe("library page", () => {
       orderBy: { createdAt: "desc" },
       include: {
         pages: {
-          where: { pageIndex: 0 },
-          select: { imagePath: true, imageStorageKey: true },
+          where: { imageStatus: "completed", imageStorageKey: { not: null } },
+          orderBy: { pageIndex: "asc" },
+          select: { id: true, imageStorageKey: true, imageStatus: true },
         },
         interview: {
           select: { shelf: { select: { shareUuid: true, name: true } } },
@@ -92,8 +93,10 @@ describe("library page", () => {
         createdAt: new Date("2026-04-22T00:00:00.000Z"),
         pages: [
           {
+            id: "page_1",
             imagePath: "/legacy/books/book_1/page-00.png",
-            imageStorageKey: "books/book_1/pages/page_1.png",
+            imageStorageKey: "books/clxownedbookabcdefghijk1/pages/page_1.png",
+            imageStatus: "completed",
           },
         ],
       },
@@ -106,7 +109,7 @@ describe("library page", () => {
     expect(mocks.getShelfRows).toHaveBeenCalledWith(
       [
         expect.objectContaining({
-          coverImagePath: "/api/books/book_1/pages/page_1/image",
+          coverImagePath: "/api/books/clxownedbookabcdefghijk1/cover",
         }),
       ],
       4

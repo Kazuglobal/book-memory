@@ -12,7 +12,7 @@ interface CoverFaceProps {
   authorName?: string | null;
   /** 本棚での巻数（"01"）。本棚に並んでいる本だけ札を出す。 */
   volumeLabel?: string | null;
-  /** 布の色。表紙の絵がまだ無いときに見える。 */
+  /** 布の色。表紙の絵が無いときに見える。 */
   cloth?: { cloth: string; foil: string } | null;
   editable?: boolean;
   isEditingTitle?: boolean;
@@ -69,7 +69,8 @@ export default function CoverFace({
           decoding="async"
         />
       ) : (
-        <p className="archive-cover__plain">{t("coverPreparing")}</p>
+        // 絵が1枚も無い本。待っても絵は来ないので「準備中」とは言わず、布の地に枠だけ出す。
+        <div className="archive-cover__plain" aria-hidden="true" />
       )}
       {volumeLabel && <span className="archive-cover__badge">No.{volumeLabel}</span>}
 
