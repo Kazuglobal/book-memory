@@ -83,6 +83,29 @@ describe("localBookAssetStorage", () => {
     expect(Buffer.from(image?.bytes ?? [])).toEqual(Buffer.from("legacy-bytes"));
   });
 
+  it("checks that a picture exists in the new or the quarantined legacy location", async () => {
+    const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
+    const storage = createLocalBookAssetStorage(appRoot);
+
+    await storage.savePageImage({
+      bookId: "book_1",
+      pageId: "page_1",
+      bytes: Buffer.from("png-bytes"),
+      contentType: "image/png",
+    });
+    const legacyPath = path.join(appRoot, "storage", "legacy-public", "books", "book_1", "pages", "page_2.png");
+    await fs.mkdir(path.dirname(legacyPath), { recursive: true });
+    await fs.writeFile(legacyPath, Buffer.from("legacy-bytes"));
+
+    await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).resolves.toBe(true);
+    await expect(storage.hasPageImage("books/book_1/pages/page_2.png")).resolves.toBe(true);
+    await expect(storage.hasPageImage("books/book_1/pages/page_3.png")).resolves.toBe(false);
+    await expect(storage.hasPageImage("../../etc/passwd")).resolves.toBe(false);
+    // A directory with the key's name is not a picture.
+    await fs.mkdir(path.join(appRoot, "storage", "books", "book_1", "pages", "page_4.png"), { recursive: true });
+    await expect(storage.hasPageImage("books/book_1/pages/page_4.png")).resolves.toBe(false);
+  });
+
   it("returns null for missing images and malformed keys", async () => {
     const { createLocalBookAssetStorage } = await import("@/lib/storage/localBookAssetStorage");
     const storage = createLocalBookAssetStorage(appRoot);

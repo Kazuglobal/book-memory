@@ -60,7 +60,7 @@ export function createRemoteBookAssetStorage({
     throw new Error("Missing required environment variable: BOOK_STORAGE_WRITE_TOKEN");
   }
 
-  return {
+  const storage: BookAssetStorage = {
     async savePageImage({
       bookId,
       pageId,
@@ -156,6 +156,31 @@ export function createRemoteBookAssetStorage({
       return { bytes, contentType: "image/png" };
     },
 
+    async hasPageImage(storageKey: string): Promise<boolean> {
+      if (!isSupportedAssetStorageKey(storageKey)) {
+        return false;
+      }
+
+      const response = await fetch(`${normalizedBaseUrl}/${storageKey}`, {
+        method: "HEAD",
+        headers: {
+          Authorization: `Bearer ${writeToken}`,
+        },
+      });
+
+      if (response.status === 404) {
+        return false;
+      }
+      // 汎用の置き場は HEAD を受けないことがある。そのときだけ GET で確かめる。
+      if (response.status === 405 || response.status === 501) {
+        return (await storage.readPageImage(storageKey)) !== null;
+      }
+      if (!response.ok) {
+        throw new Error(`Book storage check failed with status ${response.status}`);
+      }
+      return true;
+    },
+
     async deleteBookAssets(bookId: string): Promise<void> {
       assertSafePathSegment(bookId, "bookId");
       // books/{bookId} プレフィックスごと削除するため、pages/ と cover.png の両方が消える。
@@ -197,4 +222,5 @@ export function createRemoteBookAssetStorage({
       }
     },
   };
+  return storage;
 }

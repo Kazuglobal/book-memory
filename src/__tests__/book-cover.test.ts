@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCoverFallbackCandidates, resolveCoverImagePath } from "@/lib/bookCover";
 
-const readPageImage = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/storage", () => ({ bookAssetStorage: { readPageImage } }));
+const { hasPageImage, readPageImage } = vi.hoisted(() => ({
+  hasPageImage: vi.fn(),
+  readPageImage: vi.fn(),
+}));
+vi.mock("@/lib/storage", () => ({ bookAssetStorage: { hasPageImage, readPageImage } }));
 
 const book = { id: "book_1", coverStorageKey: null };
 const generated = {
@@ -16,38 +19,44 @@ const uploaded = {
 };
 
 describe("resolveCoverImagePath", () => {
-  beforeEach(() => readPageImage.mockReset());
+  beforeEach(() => {
+    hasPageImage.mockReset();
+    readPageImage.mockReset();
+  });
 
   it("uses the dedicated cover route without reading a page", async () => {
     await expect(resolveCoverImagePath({ ...book, coverStorageKey: "books/book_1/cover.png" }, [uploaded]))
       .resolves.toBe("/api/books/book_1/cover");
-    expect(readPageImage).not.toHaveBeenCalled();
+    expect(hasPageImage).not.toHaveBeenCalled();
   });
 
   it("uses the cover route when a generated page key is recorded", async () => {
     await expect(resolveCoverImagePath({ ...book, coverStorageKey: "invalid" }, [generated]))
       .resolves.toBe("/api/books/book_1/cover");
-    expect(readPageImage).not.toHaveBeenCalled();
+    expect(hasPageImage).not.toHaveBeenCalled();
   });
 
   it("keeps the cover after upload when the original AI image exists", async () => {
-    readPageImage.mockResolvedValue({ bytes: new Uint8Array([1]), contentType: "image/png" });
+    hasPageImage.mockResolvedValue(true);
     await expect(resolveCoverImagePath(book, [uploaded])).resolves.toBe("/api/books/book_1/cover");
-    expect(readPageImage).toHaveBeenCalledWith(generated.imageStorageKey);
+    expect(hasPageImage).toHaveBeenCalledWith(generated.imageStorageKey);
+    // Only asks whether the picture is there; never downloads it to decide the URL.
+    expect(readPageImage).not.toHaveBeenCalled();
   });
 
   it("keeps the cover blank when a legacy page gets a photo but has no original in storage", async () => {
-    readPageImage.mockResolvedValue(null);
+    hasPageImage.mockResolvedValue(false);
     await expect(resolveCoverImagePath(book, [{ ...generated, imageStorageKey: null }])).resolves.toBeNull();
-    expect(readPageImage).not.toHaveBeenCalled();
+    expect(hasPageImage).not.toHaveBeenCalled();
     await expect(resolveCoverImagePath(book, [uploaded])).resolves.toBeNull();
-    expect(readPageImage).toHaveBeenCalledWith(generated.imageStorageKey);
+    expect(hasPageImage).toHaveBeenCalledWith(generated.imageStorageKey);
+    expect(readPageImage).not.toHaveBeenCalled();
   });
 
   it("uses the cover route when a later page has a generated key", async () => {
     const secondPage = { ...generated, id: "page_2", imageStorageKey: "books/book_1/pages/page_2.png" };
     await expect(resolveCoverImagePath(book, [uploaded, secondPage])).resolves.toBe("/api/books/book_1/cover");
-    expect(readPageImage).not.toHaveBeenCalled();
+    expect(hasPageImage).not.toHaveBeenCalled();
   });
 });
 

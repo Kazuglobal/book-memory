@@ -26,6 +26,17 @@ function assertSupportedContentType(contentType: "image/png"): void {
   }
 }
 
+async function isFile(absolutePath: string): Promise<boolean> {
+  try {
+    return (await fs.stat(absolutePath)).isFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function readFileIfExists(absolutePath: string): Promise<Uint8Array | null> {
   try {
     return await fs.readFile(absolutePath);
@@ -108,6 +119,16 @@ export function createLocalBookAssetStorage(appRoot: string): BookAssetStorage {
       }
 
       return { bytes, contentType: "image/png" };
+    },
+
+    async hasPageImage(storageKey: string): Promise<boolean> {
+      if (!isSupportedAssetStorageKey(storageKey)) {
+        return false;
+      }
+      return (
+        (await isFile(path.join(privateRoot, storageKey))) ||
+        (await isFile(path.join(legacyPublicRoot, storageKey)))
+      );
     },
 
     async deleteBookAssets(bookId: string): Promise<void> {

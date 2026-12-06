@@ -50,7 +50,9 @@ export async function resolveCoverImagePath(
   // also come from a legacy page whose original never reached this storage.
   if (candidates.some(({ hasGeneratedKey }) => hasGeneratedKey)) return path;
   for (const { key } of candidates) {
-    if (await bookAssetStorage.readPageImage(key)) return path;
+    // Only ask whether it is there: downloading every original on each list
+    // render held whole images in memory just to pick a URL.
+    if (await bookAssetStorage.hasPageImage(key)) return path;
   }
   return null;
 }

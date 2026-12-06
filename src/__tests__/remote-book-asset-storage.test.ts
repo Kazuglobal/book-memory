@@ -86,6 +86,67 @@ describe("remoteBookAssetStorage", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("checks that a picture exists with a HEAD request", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({ ok: false, status: 404 });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createRemoteBookAssetStorage } = await import(
+      "@/lib/storage/remoteBookAssetStorage"
+    );
+    const storage = createRemoteBookAssetStorage({
+      baseUrl: "https://assets.example.com/ehon",
+      writeToken: "token",
+    });
+
+    await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).resolves.toBe(true);
+    await expect(storage.hasPageImage("books/book_1/pages/page_2.png")).resolves.toBe(false);
+    await expect(storage.hasPageImage("../../etc/passwd")).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://assets.example.com/ehon/books/book_1/pages/page_1.png",
+      expect.objectContaining({ method: "HEAD", headers: { Authorization: "Bearer token" } })
+    );
+  });
+
+  // 汎用の HTTP 置き場は HEAD を受けないことがある。そのときは GET で確かめる。
+  it("falls back to GET when the origin does not accept HEAD", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 405 })
+      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1]).buffer });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createRemoteBookAssetStorage } = await import(
+      "@/lib/storage/remoteBookAssetStorage"
+    );
+    const storage = createRemoteBookAssetStorage({
+      baseUrl: "https://assets.example.com/ehon",
+      writeToken: "token",
+    });
+
+    await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).resolves.toBe(true);
+    expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual(["HEAD", "GET"]);
+  });
+
+  it("fails closed when a remote existence check fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+
+    const { createRemoteBookAssetStorage } = await import(
+      "@/lib/storage/remoteBookAssetStorage"
+    );
+    const storage = createRemoteBookAssetStorage({
+      baseUrl: "https://assets.example.com/ehon",
+      writeToken: "token",
+    });
+
+    await expect(storage.hasPageImage("books/book_1/pages/page_1.png")).rejects.toThrow(
+      "Book storage check failed with status 500"
+    );
+  });
+
   it("fails closed when a remote read fails", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500 });
     vi.stubGlobal("fetch", fetchMock);
