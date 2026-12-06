@@ -33,7 +33,7 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
     vi.stubEnv("GEMINI_DAILY_CALL_LIMIT", "1");
 
     await consumeFreeBookDailyQuota();
-    await consumeFreeBookDailyQuota();
+    const secondSlot = await consumeFreeBookDailyQuota();
     expect(await hasFreeBookDailyQuota()).toBe(false);
 
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -46,9 +46,9 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
     await expect(consumeGeminiQuota()).resolves.toBeUndefined();
 
     // Releasing a slot restores capacity.
-    await releaseFreeBookDailyQuota();
+    await releaseFreeBookDailyQuota(secondSlot);
     expect(await hasFreeBookDailyQuota()).toBe(true);
-    await expect(consumeFreeBookDailyQuota()).resolves.toBeUndefined();
+    await expect(consumeFreeBookDailyQuota()).resolves.toEqual({ dayId: secondSlot.dayId });
   });
 });
 

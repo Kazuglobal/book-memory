@@ -19,6 +19,7 @@ import {
   consumeFreeBookDailyQuota,
   isFreeBookQuotaExceededError,
   releaseFreeBookDailyQuota,
+  type FreeBookQuotaSlot,
 } from "@/lib/geminiQuota";
 import {
   FREE_BOOK_PAGES,
@@ -330,8 +331,9 @@ export async function POST(request: Request) {
       if (blocked) return blocked;
     }
 
+    let quotaSlot: FreeBookQuotaSlot;
     try {
-      await consumeFreeBookDailyQuota();
+      quotaSlot = await consumeFreeBookDailyQuota();
     } catch (error) {
       if (isFreeBookQuotaExceededError(error)) {
         return NextResponse.json(
@@ -370,7 +372,7 @@ export async function POST(request: Request) {
       });
       paymentId = payment.id;
     } catch (error) {
-      await releaseFreeBookDailyQuota();
+      await releaseFreeBookDailyQuota(quotaSlot);
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
           {
@@ -395,7 +397,7 @@ export async function POST(request: Request) {
     });
 
     if (!bookId) {
-      await releaseFreeBookDailyQuota();
+      await releaseFreeBookDailyQuota(quotaSlot);
       return NextResponse.json(
         {
           success: false,

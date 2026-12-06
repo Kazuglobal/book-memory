@@ -344,11 +344,20 @@ function throwFreeBookQuotaExceeded(dayId: number, limit: number): never {
 }
 
 /**
+ * A claimed free-book slot. Release exactly this slot: the UTC day is fixed at
+ * claim time, so a failure after midnight gives back the day it came from and
+ * never frees a slot on the next day (Codex review 2026-12-06).
+ */
+export interface FreeBookQuotaSlot {
+  readonly dayId: number;
+}
+
+/**
  * Atomically claims one slot from the free-book-only daily cap (default 300/day).
  * Kept completely separate from GEMINI_DAILY_CALL_LIMIT so free spikes can
  * never block paying customers. Fails closed if the backing store errors.
  */
-export async function consumeFreeBookDailyQuota(): Promise<void> {
+export async function consumeFreeBookDailyQuota(): Promise<FreeBookQuotaSlot> {
   const limit = getFreeBookDailyLimit();
   const dayId = Math.floor(Date.now() / DAY_MS);
 
@@ -362,7 +371,7 @@ export async function consumeFreeBookDailyQuota(): Promise<void> {
       throw new Error("Free book quota could not be verified");
     }
     if (d1Used === null) throwFreeBookQuotaExceeded(dayId, limit);
-    return;
+    return { dayId };
   }
   if (process.env.DEPLOYMENT_PLATFORM === "cloudflare") {
     throw new Error("Cloudflare free book quota requires the D1 DB binding");
@@ -381,7 +390,7 @@ export async function consumeFreeBookDailyQuota(): Promise<void> {
       await decrementSharedFreeBookCounter(store, dayId).catch(() => undefined);
       throwFreeBookQuotaExceeded(dayId, limit);
     }
-    return;
+    return { dayId };
   }
 
   if (freeBookMemoryState.dayId !== dayId) {
@@ -391,11 +400,16 @@ export async function consumeFreeBookDailyQuota(): Promise<void> {
     throwFreeBookQuotaExceeded(dayId, limit);
   }
   freeBookMemoryState = { ...freeBookMemoryState, used: freeBookMemoryState.used + 1 };
+  return { dayId };
 }
 
-/** Best-effort rollback when free-book preparation fails before calling Gemini. */
-export async function releaseFreeBookDailyQuota(): Promise<void> {
-  const dayId = Math.floor(Date.now() / DAY_MS);
+/**
+ * Best-effort rollback when free-book preparation fails before calling Gemini.
+ * Takes the slot consumeFreeBookDailyQuota returned, so it decrements the day
+ * the slot was claimed on even if midnight UTC has passed since.
+ */
+export async function releaseFreeBookDailyQuota(slot: FreeBookQuotaSlot): Promise<void> {
+  const { dayId } = slot;
   const d1 = getD1();
   if (d1) {
     await decrementD1FreeBookCounter(d1, dayId).catch((error) => {

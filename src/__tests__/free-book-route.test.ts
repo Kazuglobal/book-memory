@@ -98,7 +98,7 @@ function completedInterview(userAnswers = 3, overrides: Record<string, unknown> 
 function setupHappyPath() {
   mocks.verifyTurnstileToken.mockResolvedValue({ ok: true });
   mocks.checkFreeBookRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
-  mocks.consumeFreeBookDailyQuota.mockResolvedValue(undefined);
+  mocks.consumeFreeBookDailyQuota.mockResolvedValue({ dayId: 20000 });
   mocks.releaseFreeBookDailyQuota.mockResolvedValue(undefined);
   mocks.interviewFindUnique.mockResolvedValue(completedInterview(5));
   mocks.paymentFindFirst.mockResolvedValue(null);
@@ -311,6 +311,8 @@ describe("POST /api/books/free", () => {
 
     expect(response.status).toBe(500);
     expect(mocks.releaseFreeBookDailyQuota).toHaveBeenCalledOnce();
+    // The slot it claimed (its day), not "today" at the time of the failure.
+    expect(mocks.releaseFreeBookDailyQuota).toHaveBeenCalledWith({ dayId: 20000 });
   });
 
   // Review 2026-12-02: a free book made while the organizer's prepaid seat was
