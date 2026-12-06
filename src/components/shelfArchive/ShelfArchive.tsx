@@ -14,6 +14,7 @@ import {
   appendShelfGroupQuery,
   buildShelfGroupTabs,
   filterBooksByShelfGroup,
+  shelfGroupTabId,
 } from "@/lib/shelfGroups";
 import { isValidIllustrationStyle } from "@/lib/validation";
 import type { ApiResponse, PageData, ShareData } from "@/types";
@@ -123,10 +124,11 @@ export default function ShelfArchive({
     [demo, groups, remainingBooks, t]
   );
 
+  // Holds a tab id (namespaced), never a raw class name: see shelfGroups.ts.
   const [selectedGroup, setSelectedGroup] = useState<string>(() => {
     const trimmed = initialGroup?.trim();
     if (trimmed && groups.includes(trimmed)) {
-      return trimmed;
+      return shelfGroupTabId(trimmed);
     }
     return ALL_SHELF_GROUPS_ID;
   });
@@ -477,10 +479,12 @@ export default function ShelfArchive({
       setSelectedGroup(nextGroupId);
       if (typeof window !== "undefined" && !demo) {
         const url = new URL(window.location.href);
-        if (nextGroupId === ALL_SHELF_GROUPS_ID || !groupTabs.find((tab) => tab.id === nextGroupId)?.isNamedGroup) {
+        // The URL carries the class name, never the internal tab id.
+        const nextGroupName = groupTabs.find((tab) => tab.id === nextGroupId)?.groupName ?? null;
+        if (nextGroupName === null) {
           url.searchParams.delete("group");
         } else {
-          url.searchParams.set("group", nextGroupId);
+          url.searchParams.set("group", nextGroupName);
         }
         window.history.replaceState(null, "", url.toString());
       }
@@ -488,7 +492,7 @@ export default function ShelfArchive({
     [demo, groupTabs, stopAutoplay]
   );
 
-  const activeNamedGroup = activeGroupTab?.isNamedGroup ? activeGroupTab.id : null;
+  const activeNamedGroup = activeGroupTab?.groupName ?? null;
   const effectiveJoinHref = joinHref ? appendShelfGroupQuery(joinHref, activeNamedGroup) : undefined;
 
   const groupBar =

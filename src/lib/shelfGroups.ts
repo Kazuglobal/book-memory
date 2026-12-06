@@ -1,8 +1,19 @@
 export const MAX_SHELF_GROUPS = 12;
 export const MAX_SHELF_GROUP_LENGTH = 30;
 
-export const ALL_SHELF_GROUPS_ID = "__all__";
-export const UNGROUPED_SHELF_BOOKS_ID = "__ungrouped__";
+// Tab ids live in their own namespace, apart from the class names organizers
+// type. A class may be called anything ("__all__" included), so a name is never
+// used as a tab id directly: built-in tabs are "builtin:*" and a class tab is
+// "group:" + its name. The prefixes differ, so no name can equal a built-in id
+// (Codex review 2026-12-06).
+export const ALL_SHELF_GROUPS_ID = "builtin:all";
+export const UNGROUPED_SHELF_BOOKS_ID = "builtin:ungrouped";
+const GROUP_TAB_PREFIX = "group:";
+
+/** The tab id for a class/group name. */
+export function shelfGroupTabId(groupName: string): string {
+  return `${GROUP_TAB_PREFIX}${groupName}`;
+}
 
 export type ParseShelfGroupsResult =
   | { ok: true; groups: string[] }
@@ -94,11 +105,14 @@ export function deserializeShelfGroups(raw: string | null | undefined): string[]
 }
 
 export interface ShelfGroupTab {
+  /** Internal id (namespaced, see ALL_SHELF_GROUPS_ID). Never shown or put in a URL. */
   id: string;
   label: string;
   count: number;
   /** True when this tab corresponds to a real class/group name (not All / Other). */
   isNamedGroup: boolean;
+  /** The class/group name for a named tab (what goes in ?group= and join links); null for All / Other. */
+  groupName: string | null;
 }
 
 /**
@@ -139,12 +153,14 @@ export function buildShelfGroupTabs(
       label: labels.all,
       count: books.length,
       isNamedGroup: false,
+      groupName: null,
     },
     ...orderedNames.map((name) => ({
-      id: name,
+      id: shelfGroupTabId(name),
       label: name,
       count: counts.get(name) ?? 0,
       isNamedGroup: true,
+      groupName: name,
     })),
   ];
 
@@ -154,6 +170,7 @@ export function buildShelfGroupTabs(
       label: labels.ungrouped,
       count: ungroupedCount,
       isNamedGroup: false,
+      groupName: null,
     });
   }
 
@@ -170,7 +187,12 @@ export function filterBooksByShelfGroup<T extends { groupName?: string | null }>
   if (selectedGroupId === UNGROUPED_SHELF_BOOKS_ID) {
     return books.filter((book) => !book.groupName?.trim());
   }
-  return books.filter((book) => (book.groupName?.trim() || "") === selectedGroupId);
+  if (!selectedGroupId.startsWith(GROUP_TAB_PREFIX)) {
+    // Not a tab id buildShelfGroupTabs made (e.g. a bare class name): match nothing.
+    return [];
+  }
+  const groupName = selectedGroupId.slice(GROUP_TAB_PREFIX.length);
+  return books.filter((book) => (book.groupName?.trim() || "") === groupName);
 }
 
 export function appendShelfGroupQuery(href: string, groupName: string | null | undefined): string {

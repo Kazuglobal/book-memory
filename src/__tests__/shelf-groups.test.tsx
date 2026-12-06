@@ -11,6 +11,7 @@ import {
   filterBooksByShelfGroup,
   parseShelfGroupsInput,
   serializeShelfGroups,
+  shelfGroupTabId,
 } from "@/lib/shelfGroups";
 import type { ArchiveBook } from "@/components/shelfArchive/types";
 import ShelfArchive from "@/components/shelfArchive/ShelfArchive";
@@ -93,24 +94,60 @@ describe("shelfGroups helpers", () => {
       [makeBook(1, "3年A組"), makeBook(2, "3年A組"), makeBook(3, "3年B組"), makeBook(4, null)],
       { all: "すべて", ungrouped: "その他" }
     );
-    expect(tabs.map((t) => [t.id, t.count])).toEqual([
-      [ALL_SHELF_GROUPS_ID, 4],
-      ["3年A組", 2],
-      ["3年B組", 1],
-      ["3年C組", 0],
-      [UNGROUPED_SHELF_BOOKS_ID, 1],
+    expect(tabs.map((t) => [t.id, t.groupName, t.count])).toEqual([
+      [ALL_SHELF_GROUPS_ID, null, 4],
+      [shelfGroupTabId("3年A組"), "3年A組", 2],
+      [shelfGroupTabId("3年B組"), "3年B組", 1],
+      [shelfGroupTabId("3年C組"), "3年C組", 0],
+      [UNGROUPED_SHELF_BOOKS_ID, null, 1],
     ]);
 
     expect(
       filterBooksByShelfGroup(
         [makeBook(1, "3年A組"), makeBook(2, "3年B組"), makeBook(3, null)],
-        "3年B組"
+        shelfGroupTabId("3年B組")
       ).map((b) => b.id)
     ).toEqual(["book_2"]);
 
     expect(appendShelfGroupQuery("/join/tok?from=shelf", "3年B組")).toBe(
       `/join/tok?from=shelf&group=${encodeURIComponent("3年B組")}`
     );
+  });
+});
+
+// Codex review (2026-12-06): a class may be called anything, including the
+// strings the built-in tabs used as ids. Names and tab ids must never collide.
+describe("group names that look like built-in tab ids", () => {
+  const books = [makeBook(1, "__all__"), makeBook(2, "__ungrouped__"), makeBook(3, "3年A組"), makeBook(4, null)];
+  const tabs = buildShelfGroupTabs(["__all__", "__ungrouped__", "3年A組"], books, {
+    all: "すべて",
+    ungrouped: "その他",
+  });
+
+  it("gives every tab its own id", () => {
+    const ids = tabs.map((tab) => tab.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(tabs.map((tab) => [tab.label, tab.isNamedGroup])).toEqual([
+      ["すべて", false],
+      ["__all__", true],
+      ["__ungrouped__", true],
+      ["3年A組", true],
+      ["その他", false],
+    ]);
+  });
+
+  it("filters a class called __all__ to its own books, and All to every book", () => {
+    const byLabel = (label: string) => tabs.find((tab) => tab.label === label)!.id;
+    const ids = (tabId: string) => filterBooksByShelfGroup(books, tabId).map((book) => book.id);
+
+    expect(ids(byLabel("__all__"))).toEqual(["book_1"]);
+    expect(ids(byLabel("__ungrouped__"))).toEqual(["book_2"]);
+    expect(ids(byLabel("すべて"))).toEqual(["book_1", "book_2", "book_3", "book_4"]);
+    expect(ids(byLabel("その他"))).toEqual(["book_4"]);
+  });
+
+  it("matches nothing for a tab id it did not make", () => {
+    expect(filterBooksByShelfGroup(books, "__all__")).toEqual([]);
   });
 });
 
@@ -160,6 +197,9 @@ describe("ShelfArchive class/group tabs", () => {
       `/join/tok?from=shelf&group=${encodeURIComponent("3年B組")}`
     );
 
+    // The URL carries the class name, not the internal tab id.
+    expect(new URL(window.location.href).searchParams.get("group")).toBe("3年B組");
+
     // Switch to empty 3年C組: tabs stay visible and empty CTA pre-selects 3年C組
     fireEvent.click(screen.getByRole("button", { name: /3年C組/ }));
     expect(screen.getByTestId("shelf-archive-groups")).toBeTruthy();
@@ -167,6 +207,37 @@ describe("ShelfArchive class/group tabs", () => {
     expect(screen.getByRole("link", { name: /3年C組/ }).getAttribute("href")).toBe(
       `/join/tok?from=shelf&group=${encodeURIComponent("3年C組")}`
     );
+  });
+});
+
+describe("ShelfArchive with a class named like a built-in tab", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("opens the class called __all__ from the URL and shows only its books", () => {
+    renderWithIntl(
+      <ShelfArchive
+        shelfName="同期会 2026"
+        groups={["__all__", "3年A組"]}
+        initialGroup="__all__"
+        books={[makeBook(1, "__all__"), makeBook(2, "3年A組"), makeBook(3, "3年A組")]}
+        joinHref="/join/tok?from=shelf"
+        shareUuid="shelf-uuid"
+      />
+    );
+
+    expect(screen.getByRole("button", { name: /^__all__/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /すべて/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("shelf-archive-caption").textContent).toContain("絵本1");
+    expect(screen.getByRole("link", { name: /絵本をくわえる/ }).getAttribute("href")).toBe(
+      `/join/tok?from=shelf&group=${encodeURIComponent("__all__")}`
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /すべて/ }));
+    expect(new URL(window.location.href).searchParams.get("group")).toBeNull();
   });
 });
 
