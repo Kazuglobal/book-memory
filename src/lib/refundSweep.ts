@@ -77,7 +77,8 @@ export async function runRefundSweep(
       // and persist refundReviewStatus="required" on Payment (RR3-05).
       if (!(await isPartialRefundWithinLimit(payment.id))) {
         await prisma.payment.updateMany({
-          where: { id: payment.id, status: "paid", refundReviewStatus: "none" },
+          // Free mini-books are never put under review (see refundPartialBook).
+          where: { id: payment.id, status: "paid", plan: { not: FREE_PLAN_KEY }, refundReviewStatus: "none" },
           data: { refundReviewStatus: "required" },
         });
         continue;

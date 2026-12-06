@@ -411,7 +411,7 @@ describe("processPaymentAndGenerateBook", () => {
         expect(mocks.generateBookCoverImage).toHaveBeenCalled();
       });
       expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
-        where: { id: "pay_1", status: "paid", refundReviewStatus: "none" },
+        where: { id: "pay_1", status: "paid", plan: { not: "free" }, refundReviewStatus: "none" },
         data: { refundReviewStatus: "required" },
       });
       expect(mocks.handleGenerationFailure).not.toHaveBeenCalled();

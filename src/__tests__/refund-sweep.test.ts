@@ -138,7 +138,7 @@ describe("runRefundSweep", () => {
     const result = await runRefundSweep({ retryDelayMs: 0 });
 
     expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
-      where: { id: "held", status: "paid", refundReviewStatus: "none" },
+      where: { id: "held", status: "paid", plan: { not: "free" }, refundReviewStatus: "none" },
       data: { refundReviewStatus: "required" },
     });
     expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);

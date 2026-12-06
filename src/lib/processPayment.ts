@@ -638,8 +638,10 @@ async function refundPartialBook(paymentId: string, bookId: string): Promise<voi
     if (!(await isPartialRefundWithinLimit(paymentId))) {
       // RR3-05: Persist the held review on Payment itself so deleting the partial
       // book later cannot drop the payment out of the refund review queue.
+      // A free mini-book also gets "no" from the policy (never auto-refund), but
+      // it took no payment: it is never put under review, whoever calls this.
       await prisma.payment.updateMany({
-        where: { id: paymentId, status: "paid", refundReviewStatus: "none" },
+        where: { id: paymentId, status: "paid", plan: { not: FREE_PLAN_KEY }, refundReviewStatus: "none" },
         data: { refundReviewStatus: "required" },
       });
       return;
