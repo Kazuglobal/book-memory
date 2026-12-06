@@ -52,6 +52,187 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
   });
 });
 
+async function runFreeBookUpgrade({
+  locale,
+  freePageTexts = ["無料1ページ目", "無料2ページ目"],
+}: {
+  locale?: "ja" | "en";
+  freePageTexts?: [string, string];
+} = {}) {
+  const generatedImageCalls: unknown[] = [];
+  const savedImages: Array<{ bookId: string; pageId: string }> = [];
+  const updatedPages: Array<{ id: string; data: unknown }> = [];
+  const generateBookContent = vi.fn().mockResolvedValue({
+    title: "広がった思い出",
+    characterSheet: "MAIN: ...",
+    pages: Array.from({ length: 6 }, (_, i) => ({
+      text: `生成本文 ${i + 1}`,
+      imagePrompt: `Scene ${i + 1}`,
+    })),
+  });
+  const generateBookImages = vi.fn(async (...args: unknown[]) => {
+    generatedImageCalls.push(args);
+    return "completed" as const;
+  });
+  const generateBookCoverImage = vi.fn().mockResolvedValue({
+    storageKey: "books/book_paid/cover.png",
+  });
+
+  vi.doMock("next/server", () => ({
+    after: (fn: () => Promise<void>) => {
+      void fn();
+    },
+  }));
+  vi.doMock("@/lib/d1Atomic", () => ({
+    isD1Runtime: () => false,
+    claimPaymentAndCreateBookD1: vi.fn(),
+    finalizeGeneratedBookD1: vi.fn(),
+    finalizeRegeneratedBookD1: vi.fn(),
+    publishGeneratedBookD1: vi.fn(),
+    LatestBookConflictError: class extends Error {},
+  }));
+  vi.doMock("@/lib/geminiText", () => ({
+    generateBookContent,
+    moderateBookContent: vi.fn().mockResolvedValue({ allowed: true }),
+  }));
+  vi.doMock("@/lib/geminiImage", () => ({
+    generateBookImages,
+    generateBookCoverImage,
+    readBookAnchorImage: vi.fn().mockResolvedValue(null),
+  }));
+  vi.doMock("@/lib/geminiClient", () => ({
+    generateText: vi.fn().mockResolvedValue("cover prompt"),
+  }));
+  vi.doMock("@/lib/storage", () => ({
+    bookAssetStorage: {
+      readPageImage: vi.fn().mockResolvedValue({
+        bytes: new Uint8Array([1, 2, 3, 4]),
+        contentType: "image/png",
+      }),
+      savePageImage: vi.fn(async (input: { bookId: string; pageId: string }) => {
+        savedImages.push({ bookId: input.bookId, pageId: input.pageId });
+        return { storageKey: `books/${input.bookId}/pages/${input.pageId}.png` };
+      }),
+      deleteInterviewPreviewImage: vi.fn(),
+    },
+  }));
+  vi.doMock("@/lib/generationLiveness", () => ({
+    startGenerationKeepalive: vi.fn(async () => () => undefined),
+    touchGenerationHeartbeat: vi.fn(async () => undefined),
+  }));
+  vi.doMock("@/lib/interviewPreviewCleanup", () => ({
+    purgeInterviewPreview: vi.fn(async () => undefined),
+  }));
+
+  let pageFindManyCall = 0;
+  const tx = {
+    payment: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    book: {
+      create: vi.fn().mockResolvedValue({ id: "book_paid" }),
+      findFirst: vi.fn().mockResolvedValue({ id: "book_free" }),
+      findUnique: vi.fn().mockResolvedValue({
+        id: "book_paid",
+        title: "広がった思い出",
+        pages: Array.from({ length: 6 }, (_, i) => ({
+          pageIndex: i,
+          text: i === 0 ? "無料1ページ目" : i === 1 ? "無料2ページ目" : `生成本文 ${i + 1}`,
+        })),
+      }),
+      update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    shelfBook: { deleteMany: vi.fn(), upsert: vi.fn() },
+    shareLink: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
+  };
+
+  vi.doMock("@/lib/prisma", () => ({
+    prisma: {
+      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+      interview: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "int_1",
+          shelfId: null,
+          authorName: "Taro",
+          turns: [{ id: "t1", turnIndex: 0, role: "user", content: "思い出" }],
+        }),
+      },
+      book: {
+        findUnique: vi.fn().mockImplementation(async (args: { where: { id: string } }) => {
+          if (args.where.id === "book_free") {
+            return {
+              id: "book_free",
+              interviewId: "int_1",
+              authorName: "Taro",
+              illustrationStyle: "watercolor",
+              payment: { plan: FREE_PLAN_KEY },
+              pages: [
+                {
+                  pageIndex: 0,
+                  text: freePageTexts[0],
+                  imageStatus: "completed",
+                  imageStorageKey: "books/book_free/pages/p0.png",
+                },
+                {
+                  pageIndex: 1,
+                  text: freePageTexts[1],
+                  imageStatus: "completed",
+                  imageStorageKey: "books/book_free/pages/p1.png",
+                },
+              ],
+            };
+          }
+          return null;
+        }),
+        update: vi.fn().mockResolvedValue({}),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      page: {
+        findMany: vi.fn().mockImplementation(async () => {
+          pageFindManyCall += 1;
+          if (pageFindManyCall === 1) return [];
+          return [
+            { id: "new_p0", pageIndex: 0, imageStatus: "pending", imageStorageKey: null },
+            { id: "new_p1", pageIndex: 1, imageStatus: "pending", imageStorageKey: null },
+          ];
+        }),
+        createMany: vi.fn().mockResolvedValue({ count: 6 }),
+        update: vi.fn().mockImplementation(async (args: { where: { id: string }; data: unknown }) => {
+          updatedPages.push({ id: args.where.id, data: args.data });
+          return {};
+        }),
+        count: vi.fn().mockResolvedValue(0),
+      },
+    },
+  }));
+
+  const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
+  await processPaymentAndGenerateBook({
+    paymentId: "pay_upgrade",
+    stripePaymentIntentId: "pi_upgrade",
+    interviewId: "int_1",
+    illustrationStyle: "watercolor",
+    plan: "light",
+    pageCount: 6,
+    type: "regenerate",
+    sourceBookId: "book_free",
+    ...(locale ? { locale } : {}),
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  return {
+    generateBookContent,
+    generateBookImages,
+    generateBookCoverImage,
+    generatedImageCalls,
+    savedImages,
+    updatedPages,
+  };
+}
+
 describe("Free 2-page book generation, refund safety, recovery guard, and upgrade image reuse", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -118,168 +299,14 @@ describe("Free 2-page book generation, refund safety, recovery guard, and upgrad
   });
 
   it("reuses the 2 generated illustrations when upgrading a free 2-page book in the same style", async () => {
-    const generatedImageCalls: unknown[] = [];
-    const savedImages: Array<{ bookId: string; pageId: string }> = [];
-    const updatedPages: Array<{ id: string; data: unknown }> = [];
-    const generateBookContent = vi.fn().mockResolvedValue({
-      title: "広がった思い出",
-      characterSheet: "MAIN: ...",
-      pages: Array.from({ length: 6 }, (_, i) => ({
-        text: `生成本文 ${i + 1}`,
-        imagePrompt: `Scene ${i + 1}`,
-      })),
-    });
-    const generateBookImages = vi.fn(async (...args: unknown[]) => {
-      generatedImageCalls.push(args);
-      return "completed" as const;
-    });
-    const generateBookCoverImage = vi.fn().mockResolvedValue({
-      storageKey: "books/book_paid/cover.png",
-    });
-
-    vi.doMock("next/server", () => ({
-      after: (fn: () => Promise<void>) => {
-        void fn();
-      },
-    }));
-    vi.doMock("@/lib/d1Atomic", () => ({
-      isD1Runtime: () => false,
-      claimPaymentAndCreateBookD1: vi.fn(),
-      finalizeGeneratedBookD1: vi.fn(),
-      finalizeRegeneratedBookD1: vi.fn(),
-      publishGeneratedBookD1: vi.fn(),
-      LatestBookConflictError: class extends Error {},
-    }));
-    vi.doMock("@/lib/geminiText", () => ({
+    const {
       generateBookContent,
-      moderateBookContent: vi.fn().mockResolvedValue({ allowed: true }),
-    }));
-    vi.doMock("@/lib/geminiImage", () => ({
-      generateBookImages,
       generateBookCoverImage,
-      readBookAnchorImage: vi.fn().mockResolvedValue(null),
-    }));
-    vi.doMock("@/lib/geminiClient", () => ({
-      generateText: vi.fn().mockResolvedValue("cover prompt"),
-    }));
-    vi.doMock("@/lib/storage", () => ({
-      bookAssetStorage: {
-        readPageImage: vi.fn().mockResolvedValue({
-          bytes: new Uint8Array([1, 2, 3, 4]),
-          contentType: "image/png",
-        }),
-        savePageImage: vi.fn(async (input: { bookId: string; pageId: string }) => {
-          savedImages.push({ bookId: input.bookId, pageId: input.pageId });
-          return { storageKey: `books/${input.bookId}/pages/${input.pageId}.png` };
-        }),
-        deleteInterviewPreviewImage: vi.fn(),
-      },
-    }));
-    vi.doMock("@/lib/generationLiveness", () => ({
-      startGenerationKeepalive: vi.fn(async () => () => undefined),
-      touchGenerationHeartbeat: vi.fn(async () => undefined),
-    }));
-    vi.doMock("@/lib/interviewPreviewCleanup", () => ({
-      purgeInterviewPreview: vi.fn(async () => undefined),
-    }));
+      generatedImageCalls,
+      savedImages,
+      updatedPages,
+    } = await runFreeBookUpgrade();
 
-    let pageFindManyCall = 0;
-    const tx = {
-      payment: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        update: vi.fn().mockResolvedValue({}),
-      },
-      book: {
-        create: vi.fn().mockResolvedValue({ id: "book_paid" }),
-        findFirst: vi.fn().mockResolvedValue({ id: "book_free" }),
-        findUnique: vi.fn().mockResolvedValue({
-          id: "book_paid",
-          title: "広がった思い出",
-          pages: Array.from({ length: 6 }, (_, i) => ({
-            pageIndex: i,
-            text: i === 0 ? "無料1ページ目" : i === 1 ? "無料2ページ目" : `生成本文 ${i + 1}`,
-          })),
-        }),
-        update: vi.fn().mockResolvedValue({}),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      shelfBook: { deleteMany: vi.fn(), upsert: vi.fn() },
-      shareLink: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
-    };
-
-    vi.doMock("@/lib/prisma", () => ({
-      prisma: {
-        $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
-        interview: {
-          findUnique: vi.fn().mockResolvedValue({
-            id: "int_1",
-            shelfId: null,
-            authorName: "Taro",
-            turns: [{ id: "t1", turnIndex: 0, role: "user", content: "思い出" }],
-          }),
-        },
-        book: {
-          findUnique: vi.fn().mockImplementation(async (args: { where: { id: string } }) => {
-            if (args.where.id === "book_free") {
-              return {
-                id: "book_free",
-                interviewId: "int_1",
-                authorName: "Taro",
-                illustrationStyle: "watercolor",
-                payment: { plan: FREE_PLAN_KEY },
-                pages: [
-                  {
-                    pageIndex: 0,
-                    text: "無料1ページ目",
-                    imageStatus: "completed",
-                    imageStorageKey: "books/book_free/pages/p0.png",
-                  },
-                  {
-                    pageIndex: 1,
-                    text: "無料2ページ目",
-                    imageStatus: "completed",
-                    imageStorageKey: "books/book_free/pages/p1.png",
-                  },
-                ],
-              };
-            }
-            return null;
-          }),
-          update: vi.fn().mockResolvedValue({}),
-          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        },
-        page: {
-          findMany: vi.fn().mockImplementation(async () => {
-            pageFindManyCall += 1;
-            if (pageFindManyCall === 1) return [];
-            return [
-              { id: "new_p0", pageIndex: 0, imageStatus: "pending", imageStorageKey: null },
-              { id: "new_p1", pageIndex: 1, imageStatus: "pending", imageStorageKey: null },
-            ];
-          }),
-          createMany: vi.fn().mockResolvedValue({ count: 6 }),
-          update: vi.fn().mockImplementation(async (args: { where: { id: string }; data: unknown }) => {
-            updatedPages.push({ id: args.where.id, data: args.data });
-            return {};
-          }),
-          count: vi.fn().mockResolvedValue(0),
-        },
-      },
-    }));
-
-    const { processPaymentAndGenerateBook } = await import("@/lib/processPayment");
-    await processPaymentAndGenerateBook({
-      paymentId: "pay_upgrade",
-      stripePaymentIntentId: "pi_upgrade",
-      interviewId: "int_1",
-      illustrationStyle: "watercolor",
-      plan: "light",
-      pageCount: 6,
-      type: "regenerate",
-      sourceBookId: "book_free",
-    });
-
-    await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(generateBookContent).toHaveBeenCalledWith(
       expect.any(Array),
@@ -302,6 +329,41 @@ describe("Free 2-page book generation, refund safety, recovery guard, and upgrad
     expect(updatedPages[1].data).toMatchObject({ imageStatus: "completed" });
     expect(generatedImageCalls).toHaveLength(1);
     expect(generateBookCoverImage).toHaveBeenCalledOnce();
+  });
+
+  it("regenerates every page instead of reusing Japanese opening pages for an English upgrade", async () => {
+    const { generateBookContent, savedImages, generatedImageCalls } = await runFreeBookUpgrade({
+      locale: "en",
+    });
+
+    expect(generateBookContent).toHaveBeenCalledWith(expect.any(Array), "watercolor", 6, "en");
+    expect(savedImages).toEqual([]);
+    expect(generatedImageCalls).toHaveLength(1);
+  });
+
+  it("regenerates every page instead of reusing English opening pages for a Japanese upgrade", async () => {
+    const { generateBookContent, savedImages } = await runFreeBookUpgrade({
+      locale: "ja",
+      freePageTexts: ["Grandpa and the river.", "We went fishing together."],
+    });
+
+    expect(generateBookContent).toHaveBeenCalledWith(expect.any(Array), "watercolor", 6);
+    expect(savedImages).toEqual([]);
+  });
+
+  it("reuses English opening pages for an English upgrade", async () => {
+    const { generateBookContent, savedImages } = await runFreeBookUpgrade({
+      locale: "en",
+      freePageTexts: ["Grandpa and the river.", "We went fishing together."],
+    });
+
+    expect(generateBookContent).toHaveBeenCalledWith(expect.any(Array), "watercolor", 6, "en", {
+      existingOpeningPages: [
+        { pageIndex: 0, text: "Grandpa and the river." },
+        { pageIndex: 1, text: "We went fishing together." },
+      ],
+    });
+    expect(savedImages).toHaveLength(2);
   });
 
   it("skips dedicated cover generation and isolates quota for free 2-page books", async () => {

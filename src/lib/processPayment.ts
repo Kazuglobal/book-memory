@@ -12,6 +12,7 @@ import {
 import type { IllustrationStyle } from "./constants";
 import { bookAssetStorage } from "./storage";
 import { isUploadedAssetStorageKey } from "./storage/storageKey";
+import { textMatchesLocale } from "./textLocale";
 import { generateText } from "./geminiClient";
 import { generateBookContent, moderateBookContent } from "./geminiText";
 import {
@@ -234,10 +235,13 @@ function isFreeBookGeneration(plan: string | undefined, pageCount: number): bool
  * When upgrading a completed free 2-page mini-book in the same art style,
  * reuse its 2 generated illustrations verbatim so upgrading spends 0 extra
  * image API calls on pages 1-2 and keeps full visual continuity.
+ * The free book's page text is kept verbatim, so it is reused only when it is
+ * in the paid book's locale; otherwise every page is generated fresh.
  */
 async function loadReusableFreeOpeningPages(
   sourceBookId: string,
-  targetStyle: IllustrationStyle
+  targetStyle: IllustrationStyle,
+  targetLocale: SupportedLocale
 ): Promise<ReusableFreeOpeningPage[] | null> {
   if (
     typeof prisma.book?.findUnique !== "function" ||
@@ -281,7 +285,8 @@ async function loadReusableFreeOpeningPages(
         page.pageIndex !== index ||
         page.imageStatus !== "completed" ||
         !page.imageStorageKey ||
-        isUploadedAssetStorageKey(page.imageStorageKey)
+        isUploadedAssetStorageKey(page.imageStorageKey) ||
+        !textMatchesLocale(page.text, targetLocale)
       ) {
         return null;
       }
@@ -395,7 +400,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
   const isFree = isFreeBookGeneration(plan, pageCount);
   const reusableOpeningPages =
     !precomputedContent && !isFree && sourceBookId
-      ? await loadReusableFreeOpeningPages(sourceBookId, style)
+      ? await loadReusableFreeOpeningPages(sourceBookId, style, locale)
       : null;
 
   const rawBookContent = precomputedContent
