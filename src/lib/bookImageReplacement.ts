@@ -8,7 +8,7 @@ import {
 } from "./storage/storageKey";
 import { moderateUploadedImage } from "./geminiText";
 import { BookPublicationError } from "./bookPublication";
-import { resolveCoverImagePath, resolveImagePath } from "./bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath, resolveImagePath } from "./bookResponse";
 import {
   completePendingAssetDeletion,
   enqueuePendingAssetDeletion,
@@ -157,11 +157,7 @@ async function loadBook(bookId: string) {
       id: true,
       status: true,
       coverStorageKey: true,
-      pages: {
-        where: { pageIndex: 0 },
-        take: 1,
-        select: { imagePath: true, imageStorageKey: true },
-      },
+      pages: COVER_FALLBACK_PAGE_QUERY,
     },
   });
   if (!book) {
@@ -246,7 +242,7 @@ export async function replaceCoverImage(bookId: string, input: Uint8Array): Prom
   };
 }
 
-/** AI の表紙にもどす。専用表紙が無い本は、これまでどおり 1 ページ目の絵が表紙になる。 */
+/** AI の表紙にもどす。専用表紙が無い本は、AI の絵が付いた最初のページの絵が表紙になる。 */
 export async function restoreCoverImage(bookId: string): Promise<ImageChange> {
   const book = await loadBook(bookId);
   const generatedKey = buildCoverImageStorageKey(bookId);

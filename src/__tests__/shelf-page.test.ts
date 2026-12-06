@@ -72,6 +72,7 @@ describe("/shelf/[shareUuid] page", () => {
               {
                 imagePath: "/legacy/books/book_1/page-00.png",
                 imageStorageKey: "books/book_1/pages/page_1.png",
+                imageStatus: "completed",
               },
             ],
             shareLinks: [{ uuid: "share-uuid-1" }],
@@ -93,7 +94,7 @@ describe("/shelf/[shareUuid] page", () => {
       expect.objectContaining({
         books: [
           expect.objectContaining({
-            coverImagePath: "/api/books/book_1/pages/page_1/image",
+            coverImagePath: "/api/books/book_1/cover",
             likeCount: 4,
             commentCount: 2,
             publicShareUuid: "share-uuid-1",
@@ -129,6 +130,7 @@ describe("/shelf/[shareUuid] page", () => {
               {
                 imagePath: "/legacy/books/book_1/page-00.png",
                 imageStorageKey: "books/book_1/pages/page_1.png",
+                imageStatus: "completed",
               },
             ],
             shareLinks: [{ uuid: "share-uuid-1" }],

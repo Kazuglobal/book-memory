@@ -16,9 +16,10 @@ vi.mock("@/lib/prisma", () => ({
   prisma: { shareLink: { findUnique: mocks.findUnique } },
 }));
 
-vi.mock("@/lib/bookResponse", () => ({
+vi.mock("@/lib/bookResponse", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/bookResponse")>()),
   resolveImagePath: () => "/api/books/book_1/pages/page_1/image",
-  // 専用表紙があればそちら、無ければ従来どおり1ページ目へフォールバックする
+  // 専用表紙があればそちら、無ければ1ページ目の画像へ寄せる（URL の形だけ見るための仮の実装）
   resolveCoverImagePath: (book: { id: string; coverStorageKey?: string | null }) =>
     book.coverStorageKey
       ? `/api/books/${book.id}/cover`

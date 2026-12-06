@@ -465,6 +465,7 @@ describe("shelf APIs", () => {
               {
                 imagePath: "/legacy/books/book_completed/page-00.png",
                 imageStorageKey: "books/book_completed/pages/page_1.png",
+                imageStatus: "completed",
               },
             ],
             shareLinks: [{ uuid: "770e8400-e29b-41d4-a716-446655440000" }],
@@ -516,8 +517,10 @@ describe("shelf APIs", () => {
             book: {
               include: {
                 pages: {
-                  where: { pageIndex: 0 },
-                  select: { imagePath: true, imageStorageKey: true },
+                  where: { imageStatus: "completed", imageStorageKey: { not: null } },
+                  orderBy: { pageIndex: "asc" },
+                  take: 1,
+                  select: { id: true, imageStorageKey: true, imageStatus: true },
                 },
                 shareLinks: {
                   where: {
@@ -560,7 +563,7 @@ describe("shelf APIs", () => {
               illustrationStyle: "watercolor",
               status: "completed",
               createdAt: "2026-04-10T01:00:00.000Z",
-              coverImagePath: "/api/books/book_completed/pages/page_1/image",
+              coverImagePath: "/api/books/book_completed/cover",
               likeCount: 3,
               commentCount: 2,
               publicShareUuid: "770e8400-e29b-41d4-a716-446655440000",
@@ -695,7 +698,7 @@ describe("shelf APIs", () => {
             },
           ],
           // 専用表紙の無い本は、棚・/book と同じく1ページ目の絵が表紙。
-          coverImagePath: "/api/books/book_completed/pages/page_1/image",
+          coverImagePath: "/api/books/book_completed/cover",
         },
         navigation: null,
         shelf: null,

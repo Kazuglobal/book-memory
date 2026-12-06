@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ShareBookView from "@/components/ShareBookView";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isValidUuid } from "@/lib/validation";
 
@@ -33,11 +33,7 @@ export async function generateMetadata({
             title: true,
             authorName: true,
             coverStorageKey: true,
-            pages: {
-              where: { pageIndex: 0 },
-              select: { imagePath: true, imageStorageKey: true },
-              take: 1,
-            },
+            pages: COVER_FALLBACK_PAGE_QUERY,
           },
         },
       },

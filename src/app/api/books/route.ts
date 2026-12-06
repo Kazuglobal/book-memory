@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getOwnedBookIdsFromRequest } from "@/lib/bookOwnership";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import { internalServerError } from "@/lib/apiSecurity";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 
@@ -34,10 +34,7 @@ export async function GET(request: Request) {
       },
       orderBy: { createdAt: "desc" },
       include: {
-        pages: {
-          where: { pageIndex: 0 },
-          select: { imagePath: true, imageStorageKey: true },
-        },
+        pages: COVER_FALLBACK_PAGE_QUERY,
       },
     });
 

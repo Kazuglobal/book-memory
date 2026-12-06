@@ -8,7 +8,7 @@ import ShelfJoinCta from "@/components/ShelfJoinCta";
 import ShelfManagePanel from "@/components/ShelfManagePanel";
 import ShelfPackPanel from "@/components/ShelfPackPanel";
 import ShelfReminderCard from "@/components/ShelfReminderCard";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
 import { isShelfOwner } from "@/lib/shelfOwnership";
 import {
@@ -128,10 +128,7 @@ export default async function ShelfPage({
             include: {
               // 表紙は Book.coverStorageKey が本命。まだ専用表紙を
               // 持っていない絵本のために1ページ目もあわせて引く。
-              pages: {
-                where: { pageIndex: 0 },
-                select: { imagePath: true, imageStorageKey: true },
-              },
+              pages: COVER_FALLBACK_PAGE_QUERY,
               shareLinks: {
                 where: {
                   isPublic: true,

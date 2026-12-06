@@ -38,7 +38,7 @@ function renderFace(
     return (
       <CoverFace
         title={title}
-        coverImagePath={cover.coverImagePath ?? pages[0]?.imagePath ?? null}
+        coverImagePath={cover.coverImagePath ?? null}
         authorName={cover.authorName}
         volumeLabel={cover.volumeLabel}
         cloth={cover.cloth}

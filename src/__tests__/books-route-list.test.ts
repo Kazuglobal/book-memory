@@ -55,8 +55,10 @@ describe("GET /api/books", () => {
       orderBy: { createdAt: "desc" },
       include: {
         pages: {
-          where: { pageIndex: 0 },
-          select: { imagePath: true, imageStorageKey: true },
+          where: { imageStatus: "completed", imageStorageKey: { not: null } },
+          orderBy: { pageIndex: "asc" },
+          take: 1,
+          select: { id: true, imageStorageKey: true, imageStatus: true },
         },
       },
     });
@@ -77,6 +79,7 @@ describe("GET /api/books", () => {
           {
             imagePath: "/legacy/books/book_1/page-00.png",
             imageStorageKey: "books/book_1/pages/page_1.png",
+            imageStatus: "completed",
           },
         ],
       },
@@ -88,7 +91,7 @@ describe("GET /api/books", () => {
 
     expect(response.status).toBe(200);
     expect(json.data.books[0].coverImagePath).toBe(
-      "/api/books/book_1/pages/page_1/image"
+      "/api/books/clxownedbookabcdefghijk1/cover"
     );
   });
 });

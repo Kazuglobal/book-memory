@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import type { BookSummary } from "@/types";
 
 /**
@@ -20,10 +20,7 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
     include: {
       book: {
         include: {
-          pages: {
-            where: { pageIndex: 0 },
-            select: { imagePath: true, imageStorageKey: true },
-          },
+          pages: COVER_FALLBACK_PAGE_QUERY,
           _count: {
             select: {
               likes: true,

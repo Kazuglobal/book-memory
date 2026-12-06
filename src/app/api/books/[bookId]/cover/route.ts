@@ -10,10 +10,8 @@ import { internalServerError } from "@/lib/apiSecurity";
 import { wantsSameOriginStream } from "@/lib/imageDelivery";
 import { handleOwnerImageChange } from "@/lib/bookImageRoutes";
 import { replaceCoverImage, restoreCoverImage } from "@/lib/bookImageReplacement";
-import {
-  parseCoverImageStorageKey,
-  parsePageImageStorageKey,
-} from "@/lib/storage/storageKey";
+import { buildPageImageStorageKey } from "@/lib/storage/storageKey";
+import { COVER_FALLBACK_PAGE_QUERY, coverSource } from "@/lib/bookResponse";
 
 const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -56,11 +54,7 @@ export async function GET(
           take: 1,
           select: { id: true },
         },
-        pages: {
-          where: { pageIndex: 0 },
-          take: 1,
-          select: { id: true, imageStorageKey: true },
-        },
+        pages: COVER_FALLBACK_PAGE_QUERY,
       },
     });
 
@@ -75,20 +69,19 @@ export async function GET(
       return imageNotFound(locale);
     }
 
-    // 専用表紙がまだ無い（生成前・生成失敗・移行前の既存の絵本）場合は、
-    // 従来どおり本文1ページ目の画像で代替する。
-    const storageKey = book.coverStorageKey ?? book.pages[0]?.imageStorageKey ?? null;
+    // 専用表紙が無い（無料のミニ絵本・表紙の生成失敗・移行前の絵本）場合は、
+    // AI の絵が付いた最初のページの絵で代替する。ページの「いまの鍵」は使わず、生成の鍵を
+    // 組み立てる（写真で上書きされない）。どの鍵もこの本のものになる。
+    const firstPage = book.pages[0];
+    const source = coverSource(bookId, book.coverStorageKey, firstPage);
+    const storageKey =
+      source === "dedicated"
+        ? book.coverStorageKey
+        : source === "firstPage" && firstPage
+          ? buildPageImageStorageKey(bookId, firstPage.id)
+          : null;
 
     if (!storageKey) {
-      return imageNotFound(locale);
-    }
-    const coverKey = parseCoverImageStorageKey(storageKey);
-    const pageKey = parsePageImageStorageKey(storageKey);
-    const firstPage = book.pages[0];
-    const keyBelongsToBook =
-      coverKey?.bookId === bookId ||
-      (pageKey?.bookId === bookId && pageKey.pageId === firstPage?.id);
-    if (!keyBelongsToBook) {
       return imageNotFound(locale);
     }
 

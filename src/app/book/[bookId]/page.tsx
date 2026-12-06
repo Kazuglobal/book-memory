@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { canEditBookById } from "@/lib/bookOwnership";
-import { resolveCoverImagePath, resolveImagePath } from "@/lib/bookResponse";
+import { pickCoverFallbackPage, resolveCoverImagePath, resolveImagePath } from "@/lib/bookResponse";
 import { getShelfVolumeNumber } from "@/lib/shelfVolume";
 import { isUploadedAssetStorageKey } from "@/lib/storage/storageKey";
 import { volumeNumber } from "@/components/shelfArchive/types";
@@ -105,7 +105,7 @@ export default async function BookPage({ params }: Props) {
 
   const coverImagePath = resolveCoverImagePath(
     { id: book.id, coverStorageKey: book.coverStorageKey ?? null },
-    book.pages[0] ?? null
+    pickCoverFallbackPage(book.pages)
   );
 
   return (

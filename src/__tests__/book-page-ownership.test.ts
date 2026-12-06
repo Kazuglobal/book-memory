@@ -176,7 +176,7 @@ describe("/book/[bookId] ownership gating", () => {
           title: completedBook.title,
           authorName: "太郎",
           createdAt: "2026-05-02T00:00:00.000Z",
-          coverImagePath: "/api/books/book_1/pages/clxpageidvalidabcde12345/image",
+          coverImagePath: "/api/books/clxbookidvalidabcde12345/cover",
           publicShareUuid: null,
         }),
         volumeLabel: null,

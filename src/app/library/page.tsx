@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getOwnedBookIdsFromCookies } from "@/lib/bookOwnership";
 import BookCard from "@/components/BookCard";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import type { BookSummary, ShelfLink } from "@/types";
 import { getShelfRows } from "@/lib/bookLayout";
 
@@ -145,10 +145,7 @@ export default async function LibraryPage({
     },
     orderBy: { createdAt: "desc" },
     include: {
-      pages: {
-        where: { pageIndex: 0 },
-        select: { imagePath: true, imageStorageKey: true },
-      },
+      pages: COVER_FALLBACK_PAGE_QUERY,
       interview: {
         select: { shelf: { select: { shareUuid: true, name: true } } },
       },

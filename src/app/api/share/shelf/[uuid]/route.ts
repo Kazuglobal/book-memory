@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiErrorText } from "@/lib/apiErrors";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
-import { resolveCoverImagePath } from "@/lib/bookResponse";
+import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookResponse";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
@@ -54,10 +54,7 @@ export async function GET(
           include: {
             book: {
               include: {
-                pages: {
-                  where: { pageIndex: 0 },
-                  select: { imagePath: true, imageStorageKey: true },
-                },
+                pages: COVER_FALLBACK_PAGE_QUERY,
                 shareLinks: {
                   where: {
                     isPublic: true,

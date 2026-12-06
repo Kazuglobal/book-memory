@@ -57,6 +57,7 @@ export default function BookViewerQaPage() {
         <BookViewer
           title="同期会 2026 の思い出"
           pages={samplePages}
+          coverImagePath={samplePages[0].imagePath}
           showShareButton={false}
         />
       </div>

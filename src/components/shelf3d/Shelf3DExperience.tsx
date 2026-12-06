@@ -615,6 +615,7 @@ export default function Shelf3DExperience({
           key={readingBook.id}
           title={readingBook.title}
           pages={readerPages}
+          coverImagePath={readingBook.coverImagePath}
           shareHref={readingBook.publicShareUuid ? `/share/${readingBook.publicShareUuid}` : null}
           onClose={closeReader}
         />
