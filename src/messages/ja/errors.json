@@ -22,7 +22,9 @@
     "tooManyStarts": "インタビューを開始しすぎています。少し待ってから再度お試しください",
     "minTurnsRequired": "最低{min}問は回答してください（現在{current}問）",
     "participantNameRequired": "参加者名を入力してください",
-    "participantNameTooLong": "参加者名は{max}文字以内で入力してください"
+    "participantNameTooLong": "参加者名は{max}文字以内で入力してください",
+    "groupRequired": "クラス・グループを選択してください",
+    "invalidGroup": "選択されたクラス・グループが見つかりません"
   },
   "book": {
     "notFound": "絵本が見つかりません",
@@ -66,6 +68,9 @@
     "invalidEventDate": "開催日の形式が正しくありません",
     "invalidDeadline": "回答締切の形式が正しくありません",
     "descriptionTooLong": "メッセージは{max}文字以内で入力してください",
+    "invalidGroups": "クラス・グループの形式が正しくありません",
+    "tooManyGroups": "クラス・グループは最大{max}件まで設定できます",
+    "groupNameTooLong": "各クラス・グループ名は{max}文字以内で入力してください",
     "noChangesSpecified": "変更内容が指定されていません",
     "deleteBlockedByPack": "決済処理中または購入済みのまとめ払いがある本棚は削除できません。決済完了後にサポートへお問い合わせください",
     "tooManyEngagements": "本棚の反応を送信しすぎています。少し待ってから再度お試しください",

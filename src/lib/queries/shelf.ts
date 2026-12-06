@@ -24,6 +24,11 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
             where: { pageIndex: 0 },
             select: { imagePath: true, imageStorageKey: true },
           },
+          interview: {
+            select: {
+              groupName: true,
+            },
+          },
           _count: {
             select: {
               likes: true,
@@ -39,6 +44,7 @@ export async function getShelfBooksById(shelfId: string): Promise<BookSummary[]>
     id: book.id,
     title: book.title,
     authorName: book.authorName,
+    groupName: book.interview?.groupName ?? null,
     isLatest: book.isLatest,
     illustrationStyle: book.illustrationStyle,
     status: book.status as BookSummary["status"],

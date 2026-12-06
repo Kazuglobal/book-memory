@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import ShelfGroupsEditor from "@/components/ShelfGroupsEditor";
 import { readApiResponse } from "@/lib/clientApi";
 
 const MAX_NAME_LENGTH = 80;
@@ -17,6 +18,7 @@ type Props = {
   initialEventDate: string | null;
   initialAnswerDeadline: string | null;
   initialDescription: string | null;
+  initialGroups?: string[];
   initialJoinToken: string;
 };
 
@@ -45,6 +47,7 @@ export default function ShelfManagePanel({
   initialEventDate,
   initialAnswerDeadline,
   initialDescription,
+  initialGroups = [],
   initialJoinToken,
 }: Props) {
   const t = useTranslations("shelfManage");
@@ -58,6 +61,7 @@ export default function ShelfManagePanel({
   const [eventDate, setEventDate] = useState(initialEventDate ?? "");
   const [answerDeadline, setAnswerDeadline] = useState(initialAnswerDeadline ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
+  const [groups, setGroups] = useState<string[]>(initialGroups);
   const [joinToken, setJoinToken] = useState(initialJoinToken);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -90,6 +94,7 @@ export default function ShelfManagePanel({
           eventDate: eventDate || null,
           answerDeadline: answerDeadline || null,
           description: description.trim() || null,
+          groups,
         }),
       });
       const json = await readApiResponse(res);
@@ -218,6 +223,14 @@ export default function ShelfManagePanel({
             className="w-full px-4 py-3 rounded-2xl border border-charcoal/15 bg-snow focus:outline-hidden focus:border-lavender"
           />
         </div>
+
+        <ShelfGroupsEditor
+          id="manage-shelf-groups"
+          label={t("panel.groupsLabel")}
+          hint={t("panel.groupsHint")}
+          groups={groups}
+          onChange={setGroups}
+        />
 
         {successMessage && (
           <p className="text-sm text-mint-dark" role="status">

@@ -128,6 +128,7 @@ export async function claimPaymentAndCreateBookD1(input: {
 export async function createInterviewWithFirstTurnD1(input: {
   shelfId?: string;
   authorName?: string;
+  groupName?: string;
   ownerTokenSalt: string;
   firstQuestion: string;
 }): Promise<{ id: string }> {
@@ -144,13 +145,14 @@ export async function createInterviewWithFirstTurnD1(input: {
     db
       .prepare(
         'INSERT INTO "Interview" ' +
-          '("id", "status", "shelfId", "authorName", "ownerTokenSalt", "createdAt", "updatedAt") ' +
-          "VALUES (?, 'active', ?, ?, ?, ?, ?)"
+          '("id", "status", "shelfId", "authorName", "groupName", "ownerTokenSalt", "createdAt", "updatedAt") ' +
+          "VALUES (?, 'active', ?, ?, ?, ?, ?, ?)"
       )
       .bind(
         interviewId,
         input.shelfId ?? null,
         input.authorName ?? null,
+        input.groupName ?? null,
         input.ownerTokenSalt,
         now,
         now
@@ -189,7 +191,7 @@ export async function deleteShelfD1(
 
   await db.batch([
     db
-      .prepare('UPDATE "Interview" SET "shelfId" = NULL, "updatedAt" = ? WHERE "shelfId" = ?')
+      .prepare('UPDATE "Interview" SET "shelfId" = NULL, "groupName" = NULL, "updatedAt" = ? WHERE "shelfId" = ?')
       .bind(new Date().toISOString(), shelfId),
     db.prepare('DELETE FROM "ShelfBook" WHERE "shelfId" = ?').bind(shelfId),
     deletePacks,

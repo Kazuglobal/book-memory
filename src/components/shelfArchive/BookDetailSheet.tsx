@@ -447,6 +447,7 @@ export default function BookDetailSheet({
                 </div>
                 <div className={styles.line}>
                   <span className={`${styles.lineInner} ${styles.sheetMeta}`} data-rise>
+                    {!demo && book.groupName && <span>{book.groupName}</span>}
                     {!demo && <span>{format.dateTime(new Date(book.createdAt), { dateStyle: "medium" })}</span>}
                     {demo && book.subtitle && <span>{book.subtitle}</span>}
                     {styleLabel && <span>{styleLabel}</span>}

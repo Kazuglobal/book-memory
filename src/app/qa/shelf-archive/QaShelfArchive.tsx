@@ -47,11 +47,24 @@ async function loadQaPages(book: ArchiveBook): Promise<PageData[]> {
   }));
 }
 
-export default function QaShelfArchive({ count }: { count: number }) {
+const QA_GROUPS = ["3年A組", "3年B組", "3年C組"] as const;
+
+export default function QaShelfArchive({
+  count,
+  withGroups = false,
+}: {
+  count: number;
+  withGroups?: boolean;
+}) {
+  const sliced = QA_BOOKS.slice(0, Math.max(1, Math.min(QA_BOOKS.length, count))).map(
+    (book, index) => (withGroups ? { ...book, groupName: QA_GROUPS[index % QA_GROUPS.length] } : book)
+  );
+
   return (
     <ShelfArchive
       shelfName="QA 同窓会 2026"
-      books={QA_BOOKS.slice(0, Math.max(1, Math.min(QA_BOOKS.length, count)))}
+      books={sliced}
+      groups={withGroups ? QA_GROUPS : []}
       joinHref="/join/qa-token?from=shelf"
       shareUuid="qa-shelf-uuid"
       inProgressCount={2}

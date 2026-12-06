@@ -59,6 +59,7 @@ describe("/join/[joinToken] page", () => {
       select: {
         id: true,
         name: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
         answerDeadline: true,
@@ -67,6 +68,8 @@ describe("/join/[joinToken] page", () => {
     expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
       shelfName: "同期会 2026",
       joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      groups: [],
+      initialGroup: null,
     });
     expect(pageModule.metadata).toEqual({
       robots: {

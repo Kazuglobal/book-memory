@@ -6,6 +6,8 @@ import { toDataURL } from "qrcode";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import TermsAgeConsent from "@/components/TermsAgeConsent";
+import ShelfGroupsEditor from "@/components/ShelfGroupsEditor";
+import { MAX_SHELF_GROUPS } from "@/lib/shelfGroups";
 import { buildShelfInviteMessage } from "@/lib/shelfMessages";
 import {
   AlertCircleIcon,
@@ -24,6 +26,7 @@ type CreatedShelf = {
   eventDate: string | null;
   answerDeadline: string | null;
   description: string | null;
+  groups?: string[];
   joinToken: string;
   shareUuid: string;
   createdAt: string;
@@ -205,6 +208,7 @@ export default function ShelfCreateForm() {
   const [eventDate, setEventDate] = useState("");
   const [answerDeadline, setAnswerDeadline] = useState("");
   const [description, setDescription] = useState("");
+  const [groups, setGroups] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdShelf, setCreatedShelf] = useState<CreatedShelf | null>(null);
@@ -304,6 +308,7 @@ export default function ShelfCreateForm() {
           eventDate: eventDate || undefined,
           answerDeadline: answerDeadline || undefined,
           description: description.trim() || undefined,
+          groups: groups.length > 0 ? groups : undefined,
         }),
       });
       const json = await readApiResponse(response);
@@ -664,6 +669,14 @@ export default function ShelfCreateForm() {
                 className="shelf-create-input min-h-28 resize-y"
               />
             </div>
+            <ShelfGroupsEditor
+              id="shelf-groups"
+              label={t("form.groupsLabel")}
+              hint={t("form.groupsHint", { max: MAX_SHELF_GROUPS })}
+              groups={groups}
+              onChange={setGroups}
+              inputClassName="shelf-create-input flex-1"
+            />
           </div>
         </details>
 

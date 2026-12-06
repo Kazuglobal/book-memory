@@ -10,6 +10,7 @@ import ShelfPackPanel from "@/components/ShelfPackPanel";
 import ShelfReminderCard from "@/components/ShelfReminderCard";
 import { resolveCoverImagePath } from "@/lib/bookResponse";
 import { prisma } from "@/lib/prisma";
+import { deserializeShelfGroups } from "@/lib/shelfGroups";
 import { isShelfOwner } from "@/lib/shelfOwnership";
 import {
   countShelfParticipants,
@@ -78,11 +79,14 @@ function ParticipationProgress({
 
 export default async function ShelfPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ shareUuid: string }>;
+  searchParams?: Promise<{ group?: string }>;
 }) {
   const now = new Date();
   const { shareUuid } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const t = await getTranslations("shelfView");
   const format = await getFormatter();
 
@@ -98,6 +102,7 @@ export default async function ShelfPage({
       eventDate: true,
       answerDeadline: true,
       description: true,
+      groupsJson: true,
       joinToken: true,
       shareUuid: true,
       ownerTokenSalt: true,
@@ -132,6 +137,9 @@ export default async function ShelfPage({
                 where: { pageIndex: 0 },
                 select: { imagePath: true, imageStorageKey: true },
               },
+              interview: {
+                select: { groupName: true },
+              },
               shareLinks: {
                 where: {
                   isPublic: true,
@@ -158,10 +166,15 @@ export default async function ShelfPage({
     notFound();
   }
 
+  const shelfGroups = deserializeShelfGroups(shelf.groupsJson);
+  const requestedGroup = resolvedSearchParams?.group?.trim() ?? "";
+  const initialGroup = requestedGroup && shelfGroups.includes(requestedGroup) ? requestedGroup : null;
+
   const books = shelf.books.map(({ book }) => ({
     id: book.id,
     title: book.title,
     authorName: book.authorName,
+    groupName: book.interview?.groupName ?? null,
     isLatest: book.isLatest,
     illustrationStyle: book.illustrationStyle,
     status: book.status as BookSummary["status"],
@@ -225,6 +238,8 @@ export default async function ShelfPage({
           <ShelfArchive
             shelfName={shelf.name}
             books={books}
+            groups={shelfGroups}
+            initialGroup={initialGroup}
             joinHref={joinHref}
             shareUuid={shelf.shareUuid}
             inProgressCount={inProgressAuthors.length}
@@ -312,6 +327,7 @@ export default async function ShelfPage({
                 : null
             }
             initialDescription={shelf.description}
+            initialGroups={shelfGroups}
             initialJoinToken={shelf.joinToken}
           />
           <div className="mt-6 border-t border-charcoal/10 pt-6">

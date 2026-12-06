@@ -9,6 +9,12 @@ import { ILLUSTRATION_STYLES } from "@/lib/constants";
 import { pickText, type SupportedLocale } from "@/lib/i18n";
 import { getReadBookIds, markBookAsRead } from "@/lib/readBooks";
 import { rulerFraction, smoothstep } from "@/lib/shelfArc/geometry";
+import {
+  ALL_SHELF_GROUPS_ID,
+  appendShelfGroupQuery,
+  buildShelfGroupTabs,
+  filterBooksByShelfGroup,
+} from "@/lib/shelfGroups";
 import { isValidIllustrationStyle } from "@/lib/validation";
 import type { ApiResponse, PageData, ShareData } from "@/types";
 import ArcCursor from "./ArcCursor";
@@ -28,6 +34,10 @@ interface Props {
   isOwner?: boolean;
   shelfId?: string;
   inProgressCount?: number;
+  /** 幹事が設定したクラス・グループ一覧。空ならタブを出さない。 */
+  groups?: readonly string[];
+  /** URL の ?group= で初期選択するクラス名。 */
+  initialGroup?: string | null;
   /** ページの取り方を差し替える（DB なしの QA ページ・LP デモ用）。未指定なら公開共有 API。 */
   loadPages?: (book: ArchiveBook) => Promise<PageData[]>;
   /**
@@ -81,6 +91,8 @@ export default function ShelfArchive({
   isOwner = false,
   shelfId,
   inProgressCount = 0,
+  groups = [],
+  initialGroup = null,
   loadPages: loadPagesOverride,
   demo = false,
   embedded = false,
@@ -95,11 +107,47 @@ export default function ShelfArchive({
   const compact = useMediaQuery("(max-width: 767px)");
 
   const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const remainingBooks = useMemo(
+    () => books.filter((book) => !removedIds.has(book.id)),
+    [books, removedIds]
+  );
+
+  const groupTabs = useMemo(
+    () =>
+      demo
+        ? []
+        : buildShelfGroupTabs(groups, remainingBooks, {
+            all: t("archive.groupAll"),
+            ungrouped: t("archive.groupOther"),
+          }),
+    [demo, groups, remainingBooks, t]
+  );
+
+  const [selectedGroup, setSelectedGroup] = useState<string>(() => {
+    const trimmed = initialGroup?.trim();
+    if (trimmed && groups.includes(trimmed)) {
+      return trimmed;
+    }
+    return ALL_SHELF_GROUPS_ID;
+  });
+
+  const activeGroupTab = useMemo(() => {
+    if (groupTabs.length === 0) {
+      return null;
+    }
+    return groupTabs.find((tab) => tab.id === selectedGroup) ?? groupTabs[0];
+  }, [groupTabs, selectedGroup]);
+
+  const effectiveGroupId = activeGroupTab?.id ?? ALL_SHELF_GROUPS_ID;
+
   const ordered = useMemo(() => {
-    const remaining = books.filter((book) => !removedIds.has(book.id));
+    const scoped =
+      groupTabs.length > 0
+        ? filterBooksByShelfGroup(remainingBooks, effectiveGroupId)
+        : remainingBooks;
     // 見本の棚（LP）は渡された順（見せたい順）に並べる。
-    return demo ? remaining : orderShelfBooks(remaining);
-  }, [books, demo, removedIds]);
+    return demo ? scoped : orderShelfBooks(scoped);
+  }, [demo, effectiveGroupId, groupTabs.length, remainingBooks]);
   const count = ordered.length;
 
   // 最初はまん中の巻を正面に出す。端（最新や最古）から始めると、棚の片側が
@@ -118,6 +166,7 @@ export default function ShelfArchive({
   const [pointerHover, setPointerHover] = useState(false);
 
   const rootRef = useRef<HTMLElement>(null);
+  const groupBarRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLElement>(null);
   const stageRef = useRef<ArcStageHandle>(null);
   const ringRef = useRef<HTMLButtonElement>(null);
@@ -137,16 +186,19 @@ export default function ShelfArchive({
     }
   }, [demo]);
 
-  // 本の一覧が丸ごと差し替わったとき（LP でクラスを切り替えたとき）、
-  // 開いているシートを閉じて新しい棚の中央から見せる。
+  // 本の一覧が丸ごと差し替わったとき（LP でクラスを切り替えたとき）や
+  // 実本棚でクラス・グループタブを切り替えたとき、開いているシートを閉じて中央から見せる。
   const bookIdsKey = useMemo(() => ordered.map((book) => book.id).join("|"), [ordered]);
   const previousIdsRef = useRef<string[]>(ordered.map((book) => book.id));
+  const previousGroupRef = useRef<string>(effectiveGroupId);
   useEffect(() => {
     const ids = bookIdsKey ? bookIdsKey.split("|") : [];
     const prevSet = new Set(previousIdsRef.current);
+    const groupChanged = previousGroupRef.current !== effectiveGroupId;
     const replaced = previousIdsRef.current.length > 0 && ids.length > 0 && !ids.some((id) => prevSet.has(id));
     previousIdsRef.current = ids;
-    if (!replaced) {
+    previousGroupRef.current = effectiveGroupId;
+    if (!replaced && !groupChanged) {
       return;
     }
     setDetailBook(null);
@@ -154,15 +206,11 @@ export default function ShelfArchive({
     setActiveIndex(middleIndex);
     setDirection(1);
     autoDirectionRef.current = 1;
-  }, [bookIdsKey, middleIndex]);
+  }, [bookIdsKey, effectiveGroupId, middleIndex]);
 
   // 縦スクロールバーの幅。100vw から引いて、棚を見えている幅ちょうどにする（全幅表示のときだけ）。
   useEffect(() => {
     if (embedded) {
-      return;
-    }
-    const root = rootRef.current;
-    if (!root) {
       return;
     }
     const update = () => {
@@ -172,7 +220,9 @@ export default function ShelfArchive({
         return;
       }
       const width = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-      root.style.setProperty("--sbw", `${width}px`);
+      rootRef.current?.style.setProperty("--sbw", `${width}px`);
+      groupBarRef.current?.style.setProperty("--sbw", `${width}px`);
+      emptyRef.current?.style.setProperty("--sbw", `${width}px`);
     };
     update();
     window.addEventListener("resize", update);
@@ -182,7 +232,7 @@ export default function ShelfArchive({
       window.removeEventListener("resize", update);
       observer?.disconnect();
     };
-  }, [embedded]);
+  }, [embedded, effectiveGroupId, count]);
 
   // 自動送りを使うときは、画面外に出たら止める。
   useEffect(() => {
@@ -420,26 +470,100 @@ export default function ShelfArchive({
     }
   };
 
-  if (!activeBook) {
-    // 幹事が最後の1冊を外した直後。ページの h1 はここが持っている（案内カードは
-    // サーバー側で h2 に決めてある）ので、空にせず棚の名前と案内を残す。
-    const EmptyHeading = demo ? "p" : "h1";
-    return (
-      <section
-        ref={emptyRef}
-        tabIndex={-1}
-        className="rounded-3xl border border-line bg-paper-deep px-6 py-10 text-center outline-none"
-        data-testid="shelf-archive-empty"
+  const handleSelectGroup = useCallback(
+    (nextGroupId: string) => {
+      stopAutoplay();
+      setSelectedGroup(nextGroupId);
+      if (typeof window !== "undefined" && !demo) {
+        const url = new URL(window.location.href);
+        if (nextGroupId === ALL_SHELF_GROUPS_ID || !groupTabs.find((tab) => tab.id === nextGroupId)?.isNamedGroup) {
+          url.searchParams.delete("group");
+        } else {
+          url.searchParams.set("group", nextGroupId);
+        }
+        window.history.replaceState(null, "", url.toString());
+      }
+    },
+    [demo, groupTabs, stopAutoplay]
+  );
+
+  const activeNamedGroup = activeGroupTab?.isNamedGroup ? activeGroupTab.id : null;
+  const effectiveJoinHref = joinHref ? appendShelfGroupQuery(joinHref, activeNamedGroup) : undefined;
+
+  const groupBar =
+    groupTabs.length > 0 ? (
+      <div
+        ref={groupBarRef}
+        className={[styles.groupBar, embedded ? styles.groupBarEmbedded : ""].filter(Boolean).join(" ")}
+        data-testid="shelf-archive-groups"
       >
-        <EmptyHeading className="app-display text-2xl text-ink">{shelfName}</EmptyHeading>
-        <p className="mt-3 font-bold text-ink">{t("empty.title")}</p>
-        <p className="mt-1 text-sm text-ink-2">{t("empty.description")}</p>
-        {!demo && joinHref && shareUuid && (
-          <ShelfJoinCta href={joinHref} className="btn-primary mt-5 inline-flex" shareUuid={shareUuid} location="shelf_hero_empty">
-            {t("archive.addBook")}
-          </ShelfJoinCta>
-        )}
-      </section>
+        <div
+          className={styles.groupBarInner}
+          role="group"
+          aria-label={t("archive.groupFilterLabel")}
+        >
+          {groupTabs.map((tab) => {
+            const activeTab = tab.id === effectiveGroupId;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={activeTab}
+                onClick={() => handleSelectGroup(tab.id)}
+                className={[styles.groupTab, activeTab ? styles.groupTabActive : ""].filter(Boolean).join(" ")}
+              >
+                <span>{tab.label}</span>
+                <span className={styles.groupTabCount}>
+                  {t("archive.groupBookCount", { count: tab.count })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : null;
+
+  if (!activeBook) {
+    // 幹事が最後の1冊を外した直後、または選択したクラスにまだ絵本が無いとき。
+    // ページの h1 はここが持っている（案内カードはサーバー側で h2）ので見出しを残す。
+    const EmptyHeading = demo ? "p" : "h1";
+    const isEmptyNamedGroup = Boolean(activeNamedGroup && remainingBooks.length > 0);
+    return (
+      <>
+        {groupBar}
+        <section
+          ref={emptyRef}
+          tabIndex={-1}
+          className={
+            isEmptyNamedGroup
+              ? `${styles.groupEmpty} outline-none`
+              : "rounded-3xl border border-line bg-paper-deep px-6 py-10 text-center outline-none"
+          }
+          data-testid="shelf-archive-empty"
+        >
+          <EmptyHeading className="app-display text-2xl text-ink">{shelfName}</EmptyHeading>
+          <p className="mt-3 font-bold text-ink">
+            {isEmptyNamedGroup && activeNamedGroup
+              ? t("archive.groupEmptyTitle", { groupName: activeNamedGroup })
+              : t("empty.title")}
+          </p>
+          <p className="mt-1 text-sm text-ink-2">
+            {isEmptyNamedGroup ? t("archive.groupEmptyDescription") : t("empty.description")}
+          </p>
+          {!demo && effectiveJoinHref && shareUuid && (
+            <ShelfJoinCta
+              href={effectiveJoinHref}
+              className="btn-primary mt-5 inline-flex"
+              shareUuid={shareUuid}
+              location="shelf_hero_empty"
+            >
+              {isEmptyNamedGroup && activeNamedGroup
+                ? t("archive.groupAddBook", { groupName: activeNamedGroup })
+                : t("archive.addBook")}
+            </ShelfJoinCta>
+          )}
+        </section>
+      </>
     );
   }
 
@@ -451,12 +575,14 @@ export default function ShelfArchive({
   const unread = !demo && readIds !== null && !readSet.has(activeBook.id);
   const swapKey = activeBook.id;
   const BrandTag = demo ? "p" : "h1";
+  const liveMetaPrefix = [activeBook.groupName, dateLabel].filter(Boolean).join(" · ");
   const metaText = demo
     ? [activeBook.subtitle, styleLabel].filter(Boolean).join(" — ")
-    : `${dateLabel ?? ""}${styleLabel ? ` — ${styleLabel}` : ""}`;
+    : `${liveMetaPrefix}${styleLabel ? ` — ${styleLabel}` : ""}`;
 
   return (
     <>
+      {groupBar}
       <section
         ref={rootRef}
         className={[styles.root, embedded ? styles.embedded : "", className ?? ""].filter(Boolean).join(" ")}
@@ -482,13 +608,13 @@ export default function ShelfArchive({
           <BrandTag id={demo ? undefined : "shelf-archive-title"} className={`${styles.lbl} ${styles.brand}`}>
             <span className={styles.brandName}>{shelfName}</span>
             <span className={styles.brandLine} aria-hidden="true" />
-            <span className={styles.brandSub}>{t("archive.eyebrow")}</span>
+            <span className={styles.brandSub}>{activeNamedGroup ?? t("archive.eyebrow")}</span>
           </BrandTag>
           <div className={styles.topActions}>
             <span className={`${styles.lbl} ${styles.count}`}>{t("archive.bookCount", { count })}</span>
-            {!demo && joinHref && shareUuid && (
+            {!demo && effectiveJoinHref && shareUuid && (
               <ShelfJoinCta
-                href={joinHref}
+                href={effectiveJoinHref}
                 className={`${styles.lbl} ${styles.join}`}
                 shareUuid={shareUuid}
                 location="shelf_hero"
@@ -519,6 +645,7 @@ export default function ShelfArchive({
         <div className={styles.floor} aria-hidden="true" />
 
         <ArcStage
+          key={effectiveGroupId}
           ref={stageRef}
           books={ordered}
           initialIndex={middleIndex}

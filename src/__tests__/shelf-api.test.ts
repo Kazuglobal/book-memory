@@ -69,6 +69,7 @@ describe("shelf APIs", () => {
           eventDate: null,
           answerDeadline: null,
           description: null,
+          groups: [],
           joinToken: "550e8400-e29b-41d4-a716-446655440000",
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
@@ -327,6 +328,7 @@ describe("shelf APIs", () => {
         shelf: {
           id: "shelf_1",
           name: "同期会 2026",
+          groups: [],
           joinToken: "550e8400-e29b-41d4-a716-446655440000",
         },
       },
@@ -519,6 +521,9 @@ describe("shelf APIs", () => {
                   where: { pageIndex: 0 },
                   select: { imagePath: true, imageStorageKey: true },
                 },
+                interview: {
+                  select: { groupName: true },
+                },
                 shareLinks: {
                   where: {
                     isPublic: true,
@@ -548,6 +553,7 @@ describe("shelf APIs", () => {
           name: "同期会 2026",
           eventDate: "2026-08-15T00:00:00.000Z",
           description: "事前にみんなの絵本を読んでおいてね",
+          groups: [],
           joinToken: undefined,
           shareUuid: "660e8400-e29b-41d4-a716-446655440000",
           createdAt: "2026-04-10T00:00:00.000Z",
@@ -556,6 +562,7 @@ describe("shelf APIs", () => {
               id: "book_completed",
               title: "完成版",
               authorName: "山田太郎",
+              groupName: null,
               isLatest: true,
               illustrationStyle: "watercolor",
               status: "completed",
@@ -569,6 +576,7 @@ describe("shelf APIs", () => {
               id: "book_partial",
               title: "一部失敗版",
               authorName: "佐藤花子",
+              groupName: null,
               isLatest: true,
               illustrationStyle: "storybook",
               status: "partial",

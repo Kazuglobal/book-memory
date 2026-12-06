@@ -22,7 +22,9 @@
     "tooManyStarts": "Too many interviews started. Please wait a moment and try again.",
     "minTurnsRequired": "Please answer at least {min} questions (currently {current}).",
     "participantNameRequired": "Please enter a participant name.",
-    "participantNameTooLong": "The participant name must be {max} characters or fewer."
+    "participantNameTooLong": "The participant name must be {max} characters or fewer.",
+    "groupRequired": "Please select your class or group.",
+    "invalidGroup": "The selected class or group was not found on this shelf."
   },
   "book": {
     "notFound": "Book not found.",
@@ -66,6 +68,9 @@
     "invalidEventDate": "The event date format is not valid.",
     "invalidDeadline": "The answer deadline format is not valid.",
     "descriptionTooLong": "The message must be {max} characters or fewer.",
+    "invalidGroups": "The class or group format is not valid.",
+    "tooManyGroups": "You can add up to {max} classes or groups.",
+    "groupNameTooLong": "Each class or group name must be {max} characters or fewer.",
     "noChangesSpecified": "No changes were specified.",
     "deleteBlockedByPack": "This shelf can't be deleted because it has a shelf pack that is pending or completed. Please contact support once the payment is settled.",
     "tooManyEngagements": "Too many shelf reactions sent. Please wait a moment and try again.",
