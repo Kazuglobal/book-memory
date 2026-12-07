@@ -71,7 +71,7 @@ vi.mock("@/lib/stripe", () => ({
 
 const INTERVIEW_ID = "clxinterviewabcdefghij";
 
-function setupCheckoutMocks() {
+function setupCheckoutMocks(amountYen = 1800) {
   mocks.interviewFindUnique.mockResolvedValue({
     id: INTERVIEW_ID,
     status: "completed",
@@ -82,6 +82,8 @@ function setupCheckoutMocks() {
   mocks.checkoutCreate.mockResolvedValue({
     id: "cs_test_product_data",
     url: "https://checkout.stripe.com/product-data",
+    amount_total: amountYen,
+    currency: "jpy",
   });
   mocks.paymentCreate.mockResolvedValue({ id: "pay_product_data" });
   mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
@@ -107,7 +109,7 @@ const CUSTOM_PLAN_BODY = {
   interviewId: INTERVIEW_ID,
   illustrationStyle: "watercolor",
   plan: "custom",
-  customPageCount: 15,
+  customPageCount: 20,
   email: "reader@example.com",
 };
 
@@ -126,7 +128,7 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "おもいだな カスタム (15ページ)",
+      name: "おもいだな カスタム (20ページ)",
       description: "ご指定ページ数で生成",
     });
   });
@@ -142,13 +144,13 @@ describe("checkout route: custom plan product_data locale", () => {
     expect(response.status).toBe(200);
     const createArgs = mocks.checkoutCreate.mock.calls[0][0];
     expect(createArgs.line_items[0].price_data.product_data).toEqual({
-      name: "Omoidana Custom (15 pages)",
+      name: "Omoidana Custom (20 pages)",
       description: "Generated with your chosen page count",
     });
   });
 
   it("sends no product_data for fixed plans (Stripe Price ID reference)", async () => {
-    setupCheckoutMocks();
+    setupCheckoutMocks(980);
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(

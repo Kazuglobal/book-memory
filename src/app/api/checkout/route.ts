@@ -12,6 +12,9 @@ import { findActiveBookId } from "@/lib/funnelGate";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { isCustomPlan } from "@/lib/constants";
 import {
+  checkoutTotalMatches,
+  checkoutUsesInclusivePrice,
+  expireOrphanedCheckout,
   validateCheckoutRequest,
   getPageCountForPlan,
   getPriceYenForPlan,
@@ -435,6 +438,7 @@ export async function POST(request: Request) {
     // 正常購入を誤って弾かない。定額プランは Stripe Price ID 側の tax_behavior 設定
     // （ダッシュボードで inclusive に設定）に従う必要がある（runbook 参照）。
     const taxModeAutomatic = getStripeTaxMode() === "automatic";
+    const requireInclusivePrice = taxModeAutomatic && !isCustomPlan(plan);
     const lineItem = isCustomPlan(plan)
       ? {
           price_data: {
@@ -449,13 +453,32 @@ export async function POST(request: Request) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      currency: "jpy",
+      adaptive_pricing: { enabled: false },
       customer_email: email,
       line_items: [lineItem],
       metadata: sessionMetadata,
       success_url: successUrl,
       cancel_url: cancelUrl,
       ...(taxModeAutomatic ? { automatic_tax: { enabled: true } } : {}),
+      ...(requireInclusivePrice ? { expand: ["line_items"] } : {}),
     });
+
+    // Compare Stripe's actual price before giving the buyer a payable URL.
+    // With automatic tax, inclusive pricing also keeps the total fixed once
+    // Stripe learns the buyer's tax location.
+    if (
+      !session.url ||
+      !checkoutTotalMatches(session, amountYen) ||
+      (requireInclusivePrice && !checkoutUsesInclusivePrice(session))
+    ) {
+      console.error("[ALERT][checkout_price_mismatch]", { sessionId: session.id, plan });
+      await expireOrphanedCheckout(stripe.checkout.sessions, session.id);
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "checkout.startFailed") },
+        { status: 503 }
+      );
+    }
 
     const ownerClaimToken = createCheckoutClaimToken();
 
@@ -477,14 +500,7 @@ export async function POST(request: Request) {
         // The Stripe session created just above is now orphaned (no Payment row
         // references it). Expire it best-effort so it can never be paid and left
         // stranded; never let cleanup failure mask the conflict response.
-        try {
-          await stripe.checkout.sessions.expire(session.id);
-        } catch (expireError) {
-          console.error(
-            "[api.checkout.POST] failed to expire orphaned checkout session",
-            expireError
-          );
-        }
+        await expireOrphanedCheckout(stripe.checkout.sessions, session.id);
         return NextResponse.json(
           {
             success: false,

@@ -1,4 +1,10 @@
-import { ILLUSTRATION_STYLES, PRICING_PLANS, CUSTOM_PLAN_CONFIG, isCustomPlan } from "./constants";
+import {
+  ILLUSTRATION_STYLES,
+  PRICING_PLANS,
+  CUSTOM_PLAN_CONFIG,
+  FREE_BOOK_PAGES,
+  isCustomPlan,
+} from "./constants";
 import type { IllustrationStyle, CheckoutPlan } from "./constants";
 import type { PricingPlan } from "./constants";
 
@@ -38,12 +44,13 @@ export function isValidCustomPageCount(n: unknown): n is number {
   );
 }
 
-/** Accept both fixed-price plans and the extended custom plan. */
+/** Accept the free mini-book, fixed-price plans, and the extended custom plan. */
 export function isValidBookPageCount(n: unknown): n is number {
   return (
     typeof n === "number" &&
     Number.isInteger(n) &&
-    (Object.values(PRICING_PLANS).some((plan) => plan.pages === n) ||
+    (n === FREE_BOOK_PAGES ||
+      Object.values(PRICING_PLANS).some((plan) => plan.pages === n) ||
       isValidCustomPageCount(n))
   );
 }

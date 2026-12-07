@@ -57,6 +57,8 @@ function session(overrides: Record<string, unknown>) {
     status: "open",
     payment_status: "unpaid",
     url: "https://checkout.stripe.com/c/old",
+    amount_total: samePurchase.amountYen,
+    currency: "jpy",
     expires_at: Math.floor(NOW / 1000) + 60 * 60,
     ...overrides,
   };
@@ -77,6 +79,44 @@ function sessions(retrieved: unknown[], expire?: () => Promise<unknown>) {
 describe("resolveBlockingPayment", () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    { amount_total: 980, currency: "jpy" },
+    { amount_total: samePurchase.amountYen, currency: "usd" },
+    { automatic_tax: { enabled: true }, line_items: { data: [{ price: { tax_behavior: "exclusive" } }] } },
+    { automatic_tax: { enabled: true } },
+    { adaptive_pricing: { enabled: true } },
+  ])("replaces an open Checkout session whose total can differ from the order (%j)", async (override) => {
+    const stripe = sessions([session(override)]);
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: samePurchase,
+      sessions: stripe as never,
+      now: NOW,
+    });
+
+    expect(result).toEqual({ kind: "proceed" });
+    expect(stripe.retrieve).toHaveBeenCalledWith(pending.stripeSessionId, { expand: ["line_items"] });
+    expect(stripe.expire).toHaveBeenCalledWith(pending.stripeSessionId);
+  });
+
+  it("resumes an automatic-tax session when Stripe confirms inclusive pricing", async () => {
+    const stripe = sessions([session({
+      automatic_tax: { enabled: true },
+      line_items: { data: [{ price: { tax_behavior: "inclusive" } }] },
+    })]);
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: samePurchase,
+      sessions: stripe as never,
+      now: NOW,
+    });
+
+    expect(result).toMatchObject({ kind: "resume", sessionId: pending.stripeSessionId });
+    expect(stripe.expire).not.toHaveBeenCalled();
   });
 
   it("sends a paid order with a book straight to the book", async () => {
@@ -366,5 +406,53 @@ describe("failExpiredCheckoutPayment", () => {
       where: { stripeSessionId: "cs_test_old", status: "pending", shelfPackId: null },
       data: { status: "failed" },
     });
+  });
+});
+
+// Review 2026-12-02: a free book's Payment has no Stripe session, so nothing
+// ever moved a row left `pending` by a crashed start. It blocked the free book,
+// the card checkout and the pack seat for that interview forever.
+describe("a free mini-book payment left pending by a crashed start", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const free: BlockingPayment = {
+    ...pending,
+    plan: "free",
+    amountYen: 0,
+    stripeSessionId: "free_abc",
+    ownerClaimToken: null,
+  };
+
+  it.each([
+    ["a card checkout", samePurchase],
+    ["a seat redemption", null],
+  ])("is failed after five minutes so %s can proceed", async (_label, requested) => {
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+    const stripe = sessions([]);
+    const result = await resolveBlockingPayment({
+      payment: { ...free, createdAt: new Date(NOW - 6 * 60 * 1000) },
+      requested,
+      sessions: stripe as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "proceed" });
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
+      where: { id: "pay_1", status: "pending" },
+      data: { status: "failed" },
+    });
+    expect(stripe.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("still blocks while the start may be running", async () => {
+    const result = await resolveBlockingPayment({
+      payment: { ...free, createdAt: new Date(NOW - 60 * 1000) },
+      requested: samePurchase,
+      sessions: sessions([]) as never,
+      now: NOW,
+    });
+    expect(result).toEqual({ kind: "busy" });
+    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
+import { deserializeShelfGroups } from "@/lib/shelfGroups";
 
 export async function GET(
   request: Request,
@@ -50,6 +51,7 @@ export async function GET(
         shelf: {
           id: shelf.id,
           name: shelf.name,
+          groups: deserializeShelfGroups(shelf.groupsJson),
           joinToken: shelf.joinToken,
         },
       },

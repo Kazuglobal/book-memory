@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { FREE_PLAN_KEY } from "@/lib/constants";
 import { notFound, redirect } from "next/navigation";
 import GenerationProgress from "@/components/GenerationProgress";
 import { canEditBookById } from "@/lib/bookOwnership";
@@ -29,7 +30,7 @@ export default async function GeneratePage({ params }: Props) {
   // away to a failed book.
   const payment = await prisma.payment.findUnique({
     where: { bookId },
-    select: { type: true, sourceBookId: true },
+    select: { type: true, sourceBookId: true, plan: true },
   });
   const retryHref =
     payment?.type === "regenerate" && payment.sourceBookId
@@ -41,6 +42,7 @@ export default async function GeneratePage({ params }: Props) {
       bookId={bookId}
       retryHref={retryHref}
       initialStatus={book.status === "failed" ? "failed" : "generating"}
+      isFreeBook={payment?.plan === FREE_PLAN_KEY}
     />
   );
 }

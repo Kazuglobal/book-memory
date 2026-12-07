@@ -27,8 +27,8 @@ function buildSecurityHeaders(isDev) {
   // bootstrap scripts and break the page. report-only is therefore a transitional
   // staging mode only; production defaults to "enforce" (nonce, no unsafe-inline).
   const scriptSrc = isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com"
+    : "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com";
 
   return [
     {
@@ -49,12 +49,13 @@ function buildSecurityHeaders(isDev) {
         "default-src 'self'",
         "base-uri 'self'",
         "frame-ancestors 'none'",
+        "frame-src 'self' https://challenges.cloudflare.com",
         "object-src 'none'",
         "form-action 'self' https://checkout.stripe.com",
         // Private R2 objects are streamed through same-origin, access-checked
         // routes. No cross-origin image host is required in production.
         "img-src 'self' data: blob:",
-        "connect-src 'self'",
+        "connect-src 'self' https://challenges.cloudflare.com",
         scriptSrc,
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data:",

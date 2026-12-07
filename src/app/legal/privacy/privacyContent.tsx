@@ -10,7 +10,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   return [
   {
     heading: "1. 取得する情報",
-    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）、および決済前に無料で作成できる表紙プレビュー画像（入力内容から生成され、ご本人に似た人物が描かれる場合があります）を取得します。また、絵本の作成者がページの挿絵や表紙を差し替えるためにアップロードした写真データ（位置情報等の付帯メタデータはブラウザおよびサーバー側で除去したうえで保存します）を取得します。",
+    body: "同窓会の名前、本棚作成者の表示名、インタビューで入力いただく思い出の文章、決済に必要なクレジットカード情報（Stripe経由で直接処理されます）、絵本の再アクセス（復旧）やまとめ払いのご連絡に使うメールアドレス、共有ページに投稿されたコメント（表示名・本文）、「いいね」の匿名識別子（ハッシュ化された値のみ保存します）を取得します。生成される挿絵や表紙には、入力内容をもとにご本人に似た人物が描かれる場合があります。また、絵本の作成者がページの挿絵や表紙を差し替えるためにアップロードした写真データ（位置情報等の付帯メタデータはブラウザおよびサーバー側で除去したうえで保存します）を取得します。自動化された不正利用を防ぐために Cloudflare, Inc.（米国）の Turnstile を利用します。プラン選択画面で無料ミニ絵本の欄が表示されると確認が始まり、IPアドレスやブラウザ・端末に関する情報が Cloudflare に送信されます。無料ミニ絵本の作成を申し込んだときは、当社のサーバーからも確認結果とIPアドレスを Cloudflare に送って照合します。同社での取り扱いは、同社のプライバシーポリシーをご確認ください。",
   },
   {
     heading: "2. 利用目的",
@@ -22,7 +22,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "4. 保存と削除",
-    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。表紙プレビュー画像は、絵本の完成時または絵本の削除時に削除します。アップロードされた写真は、作成者が「AIの絵にもどす」操作を行ったとき、別の写真へ差し替えたとき、または絵本本体を削除したときに直ちに参照を解除して削除処理を行います。ストレージの一時的な障害等で即時削除に失敗した場合でも、アプリ上からは直ちに参照できなくなり、削除が完了するまで定期処理で自動的に再試行します。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
+    body: "生成された絵本は、作成者のマイライブラリから任意のタイミングで削除いただけます。共有URLに有効期限はありませんが、絵本本体の削除や共有設定のオフによりいつでも非公開にできます。アップロードされた写真は、作成者が「AIの絵にもどす」操作を行ったとき、別の写真へ差し替えたとき、または絵本本体を削除したときに直ちに参照を解除して削除処理を行います。ストレージの一時的な障害等で即時削除に失敗した場合でも、アプリ上からは直ちに参照できなくなり、削除が完了するまで定期処理で自動的に再試行します。決済・まとめ払いに使われたメールアドレスは、会計記録のため購入から3年間保存したのち、自動的に消去します。Cookie は、絵本の所有確認や表示言語の保持など、サービスの提供に必要な機能のためにのみ使用し、広告や行動分析の目的では使用しません。",
   },
   {
     heading: "5. 第三者提供",
@@ -88,8 +88,7 @@ function PrivacyEn() {
         <h1 className="text-3xl font-black text-[#111111]">Privacy Policy</h1>
         <p className="text-sm leading-7 text-[#52616d]">
           Omoidana processes interview answers, generated book content,
-          generated images (including the free cover preview created before
-          payment, which may depict someone resembling you), photos you choose
+          generated images (which may depict someone resembling you), photos you choose
           to upload to replace a book&apos;s cover or page illustrations
           (ancillary metadata such as location data is stripped before storage),
           contact information (including the email address used
@@ -98,6 +97,15 @@ function PrivacyEn() {
           likes, and payment-related identifiers only to provide the picture book
           service, support users, prevent abuse, and comply with legal
           obligations.
+        </p>
+        <p className="text-sm leading-7 text-[#52616d]">
+          We use Turnstile by Cloudflare, Inc. (United States) to block
+          automated abuse. The check starts as soon as the free mini-book section appears
+          on the plan selection page, and sends your IP address and information
+          about your browser and device to Cloudflare. When you ask for a free
+          mini-book, our server also sends the check result and your IP address
+          to Cloudflare to confirm it. See Cloudflare&apos;s privacy policy for
+          how it handles them.
         </p>
       </div>
 
@@ -125,8 +133,7 @@ function PrivacyEn() {
       <section className="space-y-3">
         <h2 className="text-xl font-black text-[#111111]">Retention and cookies</h2>
         <p className="leading-8 text-[#3f4a52]">
-          You can delete your books from My library at any time. Cover previews
-          are deleted when the book is completed or deleted. Uploaded photos are
+          You can delete your books from My library at any time. Uploaded photos are
           unlinked and deleted when you revert to the AI illustration, replace
           them with another photo, or delete the book. If a temporary storage
           error prevents immediate deletion, the photo becomes inaccessible in

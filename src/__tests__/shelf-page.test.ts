@@ -156,6 +156,50 @@ describe("/shelf/[shareUuid] page", () => {
     );
   });
 
+  // Next passes a repeated query key as an array: /shelf/<uuid>?group=a&group=b.
+  it("survives ?group= given twice and opens the first class", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      eventDate: null,
+      description: null,
+      groupsJson: JSON.stringify(["3年A組", "3年B組"]),
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      shareUuid: "660e8400-e29b-41d4-a716-446655440000",
+      interviews: [],
+      books: [
+        {
+          book: {
+            id: "book_1",
+            title: "思い出の絵本",
+            authorName: "山田太郎",
+            isLatest: true,
+            illustrationStyle: "storybook",
+            status: "completed",
+            createdAt: new Date("2026-04-22T00:00:00.000Z"),
+            coverStorageKey: "books/book_1/cover.png",
+            interview: { groupName: "3年B組" },
+            pages: [],
+            shareLinks: [{ uuid: "share-uuid-1" }],
+            _count: { likes: 0, comments: 0 },
+          },
+        },
+      ],
+    });
+
+    const ShelfPage = (await import("@/app/shelf/[shareUuid]/page")).default;
+    renderToStaticMarkup(
+      await ShelfPage({
+        params: Promise.resolve({ shareUuid: "660e8400-e29b-41d4-a716-446655440000" }),
+        searchParams: Promise.resolve({ group: ["3年B組", "3年A組"] }),
+      })
+    );
+
+    expect(mocks.shelfArchiveProps).toHaveBeenCalledWith(
+      expect.objectContaining({ groups: ["3年A組", "3年B組"], initialGroup: "3年B組" })
+    );
+  });
+
   it("renders shelf join CTAs and opts public shelves out of indexing", async () => {
     mocks.shelfFindUnique.mockResolvedValue({
       id: "shelf_1",

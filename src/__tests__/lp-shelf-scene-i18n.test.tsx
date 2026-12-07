@@ -6,7 +6,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ShelfScene } from "@/components/lp/omoide/ShelfScene";
 
 vi.mock("next-intl/server", () => ({
@@ -25,20 +25,17 @@ describe("LP shelf scene decorative titles (i18n)", () => {
     vi.resetModules();
   });
 
-  it("renders English decorative class-row titles on the /en landing page", async () => {
+  it("renders English class tabs, active class shelf books, and workshop labels on /en", async () => {
     const { default: EnglishHomePage } = await import("@/app/en/page");
     const markup = renderToStaticMarkup(React.createElement(EnglishHomePage));
 
-    // shelf chrome (apostrophes are HTML-escaped by renderToStaticMarkup,
-    // so assert on apostrophe-free labels)
     expect(markup).toContain("Class 3-A");
     expect(markup).toContain("Class 3-B");
     expect(markup).toContain("Class 3-C");
 
-    // decorative sample book titles, one from each class row
+    // Active default class (3-A) books and hero books (including 3-B) appear immediately in SSR
     expect(markup).toContain("Taking Over the Farm");
     expect(markup).toContain("Night Shifts as a Taxi Driver");
-    expect(markup).toContain("Life as an Illustrator");
 
     // workshop stage labels
     expect(markup).toContain("Summarizing your story");
@@ -51,20 +48,42 @@ describe("LP shelf scene decorative titles (i18n)", () => {
     expect(markup).not.toContain("シナリオ要約");
   });
 
-  it("keeps the Japanese decorative titles unchanged on the default landing page", async () => {
+  it("keeps the Japanese class tabs, active class shelf books, and workshop labels on /", async () => {
     const { default: HomePage } = await import("@/app/page");
     const markup = renderToStaticMarkup(await HomePage());
 
     expect(markup).toContain("みんなの絵本");
     expect(markup).toContain("3年A組");
+    expect(markup).toContain("3年B組");
+    expect(markup).toContain("3年C組");
     expect(markup).toContain("農家を継いで");
     expect(markup).toContain("タクシー運転手の夜");
-    expect(markup).toContain("イラストレーターの仕事部屋");
     expect(markup).toContain("シナリオ要約");
 
     // the ja page must not show the English shelf decoration
     expect(markup).not.toContain("Taking Over the Farm");
     expect(markup).not.toContain("Class 3-A");
+  });
+
+  it("switches class tabs in both locales without leaking the other language", () => {
+    const enView = render(<ShelfScene embedded locale="en" />);
+    expect(enView.container.innerHTML).toContain("Taking Over the Farm");
+    fireEvent.click(screen.getByRole("button", { name: /Class 3-B/ }));
+    expect(enView.container.innerHTML).toContain("Night Shifts as a Taxi Driver");
+    expect(enView.container.innerHTML).not.toContain("タクシー運転手の夜");
+    fireEvent.click(screen.getByRole("button", { name: /Class 3-C/ }));
+    expect(enView.container.innerHTML).toContain("Life as an Illustrator");
+    expect(enView.container.innerHTML).not.toContain("イラストレーターの仕事部屋");
+    enView.unmount();
+
+    const jaView = render(<ShelfScene embedded locale="ja" />);
+    expect(jaView.container.innerHTML).toContain("農家を継いで");
+    fireEvent.click(screen.getByRole("button", { name: /3年B組/ }));
+    expect(jaView.container.innerHTML).toContain("タクシー運転手の夜");
+    expect(jaView.container.innerHTML).not.toContain("Night Shifts as a Taxi Driver");
+    fireEvent.click(screen.getByRole("button", { name: /3年C組/ }));
+    expect(jaView.container.innerHTML).toContain("イラストレーターの仕事部屋");
+    expect(jaView.container.innerHTML).not.toContain("Life as an Illustrator");
   });
 
   it("lands an English featured book on the shelf after one workshop cycle", () => {

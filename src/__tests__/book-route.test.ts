@@ -522,9 +522,11 @@ describe("DELETE /api/books/[bookId]", () => {
     expect(response.status).toBe(200);
     expect(mocks.bookDelete).toHaveBeenCalled();
     expect(mocks.paymentFindFirst).toHaveBeenCalledWith({
+      // A free book took no payment, so it is never under refund review.
       where: {
         bookId: "clxpartialbookabcdefghi",
         status: "paid",
+        plan: { not: "free" },
         refundReviewStatus: { not: "resolved" },
       },
       select: { id: true },
@@ -534,6 +536,7 @@ describe("DELETE /api/books/[bookId]", () => {
         id: "clxheldpaymentabcdefgh",
         bookId: "clxpartialbookabcdefghi",
         status: "paid",
+        plan: { not: "free" },
         refundReviewStatus: "none",
       },
       data: { refundReviewStatus: "required" },
@@ -576,6 +579,7 @@ describe("DELETE /api/books/[bookId]", () => {
         id: "clxunrefundedpaymentab",
         bookId: "clxfailedbookabcdefghi",
         status: "paid",
+        plan: { not: "free" },
         refundReviewStatus: "none",
       },
       data: { refundReviewStatus: "required" },

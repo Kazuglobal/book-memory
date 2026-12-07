@@ -25,6 +25,8 @@ function validConfig() {
     "LEGAL_ADDRESS",
     "LEGAL_CONTACT_EMAIL",
     "SUPPORT_MONITORING_OWNER",
+    "TURNSTILE_SITE_KEY",
+    "TURNSTILE_SECRET",
   ];
   const shared = {
     vars: {
@@ -239,6 +241,8 @@ describe("Cloudflare release readiness", () => {
       LEGAL_OPERATOR_NAME: "運営者",
       LEGAL_ADDRESS: "東京都",
       LEGAL_CONTACT_EMAIL: "support@example.com",
+      TURNSTILE_SITE_KEY: "0x4AAAAAAAstagingSiteKey",
+      TURNSTILE_SECRET: "0x4AAAAAAAstagingSecret",
       OPENAI_API_KEY: "must-not-upload",
       DIRECT_URL: "must-not-upload",
     };
@@ -254,7 +258,7 @@ describe("Cloudflare release readiness", () => {
     expect(payload.BOOK_OWNER_SECRET).toHaveLength(48);
     expect(payload).not.toHaveProperty("OPENAI_API_KEY");
     expect(payload).not.toHaveProperty("DIRECT_URL");
-    expect(Object.keys(payload)).toHaveLength(19);
+    expect(Object.keys(payload)).toHaveLength(21);
   });
 
   it("rejects live Stripe credentials and an unrelated staging hostname", () => {
@@ -269,6 +273,8 @@ describe("Cloudflare release readiness", () => {
       LEGAL_OPERATOR_NAME: "運営者",
       LEGAL_ADDRESS: "東京都",
       LEGAL_CONTACT_EMAIL: "support@example.com",
+      TURNSTILE_SITE_KEY: "0x4AAAAAAAstagingSiteKey",
+      TURNSTILE_SECRET: "0x4AAAAAAAstagingSecret",
     };
 
     expect(() =>
@@ -419,5 +425,25 @@ Evidence:
     expect(deployIndex).toBeGreaterThan(preflightIndex);
     expect(deployProd).not.toContain("--local-only");
     expect(deployProd).toMatch(/--domain\s+https:\/\/omoidana\.com\b/);
+  });
+});
+
+describe("Turnstile keys are a release requirement", () => {
+  it.each(["staging", "production"])("%s requires both Worker secrets", async (tier) => {
+    const { readFileSync } = await import("node:fs");
+    const { stripJsonComments, validateReleaseConfig } = await import(
+      "../../scripts/lib/cloudflare-release-readiness.mjs"
+    );
+    const config = JSON.parse(stripJsonComments(readFileSync("wrangler.jsonc", "utf8")));
+    for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"]) {
+      expect(config.env[tier].secrets.required).toContain(name);
+      const broken = structuredClone(config);
+      broken.env[tier].secrets.required = broken.env[tier].secrets.required.filter(
+        (entry: string) => entry !== name
+      );
+      expect(validateReleaseConfig(broken, tier)).toContain(
+        `env.${tier}.secrets.required is missing ${name}`
+      );
+    }
   });
 });

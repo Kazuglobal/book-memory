@@ -1,6 +1,7 @@
 import type { TurnData, BookContent } from "@/types";
 import type { IllustrationStyle } from "@/lib/constants";
 import { generateJsonFromImage, generateText, generateTextWithJson } from "./geminiClient";
+import { isGeminiQuotaExceededError } from "./geminiQuota";
 import { BookContentSchema } from "./schemas";
 import {
   buildFirstQuestionPrompt,
@@ -9,6 +10,7 @@ import {
   buildBookModerationPrompt,
   buildCommentModerationPrompt,
   buildImageModerationPrompt,
+  type ExistingOpeningPage,
 } from "./prompts";
 import { CommentModerationSchema } from "./schemas";
 import { DEFAULT_LOCALE } from "./i18n";
@@ -63,8 +65,9 @@ export async function generateFirstQuestion(
 ): Promise<string> {
   const prompt = buildFirstQuestionPrompt(locale);
   try {
-    return await generateText(prompt);
+    return await generateText(prompt, { quota: "interview" });
   } catch (error) {
+    if (isGeminiQuotaExceededError(error)) return FALLBACK_FIRST_QUESTIONS[locale];
     if (!shouldUseDevelopmentQuestionFallback()) {
       throw error;
     }
@@ -80,8 +83,9 @@ export async function generateNextQuestion(
 ): Promise<string> {
   const prompt = buildNextQuestionPrompt(turns, locale);
   try {
-    return await generateText(prompt);
+    return await generateText(prompt, { quota: "interview" });
   } catch (error) {
+    if (isGeminiQuotaExceededError(error)) return getFallbackNextQuestion(turns, locale);
     if (!shouldUseDevelopmentQuestionFallback()) {
       throw error;
     }
@@ -91,14 +95,31 @@ export async function generateNextQuestion(
   }
 }
 
+export type GenerateBookContentOptions = {
+  existingOpeningPages?: ExistingOpeningPage[];
+  skipDailyQuota?: boolean;
+};
+
 export async function generateBookContent(
   turns: TurnData[],
   style: IllustrationStyle,
   pageCount: number,
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  options?: GenerateBookContentOptions
 ): Promise<BookContent> {
-  const prompt = buildBookGenerationPrompt(turns, style, pageCount, locale);
-  const raw = await generateTextWithJson<unknown>(prompt);
+  const prompt =
+    options?.existingOpeningPages && options.existingOpeningPages.length > 0
+      ? buildBookGenerationPrompt(
+          turns,
+          style,
+          pageCount,
+          locale,
+          options.existingOpeningPages
+        )
+      : buildBookGenerationPrompt(turns, style, pageCount, locale);
+  const raw = options?.skipDailyQuota
+    ? await generateTextWithJson<unknown>(prompt, { skipDailyQuota: true })
+    : await generateTextWithJson<unknown>(prompt);
 
   const parsed = BookContentSchema.safeParse(raw);
   if (!parsed.success) {
@@ -111,7 +132,9 @@ export async function generateBookContent(
     (p) => p.text && p.imagePrompt
   );
 
-  if (validPages.length < 3) {
+  // The buyer ordered this many pages: a shorter book is a failed generation
+  // (retried by the queue, then refunded), never a finished one.
+  if (validPages.length < pageCount) {
     throw new Error(`Too few valid pages: ${validPages.length}`);
   }
 
@@ -130,10 +153,13 @@ export async function moderateBookContent(
     title: string;
     pageTexts: string[];
   },
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  options?: { skipDailyQuota?: boolean }
 ): Promise<{ allowed: boolean; reason?: string }> {
   const prompt = buildBookModerationPrompt(content.title, content.pageTexts, locale);
-  const raw = await generateTextWithJson<unknown>(prompt);
+  const raw = options?.skipDailyQuota
+    ? await generateTextWithJson<unknown>(prompt, { skipDailyQuota: true })
+    : await generateTextWithJson<unknown>(prompt);
   const parsed = CommentModerationSchema.safeParse(raw);
 
   if (!parsed.success) {

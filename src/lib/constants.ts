@@ -119,11 +119,24 @@ export const ILLUSTRATION_STYLES = {
 
 export type IllustrationStyle = keyof typeof ILLUSTRATION_STYLES;
 
+// --- Free Mini-Book Plan ---
+export const FREE_PLAN_KEY = "free" as const;
+export type FreePlanKey = typeof FREE_PLAN_KEY;
+export const FREE_BOOK_PAGES = 2;
+export const FREE_BOOK_DAILY_LIMIT_DEFAULT = 300;
+// Reserved non-deliverable address stored on ¥0 free-book Payment rows so
+// email-based book recovery never matches or leaks free books.
+export const FREE_BOOK_PLACEHOLDER_EMAIL = "free@omoidana.invalid";
+
+export function isFreePlan(plan: string): plan is FreePlanKey {
+  return plan === FREE_PLAN_KEY;
+}
+
 // --- Pricing Plans ---
 export const PRICING_PLANS = {
-  light: { label: { ja: "ライト", en: "Light" }, pages: 4, priceYen: 1280 },
-  standard: { label: { ja: "スタンダード", en: "Standard" }, pages: 6, priceYen: 2480 },
-  premium: { label: { ja: "プレミアム", en: "Premium" }, pages: 12, priceYen: 3980 },
+  light: { label: { ja: "ライト", en: "Light" }, pages: 6, priceYen: 680 },
+  standard: { label: { ja: "スタンダード", en: "Standard" }, pages: 10, priceYen: 980 },
+  premium: { label: { ja: "プレミアム", en: "Premium" }, pages: 16, priceYen: 1480 },
 } as const satisfies Record<
   string,
   { label: LocalizedText; pages: number; priceYen: number }
@@ -137,9 +150,9 @@ export type CustomPlanKey = typeof CUSTOM_PLAN_KEY;
 export type CheckoutPlan = PricingPlan | CustomPlanKey;
 
 // カスタム（一代記）プラン: 同窓会で「厚い本にして見せたい」層向けに、premium の先を
-// 1ページ ¥300 で延長する（13-20p, 最大 ¥6,380）。
-// basePriceYen=380 は premium(12p/¥3,980)と境界で連続するよう設定: 380 + 300*12 = 3980。
-// premium 12p/¥3,980 → custom 13p/¥4,280 と段差なく連続する。
+// 1ページ ¥80 で延長する（17-30p, 最大 ¥2,600）。
+// basePriceYen=200 は premium(16p/¥1,480)と境界で連続するよう設定: 200 + 80*16 = 1480。
+// premium 16p/¥1,480 → custom 17p/¥1,560 と段差なく連続する。
 // maxPages は監査 H-2 で 40→20 に引き下げ後、Vercel Pro 化（maxDuration=600s）と
 // GEMINI_IMAGE_CONCURRENCY=4 を前提に 30 へ拡大（2026-06-11）。
 // 30p の見積り: アンカー1巡 + ceil(29/4)=8巡 ≒ 9巡 × ~25s + 本文生成 ≒ 250〜300s ≪ 600s。
@@ -147,10 +160,10 @@ export type CheckoutPlan = PricingPlan | CustomPlanKey;
 // これ以上の拡大は生成ジョブ化（ロードマップ Phase 3）とセットで行うこと。
 export const CUSTOM_PLAN_CONFIG = {
   label: { ja: "カスタム", en: "Custom" },
-  minPages: 13,
+  minPages: 17,
   maxPages: 30,
-  basePriceYen: 380,
-  perPagePriceYen: 300,
+  basePriceYen: 200,
+  perPagePriceYen: 80,
 } as const;
 
 export function calculateCustomPriceYen(pageCount: number): number {

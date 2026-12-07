@@ -1,3 +1,9 @@
+import {
+  hasLoopbackTurnstileHostname,
+  isTurnstileTestingKey,
+  parseTurnstileHostnames,
+} from "./turnstile";
+
 const REQUIRED_TEXT = [
   "GEMINI_API_KEY",
   "GEMINI_DAILY_CALL_LIMIT",
@@ -110,6 +116,34 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   const dailyLimit = Number(requireText(env, "GEMINI_DAILY_CALL_LIMIT"));
   if (!Number.isInteger(dailyLimit) || dailyLimit <= 0) {
     throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
+  }
+  for (const name of ["GEMINI_INTERVIEW_DAILY_CALL_LIMIT", "FREE_BOOK_DAILY_LIMIT"]) {
+    const raw = env[name];
+    if (typeof raw === "string" && raw.trim()) {
+      const limit = Number(raw);
+      if (!Number.isSafeInteger(limit) || limit <= 0) {
+        throw new Error(`${name} must be a positive integer`);
+      }
+    }
+  }
+  if (tier === "production") {
+    // Required, not optional: without them the free mini-book the landing page
+    // advertises answers "not available".
+    const turnstileSiteKey = requireText(env, "TURNSTILE_SITE_KEY");
+    const turnstileSecret = requireText(env, "TURNSTILE_SECRET");
+    const turnstileHostnames = parseTurnstileHostnames(
+      requireText(env, "TURNSTILE_HOSTNAMES")
+    );
+
+    if (isTurnstileTestingKey(turnstileSiteKey)) {
+      throw new Error("Production TURNSTILE_SITE_KEY must not be a test key");
+    }
+    if (isTurnstileTestingKey(turnstileSecret)) {
+      throw new Error("Production TURNSTILE_SECRET must not be a test key");
+    }
+    if (hasLoopbackTurnstileHostname(turnstileHostnames)) {
+      throw new Error("Production TURNSTILE_HOSTNAMES must not include localhost or 127.0.0.1");
+    }
   }
   const stripeKey = requireText(env, "STRIPE_SECRET_KEY");
   const stripePattern = tier === "staging" ? /^(sk|rk)_test_/ : /^(sk|rk)_live_/;

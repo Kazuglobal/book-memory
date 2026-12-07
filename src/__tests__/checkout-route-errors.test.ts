@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   paymentFindFirst: vi.fn(),
   paymentCreate: vi.fn(),
   checkoutCreate: vi.fn(),
+  checkoutExpire: vi.fn(),
   getBaseUrl: vi.fn(() => "http://127.0.0.1:3000"),
   getStripeTaxMode: vi.fn(() => "manual"),
   assertCanEditInterview: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock("@/lib/stripe", () => ({
     checkout: {
       sessions: {
         create: mocks.checkoutCreate,
+        expire: mocks.checkoutExpire,
       },
     },
   }),
@@ -89,6 +91,40 @@ describe("checkout route Stripe configuration errors", () => {
       error:
         "決済の設定に問題があり、いまお支払いを始められません。お手数ですが、時間をおいてもう一度お試しください。",
     });
+    expect(mocks.paymentCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { amount_total: 2480, currency: "jpy" },
+    { amount_total: 980, currency: "usd" },
+    { amount_total: null, currency: "jpy" },
+  ])("expires a new session with an unexpected total or currency ($amount_total $currency)", async (stripeTotal) => {
+    mocks.getStripeTaxMode.mockReturnValue("manual");
+    mocks.interviewFindUnique.mockResolvedValue({ id: "clxinterviewabcdefghij", status: "completed" });
+    mocks.assertCanEditInterview.mockResolvedValue(true);
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_wrong_total",
+      url: "https://checkout.stripe.com/wrong-total",
+      ...stripeTotal,
+    });
+    mocks.checkoutExpire.mockResolvedValue({ status: "expired" });
+
+    const { POST } = await import("@/app/api/checkout/route");
+    const response = await POST(new Request("http://localhost:3000/api/checkout", {
+      method: "POST",
+      body: JSON.stringify({
+        interviewId: "clxinterviewabcdefghij",
+        illustrationStyle: "storybook",
+        plan: "standard",
+        email: "reader@example.com",
+      }),
+    }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(mocks.checkoutExpire).toHaveBeenCalledWith("cs_wrong_total");
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });
@@ -201,7 +237,7 @@ describe("checkout route - custom plan validation", () => {
     expect(json).toEqual({
       success: false,
       error:
-        "For the custom plan, please specify a whole number of pages between 13 and 30.",
+        "For the custom plan, please specify a whole number of pages between 17 and 30.",
     });
     expect(mocks.checkoutCreate).not.toHaveBeenCalled();
   });
@@ -240,14 +276,19 @@ describe("checkout route - custom plan validation", () => {
     expect(response.status).toBe(400);
   });
 
-  it("creates checkout with price_data and unit_amount for custom plan (15 pages)", async () => {
+  it("creates checkout with price_data and unit_amount for custom plan (20 pages)", async () => {
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",
       status: "completed",
     });
     mocks.assertCanEditInterview.mockResolvedValue(true);
     mocks.paymentFindFirst.mockResolvedValue(null);
-    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_custom", url: "https://checkout.stripe.com/custom" });
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_custom",
+      url: "https://checkout.stripe.com/custom",
+      amount_total: 1800,
+      currency: "jpy",
+    });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_custom" });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -258,7 +299,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })
@@ -270,7 +311,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 4880,
+              unit_amount: 1800,
             }),
           }),
         ],
@@ -280,14 +321,17 @@ describe("checkout route - custom plan validation", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           plan: "custom",
-          pageCount: 15,
-          amountYen: 4880,
+          pageCount: 20,
+          amountYen: 1800,
         }),
       })
     );
   });
 
-  it("enables Stripe automatic tax when configured", async () => {
+  it.each([
+    { taxBehavior: "inclusive", expectedStatus: 200 },
+    { taxBehavior: "exclusive", expectedStatus: 503 },
+  ])("accepts a fixed price with Stripe Tax only when tax is included ($taxBehavior)", async ({ taxBehavior, expectedStatus }) => {
     mocks.getStripeTaxMode.mockReturnValue("automatic");
     mocks.interviewFindUnique.mockResolvedValue({
       id: "clxinterviewabcdefghij",
@@ -295,7 +339,13 @@ describe("checkout route - custom plan validation", () => {
     });
     mocks.assertCanEditInterview.mockResolvedValue(true);
     mocks.paymentFindFirst.mockResolvedValue(null);
-    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_tax", url: "https://checkout.stripe.com/tax" });
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_tax",
+      url: "https://checkout.stripe.com/tax",
+      amount_total: 980,
+      currency: "jpy",
+      line_items: { data: [{ price: { tax_behavior: taxBehavior } }] },
+    });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_tax" });
 
     const { POST } = await import("@/app/api/checkout/route");
@@ -311,10 +361,14 @@ describe("checkout route - custom plan validation", () => {
       })
     );
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(expectedStatus);
+    expect(mocks.checkoutExpire).toHaveBeenCalledTimes(expectedStatus === 503 ? 1 : 0);
     expect(mocks.checkoutCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         automatic_tax: { enabled: true },
+        currency: "jpy",
+        adaptive_pricing: { enabled: false },
+        expand: ["line_items"],
       })
     );
   });
@@ -330,6 +384,8 @@ describe("checkout route - custom plan validation", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_custom_tax",
       url: "https://checkout.stripe.com/custom-tax",
+      amount_total: 1800,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_tax" });
 
@@ -341,7 +397,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })
@@ -354,7 +410,7 @@ describe("checkout route - custom plan validation", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 4880,
+              unit_amount: 1800,
               tax_behavior: "inclusive",
             }),
           }),
@@ -374,6 +430,8 @@ describe("checkout route - custom plan validation", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_custom_manual",
       url: "https://checkout.stripe.com/custom-manual",
+      amount_total: 1800,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_manual" });
 
@@ -385,7 +443,7 @@ describe("checkout route - custom plan validation", () => {
           interviewId: "clxinterviewabcdefghij",
           illustrationStyle: "watercolor",
           plan: "custom",
-          customPageCount: 15,
+          customPageCount: 20,
           email: "test@example.com",
         }),
       })

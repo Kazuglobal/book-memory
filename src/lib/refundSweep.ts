@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { FREE_PLAN_KEY } from "./constants";
 import {
   isPartialRefundWithinLimit,
   PARTIAL_REFUND_SPIKE_THRESHOLD,
@@ -57,6 +58,9 @@ export async function runRefundSweep(
   const unrefundedPartial = await prisma.payment.findMany({
     where: {
       status: "paid",
+      // Free mini-books took no payment: never refund them (branch rule), and
+      // only rows nobody has triaged yet (main's RR3-05 review state).
+      plan: { not: FREE_PLAN_KEY },
       refundReviewStatus: "none",
       createdAt: { gte: new Date(Date.now() - PARTIAL_REFUND_WINDOW_MS) },
       // A page that really ended without an image, not just a status label.
@@ -73,7 +77,8 @@ export async function runRefundSweep(
       // and persist refundReviewStatus="required" on Payment (RR3-05).
       if (!(await isPartialRefundWithinLimit(payment.id))) {
         await prisma.payment.updateMany({
-          where: { id: payment.id, status: "paid", refundReviewStatus: "none" },
+          // Free mini-books are never put under review (see refundPartialBook).
+          where: { id: payment.id, status: "paid", plan: { not: FREE_PLAN_KEY }, refundReviewStatus: "none" },
           data: { refundReviewStatus: "required" },
         });
         continue;
@@ -158,6 +163,7 @@ export async function runRefundSweep(
     manualRequired: await prisma.payment.count({
       where: {
         status: "paid",
+        plan: { not: FREE_PLAN_KEY },
         OR: [
           { refundReviewStatus: "required" },
           {

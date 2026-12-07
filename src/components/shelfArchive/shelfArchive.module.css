@@ -158,6 +158,27 @@
   color: var(--sheet);
 }
 
+.stopAutoplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--cobalt);
+  background: rgba(236, 232, 224, 0.72);
+  color: var(--cobalt);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.3s var(--ease),
+    color 0.3s var(--ease);
+}
+
+.stopAutoplay:hover {
+  background: var(--cobalt);
+  color: var(--sheet);
+}
+
 /* ---- 網点の大きな漢字 ------------------------------------------------ */
 .kanji {
   position: absolute;
@@ -925,6 +946,229 @@
 /* 320〜420px では冊数と操作の説明が並ばない。説明は省き、冊数を切らずに出す。 */
 @media (max-width: 419px) {
   .footerHint {
+    display: none;
+  }
+}
+
+/* ---- 埋め込み表示（LP の見本本棚） ------------------------------------ */
+.embedded {
+  width: 100%;
+  margin-left: 0;
+  height: 520px;
+  min-height: 0;
+  max-height: none;
+  border-radius: 4px;
+  border: 1px solid rgba(20, 20, 20, 0.14);
+  box-shadow: none;
+  --H: min(44cqh, 31cqw);
+  --cy: 41%;
+  --arrow-x: min(30cqw, 340px);
+}
+
+.embedded .topbar {
+  height: 56px;
+  padding: 0 24px;
+}
+
+.embedded .kanji {
+  font-size: min(17cqh, 11cqw);
+}
+
+.embedded .caption {
+  top: calc(var(--cy) + var(--H) / 2 + 3.2cqh);
+  gap: 6px;
+}
+
+.embedded .captionTitle {
+  font-size: clamp(20px, 2.8cqw, 36px);
+}
+
+.embedded .captionTitleLong {
+  font-size: clamp(18px, 2.2cqw, 28px);
+}
+
+.embedded .captionTitleMask {
+  min-height: calc(clamp(20px, 2.8cqw, 36px) * 1.35);
+}
+
+.embedded .arrow {
+  top: calc(var(--cy) + var(--H) / 2 + 3.2cqh + 1.4cqw);
+}
+
+.embedded .ruler {
+  left: 24px;
+  right: 24px;
+  bottom: 40px;
+}
+
+.embedded .footer {
+  left: 24px;
+  right: 24px;
+  bottom: 14px;
+}
+
+@media (max-width: 767px) {
+  .embedded {
+    height: 470px;
+    min-height: 0;
+    border-radius: 4px;
+    --H: min(60cqw, 41cqh);
+    --cy: 41%;
+  }
+
+  .embedded .topbar {
+    height: 52px;
+    padding: 0 16px;
+  }
+
+  .embedded .stopAutoplay {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  .embedded .caption {
+    top: calc(var(--cy) + var(--H) / 2 + 2.8cqh);
+    width: min(calc(100cqw - 108px), 500px);
+    gap: 5px;
+  }
+
+  .embedded .captionTitle {
+    max-width: 100%;
+    font-size: 20px;
+  }
+
+  .embedded .captionTitleLong {
+    font-size: 17px;
+  }
+
+  .embedded .captionTitleMask {
+    min-height: calc(20px * 1.35);
+  }
+
+  .embedded .arrow {
+    top: auto;
+    bottom: 96px;
+    margin: 0;
+  }
+
+  .embedded .ruler {
+    left: 16px;
+    right: 16px;
+    bottom: 42px;
+  }
+
+  .embedded .footer {
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+  }
+}
+
+/* ---- クラス・グループ切替タブ（実本棚でグループ設定があるとき） -------- */
+.groupBar {
+  position: relative;
+  z-index: 25;
+  width: calc(100vw - var(--sbw, 0px));
+  margin-left: calc(50% - 50vw + var(--sbw, 0px) / 2);
+  background: #ece8e0;
+  border-bottom: 1px solid rgba(20, 20, 20, 0.14);
+  font-family: var(--font-noto-sans-jp), var(--font-zen-kaku-gothic), "Hiragino Sans", system-ui, sans-serif;
+}
+
+.groupBarEmbedded {
+  width: 100%;
+  margin-left: 0;
+  border-radius: 4px 4px 0 0;
+  border: 1px solid rgba(20, 20, 20, 0.14);
+  border-bottom: 0;
+}
+
+.groupBarInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px 36px;
+}
+
+.groupTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid rgba(20, 20, 20, 0.16);
+  border-radius: 2px;
+  background: #f3f0ea;
+  color: #141414;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.groupTab:hover {
+  border-color: #1f3fb0;
+  color: #1f3fb0;
+}
+
+.groupTab:focus-visible {
+  outline: 2px solid #1f3fb0;
+  outline-offset: 2px;
+}
+
+.groupTabActive {
+  background: #1f3fb0;
+  border-color: #1f3fb0;
+  color: #f3f0ea;
+}
+
+.groupTabActive:hover {
+  background: #18328f;
+  border-color: #18328f;
+  color: #f3f0ea;
+}
+
+.groupTabCount {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #5c5952;
+}
+
+.groupTabActive .groupTabCount {
+  color: #e0e5f2;
+}
+
+.groupEmpty {
+  position: relative;
+  width: calc(100vw - var(--sbw, 0px));
+  margin-left: calc(50% - 50vw + var(--sbw, 0px) / 2);
+  padding: 56px 24px 64px;
+  background: #ece8e0;
+  border-bottom: 1px solid rgba(20, 20, 20, 0.14);
+  text-align: center;
+  color: #141414;
+}
+
+@media (max-width: 767px) {
+  .groupBarInner {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 10px 16px;
+    scrollbar-width: none;
+  }
+
+  .groupBarInner::-webkit-scrollbar {
     display: none;
   }
 }

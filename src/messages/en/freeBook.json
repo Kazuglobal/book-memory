@@ -1,0 +1,21 @@
+{
+  "kicker": "Try free first",
+  "badge": "¥0 · No card needed",
+  "title": "Create a free 2-page mini-book",
+  "descriptionShelf": "Create a 2-page mini-book with no payment or email required, and publish it right onto the shelf. Whenever you want the full story, upgrade to 6–30 pages with a dedicated cover.",
+  "descriptionSolo": "Create a 2-page mini-book for free with no payment or email required. Whenever you want the full story, upgrade to 6–30 pages with a dedicated cover.",
+  "highlights": {
+    "pages": "2 illustrated pages (page 1 serves as the cover)",
+    "shelf": "Shareable link and shelf publishing included",
+    "upgrade": "Upgrading keeps your 2 finished illustrations (unless you replaced one with a photo)"
+  },
+  "turnstilePrompt": "Complete the quick human check above to create your free mini-book.",
+  "turnstileError": "Verification failed to load. Please reload the page and try again.",
+  "cta": "Create free 2-page book",
+  "ctaLoading": "Preparing your free mini-book…",
+  "dailyLimitNotice": "Today's free mini-book limit (300 per day) has been reached. Please try again tomorrow (after 00:00 UTC), or choose a paid plan below to start right away.",
+  "unavailableNotice": "Free mini-books are temporarily unavailable. You can still create a full book using any paid plan below.",
+  "errors": {
+    "startFailed": "Could not start creating your free mini-book"
+  }
+}

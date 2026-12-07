@@ -1,5 +1,5 @@
 // --- Re-export from constants (Single Source of Truth) ---
-export type { IllustrationStyle, PricingPlan, CheckoutPlan } from "@/lib/constants";
+export type { IllustrationStyle, PricingPlan, CheckoutPlan, FreePlanKey } from "@/lib/constants";
 
 // --- API Response ---
 export type ApiResponse<T> =
@@ -59,6 +59,7 @@ export interface BookSummary {
   id: string;
   title: string;
   authorName: string | null;
+  groupName?: string | null;
   isLatest: boolean;
   illustrationStyle: string;
   status: BookStatus;
@@ -74,6 +75,7 @@ export interface Shelf {
   name: string;
   eventDate: string | null;
   description: string | null;
+  groups?: string[];
   joinToken: string;
   shareUuid: string;
   createdAt: string;

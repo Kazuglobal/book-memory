@@ -100,6 +100,13 @@
     "cursorOpenSub": "ひらく",
     "kanjiLeft": "思い出",
     "kanjiRight": "の本棚",
+    "groupFilterLabel": "Filter shelf by class or group",
+    "groupAll": "All",
+    "groupOther": "Other",
+    "groupBookCount": "{count, plural, one {# book} other {# books}}",
+    "groupEmptyTitle": "No books in {groupName} yet",
+    "groupEmptyDescription": "Be the first in this group to add a picture book.",
+    "groupAddBook": "Add a book to {groupName}",
     "ownerEditHint": "Open it with “Read this book” to edit the title and text."
   },
   "shelfLabel": "Shelf: {shelfName}"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import RemoveBookButton from "@/components/RemoveBookButton";
 import type { OwnerImageChange } from "@/components/OwnerImageTools";
@@ -59,6 +59,8 @@ interface Props {
   canManage?: boolean;
   removing?: boolean;
   removeError?: string | null;
+  /** 見本の本棚（LP）として開く。仮の作成日を出さず、見出し id を一意にする。 */
+  demo?: boolean;
   /** 紙が広がり始める（閉じるときは戻っていく）表紙の矩形。 */
   getOriginRect(): DOMRect | null;
   loadPages(book: ArchiveBook): Promise<PageData[]>;
@@ -119,6 +121,7 @@ export default function BookDetailSheet({
   canManage = false,
   removing = false,
   removeError = null,
+  demo = false,
   getOriginRect,
   loadPages,
   onRead,
@@ -130,6 +133,8 @@ export default function BookDetailSheet({
   const t = useTranslations("shelfView");
   const format = useFormatter();
   const locale = useLocale() as SupportedLocale;
+  const generatedTitleId = useId();
+  const titleId = demo ? generatedTitleId : "shelf-archive-sheet-title";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const animations = useRef<Animation[]>([]);
@@ -399,6 +404,7 @@ export default function BookDetailSheet({
     <dialog
       ref={dialogRef}
       className={styles.sheet}
+      data-shelf-archive-sheet=""
       // 見出し（h2）はリーダーを開くと描かれないので、名前は題名で直接付ける。
       aria-label={book?.title}
       data-testid="shelf-archive-sheet"
@@ -454,13 +460,15 @@ export default function BookDetailSheet({
                   </span>
                 </div>
                 <div className={styles.line}>
-                  <h2 id="shelf-archive-sheet-title" className={`${styles.lineInner} ${styles.sheetTitle}`} data-rise>
+                  <h2 id={titleId} className={`${styles.lineInner} ${styles.sheetTitle}`} data-rise>
                     {book.title}
                   </h2>
                 </div>
                 <div className={styles.line}>
                   <span className={`${styles.lineInner} ${styles.sheetMeta}`} data-rise>
-                    <span>{format.dateTime(new Date(book.createdAt), { dateStyle: "medium" })}</span>
+                    {!demo && book.groupName && <span>{book.groupName}</span>}
+                    {!demo && <span>{format.dateTime(new Date(book.createdAt), { dateStyle: "medium" })}</span>}
+                    {demo && book.subtitle && <span>{book.subtitle}</span>}
                     {styleLabel && <span>{styleLabel}</span>}
                     {pages.length > 0 && <span>{t("archive.pages", { count: pages.length })}</span>}
                     {book.status === "partial" && <span>{t("card.partial")}</span>}

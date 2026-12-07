@@ -59,6 +59,7 @@ describe("/join/[joinToken] page", () => {
       select: {
         id: true,
         name: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
         answerDeadline: true,
@@ -67,6 +68,8 @@ describe("/join/[joinToken] page", () => {
     expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith({
       shelfName: "同期会 2026",
       joinToken: "550e8400-e29b-41d4-a716-446655440000",
+      groups: [],
+      initialGroup: null,
     });
     expect(pageModule.metadata).toEqual({
       robots: {
@@ -74,6 +77,29 @@ describe("/join/[joinToken] page", () => {
         follow: false,
       },
     });
+  });
+
+  // Next passes a repeated query key as an array: /join/<token>?group=a&group=b.
+  // The page used to call .trim() on it and crash; it now takes the first value.
+  it("survives ?group= given twice and preselects the first class", async () => {
+    mocks.shelfFindUnique.mockResolvedValue({
+      id: "shelf_1",
+      name: "同期会 2026",
+      groupsJson: JSON.stringify(["3年A組", "3年B組"]),
+      joinToken: "550e8400-e29b-41d4-a716-446655440000",
+    });
+
+    const pageModule = await import("@/app/join/[joinToken]/page");
+    renderToStaticMarkup(
+      await pageModule.default({
+        params: Promise.resolve({ joinToken: "550e8400-e29b-41d4-a716-446655440000" }),
+        searchParams: Promise.resolve({ group: ["3年B組", "3年A組"] }),
+      })
+    );
+
+    expect(mocks.shelfJoinFormProps).toHaveBeenCalledWith(
+      expect.objectContaining({ groups: ["3年A組", "3年B組"], initialGroup: "3年B組" })
+    );
   });
 
   it("links to the public shelf so participants can see everyone's books (F-4+)", async () => {

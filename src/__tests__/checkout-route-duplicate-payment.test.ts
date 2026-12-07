@@ -80,6 +80,8 @@ describe("checkout route duplicate-payment race (P2002 backstop)", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_dup",
       url: "https://checkout.stripe.com/dup",
+      amount_total: 980,
+      currency: "jpy",
     });
     // The DB partial unique index rejects the second pending insert.
     mocks.paymentCreate.mockRejectedValue(
@@ -122,6 +124,8 @@ describe("checkout route duplicate-payment race (P2002 backstop)", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_dup2",
       url: "https://checkout.stripe.com/dup2",
+      amount_total: 980,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockRejectedValue(
       Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
@@ -155,6 +159,8 @@ describe("checkout route duplicate-payment race (P2002 backstop)", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_err",
       url: "https://checkout.stripe.com/err",
+      amount_total: 980,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockRejectedValue(new Error("connection reset"));
 

@@ -100,6 +100,13 @@
     "cursorOpenSub": "OPEN",
     "kanjiLeft": "思い出",
     "kanjiRight": "の本棚",
+    "groupFilterLabel": "クラス・グループで切り替え",
+    "groupAll": "すべて",
+    "groupOther": "その他",
+    "groupBookCount": "{count}冊",
+    "groupEmptyTitle": "「{groupName}」にはまだ絵本がありません",
+    "groupEmptyDescription": "このクラスの最初の一冊をつくってみませんか？",
+    "groupAddBook": "「{groupName}」に絵本をくわえる",
     "ownerEditHint": "「この絵本をよむ」でひらくと、タイトルと本文を編集できます。"
   },
   "shelfLabel": "本棚: {shelfName}"

@@ -7,6 +7,8 @@
     "answerDeadlineLabel": "Answer deadline (optional)",
     "answerDeadlineHint": "Shown in the reminder message and on the join page.",
     "descriptionLabel": "Message from the organizer (optional)",
+    "groupsLabel": "Classes or groups (optional)",
+    "groupsHint": "Class or group tabs shown on the shelf. You can add or update them anytime.",
     "saveButton": "Save changes",
     "saving": "Saving...",
     "saved": "Saved",

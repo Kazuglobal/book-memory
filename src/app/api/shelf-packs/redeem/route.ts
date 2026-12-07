@@ -7,8 +7,8 @@ import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/i18n";
 import {
   assertCanEditInterview,
   readOwnedInterviewCookies,
-  verifyInterviewOwnerToken,
 } from "@/lib/interviewOwnership";
+import { participantAlreadyHasSeat } from "@/lib/shelfPackEligibility";
 import { createBookOwnerCookie } from "@/lib/bookOwnership";
 import {
   alertOnRapidShelfPackConsumption,
@@ -28,7 +28,7 @@ import {
 import { checkCheckoutRateLimit, getClientKey } from "@/lib/rateLimit";
 import { isD1Runtime } from "@/lib/d1Atomic";
 import { hasGeminiQuotaForBook } from "@/lib/geminiQuota";
-import { PRICING_PLANS } from "@/lib/constants";
+import { FREE_PLAN_KEY, PRICING_PLANS } from "@/lib/constants";
 import { getStripe } from "@/lib/stripe";
 import {
   peekCompletedCheckout,
@@ -72,53 +72,6 @@ function isUniqueConstraintError(error: unknown): boolean {
     error !== null &&
     "code" in error &&
     (error as { code?: unknown }).code === "P2002"
-  );
-}
-
-// S-M1: enforce "at most one prepaid shelf-pack seat per participant (browser)
-// per shelf". Interview owner cookies are path="/", so the browser presents
-// every interview it owns; we check whether any OTHER owned interview in the
-// same shelf already consumed a seat (pending/paid shelf-pack Payment), verifying
-// each owner cookie's signature to avoid false positives from forged cookies.
-// Residual: clearing cookies / incognito yields a fresh identity — unavoidable
-// without accounts (a deliberate product constraint); bounded by the pack's
-// total seat count and per-IP rate limiting.
-async function participantAlreadyHasSeat(
-  request: Request,
-  shelfId: string,
-  currentInterviewId: string
-): Promise<boolean> {
-  const ownedCookies = readOwnedInterviewCookies(request).filter(
-    (cookie) => cookie.interviewId !== currentInterviewId
-  );
-  if (ownedCookies.length === 0) {
-    return false;
-  }
-
-  // Bound the work: a real participant owns a handful of interviews.
-  const candidateIds = ownedCookies.slice(0, 30).map((cookie) => cookie.interviewId);
-  const consumingInterviews = await prisma.interview.findMany({
-    where: {
-      id: { in: candidateIds },
-      shelfId,
-      payments: {
-        some: { shelfPackId: { not: null }, status: { in: ["pending", "paid"] } },
-      },
-    },
-    select: { id: true, ownerTokenSalt: true },
-  });
-
-  const valueByInterviewId = new Map(
-    ownedCookies.map((cookie) => [cookie.interviewId, cookie.value])
-  );
-  return consumingInterviews.some(
-    (interview) =>
-      interview.ownerTokenSalt != null &&
-      verifyInterviewOwnerToken(
-        interview.id,
-        interview.ownerTokenSalt,
-        valueByInterviewId.get(interview.id) ?? ""
-      )
   );
 }
 
@@ -210,7 +163,9 @@ export async function POST(request: Request) {
     // prepaid seat out of reach. Expiring it is destructive, so it waits until
     // every check below says the seat can really be used.
     const abandonedStripeCheckout =
-      existingPayment?.status === "pending" && !existingPayment.shelfPackId
+      existingPayment?.status === "pending" &&
+      !existingPayment.shelfPackId &&
+      existingPayment.plan !== FREE_PLAN_KEY
         ? existingPayment
         : null;
 
@@ -268,7 +223,7 @@ export async function POST(request: Request) {
           );
     }
 
-    if (await participantAlreadyHasSeat(request, shelfId, interviewId)) {
+    if (await participantAlreadyHasSeat(readOwnedInterviewCookies(request), shelfId, interviewId)) {
       return NextResponse.json(
         {
           success: false,

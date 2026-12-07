@@ -1,13 +1,12 @@
 "use client";
 
-// AI interview demo — auto-playing back-and-forth chat animation.
-// Ported from the handoff (components/sections.jsx). Demo speed is fixed to
-// "normal" (the prototype's tweak panel is not shipped in production).
+// AI interview demo — editorial transcript sheet echoing ShelfArchive & BookDetailSheet.
 
 import { useEffect, useRef, useState } from "react";
 import type { Copy } from "./copy";
 import { EhonAvatar } from "./Book";
 import { useReducedMotion } from "./useReducedMotion";
+import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
 
 function TypingDots({ dark = false }: { dark?: boolean }) {
   return (
@@ -19,7 +18,7 @@ function TypingDots({ dark = false }: { dark?: boolean }) {
             width: 6,
             height: 6,
             borderRadius: "50%",
-            background: dark ? "rgba(253,250,243,.7)" : "var(--ink-3)",
+            background: dark ? "rgba(243,240,234,.85)" : "var(--cobalt)",
             animation: `dot-bounce 1.1s ease-in-out ${i * 0.15}s infinite`,
           }}
         />
@@ -31,7 +30,7 @@ function TypingDots({ dark = false }: { dark?: boolean }) {
 type Phase = "q-typing" | "q" | "a-typing" | "a";
 type Message = { role: "ai" | "me"; text: string } | { role: "ai-typing" | "me-typing" };
 
-const accentVar = "var(--accent)";
+const cobaltVar = "var(--cobalt)";
 
 export function InterviewDemo({ copy }: { copy: Copy }) {
   const turns = copy.demo.turns;
@@ -109,89 +108,246 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
   const isJa = copy.locale === "ja";
 
   return (
-    <section id="demo" className="omoide-pad" style={{ padding: "88px 56px" }}>
-      <div className="omoide-grid-2" style={{ maxWidth: 1180, margin: "0 auto", display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: 80, alignItems: "center" }}>
-        <div>
-          <div className="eyebrow" style={{ marginBottom: 12 }}>
-            {copy.demo.eyebrow}
-          </div>
-          <h2 style={{ fontSize: 44, margin: "0 0 16px", textWrap: "balance" }}>{copy.demo.title}</h2>
-          <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 24px", maxWidth: 460 }}>{copy.demo.sub}</p>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <span className="pill pill-dot">{copy.demo.progress.replace("{n}", String(progressN)).replace("{total}", String(total))}</span>
-            <button onClick={() => setPaused((p) => !p)} className="btn btn-ghost" style={{ padding: "6px 14px", fontSize: 12 }}>
+    <section
+      id="demo"
+      className="omoide-pad"
+      style={{
+        padding: "88px 56px",
+        background: "var(--bg)",
+        borderBottom: "1px solid var(--line)",
+      }}
+    >
+      <div
+        className="omoide-grid-2"
+        style={{
+          maxWidth: 1240,
+          margin: "0 auto",
+          display: "grid",
+          gridTemplateColumns: "0.95fr 1.15fr",
+          gap: 72,
+          alignItems: "center",
+        }}
+      >
+        <ArchiveReveal>
+          <ArchiveEyebrow index="02" label={copy.demo.eyebrow} />
+          <h2 style={{ fontSize: 40, margin: "0 0 16px", textWrap: "balance" }}>{copy.demo.title}</h2>
+          <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 24px", maxWidth: 440, lineHeight: 1.8 }}>
+            {copy.demo.sub}
+          </p>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span className="pill pill-dot">
+              {copy.demo.progress.replace("{n}", String(progressN)).replace("{total}", String(total))}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              className="btn btn-ghost"
+              style={{ minHeight: 36, padding: "6px 14px", fontSize: 11.5 }}
+            >
               {paused ? (isJa ? "▶ 再生" : "▶ Play") : isJa ? "❚❚ 一時停止" : "❚❚ Pause"}
             </button>
-            <button onClick={restart} className="btn btn-ghost" style={{ padding: "6px 14px", fontSize: 12 }}>
+            <button
+              type="button"
+              onClick={restart}
+              className="btn btn-ghost"
+              style={{ minHeight: 36, padding: "6px 14px", fontSize: 11.5 }}
+            >
               ↻ {copy.demo.starter}
             </button>
           </div>
-          <div style={{ display: "flex", gap: 4, marginTop: 18 }}>
-            {Array.from({ length: total }).map((_, i) => (
-              <div
-                key={i}
+
+          {/* Cobalt ruler progress mirroring ShelfArchive VolumeRuler */}
+          <div style={{ marginTop: 22 }}>
+            <div style={{ display: "flex", gap: 6 }}>
+              {Array.from({ length: total }).map((_, i) => (
+                <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                  <div
+                    style={{
+                      height: 2,
+                      background:
+                        i < progressN
+                          ? cobaltVar
+                          : i === step
+                            ? "rgba(31, 63, 176, 0.35)"
+                            : "var(--line)",
+                      transition: "background-color 0.4s var(--ease)",
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10,
+                      color: i < progressN || i === step ? "var(--cobalt)" : "var(--ink-3)",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </ArchiveReveal>
+
+        <ArchiveReveal delayMs={110}>
+          <div
+            style={{
+              background: "var(--paper)",
+              borderRadius: 4,
+              border: "1px solid var(--line)",
+              boxShadow: "var(--shadow-2)",
+              padding: 0,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              height: 500,
+            }}
+          >
+            {/* Editorial topbar echoing ShelfArchive .topbar */}
+            <div
+              style={{
+                padding: "14px 20px",
+                borderBottom: "1px solid var(--line)",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                color: "var(--cobalt)",
+              }}
+            >
+              <span
                 style={{
-                  flex: 1,
-                  height: 3,
-                  borderRadius: 2,
-                  background: i < progressN ? accentVar : i === step ? `color-mix(in oklab, ${accentVar} 35%, var(--line))` : "var(--line)",
-                  transition: "background .4s",
+                  width: 7,
+                  height: 7,
+                  borderRadius: "50%",
+                  background: "var(--cobalt)",
+                  animation: paused ? "none" : "float-y 1.4s ease-in-out infinite",
                 }}
               />
-            ))}
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: "var(--paper)",
-            borderRadius: 20,
-            border: "1px solid var(--line)",
-            boxShadow: "var(--shadow-2)",
-            padding: 0,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            height: 520,
-          }}
-        >
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--line-2)", display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--leaf)", animation: paused ? "none" : "float-y 1.4s ease-in-out infinite" }} />
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>{copy.brand} · {isJa ? "インタビュー" : "interview"}</div>
-            <div style={{ marginLeft: "auto", fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
-              {progressN}/{total}
+              <span
+                style={{
+                  fontFamily: "var(--font-sans)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                }}
+              >
+                {copy.brand}
+              </span>
+              <span aria-hidden="true" style={{ width: 22, height: 1, background: "var(--cobalt)" }} />
+              <span
+                style={{
+                  fontFamily: "var(--font-sans)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
+                  color: "var(--ink-3)",
+                }}
+              >
+                {isJa ? "インタビュー" : "INTERVIEW"}
+              </span>
+              <div
+                style={{
+                  marginLeft: "auto",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: "var(--cobalt)",
+                  fontFamily: "var(--font-mono)",
+                  letterSpacing: "0.1em",
+                }}
+              >
+                {String(progressN).padStart(2, "0")} / {String(total).padStart(2, "0")}
+              </div>
             </div>
-          </div>
-          <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "20px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
-            {messages.map((m, i) => {
-              const isAi = m.role === "ai" || m.role === "ai-typing";
-              const isTyping = m.role === "ai-typing" || m.role === "me-typing";
-              if (isAi) {
+
+            <div
+              ref={scrollRef}
+              tabIndex={0}
+              role="region"
+              aria-label={copy.locale === "ja" ? "AIインタビューのやりとり" : "AI interview transcript"}
+              style={{
+                flex: 1,
+                overflowY: "auto",
+                padding: "22px 20px",
+                display: "flex",
+                flexDirection: "column",
+                gap: 14,
+              }}
+            >
+              {messages.map((m, i) => {
+                const isAi = m.role === "ai" || m.role === "ai-typing";
+                const isTyping = m.role === "ai-typing" || m.role === "me-typing";
+                if (isAi) {
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: 10,
+                        animation: "msgIn 0.45s cubic-bezier(.2,.8,.2,1)",
+                      }}
+                    >
+                      <EhonAvatar size={28} accent={cobaltVar} />
+                      {isTyping ? <TypingDots /> : <div className="bubble ai">{"text" in m ? m.text : ""}</div>}
+                    </div>
+                  );
+                }
                 return (
-                  <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10, animation: "msgIn .4s cubic-bezier(.2,.7,.3,1)" }}>
-                    <EhonAvatar size={28} accent={accentVar} />
-                    {isTyping ? <TypingDots /> : <div className="bubble ai">{"text" in m ? m.text : ""}</div>}
+                  <div
+                    key={i}
+                    style={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      animation: "msgInR 0.45s cubic-bezier(.2,.8,.2,1)",
+                    }}
+                  >
+                    {isTyping ? <TypingDots dark /> : <div className="bubble me">{"text" in m ? m.text : ""}</div>}
                   </div>
                 );
-              }
-              return (
-                <div key={i} style={{ display: "flex", justifyContent: "flex-end", animation: "msgInR .4s cubic-bezier(.2,.7,.3,1)" }}>
-                  {isTyping ? <TypingDots dark /> : <div className="bubble me">{"text" in m ? m.text : ""}</div>}
-                </div>
-              );
-            })}
-          </div>
-          <div style={{ padding: 14, borderTop: "1px solid var(--line-2)", display: "flex", gap: 8, alignItems: "center" }}>
-            <div style={{ flex: 1, padding: "10px 14px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--bg)", fontSize: 13, color: "var(--ink-3)", fontStyle: "italic" }}>
-              {phase === "a-typing" ? (isJa ? "入力中…" : "Typing…") : copy.demo.placeholder}
+              })}
             </div>
-            {/* Decoration of the demo's input bar, not a working control. Muted
-                with a lighter fill rather than opacity, so its text keeps 4.5:1. */}
-            <span className="btn btn-primary" aria-hidden="true" style={{ padding: "10px 18px", fontSize: 13, background: "var(--ink-3)" }}>
-              {copy.demo.send}
-            </span>
+
+            <div
+              style={{
+                padding: "12px 16px",
+                borderTop: "1px solid var(--line)",
+                background: "var(--bg)",
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+              }}
+            >
+              <div
+                style={{
+                  flex: 1,
+                  padding: "10px 14px",
+                  borderRadius: 2,
+                  border: "1px solid var(--line)",
+                  background: "var(--paper)",
+                  fontSize: 13,
+                  color: "var(--ink-3)",
+                }}
+              >
+                {phase === "a-typing" ? (isJa ? "入力中…" : "Typing…") : copy.demo.placeholder}
+              </div>
+              {/* Decoration of the demo's input bar, not a working control. */}
+              <span
+                className="btn btn-primary"
+                aria-hidden="true"
+                style={{
+                  minHeight: 38,
+                  padding: "8px 16px",
+                  fontSize: 12,
+                  background: "var(--ink-3)",
+                  borderColor: "var(--ink-3)",
+                }}
+              >
+                {copy.demo.send}
+              </span>
+            </div>
           </div>
-        </div>
+        </ArchiveReveal>
       </div>
     </section>
   );

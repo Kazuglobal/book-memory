@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { FREE_BOOK_PLACEHOLDER_EMAIL, FREE_PLAN_KEY } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import {
   DEFAULT_LOCALE,
@@ -192,14 +193,21 @@ export type RecoverableBook = {
 export async function findRecoverableBooks(
   email: string
 ): Promise<RecoverableBook[]> {
+  const normalizedEmail = normalizeRecoveryEmail(email);
+  if (normalizedEmail === FREE_BOOK_PLACEHOLDER_EMAIL) {
+    return [];
+  }
+
   const payments = await prisma.payment.findMany({
     where: {
       // SQLite/D1 does not expose Prisma's PostgreSQL-only `mode: insensitive`.
       // Every payment write normalizes email, so exact matching is deterministic.
-      email: normalizeRecoveryEmail(email),
+      email: normalizedEmail,
       // "refunded" only matters for partial books, which are refunded but still
       // delivered (tokusho: incomplete illustrations are refunded in full).
       status: { in: ["paid", "refunded", "paid_generation_failed"] },
+      // Free 2-page books have no user email and must never be recovered by email.
+      plan: { not: FREE_PLAN_KEY },
       // Shelf-pack payments carry the organizer's email, not the participant's:
       // recovering by that email would hand every participant's book to the
       // organizer. Participants get their book back through their own browser.

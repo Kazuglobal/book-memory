@@ -1,22 +1,21 @@
 "use client";
 
-// Shared bookshelf scene: an animated "workshop" that generates a book through
-// staged steps, then completed books land on the shared shelf. Ported from the
-// handoff (components/shelf-scene.jsx). Keyframes (bookLand/bookPop/sparkle/
-// slotPulse) live in omoide.css.
+// Shared bookshelf scene aligned to ShelfArchive: archival bookbinding workshop
+// on the left, CoverFace-style miniature books landing in "Everyone's Books",
+// and live curved ShelfArchive with class tabs below.
 
-import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, useEffect, useState } from "react";
 import type { Copy, Locale } from "./copy";
 import { COVER_PALETTES } from "./CoverScene";
-import { LandingShelf3D } from "./LandingShelf3D";
+import { LandingShelfArchive } from "./LandingShelfArchive";
 import { useReducedMotion } from "./useReducedMotion";
+import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
 import {
   classRows as selectClassRows,
   featuredBooks as selectFeaturedBooks,
   type BookData,
   type ClassRowData,
 } from "./sampleShelf";
-
 
 type Size = "sm" | "md" | "lg";
 
@@ -30,8 +29,9 @@ function BookCover({
   paletteIdx = 0,
   pages,
   size = "md",
-  glow = false,
   cover,
+  volume,
+  locale = "ja",
   style = {},
 }: {
   title: string;
@@ -41,123 +41,230 @@ function BookCover({
   size?: Size;
   glow?: boolean;
   cover: string;
+  volume?: string;
+  locale?: Locale;
   style?: CSSProperties;
 }) {
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
   const dims = {
-    sm: { w: 110, h: 152, titleFs: 13, subFs: 9, pad: 9, frame: 5, spine: 5 },
-    md: { w: 180, h: 252, titleFs: 17, subFs: 10, pad: 14, frame: 7, spine: 7 },
-    lg: { w: 240, h: 320, titleFs: 22, subFs: 12, pad: 18, frame: 9, spine: 9 },
+    sm: { w: 112, h: 156, titleFs: 12, subFs: 9, pad: 7 },
+    md: { w: 170, h: 238, titleFs: 14.5, subFs: 10, pad: 10 },
+    lg: { w: 230, h: 320, titleFs: 18, subFs: 11, pad: 12 },
   }[size];
-  const titleColor = p[1];
+  const brand = locale === "en" ? "Omoidana" : "おもいだな";
 
   return (
     <div
       style={{
         width: dims.w,
         height: dims.h,
-        borderRadius: 4,
+        borderRadius: 2,
         overflow: "hidden",
         position: "relative",
         flexShrink: 0,
-        background: `linear-gradient(155deg, ${p[0]}, ${p[1]})`,
-        boxShadow: glow
-          ? `0 0 0 2px ${p[3]}, 0 0 28px -4px ${p[3]}, 0 14px 32px -14px rgba(31,27,22,.32)`
-          : "0 10px 22px -10px rgba(31,27,22,.32), 0 2px 6px rgba(31,27,22,.10)",
-        transition: "transform .25s, box-shadow .25s",
-        cursor: "pointer",
+        background: p[0],
+        boxShadow: "0 20px 36px -22px rgba(20, 16, 10, 0.55), 0 2px 6px rgba(20, 16, 10, 0.12)",
+        transition: "transform 0.35s var(--ease)",
         ...style,
       }}
     >
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: dims.spine, background: "linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,0))", pointerEvents: "none" }} />
+      <img
+        src={cover}
+        alt=""
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      />
+      {/* Spine crease echoing CoverFace & ShelfArchive .cover::before */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: "0 auto 0 0",
+          width: "7%",
+          background: "linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.12) 42%, transparent)",
+          pointerEvents: "none",
+        }}
+      />
+      {volume && (
+        <span
+          style={{
+            position: "absolute",
+            top: 8,
+            right: 8,
+            padding: "2px 6px",
+            background: "var(--paper)",
+            color: "var(--cobalt)",
+            border: "1px solid var(--cobalt)",
+            fontFamily: "var(--font-mono)",
+            fontSize: 9.5,
+            fontWeight: 600,
+            letterSpacing: "0.1em",
+            lineHeight: 1.25,
+          }}
+        >
+          NO.{volume}
+        </span>
+      )}
+      {/* White archival label echoing CoverFace .coverLabel */}
       <div
         style={{
           position: "absolute",
-          left: dims.frame + dims.spine * 0.4,
-          right: dims.frame,
-          top: dims.frame,
-          bottom: dims.frame,
-          background: p[2],
-          borderRadius: 2,
-          boxShadow: "inset 0 0 0 1px rgba(31,27,22,.12), 0 1px 0 rgba(0,0,0,.1)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
+          left: "9%",
+          right: "7%",
+          bottom: "6%",
+          padding: `${dims.pad * 0.75}px ${dims.pad * 0.85}px`,
+          background: "var(--paper)",
+          color: "var(--ink)",
+          boxShadow: "0 6px 18px -10px rgba(20, 16, 10, 0.5)",
+          display: "grid",
+          gap: 2,
         }}
       >
-        <div style={{ padding: `${dims.pad * 0.6}px ${dims.pad * 0.7}px ${dims.pad * 0.4}px`, textAlign: "center" }}>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: dims.titleFs, lineHeight: 1.15, color: titleColor, fontWeight: 700, letterSpacing: "0.02em", textWrap: "balance" }}>{title}</div>
-        </div>
-        <div style={{ flex: 1, margin: `0 ${dims.pad * 0.6}px`, position: "relative", minHeight: 0, borderRadius: 4, overflow: "hidden" }}>
-          <img src={cover} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+          <span
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: 8.5,
+              fontWeight: 600,
+              letterSpacing: "0.14em",
+              color: "var(--cobalt)",
+              textTransform: "uppercase",
+            }}
+          >
+            {brand}
+          </span>
+          {pages != null && (
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 9,
+                color: "var(--ink-3)",
+                letterSpacing: "0.06em",
+              }}
+            >
+              {pages}p
+            </span>
+          )}
         </div>
         <div
           style={{
-            padding: `${dims.pad * 0.35}px ${dims.pad * 0.7}px ${dims.pad * 0.55}px`,
-            borderTop: "1px dashed rgba(31,27,22,.15)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            minHeight: dims.subFs + 14,
+            fontFamily: "var(--font-display)",
+            fontSize: dims.titleFs,
+            fontWeight: 700,
+            lineHeight: 1.25,
+            color: "var(--ink)",
           }}
         >
-          {subtitle ? <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: dims.subFs, color: COVER_META_INK }}>{subtitle}</span> : <span />}
-          {pages != null && <span style={{ fontFamily: "var(--font-mono)", fontSize: dims.subFs - 1, color: COVER_META_INK, letterSpacing: ".05em" }}>{pages}p</span>}
+          {title}
         </div>
+        {subtitle && (
+          <div
+            style={{
+              fontSize: dims.subFs,
+              color: "var(--ink-3)",
+              lineHeight: 1.3,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {subtitle}
+          </div>
+        )}
       </div>
-      <div style={{ position: "absolute", left: dims.spine, right: 0, bottom: 0, height: 3, pointerEvents: "none", background: `repeating-linear-gradient(90deg, ${p[2]} 0 2px, rgba(31,27,22,.08) 2px 3px)` }} />
     </div>
   );
 }
 
-function AuthorChip({ name, color = "#D97757", dark = false }: { name: string; color?: string; dark?: boolean }) {
+function AuthorChip({ name }: { name: string; color?: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
-      <div style={{ width: 18, height: 18, borderRadius: "50%", background: color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 10, flexShrink: 0 }}>{name[0]}</div>
-      <div style={{ fontSize: 12, color: dark ? "rgba(255,255,255,.78)" : "var(--ink-2)", fontWeight: 500 }}>{name}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
+      <span
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: 2,
+          border: "1px solid var(--cobalt)",
+          color: "var(--cobalt)",
+          background: "var(--paper)",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "var(--font-display)",
+          fontSize: 10,
+          fontWeight: 700,
+          flexShrink: 0,
+        }}
+      >
+        {name[0]}
+      </span>
+      <span style={{ fontSize: 12, color: "var(--ink-2)", fontWeight: 500, letterSpacing: "0.04em" }}>
+        {name}
+      </span>
     </div>
   );
 }
 
 function EmptySlot({ size = "md", state = "empty" }: { size?: Size; state?: "empty" | "pulsing" }) {
-  const dims = { sm: { w: 110, h: 152 }, md: { w: 180, h: 252 }, lg: { w: 240, h: 320 } }[size];
+  const dims = { sm: { w: 112, h: 156 }, md: { w: 170, h: 238 }, lg: { w: 230, h: 320 } }[size];
   return (
     <div
       style={{
         width: dims.w,
         height: dims.h,
-        borderRadius: 12,
+        borderRadius: 2,
         flexShrink: 0,
-        border: "1.5px dashed var(--line)",
-        background: state === "pulsing" ? "var(--accent-soft)" : "transparent",
+        border: "1px dashed " + (state === "pulsing" ? "var(--cobalt)" : "var(--line)"),
+        background: state === "pulsing" ? "var(--accent-soft)" : "var(--bg)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        transition: "all .3s",
-        color: "var(--ink-3)",
+        transition: "all 0.3s var(--ease)",
+        color: state === "pulsing" ? "var(--cobalt)" : "var(--ink-3)",
         fontFamily: "var(--font-mono)",
         fontSize: 11,
+        letterSpacing: "0.12em",
         animation: state === "pulsing" ? "slotPulse 1.4s ease-in-out infinite" : "none",
       }}
     >
-      {state === "pulsing" ? "..." : "─"}
+      {state === "pulsing" ? "..." : "—"}
     </div>
   );
 }
 
-function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: BookData[]; filledCount: number; activeIdx: number; locale?: Locale }) {
+function FeaturedRow({
+  books,
+  filledCount,
+  activeIdx,
+  locale = "ja",
+}: {
+  books: BookData[];
+  filledCount: number;
+  activeIdx: number;
+  locale?: Locale;
+}) {
   const en = locale === "en";
   return (
     <div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 24, fontFamily: "var(--font-display)", fontWeight: 700 }}>{en ? "Everyone's Books" : "みんなの絵本"}</h3>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--ink-3)", letterSpacing: ".1em" }}>
+        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 22, fontFamily: "var(--font-display)", fontWeight: 700 }}>
+          {en ? "Everyone's Books" : "みんなの絵本"}
+        </h3>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--cobalt)", letterSpacing: "0.1em", fontWeight: 600 }}>
           {en ? `Class of '98 Reunion · ${filledCount}/${books.length} books` : `1998年 3年同期会 · ${filledCount}/${books.length}冊`}
         </span>
         <div style={{ flex: 1 }} />
-        <span style={{ display: "flex", gap: 4 }}>
+        <span style={{ display: "flex", gap: 5 }}>
           {books.map((_, i) => (
-            <span key={i} style={{ width: 6, height: 6, borderRadius: "50%", background: i < filledCount ? "var(--accent)" : "var(--line)", transition: "background .3s" }} />
+            <span
+              key={i}
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: i < filledCount ? "var(--cobalt)" : "var(--line)",
+                transition: "background-color 0.3s var(--ease)",
+              }}
+            />
           ))}
         </span>
       </div>
@@ -167,7 +274,7 @@ function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: 
         role="region"
         tabIndex={0}
         aria-label={locale === "en" ? "Shared bookshelf" : "みんなの本棚"}
-        style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 4 }}
+        style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 6 }}
       >
         {books.map((b, i) => {
           const placed = i < filledCount;
@@ -176,8 +283,18 @@ function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: 
             return <EmptySlot key={i} size="md" state={i === filledCount ? "pulsing" : "empty"} />;
           }
           return (
-            <div key={i} style={{ animation: isNewest ? "bookLand .7s cubic-bezier(.2,1.4,.5,1)" : "none" }}>
-              <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="md" pages={b.pages} glow={i === activeIdx} cover={b.cover} />
+            <div key={i} style={{ animation: isNewest ? "bookLand 0.65s cubic-bezier(.2,.8,.2,1)" : "none" }}>
+              <BookCover
+                title={b.title}
+                subtitle={b.subtitle}
+                paletteIdx={b.paletteIdx}
+                size="md"
+                pages={b.pages}
+                glow={i === activeIdx}
+                cover={b.cover}
+                volume={String(i + 1).padStart(2, "0")}
+                locale={locale}
+              />
               <AuthorChip name={b.author} color={b.authorColor} />
             </div>
           );
@@ -187,175 +304,306 @@ function FeaturedRow({ books, filledCount, activeIdx, locale = "ja" }: { books: 
   );
 }
 
-function ClassRow({ title, count, books, locale = "ja" }: { title: string; count: number; books: BookData[]; locale?: Locale }) {
-  const en = locale === "en";
-  return (
-    <div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 12 }}>
-        <h4 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)", fontWeight: 600 }}>{title}</h4>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".08em" }}>{count}{en ? " books" : "冊"}</span>
-      </div>
-      <div
-        data-scroll-shelf
-        role="region"
-        tabIndex={0}
-        aria-label={title}
-        style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}
-      >
-        {books.map((b, i) => (
-          <div key={i}>
-            <BookCover title={b.title} subtitle={b.subtitle} paletteIdx={b.paletteIdx} size="sm" pages={b.pages} cover={b.cover} />
-            <AuthorChip name={b.author} color={b.authorColor} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// クラスごとの本棚。WebGL がある端末では、タブで切り替える 3D の本棚になる。
-// サーバー描画と非対応端末では、今までどおり 3 クラス分の表紙を CSS で並べる。
-// 工房（950ms ごとに進む）が親を再描画しても、3D の舞台まで巻き込まないよう memo する。
-// rows は sampleShelf の定数なので参照が変わらない。
+// クラスごとの本棚。実際の本棚（/shelf/[shareUuid]）と同じ曲面の本棚を
+// タブで切り替えて見せられる。
+// 工房（950ms ごとに進む）が親を再描画しても、本棚の舞台まで巻き込まないよう memo する。
 const ClassShelves = memo(function ClassShelves({ rows, locale }: { rows: ClassRowData[]; locale: Locale }) {
   const en = locale === "en";
-  const [selected, setSelected] = useState(1);
+  const [selected, setSelected] = useState(0);
   const row = rows[Math.min(selected, rows.length - 1)];
 
-  const cssRows = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
-      {rows.map((r, i) => (
-        <ClassRow key={i} title={r.title} count={r.count} books={r.books} locale={locale} />
-      ))}
-    </div>
-  );
-
-  const tabs = (
-    <div
-      role="group"
-      aria-label={en ? "Choose a class" : "クラスを選ぶ"}
-      style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}
-    >
-      {rows.map((r, i) => (
-        <button
-          key={r.title}
-          type="button"
-          aria-pressed={i === selected}
-          onClick={() => setSelected(i)}
-          className="pill"
-          style={{
-            cursor: "pointer",
-            padding: "8px 14px",
-            fontSize: 13,
-            fontWeight: 600,
-            background: i === selected ? "var(--ink)" : "var(--paper-2)",
-            color: i === selected ? "#fff" : "var(--ink-2)",
-            borderColor: i === selected ? "var(--ink)" : "var(--line-2)",
-          }}
-        >
-          {r.title}
-          <span style={{ marginLeft: 6, fontFamily: "var(--font-mono)", fontSize: 10, opacity: 0.75 }}>
-            {r.count}
-            {en ? " books" : "冊"}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-
   return (
-    <LandingShelf3D
-      fallback={cssRows}
-      books={row.books}
-      locale={locale}
-      shelfName={row.title}
-      stageClassName="h-[380px] sm:h-[420px]"
-      // 3D の舞台 + クラスのタブ（折り返して 2 段になるスマホ幅も含めて）。
-      reserveClassName="min-h-[500px] sm:min-h-[480px]"
-      stageHeader={tabs}
-    />
+    <div>
+      <div
+        role="group"
+        aria-label={en ? "Choose a class" : "クラスを選ぶ"}
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}
+      >
+        {rows.map((r, i) => {
+          const active = i === selected;
+          return (
+            <button
+              key={r.title}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSelected(i)}
+              className="pill"
+              style={{
+                cursor: "pointer",
+                minHeight: 36,
+                padding: "7px 14px",
+                fontSize: 12.5,
+                fontWeight: 600,
+                background: active ? "var(--cobalt)" : "var(--bg)",
+                color: active ? "var(--paper)" : "var(--ink-2)",
+                borderColor: active ? "var(--cobalt)" : "var(--line)",
+                transition: "background-color 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s var(--ease)",
+              }}
+            >
+              {r.title}
+              <span
+                style={{
+                  marginLeft: 6,
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 10,
+                  color: active ? "rgba(243,240,234,.88)" : "var(--ink-3)",
+                }}
+              >
+                {r.count}
+                {en ? " books" : "冊"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <LandingShelfArchive
+        books={row.books}
+        locale={locale}
+        shelfName={row.title}
+        className="omoide-class-archive"
+      />
+    </div>
   );
 });
 
-function Workshop({ title, stage, stages, paletteIdx, progress, cover, locale = "ja" }: { title: string; stage: number; stages: string[]; paletteIdx: number; progress: number; cover: string; locale?: Locale }) {
+function Workshop({
+  title,
+  stage,
+  stages,
+  paletteIdx,
+  progress,
+  cover,
+  locale = "ja",
+}: {
+  title: string;
+  stage: number;
+  stages: string[];
+  paletteIdx: number;
+  progress: number;
+  cover: string;
+  locale?: Locale;
+}) {
   const en = locale === "en";
   const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
   const shown = stage >= 1;
   const finished = stage >= 5;
   return (
-    <div style={{ width: "100%", padding: "28px 24px", background: "var(--paper)", borderRadius: 18, border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-        <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", boxShadow: "0 0 8px var(--accent)", animation: "float-y 1.2s ease-in-out infinite", alignSelf: "center" }} />
-        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 16, fontFamily: "var(--font-display)" }}>{en ? "Being made right now" : "いま、生まれている絵本"}</h3>
+    <div
+      style={{
+        width: "100%",
+        padding: "24px 22px",
+        background: "var(--bg)",
+        borderRadius: 4,
+        border: "1px solid var(--line)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 18,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: "50%",
+            background: "var(--cobalt)",
+            animation: "float-y 1.2s ease-in-out infinite",
+            flexShrink: 0,
+          }}
+        />
+        <h3 style={{ margin: 0, color: "var(--ink)", fontSize: 15, fontFamily: "var(--font-display)", fontWeight: 700 }}>
+          {en ? "Being made right now" : "いま、生まれている絵本"}
+        </h3>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: 280, position: "relative", background: "var(--bg)", borderRadius: 12, border: "1px solid var(--line-2)" }}>
-        <div style={{ position: "absolute", width: 220, height: 220, borderRadius: "50%", background: `radial-gradient(circle, ${p[3]}22 0%, transparent 65%)`, filter: "blur(8px)", opacity: shown ? 1 : 0, transition: "opacity .6s" }} />
-
-        <div style={{ width: 160, height: 224, position: "relative", zIndex: 2, transform: shown ? "scale(1) translateY(0)" : "scale(0.6) translateY(20px)", opacity: shown ? 1 : 0, transition: "all .6s cubic-bezier(.2,.7,.3,1)" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: 272,
+          position: "relative",
+          background: "var(--paper)",
+          borderRadius: 2,
+          border: "1px solid var(--line)",
+        }}
+      >
+        <div
+          style={{
+            width: 156,
+            height: 218,
+            position: "relative",
+            zIndex: 2,
+            transform: shown ? "scale(1) translateY(0)" : "scale(0.86) translateY(14px)",
+            opacity: shown ? 1 : 0,
+            transition: "all 0.6s var(--ease)",
+          }}
+        >
           {!finished && (
-            <div className="shimmer" style={{ position: "absolute", inset: 0, borderRadius: 10, background: `linear-gradient(155deg, ${p[0]}, ${p[1]})`, boxShadow: "0 14px 32px -14px rgba(0,0,0,.5)" }} />
+            <div
+              className="shimmer"
+              style={{
+                position: "absolute",
+                inset: 0,
+                borderRadius: 2,
+                border: "1px solid var(--line)",
+                background: `linear-gradient(155deg, ${p[0]}, ${p[1]})`,
+                boxShadow: "0 18px 34px -20px rgba(20, 16, 10, 0.45)",
+              }}
+            />
           )}
           {finished && (
-            <div style={{ animation: "bookPop .5s cubic-bezier(.2,1.4,.5,1)" }}>
-              <BookCover title={title} subtitle={en ? "In progress" : "制作中"} paletteIdx={paletteIdx} pages={null} size="md" cover={cover} style={{ width: 160, height: 224 }} />
+            <div style={{ animation: "bookPop 0.5s cubic-bezier(.2,.8,.2,1)" }}>
+              <BookCover
+                title={title}
+                subtitle={en ? "In progress" : "制作中"}
+                paletteIdx={paletteIdx}
+                pages={null}
+                size="md"
+                cover={cover}
+                locale={locale}
+                style={{ width: 156, height: 218 }}
+              />
             </div>
           )}
           {!finished && (
             <>
-              <div style={{ position: "absolute", left: 14, right: 14, top: 14, height: 80, borderRadius: 4, background: p[2], opacity: stage >= 2 ? 0.85 : 0, transition: "opacity .5s", backgroundImage: `repeating-linear-gradient(${(paletteIdx * 23) % 180}deg, rgba(0,0,0,.12) 0 1px, transparent 1px ${5 + (paletteIdx % 4)}px)` }} />
-              <div style={{ position: "absolute", left: 14, right: 14, top: 110, height: 10, background: p[4], opacity: stage >= 3 ? 0.9 : 0, borderRadius: 2, transition: "opacity .5s" }} />
-              <div style={{ position: "absolute", left: 14, top: 130, width: "60%", height: 7, background: p[4], opacity: stage >= 3 ? 0.6 : 0, borderRadius: 2, transition: "opacity .5s .1s" }} />
-              <div style={{ position: "absolute", left: 14, bottom: 14, width: 30, height: 14, borderRadius: 3, background: "rgba(0,0,0,.55)", opacity: stage >= 4 ? 1 : 0, transition: "opacity .5s" }} />
+              <div
+                style={{
+                  position: "absolute",
+                  left: 14,
+                  right: 14,
+                  top: 14,
+                  height: 82,
+                  borderRadius: 2,
+                  background: p[2],
+                  opacity: stage >= 2 ? 0.85 : 0,
+                  transition: "opacity 0.5s",
+                  backgroundImage: `repeating-linear-gradient(${(paletteIdx * 23) % 180}deg, rgba(0,0,0,.12) 0 1px, transparent 1px ${5 + (paletteIdx % 4)}px)`,
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  left: 14,
+                  right: 14,
+                  top: 112,
+                  height: 9,
+                  background: p[4],
+                  opacity: stage >= 3 ? 0.85 : 0,
+                  borderRadius: 1,
+                  transition: "opacity 0.5s",
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  left: 14,
+                  top: 130,
+                  width: "60%",
+                  height: 7,
+                  background: p[4],
+                  opacity: stage >= 3 ? 0.6 : 0,
+                  borderRadius: 1,
+                  transition: "opacity 0.5s 0.1s",
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  left: 14,
+                  bottom: 14,
+                  width: 34,
+                  height: 14,
+                  borderRadius: 1,
+                  background: "var(--cobalt)",
+                  opacity: stage >= 4 ? 0.9 : 0,
+                  transition: "opacity 0.5s",
+                }}
+              />
             </>
           )}
         </div>
-
-        {finished && (
-          <>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <span
-                key={i}
-                style={{
-                  position: "absolute",
-                  left: `${50 + Math.cos((i / 6) * Math.PI * 2) * 28}%`,
-                  top: `${50 + Math.sin((i / 6) * Math.PI * 2) * 28}%`,
-                  width: 4,
-                  height: 4,
-                  borderRadius: "50%",
-                  background: p[3],
-                  animation: `sparkle 1s ease-out ${i * 0.05}s forwards`,
-                  pointerEvents: "none",
-                }}
-              />
-            ))}
-          </>
-        )}
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
         {stages.map((s, i) => {
           const done = i < stage;
           const cur = i === stage;
           return (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: done ? "var(--ink-3)" : cur ? "var(--ink)" : "var(--ink-3)" }}>
-              <span style={{ width: 16, height: 16, borderRadius: "50%", background: done ? "var(--accent-strong)" : cur ? "var(--paper)" : "var(--paper-2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, border: cur ? "1.5px solid var(--accent)" : "none" }}>
-                {done ? "✓" : cur ? <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--accent)", animation: "float-y .8s ease-in-out infinite" }} /> : ""}
+            <div
+              key={i}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                fontSize: 12.5,
+                color: done ? "var(--ink-3)" : cur ? "var(--ink)" : "var(--ink-3)",
+                fontWeight: cur ? 600 : 400,
+              }}
+            >
+              <span
+                style={{
+                  width: 16,
+                  height: 16,
+                  borderRadius: 2,
+                  background: done ? "var(--cobalt)" : cur ? "var(--paper)" : "transparent",
+                  color: "#fff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 10,
+                  flexShrink: 0,
+                  border: cur
+                    ? "1px solid var(--cobalt)"
+                    : done
+                      ? "1px solid var(--cobalt)"
+                      : "1px solid var(--line)",
+                }}
+              >
+                {done ? (
+                  "✓"
+                ) : cur ? (
+                  <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--cobalt)" }} />
+                ) : (
+                  ""
+                )}
               </span>
               <span style={{ flex: 1 }}>{s}</span>
-              {cur && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent-2)", letterSpacing: ".1em" }}>...</span>}
+              {cur && (
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--cobalt)", letterSpacing: "0.1em" }}>
+                  ...
+                </span>
+              )}
             </div>
           );
         })}
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: ".1em" }}>
-          <span>{en ? "Progress" : "進行"}</span>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            fontFamily: "var(--font-mono)",
+            fontSize: 10.5,
+            color: "var(--cobalt)",
+            letterSpacing: "0.12em",
+            fontWeight: 600,
+          }}
+        >
+          <span>{en ? "PROGRESS" : "進行"}</span>
           <span>{Math.round(progress * 100)}%</span>
         </div>
-        <div style={{ height: 3, background: "var(--paper-2)", borderRadius: 2, overflow: "hidden" }}>
-          <div style={{ width: `${progress * 100}%`, height: "100%", background: "var(--accent)", transition: "width .5s linear" }} />
+        <div style={{ height: 2, background: "var(--line)", overflow: "hidden" }}>
+          <div
+            style={{
+              width: `${progress * 100}%`,
+              height: "100%",
+              background: "var(--cobalt)",
+              transition: "width 0.5s linear",
+            }}
+          />
         </div>
       </div>
     </div>
@@ -375,7 +623,6 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    // 「動きを減らす」設定では工房を回さず、全冊が並んだ完成の状態で止める。
     if (reducedMotion) {
       setFilled(featuredBooks.length);
       setStage(stages.length);
@@ -403,7 +650,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
       style={{
         width: "100%",
         minHeight: "100%",
-        background: "linear-gradient(180deg, var(--bg) 0%, var(--paper) 100%)",
+        background: "var(--paper)",
         padding: embedded ? "0" : "40px 48px 60px",
         color: "var(--ink)",
         fontFamily: "var(--font-body)",
@@ -411,41 +658,27 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
         overflow: "hidden",
       }}
     >
-      {!embedded && (
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 36, position: "relative", zIndex: 2, flexWrap: "wrap", gap: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <svg width="22" height="22" viewBox="0 0 22 22">
-              <rect x="2" y="3" width="9" height="16" rx="1" fill="var(--ink)" />
-              <rect x="11" y="3" width="9" height="16" rx="1" fill="var(--accent)" />
-            </svg>
-            <div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 600 }}>
-                {locale === "en" ? "Omoidana" : "おもいだな"}
-              </div>
-              <div style={{ fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)", letterSpacing: ".15em", marginTop: 2 }}>SHARED BOOKSHELF · 1998 REUNION</div>
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 22, alignItems: "center" }}>
-            <div style={{ fontSize: 12, color: "var(--ink-2)" }}>
-              <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>{65 + filled}</strong>
-              <span style={{ marginLeft: 6 }}>{en ? "books" : "冊"}</span>
-            </div>
-            <div style={{ width: 1, height: 22, background: "var(--line)" }} />
-            <div style={{ fontSize: 12, color: "var(--ink-2)" }}>
-              <strong style={{ color: "var(--ink)", fontSize: 18, fontFamily: "var(--font-display)" }}>3</strong>
-              <span style={{ marginLeft: 6 }}>{en ? "classes" : "クラス"}</span>
-            </div>
-            <button style={{ padding: "9px 16px", borderRadius: 999, background: "var(--accent-strong)", color: "#fff", border: 0, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-              {en ? "+ Make a book" : "＋ 絵本をつくる"}
-            </button>
-          </div>
-        </header>
-      )}
+      <div
+        className="omoide-grid-shelf"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "330px minmax(0, 1fr)",
+          gap: 32,
+          position: "relative",
+          zIndex: 2,
+        }}
+      >
+        <Workshop
+          title={currentBook.title}
+          stage={stage}
+          stages={stages}
+          paletteIdx={currentBook.paletteIdx}
+          progress={progress}
+          cover={currentBook.cover}
+          locale={locale}
+        />
 
-      <div className="omoide-grid-shelf" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: 36, position: "relative", zIndex: 2 }}>
-        <Workshop title={currentBook.title} stage={stage} stages={stages} paletteIdx={currentBook.paletteIdx} progress={progress} cover={currentBook.cover} locale={locale} />
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 36, minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 32, minWidth: 0 }}>
           <FeaturedRow books={featuredBooks} filledCount={filled} activeIdx={-1} locale={locale} />
           <ClassShelves rows={classRows} locale={locale} />
         </div>
@@ -457,25 +690,54 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
 export function ShelfSection({ copy }: { copy: Copy }) {
   const ja = copy.locale === "ja";
   return (
-    <section id="shelf" className="omoide-pad" style={{ padding: "88px 56px", background: "var(--bg)", position: "relative", overflow: "hidden" }}>
-      <div style={{ maxWidth: 1320, margin: "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 36, gap: 32, flexWrap: "wrap" }}>
-          <div>
-            <div className="eyebrow" style={{ marginBottom: 12 }}>
-              {ja ? "共有本棚" : "Shared shelf"}
+    <section
+      id="shelf"
+      className="omoide-pad"
+      style={{
+        padding: "88px 56px",
+        background: "var(--paper)",
+        borderBottom: "1px solid var(--line)",
+        position: "relative",
+        overflow: "clip",
+      }}
+    >
+      <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+        <ArchiveReveal>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-end",
+              marginBottom: 36,
+              gap: 28,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <ArchiveEyebrow index="03" label={ja ? "共有本棚" : "Shared shelf"} />
+              <h2 style={{ fontSize: 40, margin: "0 0 12px", maxWidth: 720, lineHeight: 1.2, textWrap: "balance" }}>
+                {ja ? "皆の人生が1冊ずつ、本棚に並んでいく。" : "One by one, the books fill the shelf."}
+              </h2>
+              <p style={{ fontSize: 15, color: "var(--ink-2)", margin: 0, maxWidth: 540, lineHeight: 1.75 }}>
+                {ja
+                  ? "工房で生まれた絵本は「みんなの絵本」に。みんなが書いた1冊は、誰かの本棚にも届く。"
+                  : 'Each book leaves the workshop and lands on "Everyone\'s Books." One book reaches many shelves.'}
+              </p>
             </div>
-            <h2 style={{ fontSize: 44, margin: "0 0 12px", maxWidth: 720, lineHeight: 1.2, textWrap: "balance" }}>{ja ? "皆の人生が1冊ずつ、本棚に並んでいく。" : "One by one, the books fill the shelf."}</h2>
-            <p style={{ fontSize: 16, color: "var(--ink-2)", margin: 0, maxWidth: 540, lineHeight: 1.65 }}>
-              {ja
-                ? "工房で生まれた絵本は「みんなの絵本」に。みんなが書いた1冊は、誰かの本棚にも届く。"
-                : 'Each book leaves the workshop and lands on "Everyone\'s Books." One book reaches many shelves.'}
-            </p>
+            <div className="lp-box">
+              {ja ? "1998年 3年同期会 · 65冊" : "Class of '98 Reunion · 65 books"}
+            </div>
           </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".15em", color: "var(--ink-3)" }}>
-            {ja ? "1998年 3年同期会 · 65冊" : "Class of '98 Reunion · 65 books"}
-          </div>
-        </div>
-        <div className="omoide-shelf-card" style={{ borderRadius: 24, background: "var(--paper)", border: "1px solid var(--line-2)", boxShadow: "var(--shadow-2)", padding: "40px 40px 44px" }}>
+        </ArchiveReveal>
+        <div
+          className="omoide-shelf-card"
+          style={{
+            borderRadius: 4,
+            background: "var(--paper)",
+            border: "1px solid var(--line)",
+            padding: "32px 32px 36px",
+          }}
+        >
           <ShelfScene embedded={true} locale={copy.locale} />
         </div>
       </div>

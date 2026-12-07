@@ -82,6 +82,7 @@ describe("shelf management APIs (audit M-6)", () => {
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -128,6 +129,7 @@ describe("shelf management APIs (audit M-6)", () => {
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -168,6 +170,7 @@ describe("shelf management APIs (audit M-6)", () => {
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -209,6 +212,7 @@ describe("shelf management APIs (audit M-6)", () => {
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -284,6 +288,7 @@ describe("shelf management APIs (audit M-6)", () => {
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -347,7 +352,7 @@ describe("shelf management APIs (audit M-6)", () => {
     expect(response.status).toBe(200);
     expect(mocks.interviewUpdateMany).toHaveBeenCalledWith({
       where: { shelfId: SHELF_ID },
-      data: { shelfId: null },
+      data: { shelfId: null, groupName: null },
     });
     expect(mocks.shelfBookDeleteMany).toHaveBeenCalledWith({ where: { shelfId: SHELF_ID } });
     expect(mocks.shelfPackDeleteMany).toHaveBeenCalledWith({

@@ -54,10 +54,11 @@ function TokushoJa() {
         <section>
           <h2 className="font-bold text-lg mb-2">販売価格</h2>
           <ul className="list-disc pl-5">
-            <li>ライトプラン（4ページ）: 1,280円（税込）</li>
-            <li>スタンダードプラン（6ページ）: 2,480円（税込）</li>
-            <li>プレミアムプラン（12ページ）: 3,980円（税込）</li>
-            <li>カスタムプラン（13〜30ページ）: 380円 ＋ 300円×ページ数（税込）</li>
+            <li>無料お試し（2ページ）: 0円</li>
+            <li>ライトプラン（6ページ）: 680円（税込）</li>
+            <li>スタンダードプラン（10ページ）: 980円（税込）</li>
+            <li>プレミアムプラン（16ページ）: 1,480円（税込）</li>
+            <li>カスタムプラン（17〜30ページ）: 200円 ＋ 80円×ページ数（税込）</li>
           </ul>
         </section>
 
@@ -137,10 +138,11 @@ function TokushoEn() {
           <div>
             <h3 className="text-sm font-bold text-[#707072]">Prices</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-7 text-[#111111]">
-              <li>Light plan, 4 pages: JPY 1,280, tax included</li>
-              <li>Standard plan, 6 pages: JPY 2,480, tax included</li>
-              <li>Premium plan, 12 pages: JPY 3,980, tax included</li>
-              <li>Custom plan, 13 to 30 pages: JPY 380 plus JPY 300 per page, tax included</li>
+              <li>Free mini-book, 2 pages: JPY 0</li>
+              <li>Light plan, 6 pages: JPY 680, tax included</li>
+              <li>Standard plan, 10 pages: JPY 980, tax included</li>
+              <li>Premium plan, 16 pages: JPY 1,480, tax included</li>
+              <li>Custom plan, 17 to 30 pages: JPY 200 plus JPY 80 per page, tax included</li>
             </ul>
           </div>
           <div>

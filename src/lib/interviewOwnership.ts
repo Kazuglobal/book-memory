@@ -76,7 +76,13 @@ export function createInterviewOwnerCookie(interviewId: string, ownerTokenSalt: 
 export function readOwnedInterviewCookies(
   request: Request
 ): { interviewId: string; value: string }[] {
-  const header = request.headers.get("cookie");
+  return parseOwnedInterviewCookieHeader(request.headers.get("cookie"));
+}
+
+/** The same, from a raw Cookie header (a server component has no Request). */
+export function parseOwnedInterviewCookieHeader(
+  header: string | null
+): { interviewId: string; value: string }[] {
   if (!header) {
     return [];
   }

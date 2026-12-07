@@ -33,6 +33,8 @@ export type ImageConsistencyOptions = {
    * a generation heartbeat (generationLiveness.ts). Errors are swallowed.
    */
   onPageSettled?: () => Promise<void>;
+  /** Free 2-page books are metered by FreeBookDailyQuota instead of the paid call cap. */
+  skipDailyQuota?: boolean;
 };
 
 const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
@@ -80,10 +82,13 @@ async function sleep(ms: number): Promise<void> {
 async function generateSingleImage(
   prompt: string,
   referenceImage?: ReferenceImage,
-  attempt: number = 1
+  attempt: number = 1,
+  options: { skipDailyQuota?: boolean } = {}
 ): Promise<GeminiImageResult> {
   try {
-    await consumeGeminiQuota();
+    if (!options.skipDailyQuota) {
+      await consumeGeminiQuota();
+    }
     const ai = getClient();
     const requestParts = referenceImage
       ? [
@@ -127,7 +132,7 @@ async function generateSingleImage(
         `[geminiImage] Attempt ${attempt} failed: ${errorMessage}. Retrying in ${delayMs}ms...`
       );
       await sleep(delayMs);
-      return generateSingleImage(prompt, referenceImage, attempt + 1);
+      return generateSingleImage(prompt, referenceImage, attempt + 1, options);
     }
 
     console.error("[geminiImage] All attempts failed to produce image bytes");
@@ -289,7 +294,12 @@ export async function generateBookImages(
       if (getForcedImageFailurePages().has(page.pageIndex)) {
         throw new Error(`[FAULT_INJECTION] forced image failure for pageIndex=${page.pageIndex}`);
       }
-      const result = await generateSingleImage(page.finalPrompt, referenceImage);
+      const result = await generateSingleImage(
+        page.finalPrompt,
+        referenceImage,
+        1,
+        options.skipDailyQuota ? { skipDailyQuota: true } : {}
+      );
 
       if (result.success && result.imageBytes) {
         const contentType = result.contentType ?? "image/png";

@@ -4,6 +4,7 @@ describe("Gemini daily quota guard (audit M-8)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.resetModules();
   });
 
@@ -101,5 +102,31 @@ describe("Gemini daily quota guard (audit M-8)", () => {
       )
     ).toBe(true);
     consoleError.mockRestore();
+  });
+
+  it("releases the original Redis day key and store when a free book fails after midnight", async () => {
+    vi.stubEnv("KV_REST_API_URL", "https://original-kv.example.com");
+    vi.stubEnv("KV_REST_API_TOKEN", "kv-token");
+    const dayMs = 24 * 60 * 60 * 1000;
+    const day = Math.floor(Date.UTC(2026, 11, 3) / dayMs);
+    const clock = vi.spyOn(Date, "now").mockReturnValue((day + 1) * dayMs - 1);
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+      ok: true,
+      json: async () => [{ result: 1 }],
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { reserveFreeBookDailyQuota } = await import("@/lib/geminiQuota");
+
+    const release = await reserveFreeBookDailyQuota();
+    clock.mockReturnValue((day + 1) * dayMs);
+    vi.stubEnv("KV_REST_API_URL", "https://later-kv.example.com");
+    await Promise.all([release(), release()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("https://original-kv.example.com/pipeline");
+    expect(JSON.parse(String(init.body))).toEqual([
+      ["EVAL", expect.any(String), 1, `free-book-quota:${day}`],
+    ]);
   });
 });

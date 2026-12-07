@@ -16,6 +16,32 @@ import type Stripe from "stripe";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function checkoutTotalMatches(
+  session: Pick<Stripe.Checkout.Session, "amount_total" | "currency">,
+  amountYen: number
+): boolean {
+  return session.currency === "jpy" && session.amount_total === amountYen;
+}
+
+export function checkoutUsesInclusivePrice(
+  session: Pick<Stripe.Checkout.Session, "line_items">
+): boolean {
+  const lineItems = session.line_items?.data;
+  return lineItems?.length === 1 && lineItems[0].price?.tax_behavior === "inclusive";
+}
+
+export async function expireOrphanedCheckout(
+  sessions: { expire(sessionId: string): Promise<unknown> },
+  sessionId: string
+): Promise<void> {
+  try {
+    await sessions.expire(sessionId);
+  } catch (error) {
+    const errorType = error instanceof Error ? error.name : "unknown";
+    console.error("[checkout] failed to expire orphaned checkout session", { sessionId, errorType });
+  }
+}
+
 export function validateCheckoutRequest(
   params: CheckoutRequest,
   locale: SupportedLocale = DEFAULT_LOCALE

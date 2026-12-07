@@ -1,8 +1,7 @@
 "use client";
 
-// Header / nav + language switch + logo.
-// Ported from the handoff (components/sections.jsx). CTA links are wired to the
-// real app routes (/shelf/new) instead of inert buttons.
+// Editorial header mirroring ShelfArchive's .topbar: translucent archive paper,
+// cobalt hairline brand lockup, crisp 1px JA/EN toggle, and sharp cobalt CTA.
 
 import type { CSSProperties } from "react";
 import { writeLocaleCookie } from "@/lib/clientLocale";
@@ -10,21 +9,36 @@ import type { Copy, Locale } from "./copy";
 
 export const SHELF_NEW_HREF = "/shelf/new";
 
-const navLinkStyle: CSSProperties = { color: "var(--ink-2)", textDecoration: "none", fontWeight: 500 };
+const navLinkStyle: CSSProperties = {
+  color: "var(--ink-2)",
+  textDecoration: "none",
+  fontWeight: 600,
+  fontSize: 12,
+  letterSpacing: "0.1em",
+};
 
 export function Logo() {
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+    <svg width="20" height="20" viewBox="0 0 22 22" fill="none" aria-hidden>
       <rect x="2" y="3" width="9" height="16" rx="1" fill="var(--ink)" />
-      <rect x="11" y="3" width="9" height="16" rx="1" fill="var(--accent)" />
-      <line x1="11" y1="3" x2="11" y2="19" stroke="var(--paper)" strokeWidth="0.5" />
+      <rect x="11" y="3" width="9" height="16" rx="1" fill="var(--cobalt)" />
+      <line x1="11" y1="3" x2="11" y2="19" stroke="var(--paper)" strokeWidth="0.7" />
     </svg>
   );
 }
 
 export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Locale) => void }) {
   return (
-    <div style={{ display: "inline-flex", borderRadius: 999, border: "1px solid var(--line)", padding: 3, gap: 2, background: "var(--paper)" }}>
+    <div
+      style={{
+        display: "inline-flex",
+        borderRadius: 2,
+        border: "1px solid var(--line)",
+        padding: 2,
+        gap: 2,
+        background: "var(--paper)",
+      }}
+    >
       {(["ja", "en"] as const).map((l) => (
         <button
           key={l}
@@ -35,24 +49,23 @@ export function LangSwitch({ lang, setLang }: { lang: Locale; setLang: (l: Local
             if (l === lang) return;
             setLang(l);
             writeLocaleCookie(l);
-            // The landing pages have canonical locale-specific URLs. Navigating
-            // keeps the document lang/metadata and the client-rendered LP copy
-            // in sync instead of changing only the visible body text.
+            // Canonical locale-specific URLs: navigate to keep document lang/metadata synced.
             window.location.assign(l === "en" ? "/en" : "/");
           }}
           style={{
-            padding: "10px 12px",
-            borderRadius: 999,
+            minHeight: 34,
+            padding: "6px 11px",
+            borderRadius: 1,
             border: 0,
             cursor: "pointer",
-            background: lang === l ? "var(--ink)" : "transparent",
+            background: lang === l ? "var(--cobalt)" : "transparent",
             color: lang === l ? "var(--paper)" : "var(--ink-2)",
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: 600,
-            letterSpacing: ".05em",
+            letterSpacing: "0.12em",
             fontFamily: "var(--font-mono)",
             textTransform: "uppercase",
-            transition: "all .15s",
+            transition: "background-color 0.25s var(--ease), color 0.25s var(--ease)",
           }}
         >
           {l}
@@ -66,7 +79,7 @@ export function LPNav({
   copy,
   lang,
   setLang,
-  variant = "default",
+  variant = "solid",
 }: {
   copy: Copy;
   lang: Locale;
@@ -80,23 +93,67 @@ export function LPNav({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "20px 56px",
-        borderBottom: variant === "border" ? "1px solid var(--line-2)" : "none",
-        background: variant === "solid" ? "rgba(250,247,242,.85)" : "transparent",
-        backdropFilter: variant === "solid" ? "blur(8px)" : "none",
+        padding: "11px 56px",
+        borderBottom: "1px solid var(--line)",
+        background: variant === "solid" ? "rgba(236, 232, 224, 0.92)" : "transparent",
+        backdropFilter: variant === "solid" ? "blur(10px)" : "none",
         position: variant === "solid" ? "sticky" : "relative",
         top: 0,
-        zIndex: 20,
+        zIndex: 30,
       }}
     >
-      <a href={lang === "en" ? "/en" : "/"} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--ink)" }}>
+      <a
+        href={lang === "en" ? "/en" : "/"}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          textDecoration: "none",
+          color: "var(--cobalt)",
+          flexShrink: 0,
+        }}
+      >
         <Logo />
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 18, letterSpacing: ".02em" }}>
+        <span
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontWeight: 700,
+            fontSize: 14,
+            letterSpacing: "0.14em",
+            color: "var(--ink)",
+            whiteSpace: "nowrap",
+          }}
+        >
           {copy.brand}
-        </div>
+        </span>
+        <span
+          className="omoide-hide-md"
+          aria-hidden="true"
+          style={{ width: 24, height: 1, background: "var(--cobalt)", opacity: 0.75 }}
+        />
+        <span
+          className="omoide-hide-md"
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontWeight: 600,
+            fontSize: 10.5,
+            letterSpacing: "0.16em",
+            textTransform: "uppercase",
+            color: "var(--cobalt)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {lang === "ja" ? "みんなの絵本棚" : "Picture-book archive"}
+        </span>
       </a>
-      <div className="omoide-lp-language"><LangSwitch lang={lang} setLang={setLang} /></div>
-      <nav className="omoide-lp-nav" aria-label={lang === "ja" ? "メインナビゲーション" : "Main navigation"} style={{ display: "flex", gap: 28, alignItems: "center", fontSize: 13, color: "var(--ink-2)" }}>
+      <div className="omoide-lp-language">
+        <LangSwitch lang={lang} setLang={setLang} />
+      </div>
+      <nav
+        className="omoide-lp-nav"
+        aria-label={lang === "ja" ? "メインナビゲーション" : "Main navigation"}
+        style={{ display: "flex", gap: 22, alignItems: "center", color: "var(--ink-2)" }}
+      >
         <a href="#how" style={navLinkStyle}>
           {copy.nav.howItWorks}
         </a>
@@ -109,7 +166,11 @@ export function LPNav({
         <a href="#faq" style={navLinkStyle}>
           {copy.nav.faq}
         </a>
-        <a className="btn btn-primary" href={SHELF_NEW_HREF} style={{ padding: "10px 18px", fontSize: 13, textDecoration: "none" }}>
+        <a
+          className="btn btn-accent"
+          href={SHELF_NEW_HREF}
+          style={{ minHeight: 38, padding: "8px 16px", fontSize: 12, textDecoration: "none" }}
+        >
           {copy.nav.start}
         </a>
       </nav>

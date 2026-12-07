@@ -1,10 +1,11 @@
 "use client";
 
-// Interactive pricing / plan picker. Ported from the handoff (sections.jsx).
+// Editorial pricing specification sheet aligned to ShelfArchive's paper & cobalt system.
 
 import { useState } from "react";
 import { calculateCustomPriceYen, CUSTOM_PLAN_CONFIG } from "@/lib/constants";
 import type { Copy } from "./copy";
+import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
 
 export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
   const [selected, setSelected] = useState("standard");
@@ -16,125 +17,325 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
     : copy.plans.fixed.find((p) => p.id === selected) ?? copy.plans.fixed[0];
 
   return (
-    <section id="plans" className="omoide-pad" style={{ padding: "88px 56px", background: "var(--paper)" }}>
-      <div style={{ maxWidth: 1180, margin: "0 auto" }}>
-        <div className="eyebrow" style={{ marginBottom: 12 }}>
-          {copy.plans.eyebrow}
-        </div>
-        <h2 style={{ fontSize: 44, margin: "0 0 12px", textWrap: "balance" }}>{copy.plans.title}</h2>
-        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 48px", maxWidth: 540 }}>{copy.plans.sub}</p>
+    <section
+      id="plans"
+      className="omoide-pad"
+      style={{
+        padding: "88px 56px",
+        background: "var(--paper)",
+        borderBottom: "1px solid var(--line)",
+      }}
+    >
+      <div style={{ maxWidth: 1240, margin: "0 auto" }}>
+        <ArchiveReveal>
+          <ArchiveEyebrow index="05" label={copy.plans.eyebrow} />
+          <h2 style={{ fontSize: 40, margin: "0 0 12px", textWrap: "balance" }}>{copy.plans.title}</h2>
+          <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 28px", maxWidth: 600, lineHeight: 1.75 }}>
+            {copy.plans.sub}
+          </p>
+        </ArchiveReveal>
 
-        <div className="omoide-plans" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 20 }}>
-          {copy.plans.fixed.map((p) => {
-            const sel = selected === p.id;
-            return (
-              <button
-                key={p.id}
-                aria-pressed={sel}
-                onClick={() => setSelected(p.id)}
-                style={{
-                  textAlign: "left",
-                  padding: 24,
-                  borderRadius: 18,
-                  cursor: "pointer",
-                  background: sel ? "var(--ink)" : "var(--bg)",
-                  color: sel ? "var(--paper)" : "var(--ink)",
-                  border: "1px solid " + (sel ? "var(--ink)" : "var(--line)"),
-                  transition: "all .2s",
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                }}
-              >
-                {p.featured && (
-                  <div style={{ position: "absolute", top: -10, left: 20, padding: "3px 10px", background: "var(--accent-strong)", color: "#fff", fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: ".05em" }}>
-                    {p.tag}
-                  </div>
-                )}
-                <div style={{ fontSize: 14, opacity: 0.7 }}>{p.name}</div>
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 36, lineHeight: 1, margin: "8px 0" }}>¥{p.price.toLocaleString()}</div>
-                <div style={{ fontSize: 13, opacity: 0.7 }}>
-                  {p.pages} {copy.plans.pagesLabel}
-                </div>
-                {!p.featured && <div style={{ fontSize: 11, marginTop: "auto", paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{p.tag}</div>}
-              </button>
-            );
-          })}
+        <ArchiveReveal delayMs={60}>
           <div
-            className="omoide-custom-plan"
-            data-selected={isCustom}
             style={{
-              textAlign: "left",
-              padding: 24,
-              borderRadius: 18,
-              background: isCustom ? "var(--ink)" : "var(--bg)",
-              color: isCustom ? "var(--paper)" : "var(--ink)",
-              border: "1px dashed " + (isCustom ? "var(--ink)" : "var(--line)"),
-              transition: "all .2s",
+              marginBottom: 22,
+              padding: "20px 24px",
+              borderRadius: 2,
+              background: "var(--bg)",
+              border: "1px solid var(--cobalt)",
               display: "flex",
-              flexDirection: "column",
-              gap: 6,
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
             }}
           >
-            <button
-              type="button"
-              aria-pressed={isCustom}
-              onClick={() => setSelected("custom")}
-              style={{ background: "none", border: 0, color: "inherit", padding: 0, textAlign: "left", cursor: "pointer", width: "100%" }}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 740 }}>
+              <span
+                style={{
+                  alignSelf: "flex-start",
+                  padding: "3px 9px",
+                  borderRadius: 2,
+                  background: "var(--cobalt)",
+                  color: "var(--paper)",
+                  fontFamily: "var(--font-sans)",
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
+                }}
+              >
+                {copy.plans.freeBanner.badge}
+              </span>
+              <strong style={{ fontSize: 17, color: "var(--ink)", fontFamily: "var(--font-display)" }}>
+                {copy.plans.freeBanner.title}
+              </strong>
+              <span style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.7 }}>
+                {copy.plans.freeBanner.desc}
+              </span>
+            </div>
+            <div
+              style={{
+                fontFamily: "var(--font-display)",
+                fontSize: 38,
+                fontWeight: 700,
+                lineHeight: 1,
+                color: "var(--cobalt)",
+                fontVariantNumeric: "tabular-nums",
+              }}
             >
-              <div style={{ fontSize: 14, opacity: 0.7 }}>{copy.plans.customLabel}</div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 36, lineHeight: 1, margin: "8px 0" }}>¥{customPrice.toLocaleString()}</div>
-              <div style={{ fontSize: 13, opacity: 0.7 }}>
-                {customPages} {copy.plans.pagesLabel}
-              </div>
-              {!isCustom && <div style={{ fontSize: 11, paddingTop: 16, fontFamily: "var(--font-mono)", opacity: 0.7 }}>{copy.plans.customDesc}</div>}
-            </button>
-            {isCustom && (
-              <input
-                type="range"
-                aria-label={copy.plans.pagesLabel}
-                min={CUSTOM_PLAN_CONFIG.minPages}
-                max={CUSTOM_PLAN_CONFIG.maxPages}
-                value={customPages}
-                onChange={(e) => setCustomPages(parseInt(e.target.value))}
-                style={{ marginTop: 12, width: "100%", accentColor: "var(--accent)" }}
-              />
-            )}
+              {copy.plans.freeBanner.price}
+            </div>
           </div>
-        </div>
+        </ArchiveReveal>
 
-        <div
-          className="omoide-grid-summary"
-          style={{ marginTop: 32, padding: 28, borderRadius: 18, background: "var(--bg)", border: "1px solid var(--line)", display: "grid", gridTemplateColumns: "1.4fr 1fr auto", gap: 32, alignItems: "center" }}
-        >
-          <div>
-            <div className="eyebrow" style={{ marginBottom: 8 }}>
-              {copy.plans.includes}
+        <ArchiveReveal delayMs={120}>
+          <div className="omoide-plans" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16 }}>
+            {copy.plans.fixed.map((p) => {
+              const sel = selected === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={sel}
+                  onClick={() => setSelected(p.id)}
+                  style={{
+                    textAlign: "left",
+                    padding: 24,
+                    borderRadius: 2,
+                    cursor: "pointer",
+                    background: sel ? "var(--cobalt)" : "var(--bg)",
+                    color: sel ? "var(--paper)" : "var(--ink)",
+                    border: "1px solid " + (sel ? "var(--cobalt)" : "var(--line)"),
+                    transition:
+                      "background-color 0.28s var(--ease), color 0.28s var(--ease), border-color 0.28s var(--ease), transform 0.25s var(--ease)",
+                    position: "relative",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                  }}
+                >
+                  {p.featured && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: -11,
+                        left: 18,
+                        padding: "3px 9px",
+                        background: sel ? "var(--ink)" : "var(--cobalt)",
+                        color: "var(--paper)",
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        borderRadius: 2,
+                        letterSpacing: "0.1em",
+                      }}
+                    >
+                      {p.tag}
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      letterSpacing: "0.06em",
+                      color: sel ? "rgba(243,240,234,0.9)" : "var(--ink-2)",
+                    }}
+                  >
+                    {p.name}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "var(--font-display)",
+                      fontSize: 36,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      margin: "8px 0",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    ¥{p.price.toLocaleString()}
+                  </div>
+                  <div style={{ fontSize: 13, color: sel ? "rgba(243,240,234,0.9)" : "var(--ink-2)" }}>
+                    {p.pages} {copy.plans.pagesLabel}
+                  </div>
+                  {!p.featured && (
+                    <div
+                      style={{
+                        fontSize: 11,
+                        marginTop: "auto",
+                        paddingTop: 16,
+                        fontFamily: "var(--font-mono)",
+                        color: sel ? "rgba(243,240,234,0.88)" : "var(--ink-3)",
+                      }}
+                    >
+                      {p.tag}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+            <div
+              className="omoide-custom-plan"
+              data-selected={isCustom}
+              style={{
+                textAlign: "left",
+                padding: 24,
+                borderRadius: 2,
+                background: isCustom ? "var(--cobalt)" : "var(--bg)",
+                color: isCustom ? "var(--paper)" : "var(--ink)",
+                border: "1px dashed " + (isCustom ? "var(--cobalt)" : "var(--line)"),
+                transition:
+                  "background-color 0.28s var(--ease), color 0.28s var(--ease), border-color 0.28s var(--ease)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              <button
+                type="button"
+                aria-pressed={isCustom}
+                onClick={() => setSelected("custom")}
+                style={{
+                  background: "none",
+                  border: 0,
+                  color: "inherit",
+                  padding: 0,
+                  textAlign: "left",
+                  cursor: "pointer",
+                  width: "100%",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    letterSpacing: "0.06em",
+                    color: isCustom ? "rgba(243,240,234,0.9)" : "var(--ink-2)",
+                  }}
+                >
+                  {copy.plans.customLabel}
+                </div>
+                <div
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontSize: 36,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    margin: "8px 0",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  ¥{customPrice.toLocaleString()}
+                </div>
+                <div style={{ fontSize: 13, color: isCustom ? "rgba(243,240,234,0.9)" : "var(--ink-2)" }}>
+                  {customPages} {copy.plans.pagesLabel}
+                </div>
+                {!isCustom && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      paddingTop: 16,
+                      fontFamily: "var(--font-mono)",
+                      color: "var(--ink-3)",
+                    }}
+                  >
+                    {copy.plans.customDesc}
+                  </div>
+                )}
+              </button>
+              {isCustom && (
+                <input
+                  type="range"
+                  aria-label={copy.plans.pagesLabel}
+                  min={CUSTOM_PLAN_CONFIG.minPages}
+                  max={CUSTOM_PLAN_CONFIG.maxPages}
+                  value={customPages}
+                  onChange={(e) => setCustomPages(parseInt(e.target.value))}
+                  style={{ marginTop: 12, width: "100%", accentColor: "#f3f0ea" }}
+                />
+              )}
             </div>
-            <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px" }}>
-              {copy.plans.bullets.map((b, i) => (
-                <li key={i} style={{ fontSize: 13, color: "var(--ink-2)", display: "flex", alignItems: "center", gap: 8 }}>
-                  <span aria-hidden="true" style={{ color: "var(--accent-2)" }}>✓</span> {b}
-                </li>
-              ))}
-            </ul>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: 12, color: "var(--ink-3)", marginBottom: 4, fontFamily: "var(--font-mono)" }}>
-              {selectedPlan.name} · {selectedPlan.pages}p
+
+          <div
+            className="omoide-grid-summary"
+            style={{
+              marginTop: 24,
+              padding: "26px 28px",
+              borderRadius: 2,
+              background: "var(--bg)",
+              border: "1px solid var(--line)",
+              display: "grid",
+              gridTemplateColumns: "1.4fr 1fr auto",
+              gap: 32,
+              alignItems: "center",
+            }}
+          >
+            <div>
+              <div className="eyebrow" style={{ marginBottom: 10 }}>
+                {copy.plans.includes}
+              </div>
+              <ul
+                style={{
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "8px 18px",
+                }}
+              >
+                {copy.plans.bullets.map((b, i) => (
+                  <li
+                    key={i}
+                    style={{ fontSize: 13, color: "var(--ink-2)", display: "flex", alignItems: "center", gap: 8 }}
+                  >
+                    <span aria-hidden="true" style={{ color: "var(--cobalt)", fontWeight: 700 }}>
+                      ✓
+                    </span>{" "}
+                    {b}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 44, lineHeight: 1 }}>¥{selectedPlan.price.toLocaleString()}</div>
+            <div style={{ textAlign: "right" }}>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: "var(--cobalt)",
+                  marginBottom: 4,
+                  fontFamily: "var(--font-mono)",
+                  letterSpacing: "0.08em",
+                  fontWeight: 600,
+                }}
+              >
+                {selectedPlan.name} · {selectedPlan.pages}p
+              </div>
+              <div
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: 42,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                ¥{selectedPlan.price.toLocaleString()}
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+              <a
+                className="btn btn-accent"
+                href={ctaHref}
+                style={{ padding: "14px 28px", textDecoration: "none" }}
+              >
+                {copy.plans.cta} →
+              </a>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--ink-2)", maxWidth: 320, lineHeight: 1.65 }}>
+                {copy.plans.ctaNote}
+              </p>
+            </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-            <a className="btn btn-accent" href={ctaHref} style={{ padding: "16px 28px", textDecoration: "none" }}>
-              {copy.plans.cta} →
-            </a>
-            <p style={{ margin: 0, fontSize: 12, color: "var(--ink-2)", maxWidth: 320, lineHeight: 1.6 }}>
-              {copy.plans.ctaNote}
-            </p>
-          </div>
-        </div>
+        </ArchiveReveal>
       </div>
     </section>
   );

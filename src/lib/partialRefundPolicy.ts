@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { FREE_PLAN_KEY } from "./constants";
 
 // Individual partial books require human refund review. Shelf-pack seats retain
 // a server-controlled per-pack return limit. Full failures use refund.ts.
@@ -17,9 +18,13 @@ const REFUNDED_STATUSES = ["refunded", "paid_generation_failed"];
 export async function isPartialRefundWithinLimit(paymentId: string): Promise<boolean> {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { shelfPackId: true },
+    select: { shelfPackId: true, plan: true, amountYen: true },
   });
   if (!payment) return false;
+
+  if (payment.plan === FREE_PLAN_KEY && payment.amountYen === 0) {
+    return false;
+  }
 
   // Checkout email is client-selected and cannot identify a repeat payer.
   // Until a trusted payer identity exists, every non-pack partial refund needs

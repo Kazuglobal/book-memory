@@ -5,6 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { createShelfOwnerCookie } from "@/lib/shelfOwnership";
 import {
+  MAX_SHELF_GROUP_LENGTH,
+  MAX_SHELF_GROUPS,
+  deserializeShelfGroups,
+  parseShelfGroupsInput,
+  serializeShelfGroups,
+} from "@/lib/shelfGroups";
+import {
   checkShelfCreationRateLimit,
   getShelfCreationClientKey,
 } from "@/lib/rateLimit";
@@ -101,6 +108,18 @@ export async function POST(request: Request) {
       maxLength: MAX_SHELF_DESCRIPTION_LENGTH,
     });
 
+    const groupsResult = parseShelfGroupsInput(body.groups);
+    if (!groupsResult.ok) {
+      const error =
+        groupsResult.code === "tooMany"
+          ? apiErrorText(locale, "shelf.tooManyGroups", { max: MAX_SHELF_GROUPS })
+          : groupsResult.code === "tooLong"
+            ? apiErrorText(locale, "shelf.groupNameTooLong", { max: MAX_SHELF_GROUP_LENGTH })
+            : apiErrorText(locale, "shelf.invalidGroups");
+      return NextResponse.json({ success: false, error }, { status: 400 });
+    }
+    const groupsJson = serializeShelfGroups(groupsResult.groups);
+
     const ownerTokenSalt = randomUUID();
     const shelf = await prisma.shelf.create({
       data: {
@@ -111,6 +130,7 @@ export async function POST(request: Request) {
           ? { answerDeadline: answerDeadlineResult.value }
           : {}),
         ...(description ? { description } : {}),
+        ...(groupsJson ? { groupsJson } : {}),
       },
     });
 
@@ -125,6 +145,7 @@ export async function POST(request: Request) {
             ? shelf.answerDeadline.toISOString()
             : null,
           description: shelf.description ?? null,
+          groups: deserializeShelfGroups(shelf.groupsJson),
           joinToken: shelf.joinToken,
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),

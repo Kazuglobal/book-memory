@@ -1,9 +1,11 @@
 // LP の見本の絵本（すべて架空）。CSS の本棚（ShelfScene.tsx）と
-// 3D の本棚（LandingShelf3D）が同じデータを使う。書名・クラス名の文言は
+// 曲面の本棚（LandingShelfArchive）が同じデータを使う。書名・クラス名の文言は
 // lp-shelf-scene-i18n.test.tsx が確かめているので、変えるときはテストも直す。
 
 import type { Shelf3DCard } from "@/components/shelf3d/Shelf3DExperience";
 import type { PageSource } from "@/components/shelf3d/usePageFaces";
+import type { ArchiveBook } from "@/components/shelfArchive/types";
+import type { PageData } from "@/types";
 import type { Locale } from "./copy";
 
 export interface BookData {
@@ -126,7 +128,7 @@ export const CLASS_ROWS_EN: ClassRowData[] = [
   },
 ];
 
-// --- 3D の本棚用 --------------------------------------------------------------
+// --- 見本の曲面の本棚・3D 本棚用 ----------------------------------------------
 
 // 見本のページに使う挿絵。表紙と同じ絵ばかりにならないよう、全体から順に回す。
 const PAGE_ILLUSTRATIONS = [
@@ -134,7 +136,20 @@ const PAGE_ILLUSTRATIONS = [
   ...CLASS_ROWS_JA.flatMap((row) => row.books.map((book) => book.cover)),
 ];
 
-/** 表紙の画像名から、言語に依らない安定した id を作る（3D の色・寸法はここから決まる）。 */
+const SAMPLE_STYLES = [
+  "watercolor",
+  "storybook",
+  "showa_retro",
+  "anime_fantasy",
+  "oil_painting",
+  "pencil_sketch",
+  "crayon",
+  "pop_art",
+  "ink_wash",
+  "ukiyoe",
+] as const;
+
+/** 表紙の画像名から、言語に依らない安定した id を作る（布の色・寸法はここから決まる）。 */
 function sampleBookId(book: BookData): string {
   const file = book.cover.split("/").pop() ?? book.title;
   return `lp-${file.replace(/\.[a-z]+$/, "")}`;
@@ -147,6 +162,23 @@ export function toShelf3DCards(books: readonly BookData[]): Shelf3DCard[] {
     authorName: book.author,
     isLatest: true,
     illustrationStyle: "watercolor",
+    status: "completed",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    coverImagePath: book.cover,
+    likeCount: 0,
+    commentCount: 0,
+    publicShareUuid: null,
+  }));
+}
+
+export function toArchiveBooks(books: readonly BookData[]): ArchiveBook[] {
+  return books.map((book) => ({
+    id: sampleBookId(book),
+    title: book.title,
+    subtitle: book.subtitle ?? null,
+    authorName: book.author,
+    isLatest: true,
+    illustrationStyle: SAMPLE_STYLES[book.paletteIdx % SAMPLE_STYLES.length],
     status: "completed",
     createdAt: "2026-01-01T00:00:00.000Z",
     coverImagePath: book.cover,
@@ -186,6 +218,17 @@ export function samplePages(bookId: string, books: readonly BookData[], locale: 
       page === 0
         ? book.cover
         : PAGE_ILLUSTRATIONS[(start + page * 5) % PAGE_ILLUSTRATIONS.length],
+  }));
+}
+
+/** 曲面の本棚（ShelfArchive）用の見本ページ。通信せずに PageData を返す。 */
+export function sampleArchivePages(bookId: string, books: readonly BookData[], locale: Locale): PageData[] {
+  return samplePages(bookId, books, locale).map((page) => ({
+    id: `${bookId}-page-${page.index}`,
+    pageIndex: page.index,
+    text: page.text,
+    imagePath: page.imagePath ?? null,
+    imageStatus: "completed",
   }));
 }
 

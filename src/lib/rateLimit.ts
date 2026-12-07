@@ -31,12 +31,16 @@ const BOOK_RECOVER_WINDOW_MS = 10 * 60 * 1000;
 // インタビュー1件につき1回のDBガードに加え、IP単位でも生成試行を絞る。
 const INTERVIEW_PREVIEW_LIMIT = 5;
 const INTERVIEW_PREVIEW_WINDOW_MS = 10 * 60 * 1000;
+// 無料2ページミニ絵本: 同一IPからの連打・API浪費を防ぐため24時間あたり2回に制限。
+const FREE_BOOK_LIMIT = 2;
+const FREE_BOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type RateLimitScope =
   | "shelf:create"
   | "interview:create"
   | "interview:turn"
   | "interview:preview"
+  | "free:book"
   | "checkout"
   | "checkout:verify"
   | "share:comment"
@@ -275,6 +279,13 @@ export function checkInterviewPreviewRateLimit(clientKey: string) {
   return checkRateLimit("interview:preview", clientKey, {
     limit: INTERVIEW_PREVIEW_LIMIT,
     windowMs: INTERVIEW_PREVIEW_WINDOW_MS,
+  });
+}
+
+export function checkFreeBookRateLimit(clientKey: string) {
+  return checkRateLimit("free:book", clientKey, {
+    limit: FREE_BOOK_LIMIT,
+    windowMs: FREE_BOOK_WINDOW_MS,
   });
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { getD1 } from "./cloudflare";
+import { FREE_PLAN_KEY } from "./constants";
 import { createDatabaseId, isD1Runtime } from "./d1Atomic";
 import { prisma } from "./prisma";
 import { isUploadedAssetStorageKey } from "./storage/storageKey";
@@ -291,9 +292,11 @@ export async function deleteBookWithAssetDeletionOutboxD1(
       db
         .prepare(
           'UPDATE "Payment" SET "refundReviewStatus" = \'required\', "updatedAt" = ? ' +
-            'WHERE "id" = ? AND "bookId" = ? AND "status" = \'paid\' AND "refundReviewStatus" = \'none\''
+            'WHERE "id" = ? AND "bookId" = ? AND "status" = \'paid\' AND "plan" <> ? ' +
+            'AND "refundReviewStatus" = \'none\''
         )
-        .bind(now, heldPaymentId, bookId)
+        // A free mini-book took no payment: never put it under review.
+        .bind(now, heldPaymentId, bookId, FREE_PLAN_KEY)
     );
   }
   statements.push(
@@ -332,6 +335,7 @@ export async function deleteBookWithAssetDeletionOutbox(
           id: heldPaymentId,
           bookId,
           status: "paid",
+          plan: { not: FREE_PLAN_KEY },
           refundReviewStatus: "none",
         },
         data: { refundReviewStatus: "required" },

@@ -54,6 +54,7 @@ describe("runRefundSweep", () => {
     expect(heldQuery?.where).not.toHaveProperty("createdAt");
     expect(heldQuery?.where).toEqual({
       status: "paid",
+      plan: { not: "free" },
       OR: [
         { refundReviewStatus: "required" },
         {
@@ -108,6 +109,8 @@ describe("runRefundSweep", () => {
       expect.objectContaining({
         where: {
           status: "paid",
+          // Free mini-books are never refunds; only untriaged ("none") rows are evaluated.
+          plan: { not: "free" },
           refundReviewStatus: "none",
           createdAt: { gte: expect.any(Date) },
           book: {
@@ -135,7 +138,7 @@ describe("runRefundSweep", () => {
     const result = await runRefundSweep({ retryDelayMs: 0 });
 
     expect(mocks.paymentUpdateMany).toHaveBeenCalledWith({
-      where: { id: "held", status: "paid", refundReviewStatus: "none" },
+      where: { id: "held", status: "paid", plan: { not: "free" }, refundReviewStatus: "none" },
       data: { refundReviewStatus: "required" },
     });
     expect(mocks.handleGenerationFailure).toHaveBeenCalledTimes(1);

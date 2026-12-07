@@ -7,6 +7,8 @@
     "answerDeadlineLabel": "回答締切(任意)",
     "answerDeadlineHint": "リマインド文面と参加ページに表示されます。",
     "descriptionLabel": "幹事からのメッセージ(任意)",
+    "groupsLabel": "クラス・グループ分け(任意)",
+    "groupsHint": "本棚のタブに表示されるクラス・グループ名です。あとから追加・変更できます。",
     "saveButton": "変更を保存する",
     "saving": "保存中...",
     "saved": "保存しました",

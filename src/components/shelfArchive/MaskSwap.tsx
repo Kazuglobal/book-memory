@@ -111,10 +111,12 @@ function MaskItem({
     if (!node || !entry.entering || typeof node.animate !== "function") {
       return;
     }
-    node.animate(
+    const animation = node.animate(
       [{ transform: `translateY(${entry.direction * 105}%)` }, { transform: "translateY(0)" }],
       { duration: SWAP_MS, easing: SWAP_EASE, fill: "both" }
     );
+    // 次の切り替えで途中キャンセルされたときの AbortError を未処理リジェクションにしない。
+    void animation.finished?.catch(() => {});
     // 入場は1回だけ。entering と direction はこの行の一生で変わらない。
   }, []);
 
@@ -130,7 +132,10 @@ function MaskItem({
       return;
     }
     const current = getComputedStyle(node).transform;
-    node.getAnimations().forEach((animation) => animation.cancel());
+    node.getAnimations().forEach((animation) => {
+      void animation.finished?.catch(() => {});
+      animation.cancel();
+    });
     const animation = node.animate(
       [
         { transform: current && current !== "none" ? current : "translateY(0)" },
@@ -138,6 +143,7 @@ function MaskItem({
       ],
       { duration: SWAP_MS, easing: SWAP_EASE, fill: "both" }
     );
+    void animation.finished?.catch(() => {});
     animation.onfinish = () => onLeftRef.current(id);
     return () => {
       animation.onfinish = null;

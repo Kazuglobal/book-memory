@@ -1,4 +1,6 @@
 import type Stripe from "stripe";
+import { checkoutTotalMatches, checkoutUsesInclusivePrice } from "./checkout";
+import { FREE_PLAN_KEY } from "./constants";
 import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { prisma } from "./prisma";
 
@@ -30,6 +32,7 @@ export interface BlockingPayment {
   pageCount: number;
   amountYen: number;
   sourceBookId: string | null;
+  createdAt?: Date;
 }
 
 /** What the buyer is asking for now. `email` must already be normalized. */
@@ -63,9 +66,24 @@ export type BlockingPaymentResolution =
 // Stripe's "expired" page; replace it instead.
 const RESUME_MIN_REMAINING_MS = 5 * 60 * 1000;
 
+// A free book's Payment goes from `pending` to `paid` within the request that
+// created it. One still pending after this long was left behind by a Worker
+// that stopped in between, and nothing else would ever move it.
+const FREE_PENDING_STALE_MS = 5 * 60 * 1000;
+
+function isAbandonedFreePayment(payment: BlockingPayment, now: number): boolean {
+  return (
+    payment.status === "pending" &&
+    payment.plan === FREE_PLAN_KEY &&
+    !payment.bookId &&
+    payment.createdAt !== undefined &&
+    now - payment.createdAt.getTime() > FREE_PENDING_STALE_MS
+  );
+}
+
 /** The two calls this module makes on `stripe.checkout.sessions`. */
 interface CheckoutSessions {
-  retrieve(id: string): Promise<Stripe.Checkout.Session>;
+  retrieve(id: string, params?: { expand: string[] }): Promise<Stripe.Checkout.Session>;
   expire(id: string): Promise<Stripe.Checkout.Session>;
 }
 
@@ -85,6 +103,9 @@ function isSamePurchase(
     payment.plan === requested.plan &&
     payment.pageCount === requested.pageCount &&
     payment.amountYen === requested.amountYen &&
+    checkoutTotalMatches(session, requested.amountYen) &&
+    (!session.automatic_tax?.enabled || checkoutUsesInclusivePrice(session)) &&
+    session.adaptive_pricing?.enabled !== true &&
     (payment.sourceBookId ?? null) === (requested.sourceBookId ?? null) &&
     sessionLocale === requested.locale
   );
@@ -169,14 +190,24 @@ export async function resolveBlockingPayment(input: {
   if (payment.status === "paid") {
     return resolvePaidPayment(payment, requested);
   }
-  // A pack seat's ¥0 payment has no Stripe session: never touch it here.
-  if (payment.status !== "pending" || payment.shelfPackId) {
+  if (isAbandonedFreePayment(payment, now)) {
+    return failAbandonedPayment(payment);
+  }
+  // A pack seat or free 2-page book's ¥0 payment has no Stripe session: never touch it here.
+  if (
+    payment.status !== "pending" ||
+    payment.shelfPackId ||
+    payment.plan === FREE_PLAN_KEY ||
+    payment.stripeSessionId.startsWith("free_")
+  ) {
     return { kind: "busy" };
   }
 
   let session: Stripe.Checkout.Session;
   try {
-    session = await sessions.retrieve(payment.stripeSessionId);
+    session = requested
+      ? await sessions.retrieve(payment.stripeSessionId, { expand: ["line_items"] })
+      : await sessions.retrieve(payment.stripeSessionId);
   } catch (error) {
     console.error(`[pendingCheckout] could not read Stripe session for payment ${payment.id}:`, error);
     return { kind: "busy" };

@@ -6,6 +6,7 @@ import { COVER_FALLBACK_PAGE_QUERY, resolveCoverImagePath } from "@/lib/bookCove
 import { isValidUuid } from "@/lib/validation";
 import { internalServerError } from "@/lib/apiSecurity";
 import { checkShareViewRateLimit, getClientKey } from "@/lib/rateLimit";
+import { deserializeShelfGroups } from "@/lib/shelfGroups";
 
 export async function GET(
   request: Request,
@@ -55,6 +56,9 @@ export async function GET(
             book: {
               include: {
                 pages: COVER_FALLBACK_PAGE_QUERY,
+                interview: {
+                  select: { groupName: true },
+                },
                 shareLinks: {
                   where: {
                     isPublic: true,
@@ -92,6 +96,7 @@ export async function GET(
           name: shelf.name,
           eventDate: shelf.eventDate ? shelf.eventDate.toISOString() : null,
           description: shelf.description ?? null,
+          groups: deserializeShelfGroups(shelf.groupsJson),
           shareUuid: shelf.shareUuid,
           createdAt: shelf.createdAt.toISOString(),
           books: await Promise.all(
@@ -99,6 +104,7 @@ export async function GET(
               id: book.id,
               title: book.title,
               authorName: book.authorName,
+              groupName: book.interview?.groupName ?? null,
               isLatest: book.isLatest,
               illustrationStyle: book.illustrationStyle,
               status: book.status,

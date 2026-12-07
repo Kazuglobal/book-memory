@@ -4,6 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import ShelfJoinForm from "@/components/ShelfJoinForm";
 import { prisma } from "@/lib/prisma";
 import { isAnswerDeadlinePassed } from "@/lib/shelfDeadline";
+import { deserializeShelfGroups, requestedShelfGroup } from "@/lib/shelfGroups";
 import { isValidUuid } from "@/lib/validation";
 
 export const metadata: Metadata = {
@@ -15,10 +16,13 @@ export const metadata: Metadata = {
 
 export default async function JoinShelfPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ joinToken: string }>;
+  searchParams?: Promise<{ group?: string | string[] }>;
 }) {
   const { joinToken } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
   if (!isValidUuid(joinToken)) {
     notFound();
   }
@@ -28,6 +32,7 @@ export default async function JoinShelfPage({
     select: {
       id: true,
       name: true,
+      groupsJson: true,
       joinToken: true,
       shareUuid: true,
       answerDeadline: true,
@@ -37,6 +42,10 @@ export default async function JoinShelfPage({
   if (!shelf) {
     notFound();
   }
+
+  const groups = deserializeShelfGroups(shelf.groupsJson);
+  const requestedGroup = requestedShelfGroup(resolvedSearchParams?.group);
+  const initialGroup = requestedGroup && groups.includes(requestedGroup) ? requestedGroup : null;
 
   const t = await getTranslations("shelfJoin.page");
   const format = await getFormatter();
@@ -74,7 +83,12 @@ export default async function JoinShelfPage({
         )}
       </section>
 
-      <ShelfJoinForm shelfName={shelf.name} joinToken={shelf.joinToken} />
+      <ShelfJoinForm
+        shelfName={shelf.name}
+        joinToken={shelf.joinToken}
+        groups={groups}
+        initialGroup={initialGroup}
+      />
 
       {/* F-4+: 作る前でも、作ったあとでも、みんなの本棚をのぞける。 */}
       <p className="text-center text-sm">

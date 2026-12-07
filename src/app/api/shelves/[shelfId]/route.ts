@@ -18,6 +18,13 @@ import {
   sameOriginError,
 } from "@/lib/apiSecurity";
 import { deleteShelfD1, isD1Runtime } from "@/lib/d1Atomic";
+import {
+  MAX_SHELF_GROUP_LENGTH,
+  MAX_SHELF_GROUPS,
+  deserializeShelfGroups,
+  parseShelfGroupsInput,
+  serializeShelfGroups,
+} from "@/lib/shelfGroups";
 
 // Audit M-6: shelf management for the owner (HMAC cookie issued at creation).
 // PATCH  — rename the shelf and/or rotate the join token (invalidates old join URL)
@@ -68,13 +75,15 @@ export async function PATCH(
     const wantsEventDate = body.eventDate !== undefined;
     const wantsAnswerDeadline = body.answerDeadline !== undefined;
     const wantsDescription = body.description !== undefined;
+    const wantsGroups = body.groups !== undefined;
 
     if (
       !wantsRename &&
       !wantsRotation &&
       !wantsEventDate &&
       !wantsAnswerDeadline &&
-      !wantsDescription
+      !wantsDescription &&
+      !wantsGroups
     ) {
       return NextResponse.json(
         { success: false, error: apiErrorText(locale, "shelf.noChangesSpecified") },
@@ -153,6 +162,21 @@ export async function PATCH(
       });
     }
 
+    let groupsJson: string | null | undefined;
+    if (wantsGroups) {
+      const groupsResult = parseShelfGroupsInput(body.groups);
+      if (!groupsResult.ok) {
+        const error =
+          groupsResult.code === "tooMany"
+            ? apiErrorText(locale, "shelf.tooManyGroups", { max: MAX_SHELF_GROUPS })
+            : groupsResult.code === "tooLong"
+              ? apiErrorText(locale, "shelf.groupNameTooLong", { max: MAX_SHELF_GROUP_LENGTH })
+              : apiErrorText(locale, "shelf.invalidGroups");
+        return NextResponse.json({ success: false, error }, { status: 400 });
+      }
+      groupsJson = serializeShelfGroups(groupsResult.groups);
+    }
+
     const updated = await prisma.shelf.update({
       where: { id: shelfId },
       data: {
@@ -161,6 +185,7 @@ export async function PATCH(
         ...(wantsEventDate ? { eventDate } : {}),
         ...(wantsAnswerDeadline ? { answerDeadline } : {}),
         ...(wantsDescription ? { description } : {}),
+        ...(wantsGroups ? { groupsJson } : {}),
       },
       select: {
         id: true,
@@ -168,6 +193,7 @@ export async function PATCH(
         eventDate: true,
         answerDeadline: true,
         description: true,
+        groupsJson: true,
         joinToken: true,
         shareUuid: true,
       },
@@ -184,6 +210,7 @@ export async function PATCH(
             ? updated.answerDeadline.toISOString()
             : null,
           description: updated.description,
+          groups: deserializeShelfGroups(updated.groupsJson),
           joinToken: updated.joinToken,
           shareUuid: updated.shareUuid,
         },
@@ -258,7 +285,7 @@ export async function DELETE(
       await prisma.$transaction(async (tx) => {
         await tx.interview.updateMany({
           where: { shelfId },
-          data: { shelfId: null },
+          data: { shelfId: null, groupName: null },
         });
         await tx.shelfBook.deleteMany({ where: { shelfId } });
         // Delete only rows whose exact IDs were confirmed safe above. A pack

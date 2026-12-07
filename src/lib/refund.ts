@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { FREE_PLAN_KEY } from "./constants";
 import { getStripe } from "./stripe";
 import { returnShelfPackSeat } from "./shelfPack";
 import { isD1Runtime } from "./d1Atomic";
@@ -49,8 +50,29 @@ export async function handleGenerationFailure(
 
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { stripePaymentIntent: true, amountYen: true, shelfPackId: true },
+    select: {
+      plan: true,
+      stripePaymentIntent: true,
+      amountYen: true,
+      shelfPackId: true,
+    },
   });
+
+  // 無料2ページ絵本（¥0・Stripe決済なし）は返金対象外。failed へ遷移させて
+  // 返金スイープや手動返金アラートに乗らないようにする。
+  if (
+    payment &&
+    payment.plan === FREE_PLAN_KEY &&
+    payment.amountYen === 0 &&
+    !payment.stripePaymentIntent
+  ) {
+    await prisma.payment.updateMany({
+      where: { id: paymentId, status: "paid_generation_failed" },
+      data: { status: "failed" },
+    });
+    console.info(`[REFUND] Free book payment ${paymentId} marked failed (no charge to refund)`);
+    return;
+  }
 
   // 施策5: まとめ払いシート消費（amountYen=0）の失敗は Stripe 返金ではなく、
   // シートをパックへ戻すことが「返金」に相当する。
@@ -130,6 +152,7 @@ export async function retryRefundForFailedPayment(
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
     select: {
+      plan: true,
       status: true,
       stripePaymentIntent: true,
       shelfPackId: true,
@@ -138,6 +161,18 @@ export async function retryRefundForFailedPayment(
   });
 
   if (!payment || payment.status !== "paid_generation_failed") {
+    return "skipped";
+  }
+
+  if (
+    payment.plan === FREE_PLAN_KEY &&
+    payment.amountYen === 0 &&
+    !payment.stripePaymentIntent
+  ) {
+    await prisma.payment.updateMany({
+      where: { id: paymentId, status: "paid_generation_failed" },
+      data: { status: "failed" },
+    });
     return "skipped";
   }
 

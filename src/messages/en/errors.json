@@ -22,7 +22,9 @@
     "tooManyStarts": "Too many interviews started. Please wait a moment and try again.",
     "minTurnsRequired": "Please answer at least {min} questions (currently {current}).",
     "participantNameRequired": "Please enter a participant name.",
-    "participantNameTooLong": "The participant name must be {max} characters or fewer."
+    "participantNameTooLong": "The participant name must be {max} characters or fewer.",
+    "groupRequired": "Please select your class or group.",
+    "invalidGroup": "The selected class or group was not found on this shelf."
   },
   "book": {
     "notFound": "Book not found.",
@@ -66,6 +68,9 @@
     "invalidEventDate": "The event date format is not valid.",
     "invalidDeadline": "The answer deadline format is not valid.",
     "descriptionTooLong": "The message must be {max} characters or fewer.",
+    "invalidGroups": "The class or group format is not valid.",
+    "tooManyGroups": "You can add up to {max} classes or groups.",
+    "groupNameTooLong": "Each class or group name must be {max} characters or fewer.",
     "noChangesSpecified": "No changes were specified.",
     "deleteBlockedByPack": "This shelf can't be deleted because it has a shelf pack that is pending or completed. Please contact support once the payment is settled.",
     "tooManyEngagements": "Too many shelf reactions sent. Please wait a moment and try again.",
@@ -100,7 +105,16 @@
     "tooManyGenerations": "Too many preview attempts. Please wait a moment and try again.",
     "interviewNotCompleted": "You can create a preview after completing the interview.",
     "inProgress": "Your preview is being generated. Please wait a moment and try again.",
-    "generationFailed": "Preview generation failed. Please try again in a little while."
+    "generationFailed": "Preview generation failed. Please try again in a little while.",
+    "deprecated": "Cover preview has been retired. Please create a free 2-page mini-book instead."
+  },
+  "freeBook": {
+    "botCheckFailed": "Human verification failed. Please complete the check and try again.",
+    "unavailable": "Free mini-book creation is currently unavailable. Please choose a paid plan.",
+    "shelfPackAvailable": "The organizer has already paid for books on this shelf. Reload this page and create your full book at no cost",
+    "alreadyUsed": "This interview has already used its free mini-book. Please choose a paid plan to create another book.",
+    "tooManyGenerations": "You've reached the free mini-book limit (up to 2 per 24 hours). Please try again later or choose a paid plan.",
+    "dailyLimitReached": "Today's free mini-book limit has been reached. Please try again tomorrow (after 00:00 UTC) or choose a paid plan."
   },
   "recover": {
     "unavailable": "This feature is currently unavailable. Please contact support.",

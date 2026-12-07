@@ -85,6 +85,8 @@ function setupInitialCheckoutMocks() {
   mocks.checkoutCreate.mockResolvedValue({
     id: "cs_test_locale",
     url: "https://checkout.stripe.com/locale",
+    amount_total: 980,
+    currency: "jpy",
   });
   mocks.paymentCreate.mockResolvedValue({ id: "pay_locale" });
   mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
@@ -127,7 +129,7 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
           interviewId: INTERVIEW_ID,
           illustrationStyle: "watercolor",
           plan: "standard",
-          pageCount: "6",
+          pageCount: "10",
           type: "initial",
           locale: "en",
         },
@@ -164,7 +166,7 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
           interviewId: INTERVIEW_ID,
           illustrationStyle: "watercolor",
           plan: "standard",
-          pageCount: "6",
+          pageCount: "10",
           type: "initial",
         },
       })
@@ -187,6 +189,8 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen_locale",
       url: "https://checkout.stripe.com/regen-locale",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_regen_locale" });
     mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
@@ -218,7 +222,7 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
           interviewId: INTERVIEW_ID,
           illustrationStyle: "storybook",
           plan: "premium",
-          pageCount: "12",
+          pageCount: "16",
           type: "regenerate",
           bookId: SOURCE_BOOK_ID,
           locale: "en",

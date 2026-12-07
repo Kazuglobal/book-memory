@@ -47,6 +47,7 @@ SELECT p.id, p.stripeSessionId, p.stripePaymentIntent, p.shelfPackId, p.refundRe
 FROM Payment p
 LEFT JOIN Book b ON b.id = p.bookId
 WHERE p.status = 'paid'
+  AND p.plan <> 'free'
   AND (
     p.refundReviewStatus = 'required'
     OR (
@@ -122,8 +123,9 @@ node scripts/list-stuck-refunds.mjs        # 一覧
 node scripts/list-stuck-refunds.mjs --json # 機械可読
 ```
 
-出力は2分類:
+出力は3分類（スクリプトの表示順）:
 - **Manual review required (partial or no payment_intent)**: 自動返金不可・または手動審査待ち。カード決済は `stripeSessionId` を使って Stripe ダッシュボードで返金し、まとめ払いシート保留は手動で枠返却を判断する。
+- **Free mini-books (no payment; the daily sweep marks them failed)**: 無料ミニ絵本（`plan = 'free'`・¥0・決済 ID なし）が失敗処理の途中で止まった行。返金するものは無く、日次スイープが `failed` に直す。Stripe で返金しない。
 - **Auto-retryable (cron will keep trying)**: 翌日の cron で自動再試行される（Stripe 決済および ¥0 まとめ払いシート返却）。障害が長引く場合のみ手動対応。
 
 ### 2. payment_intent 欠落分／手動審査分を対応

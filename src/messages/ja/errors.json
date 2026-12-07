@@ -22,7 +22,9 @@
     "tooManyStarts": "インタビューを開始しすぎています。少し待ってから再度お試しください",
     "minTurnsRequired": "最低{min}問は回答してください（現在{current}問）",
     "participantNameRequired": "参加者名を入力してください",
-    "participantNameTooLong": "参加者名は{max}文字以内で入力してください"
+    "participantNameTooLong": "参加者名は{max}文字以内で入力してください",
+    "groupRequired": "クラス・グループを選択してください",
+    "invalidGroup": "選択されたクラス・グループが見つかりません"
   },
   "book": {
     "notFound": "絵本が見つかりません",
@@ -66,6 +68,9 @@
     "invalidEventDate": "開催日の形式が正しくありません",
     "invalidDeadline": "回答締切の形式が正しくありません",
     "descriptionTooLong": "メッセージは{max}文字以内で入力してください",
+    "invalidGroups": "クラス・グループの形式が正しくありません",
+    "tooManyGroups": "クラス・グループは最大{max}件まで設定できます",
+    "groupNameTooLong": "各クラス・グループ名は{max}文字以内で入力してください",
     "noChangesSpecified": "変更内容が指定されていません",
     "deleteBlockedByPack": "決済処理中または購入済みのまとめ払いがある本棚は削除できません。決済完了後にサポートへお問い合わせください",
     "tooManyEngagements": "本棚の反応を送信しすぎています。少し待ってから再度お試しください",
@@ -100,7 +105,16 @@
     "tooManyGenerations": "プレビューの生成回数が多すぎます。少し待ってから再度お試しください",
     "interviewNotCompleted": "インタビュー完了後にプレビューを作成できます",
     "inProgress": "プレビューを生成中です。少し待ってから再度お試しください",
-    "generationFailed": "プレビューの生成に失敗しました。少し時間をおいてお試しください"
+    "generationFailed": "プレビューの生成に失敗しました。少し時間をおいてお試しください",
+    "deprecated": "表紙プレビュー機能は終了しました。2ページの無料ミニ絵本作成をご利用ください"
+  },
+  "freeBook": {
+    "botCheckFailed": "確認に失敗しました。もう一度チェックしてからお試しください",
+    "unavailable": "現在、無料ミニ絵本の作成を受け付けていません。有料プランをご利用ください",
+    "shelfPackAvailable": "この本棚は幹事さんがまとめて支払い済みです。ページを再読み込みして、お支払いなしのフル絵本をお作りください",
+    "alreadyUsed": "このインタビューでは、すでに無料ミニ絵本をご利用済みです。新しく作る場合は有料プランをご利用ください",
+    "tooManyGenerations": "無料ミニ絵本の作成回数が上限に達しました（24時間あたり2回まで）。時間をおいてお試しいただくか、有料プランをご利用ください",
+    "dailyLimitReached": "本日の無料ミニ絵本の上限に達しました。明日（日本時間の午前9時以降）に再度お試しいただくか、有料プランをご利用ください"
   },
   "recover": {
     "unavailable": "現在この機能は利用できません。お問い合わせ窓口にご連絡ください",

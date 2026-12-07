@@ -17,6 +17,11 @@ const MAX_TIMEOUT_RETRIES = 1;
 
 let clientInstance: GoogleGenAI | null = null;
 
+type TextGenerationOptions = {
+  skipDailyQuota?: boolean;
+  quota?: "interview";
+};
+
 function getClient(): GoogleGenAI {
   if (clientInstance) return clientInstance;
   const apiKey = process.env.GEMINI_API_KEY;
@@ -40,12 +45,15 @@ async function requestTextFromGemini(
   ai: GoogleGenAI,
   prompt: string,
   config: { responseMimeType?: string },
-  attempt: number = 1
+  attempt: number = 1,
+  options: TextGenerationOptions = {}
 ): Promise<string> {
   try {
     // Count every provider attempt, including timeout and JSON-parse retries.
-    // The quota is a provider-call budget, not a logical-operation budget.
-    await consumeGeminiQuota();
+    // Free books have a per-book cap. Interviews have a separate per-call cap.
+    if (!options.skipDailyQuota) {
+      await consumeGeminiQuota(options.quota);
+    }
     const response = await ai.models.generateContent({
       model: TEXT_MODEL,
       contents: [{ parts: [{ text: prompt }] }],
@@ -64,15 +72,18 @@ async function requestTextFromGemini(
       console.error(
         `[geminiClient] Gemini text request timed out after ${TEXT_GENERATION_TIMEOUT_MS}ms (attempt ${attempt}/${MAX_TIMEOUT_RETRIES + 1}). Retrying with a fresh signal.`
       );
-      return requestTextFromGemini(ai, prompt, config, attempt + 1);
+      return requestTextFromGemini(ai, prompt, config, attempt + 1, options);
     }
     throw error;
   }
 }
 
-export async function generateText(prompt: string): Promise<string> {
+export async function generateText(
+  prompt: string,
+  options?: TextGenerationOptions
+): Promise<string> {
   const ai = getClient();
-  const text = await requestTextFromGemini(ai, prompt, {});
+  const text = await requestTextFromGemini(ai, prompt, {}, 1, options);
   return text.trim();
 }
 
@@ -143,11 +154,18 @@ function delay(ms: number): Promise<void> {
 async function requestJsonFromGemini<T>(
   ai: GoogleGenAI,
   prompt: string,
-  attempt: number = 1
+  attempt: number = 1,
+  options: { skipDailyQuota?: boolean } = {}
 ): Promise<T> {
-  const text = await requestTextFromGemini(ai, prompt, {
-    responseMimeType: "application/json",
-  });
+  const text = await requestTextFromGemini(
+    ai,
+    prompt,
+    {
+      responseMimeType: "application/json",
+    },
+    1,
+    options
+  );
 
   try {
     return parseGeminiJson(text) as T;
@@ -161,13 +179,16 @@ async function requestJsonFromGemini<T>(
     }
 
     await delay(JSON_PARSE_RETRY_DELAY_MS * Math.pow(2, attempt - 1));
-    return requestJsonFromGemini<T>(ai, prompt, attempt + 1);
+    return requestJsonFromGemini<T>(ai, prompt, attempt + 1, options);
   }
 }
 
-export async function generateTextWithJson<T>(prompt: string): Promise<T> {
+export async function generateTextWithJson<T>(
+  prompt: string,
+  options?: { skipDailyQuota?: boolean }
+): Promise<T> {
   const ai = getClient();
-  return requestJsonFromGemini<T>(ai, prompt);
+  return requestJsonFromGemini<T>(ai, prompt, 1, options);
 }
 
 // Reading one image is far quicker than writing a book; do not let an upload

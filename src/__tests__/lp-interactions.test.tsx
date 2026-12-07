@@ -26,7 +26,7 @@ describe.each(["ja", "en"] as const)("LP interactions (%s)", (locale) => {
     const slider = screen.getByRole("slider");
     expect(slider.closest("button")).toBeNull();
     fireEvent.change(slider, { target: { value: "30" } });
-    expect(screen.getAllByText("¥9,380")).toHaveLength(2);
+    expect(screen.getAllByText("¥2,600")).toHaveLength(2);
     expect(screen.getByRole("button", { name: new RegExp(copy.plans.customLabel) }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(copy.plans.fixed[0].name) }));
     expect(screen.queryByRole("slider")).toBeNull();

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import PlanSelector from "@/components/PlanSelector";
-import CoverPreviewCard from "@/components/CoverPreviewCard";
+import FreeBookCard from "@/components/FreeBookCard";
 
 const baseProps = {
   interviewId: "clxinterviewabcdefghij",
@@ -27,7 +27,7 @@ describe("PlanSelector i18n", () => {
     expect(screen.getByLabelText("メールアドレス（購入確認用）")).toBeTruthy();
     expect(screen.getByText(/購入前の回答は引き継げない/)).toBeTruthy();
     expect(screen.getByLabelText("カスタムプランのページ数")).toBeTruthy();
-    expect(screen.getByText("13ページ選択中")).toBeTruthy();
+    expect(screen.getByText("17ページ選択中")).toBeTruthy();
     expect(
       screen.getByText("Stripeの安全な決済ページに移動します"),
     ).toBeTruthy();
@@ -43,7 +43,7 @@ describe("PlanSelector i18n", () => {
     expect(
       screen.getByLabelText("Email address (for order confirmation)"),
     ).toBeTruthy();
-    expect(screen.getByText("13 pages selected")).toBeTruthy();
+    expect(screen.getByText("17 pages selected")).toBeTruthy();
     // Plan names come from the shared constants via pickText.
     expect(screen.getByText("Standard")).toBeTruthy();
   });
@@ -82,33 +82,41 @@ describe("PlanSelector i18n", () => {
   });
 });
 
-describe("CoverPreviewCard i18n", () => {
+describe("FreeBookCard i18n", () => {
   afterEach(() => {
     cleanup();
   });
 
   it("renders the shipped Japanese copy by default", () => {
     renderWithIntl(
-      <CoverPreviewCard {...baseProps} initiallyGenerated={false} />,
+      <FreeBookCard
+        interviewId={baseProps.interviewId}
+        illustrationStyle={baseProps.illustrationStyle}
+        turnstileSiteKey="1x00000000000000000000AA"
+      />,
     );
 
-    expect(screen.getByText("無料プレビュー")).toBeTruthy();
+    expect(screen.getByText("まずは無料でお試し")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "表紙プレビューを無料で見る" }),
+      screen.getByRole("button", { name: "2ページ無料でつくる" }),
     ).toBeTruthy();
   });
 
   it("renders the English copy under the en locale", () => {
     renderWithIntl(
-      <CoverPreviewCard {...baseProps} initiallyGenerated={false} />,
+      <FreeBookCard
+        interviewId={baseProps.interviewId}
+        illustrationStyle={baseProps.illustrationStyle}
+        turnstileSiteKey="1x00000000000000000000AA"
+      />,
       {
         locale: "en",
       },
     );
 
-    expect(screen.getByText("Free preview")).toBeTruthy();
+    expect(screen.getByText("Try free first")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "See a free cover preview" }),
+      screen.getByRole("button", { name: "Create free 2-page book" }),
     ).toBeTruthy();
   });
 });

@@ -15,6 +15,7 @@ export type BookGenerationQueueJob = {
   shelfId: string | null;
   sourceBookId: string | null;
   illustrationStyle: IllustrationStyle;
+  plan?: string;
   pageCount: number;
   locale: SupportedLocale;
   /** Inclusive start, exclusive end for bounded queue deliveries. */

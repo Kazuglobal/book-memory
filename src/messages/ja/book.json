@@ -37,7 +37,11 @@
   "regenerate": {
     "teaser": "気に入らない？",
     "heading": "この絵本を再生成する",
-    "description": "再生成は有料です（¥{minPrice}〜）。旧版は残したまま、新しい版を作成します。完成後に本棚表示が切り替わります。",
+    "description": "再生成は有料です（¥{minPrice}〜）。旧版は残したまま、新しい版を作成します。非公開の絵本は、新しい版も非公開です。",
+    "upgradeTeaser": "無料ミニ絵本（2ページ）が完成しました",
+    "upgradeHeading": "物語を広げて、フル絵本にアップグレード",
+    "upgradeDescription": "いま作った2ページの絵と文章を引き継いで、6〜30ページのフル絵本＋専用表紙に広げられます（¥{minPrice}〜）。写真に差し替えたページや絵が欠けたページがあるときは、引き継がずに全ページを作り直します。非公開の絵本は、新しい版も非公開です。",
+    "upgradeProceed": "フル絵本へアップグレードする",
     "pagesCount": "{count}ページ",
     "customPlanName": "{label}プラン",
     "pageRange": "{min}〜{max}ページ",

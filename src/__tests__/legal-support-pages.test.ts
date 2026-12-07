@@ -52,10 +52,11 @@ describe("japanese routes (unprefixed)", () => {
     expect(markup).toContain(fixtures.legal.operatorName);
     expect(markup).toContain(fixtures.legal.address);
     expect(markup).toContain(fixtures.legal.contactEmail);
-    expect(markup).toContain("ライトプラン（4ページ）: 1,280円（税込）");
-    expect(markup).toContain("スタンダードプラン（6ページ）: 2,480円（税込）");
-    expect(markup).toContain("プレミアムプラン（12ページ）: 3,980円（税込）");
-    expect(markup).toContain("カスタムプラン（13〜30ページ）: 380円 ＋ 300円×ページ数（税込）");
+    expect(markup).toContain("無料お試し（2ページ）: 0円");
+    expect(markup).toContain("ライトプラン（6ページ）: 680円（税込）");
+    expect(markup).toContain("スタンダードプラン（10ページ）: 980円（税込）");
+    expect(markup).toContain("プレミアムプラン（16ページ）: 1,480円（税込）");
+    expect(markup).toContain("カスタムプラン（17〜30ページ）: 200円 ＋ 80円×ページ数（税込）");
     expect(markup).toContain("クレジットカード（Stripe経由）");
     expect(markup).toMatchSnapshot();
   });
@@ -76,6 +77,10 @@ describe("japanese routes (unprefixed)", () => {
     expect(markup).toContain("公開・非公開の設定を問わず");
     expect(markup).toContain("「AIの絵にもどす」");
     expect(markup).toContain("定期処理で自動的に再試行します");
+    expect(markup).not.toContain("表紙プレビュー");
+    expect(markup).toContain("Turnstile");
+    expect(markup).toContain("IPアドレス");
+    expect(markup).toContain("プラン選択画面で無料ミニ絵本の欄が表示されると");
     expect(markup).toContain("6. お問合せ");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toContain('href="/"');
@@ -139,11 +144,12 @@ describe("english routes (/en)", () => {
     expect(markup).toContain("Transaction Terms");
     expect(markup).toContain(fixtures.legal.sellerName);
     expect(markup).toContain(fixtures.legal.contactEmail);
-    expect(markup).toContain("Light plan, 4 pages: JPY 1,280, tax included");
-    expect(markup).toContain("Standard plan, 6 pages: JPY 2,480, tax included");
-    expect(markup).toContain("Premium plan, 12 pages: JPY 3,980, tax included");
+    expect(markup).toContain("Free mini-book, 2 pages: JPY 0");
+    expect(markup).toContain("Light plan, 6 pages: JPY 680, tax included");
+    expect(markup).toContain("Standard plan, 10 pages: JPY 980, tax included");
+    expect(markup).toContain("Premium plan, 16 pages: JPY 1,480, tax included");
     expect(markup).toContain(
-      "Custom plan, 13 to 30 pages: JPY 380 plus JPY 300 per page, tax included"
+      "Custom plan, 17 to 30 pages: JPY 200 plus JPY 80 per page, tax included"
     );
     expect(markup).toContain("Credit card payments are processed by Stripe.");
     expect(markup).toMatchSnapshot();
@@ -159,6 +165,10 @@ describe("english routes (/en)", () => {
     expect(markup).toContain("revert to the AI illustration");
     expect(markup).toContain("automatically retried in the background until deletion succeeds");
     expect(markup).toContain("Deletion requests");
+    expect(markup.toLowerCase()).not.toContain("cover preview");
+    expect(markup).toContain("Turnstile");
+    expect(markup).toContain("IP address");
+    expect(markup).toContain("as soon as the free mini-book section appears");
     expect(markup).toContain(`href="mailto:${fixtures.legal.contactEmail}"`);
     expect(markup).toMatchSnapshot();
   });

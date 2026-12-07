@@ -98,6 +98,7 @@ describe("ShelfManagePanel", () => {
           eventDate: "2026-09-01",
           answerDeadline: "2026-08-10",
           description: "更新メッセージ",
+          groups: [],
         }),
       })
     );

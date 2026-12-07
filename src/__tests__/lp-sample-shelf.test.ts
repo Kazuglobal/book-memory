@@ -5,9 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   classRows,
   featuredBooks,
+  sampleArchivePages,
   samplePages,
+  toArchiveBooks,
   toShelf3DCards,
 } from "@/components/lp/omoide/sampleShelf";
+import { isValidIllustrationStyle } from "@/lib/validation";
 
 const allJa = [...featuredBooks("ja"), ...classRows("ja").flatMap((row) => row.books)];
 const allEn = [...featuredBooks("en"), ...classRows("en").flatMap((row) => row.books)];
@@ -66,5 +69,25 @@ describe("LP sample shelf data", () => {
       expect(imagePath.startsWith("/api/")).toBe(false);
       expect(existsSync(path.join(process.cwd(), "public", imagePath))).toBe(true);
     }
+  });
+
+  it("builds ArchiveBook items with subtitles, valid styles, and local PageData", () => {
+    const books = featuredBooks("ja");
+    const archiveBooks = toArchiveBooks(books);
+
+    expect(archiveBooks).toHaveLength(books.length);
+    for (const book of archiveBooks) {
+      expect(isValidIllustrationStyle(book.illustrationStyle)).toBe(true);
+      expect(book.publicShareUuid).toBeNull();
+      expect(book.subtitle).toBeTruthy();
+    }
+
+    const pages = sampleArchivePages(archiveBooks[0].id, books, "ja");
+    expect(pages).toHaveLength(4);
+    expect(pages[0]).toMatchObject({
+      pageIndex: 0,
+      imagePath: books[0].cover,
+      imageStatus: "completed",
+    });
   });
 });

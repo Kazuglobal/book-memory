@@ -22,6 +22,7 @@ import {
   createInterviewWithFirstTurnD1,
   isD1Runtime,
 } from "@/lib/d1Atomic";
+import { deserializeShelfGroups } from "@/lib/shelfGroups";
 
 export async function POST(request: Request) {
   const locale = getLocaleFromRequest(request);
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     const authorName = parseStringField(body.authorName, {
       maxLength: MAX_AUTHOR_NAME_LENGTH,
     });
-    let interviewData: { shelfId?: string; authorName?: string } = {};
+    let interviewData: { shelfId?: string; authorName?: string; groupName?: string } = {};
 
     if (shelfToken) {
       if (
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
 
       const shelf = await prisma.shelf.findUnique({
         where: { joinToken: shelfToken },
-        select: { id: true },
+        select: { id: true, groupsJson: true },
       });
 
       if (!shelf) {
@@ -90,9 +91,30 @@ export async function POST(request: Request) {
         );
       }
 
+      const shelfGroups = deserializeShelfGroups(shelf.groupsJson);
+      let groupName: string | undefined;
+      if (shelfGroups.length > 0) {
+        const rawGroupName =
+          typeof body.groupName === "string" ? body.groupName.trim() : "";
+        if (!rawGroupName) {
+          return NextResponse.json(
+            { success: false, error: apiErrorText(locale, "interview.groupRequired") },
+            { status: 400 }
+          );
+        }
+        if (!shelfGroups.includes(rawGroupName)) {
+          return NextResponse.json(
+            { success: false, error: apiErrorText(locale, "interview.invalidGroup") },
+            { status: 400 }
+          );
+        }
+        groupName = rawGroupName;
+      }
+
       interviewData = {
         shelfId: shelf.id,
         authorName,
+        ...(groupName ? { groupName } : {}),
       };
     }
 

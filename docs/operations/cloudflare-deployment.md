@@ -36,6 +36,8 @@ Staging requires a test `sk_test_`/`rk_test_` key. Production requires a live `s
 
 `NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_SITE_URL` must also be available to the Next build process because `NEXT_PUBLIC_*` values can be inlined. Use the exact `workers.dev` staging URL while building staging; use the approved custom domain while building production. Do not use a placeholder URL.
 
+The free mini-book is protected by Cloudflare Turnstile. Create a widget for each environment's hostname and register both values as Worker secrets before deploying: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. The hostname list is the `TURNSTILE_HOSTNAMES` var in `wrangler.jsonc`. Cloudflare's test keys are rejected on a deployed Worker. The site key is deliberately not a `NEXT_PUBLIC_*` variable, so it is read at runtime and never baked into the build. `scripts/bootstrap-cloudflare-staging.mjs` copies both from `.env.local`.
+
 ## Staging release
 
 ```bash
@@ -91,6 +93,7 @@ Before `npm run deploy:production`:
    - Live book-recovery email delivery succeeds from the uploaded target Worker version to an **unverified external recipient address** (an address NOT listed in Cloudflare Dashboard → Email Service → Email Routing → Destination Addresses), confirming arbitrary buyers receive server-generated recovery links. Record the tested Worker Version ID alongside the delivery result.
 5. Complete a same-generation D1/R2 backup and restore drill in new non-production resources.
 6. Run the production Worker build and final security/diff scans.
+7. Apply D1 migration `0008_gemini_interview_daily_quota.sql` before deploying this revision so interview requests can use their dedicated quota.
 
 `npm run deploy:production` automatically executes the authenticated fail-closed preflight (`scripts/check-cloudflare-release-readiness.mjs --tier production --domain https://omoidana.com`) before building or deploying, so production cutover is blocked while `docs/operations/external-release-evidence.md` remains `Status: pending` (set `CLOUDFLARE_ACCOUNT_ID` if Wrangler can access multiple accounts). You can also run the preflight standalone before either deploy:
 
@@ -98,6 +101,8 @@ Before `npm run deploy:production`:
 npm run release:preflight:staging -- --account-id <cloudflare-account-id>
 npm run release:preflight:production -- --account-id <cloudflare-account-id> --domain https://<approved-domain>
 ```
+
+For production, inject `STRIPE_SECRET_KEY` and the three `STRIPE_PRICE_*` values into the release runner from the secret store used to configure the production Worker. The Stripe key must have read access to live Prices. The preflight uses the release process environment and checks each Price's active state, currency, amount, payment type, and live mode. With Stripe Tax enabled, it also requires inclusive Prices. Wrangler verifies the registered Worker secret names, and Checkout checks the actual session total before returning a payment link.
 
 The preflight rejects placeholder D1 IDs, a missing or mismatched production custom-domain route, wrong tier/resource names, missing private R2/D1 bindings, missing cron or observability configuration, missing remote Worker secret names, and (for production `EMAIL_DRIVER=cloudflare`) unverified Email Service cutover evidence in `docs/operations/external-release-evidence.md` (Workers Paid plan, onboarded sending domain, and live recovery-email delivery to an unverified external recipient). It then binds `whoami`, live `d1 info`, live `r2 bucket info`, and the remote D1 migration list to the configured environment. A passing local build or `--local-only` preflight is not a substitute for this authenticated gate.
 

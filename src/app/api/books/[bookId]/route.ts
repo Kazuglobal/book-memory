@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { FREE_PLAN_KEY } from "@/lib/constants";
 import { apiErrorText } from "@/lib/apiErrors";
 import { assertCanEditBook } from "@/lib/bookOwnership";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
@@ -216,6 +217,8 @@ export async function DELETE(
             where: {
               bookId,
               status: "paid",
+              // A free mini-book took no payment: nothing to review or refund.
+              plan: { not: FREE_PLAN_KEY },
               refundReviewStatus: { not: "resolved" },
             },
             select: { id: true },

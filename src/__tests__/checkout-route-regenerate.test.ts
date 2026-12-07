@@ -100,6 +100,8 @@ describe("checkout route regenerate flow", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_test_regen",
@@ -136,13 +138,15 @@ describe("checkout route regenerate flow", () => {
     });
     expect(mocks.checkoutCreate).toHaveBeenCalledWith({
       mode: "payment",
+      currency: "jpy",
+      adaptive_pricing: { enabled: false },
       customer_email: "regen@example.com",
       line_items: [{ price: "price_premium", quantity: 1 }],
       metadata: {
         interviewId: "clxinterviewabcdefghij",
         illustrationStyle: "storybook",
         plan: "premium",
-        pageCount: "12",
+        pageCount: "16",
         type: "regenerate",
         bookId: "clxsourcebookabcdefghijk",
       },
@@ -157,8 +161,8 @@ describe("checkout route regenerate flow", () => {
         type: "regenerate",
         illustrationStyle: "storybook",
         plan: "premium",
-        pageCount: 12,
-        amountYen: 3980,
+        pageCount: 16,
+        amountYen: 1480,
         stripeSessionId: "cs_test_regen",
         ownerClaimToken: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
         status: "pending",
@@ -188,6 +192,8 @@ describe("checkout route regenerate flow", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_test_regen",
@@ -233,6 +239,8 @@ describe("checkout route regenerate flow", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen",
       url: "https://checkout.stripe.com/regenerate",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_test_regen",
@@ -282,6 +290,8 @@ describe("checkout route regenerate flow", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_prod_regen",
       url: "https://checkout.stripe.com/prod",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_prod_regen",
@@ -398,6 +408,8 @@ describe("checkout route regenerate flow", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen_new",
       url: "https://checkout.stripe.com/regenerate-new",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_test_regen_new",
@@ -495,7 +507,12 @@ describe("checkout route regenerate flow", () => {
       sourceBookId: "clxsourcebookabcdefghijk",
     });
     mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
-    mocks.checkoutCreate.mockResolvedValue({ id: "cs_test_regen_2", url: "https://checkout.stripe.com/regen2" });
+    mocks.checkoutCreate.mockResolvedValue({
+      id: "cs_test_regen_2",
+      url: "https://checkout.stripe.com/regen2",
+      amount_total: 1480,
+      currency: "jpy",
+    });
     mocks.createCheckoutClaimCookie.mockReturnValue({
       name: "ehon_checkout_claim_cs_test_regen_2",
       value: "claim-token",
@@ -637,6 +654,8 @@ describe("checkout route - regenerate custom plan", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_custom_regen",
       url: "https://checkout.stripe.com/custom_regen",
+      amount_total: 1800,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_custom_regen" });
     mocks.createCheckoutClaimToken.mockReturnValue("claim_token");
@@ -668,7 +687,7 @@ describe("checkout route - regenerate custom plan", () => {
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
-              unit_amount: 6380,
+              unit_amount: 1800,
             }),
           }),
         ],
@@ -679,7 +698,7 @@ describe("checkout route - regenerate custom plan", () => {
         data: expect.objectContaining({
           plan: "custom",
           pageCount: 20,
-          amountYen: 6380,
+          amountYen: 1800,
           type: "regenerate",
         }),
       })

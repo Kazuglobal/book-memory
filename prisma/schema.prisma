@@ -14,6 +14,7 @@ model Interview {
   status             String          @default("active") // active | completed | abandoned
   shelfId            String?
   authorName         String?
+  groupName          String?
   ownerTokenSalt     String?
   // 施策3: 決済前の表紙無料プレビュー（1インタビューにつき1回のみ生成）。
   // D1 は1行1 MiB上限のため、画像本体は非公開R2へ保存し、DBにはキーだけを持つ。
@@ -154,6 +155,7 @@ model Shelf {
   eventDate      DateTime?
   answerDeadline DateTime?
   description    String?
+  groupsJson     String?
   joinToken      String      @unique @default(uuid())
   shareUuid      String      @unique @default(uuid())
   ownerTokenSalt String      @default(uuid())

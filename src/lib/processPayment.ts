@@ -2,8 +2,17 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./prisma";
 import { matchesBookContent } from "./bookContentGuard";
-import { ILLUSTRATION_STYLES, SHARE_EXPIRY_DAYS } from "./constants";
+import {
+  FREE_BOOK_PAGES,
+  FREE_PLAN_KEY,
+  ILLUSTRATION_STYLES,
+  SHARE_EXPIRY_DAYS,
+  isFreePlan,
+} from "./constants";
 import type { IllustrationStyle } from "./constants";
+import { bookAssetStorage } from "./storage";
+import { isUploadedAssetStorageKey } from "./storage/storageKey";
+import { textMatchesLocale } from "./textLocale";
 import { generateText } from "./geminiClient";
 import { generateBookContent, moderateBookContent } from "./geminiText";
 import {
@@ -94,7 +103,8 @@ type GeneratedBookContent = {
 async function canPublishToShelf(
   bookId: string,
   content: BookTextContent | null,
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  options?: { skipDailyQuota?: boolean }
 ): Promise<boolean> {
   try {
     if (!content) {
@@ -107,8 +117,9 @@ async function canPublishToShelf(
 
     // ja（既定）は従来どおり 1 引数のまま呼ぶ: locale 省略時の挙動を
     // バイト単位で従来と同一に保つ（generateBookContent と同じパターン）。
-    const verdict =
-      locale === DEFAULT_LOCALE
+    const verdict = options?.skipDailyQuota
+      ? await moderateBookContent(content, locale, { skipDailyQuota: true })
+      : locale === DEFAULT_LOCALE
         ? await moderateBookContent(content)
         : await moderateBookContent(content, locale);
     if (!verdict.allowed) {
@@ -200,6 +211,7 @@ type BookGenerationInput = {
   shelfId: string | null;
   sourceBookId: string | null;
   style: IllustrationStyle;
+  plan?: string;
   pageCount: number;
   locale: SupportedLocale;
   turns: TurnData[];
@@ -207,6 +219,148 @@ type BookGenerationInput = {
   pageEnd?: number;
   precomputedContent?: GeneratedBookContent;
 };
+
+type ReusableFreeOpeningPage = {
+  pageIndex: number;
+  text: string;
+  bytes: Uint8Array;
+  contentType: "image/png";
+};
+
+function isFreeBookGeneration(plan: string | undefined, pageCount: number): boolean {
+  return (plan !== undefined && isFreePlan(plan)) || pageCount === FREE_BOOK_PAGES;
+}
+
+/**
+ * When upgrading a completed free 2-page mini-book in the same art style,
+ * reuse its 2 generated illustrations verbatim so upgrading spends 0 extra
+ * image API calls on pages 1-2 and keeps full visual continuity.
+ * The free book's page text is kept verbatim, so it is reused only when it is
+ * in the paid book's locale; otherwise every page is generated fresh.
+ */
+async function loadReusableFreeOpeningPages(
+  sourceBookId: string,
+  targetStyle: IllustrationStyle,
+  targetLocale: SupportedLocale
+): Promise<ReusableFreeOpeningPage[] | null> {
+  if (
+    typeof prisma.book?.findUnique !== "function" ||
+    typeof bookAssetStorage?.readPageImage !== "function"
+  ) {
+    return null;
+  }
+
+  try {
+    const sourceBook = await prisma.book.findUnique({
+      where: { id: sourceBookId },
+      select: {
+        illustrationStyle: true,
+        payment: { select: { plan: true } },
+        pages: {
+          orderBy: { pageIndex: "asc" },
+          select: {
+            pageIndex: true,
+            text: true,
+            imageStatus: true,
+            imageStorageKey: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !sourceBook ||
+      sourceBook.payment?.plan !== FREE_PLAN_KEY ||
+      sourceBook.illustrationStyle !== targetStyle ||
+      sourceBook.pages.length !== FREE_BOOK_PAGES
+    ) {
+      return null;
+    }
+
+    const reusable: ReusableFreeOpeningPage[] = [];
+    for (let index = 0; index < FREE_BOOK_PAGES; index += 1) {
+      const page = sourceBook.pages[index];
+      if (
+        !page ||
+        page.pageIndex !== index ||
+        page.imageStatus !== "completed" ||
+        !page.imageStorageKey ||
+        isUploadedAssetStorageKey(page.imageStorageKey) ||
+        !textMatchesLocale(page.text, targetLocale)
+      ) {
+        return null;
+      }
+      const image = await bookAssetStorage.readPageImage(page.imageStorageKey);
+      if (!image?.bytes?.length) {
+        return null;
+      }
+      reusable.push({
+        pageIndex: index,
+        text: page.text,
+        bytes: image.bytes,
+        contentType: image.contentType,
+      });
+    }
+
+    return reusable;
+  } catch (error) {
+    console.warn(
+      `[PROCESS_PAYMENT] Could not load reusable free pages from sourceBookId=${sourceBookId}; falling back to fresh generation`,
+      error
+    );
+    return null;
+  }
+}
+
+async function seedReusedOpeningImages(
+  bookId: string,
+  reusablePages: ReusableFreeOpeningPage[]
+): Promise<void> {
+  if (
+    reusablePages.length === 0 ||
+    typeof prisma.page?.findMany !== "function" ||
+    typeof bookAssetStorage?.savePageImage !== "function"
+  ) {
+    return;
+  }
+
+  const targetPages = await prisma.page.findMany({
+    where: {
+      bookId,
+      pageIndex: { in: reusablePages.map((page) => page.pageIndex) },
+    },
+    select: { id: true, pageIndex: true, imageStatus: true, imageStorageKey: true },
+  });
+  const byIndex = new Map(targetPages.map((page) => [page.pageIndex, page]));
+
+  for (const source of reusablePages) {
+    const target = byIndex.get(source.pageIndex);
+    if (!target || (target.imageStatus === "completed" && target.imageStorageKey)) {
+      continue;
+    }
+    try {
+      const saved = await bookAssetStorage.savePageImage({
+        bookId,
+        pageId: target.id,
+        bytes: source.bytes,
+        contentType: source.contentType,
+      });
+      await prisma.page.update({
+        where: { id: target.id },
+        data: {
+          imageStorageKey: saved.storageKey,
+          imagePath: null,
+          imageStatus: "completed",
+        },
+      });
+    } catch (error) {
+      console.warn(
+        `[PROCESS_PAYMENT] Failed to copy reused image for bookId=${bookId} pageIndex=${source.pageIndex}; will regenerate`,
+        error
+      );
+    }
+  }
+}
 
 /**
  * Creates/updates the text pages and runs the image/finalization pipeline.
@@ -234,6 +388,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     shelfId,
     sourceBookId,
     style,
+    plan,
     pageCount,
     locale,
     turns,
@@ -242,9 +397,40 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     precomputedContent,
   } = input;
 
-  const bookContent = precomputedContent ?? (locale === DEFAULT_LOCALE
-    ? await generateBookContent(turns, style, pageCount)
-    : await generateBookContent(turns, style, pageCount, locale));
+  const isFree = isFreeBookGeneration(plan, pageCount);
+  const reusableOpeningPages =
+    !precomputedContent && !isFree && sourceBookId
+      ? await loadReusableFreeOpeningPages(sourceBookId, style, locale)
+      : null;
+
+  const rawBookContent = precomputedContent
+    ? precomputedContent
+    : isFree
+      ? await generateBookContent(turns, style, pageCount, locale, {
+          skipDailyQuota: true,
+        })
+      : reusableOpeningPages
+        ? await generateBookContent(turns, style, pageCount, locale, {
+            existingOpeningPages: reusableOpeningPages.map(({ pageIndex, text }) => ({
+              pageIndex,
+              text,
+            })),
+          })
+        : locale === DEFAULT_LOCALE
+          ? await generateBookContent(turns, style, pageCount)
+          : await generateBookContent(turns, style, pageCount, locale);
+
+  // Keep the reused opening pages' text verbatim so the copied illustrations
+  // always match the narrative on pages 1-2.
+  const bookContent: GeneratedBookContent = reusableOpeningPages
+    ? {
+        ...rawBookContent,
+        pages: rawBookContent.pages.map((page, index) => {
+          const reused = reusableOpeningPages[index];
+          return reused ? { ...page, text: reused.text } : page;
+        }),
+      }
+    : rawBookContent;
 
   await prisma.book.update({
     where: { id: bookId },
@@ -291,6 +477,10 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     }
   }
 
+  if (reusableOpeningPages) {
+    await seedReusedOpeningImages(bookId, reusableOpeningPages);
+  }
+
   const isBoundedQueueChunk =
     pageStart !== undefined &&
     pageEnd !== undefined &&
@@ -309,6 +499,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
       characterSheet: bookContent.characterSheet,
       styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
       onPageSettled: () => touchGenerationHeartbeat(bookId),
+      ...(isFree ? { skipDailyQuota: true } : {}),
       ...(pageStart !== undefined && pageEnd !== undefined
         ? { persistStatus: false }
         : {}),
@@ -334,6 +525,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
       shelfId,
       sourceBookId,
       illustrationStyle: style,
+      ...(plan ? { plan } : {}),
       pageCount,
       locale,
       pageStart: nextStart,
@@ -367,6 +559,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
       pageTexts: bookContent.pages.map((page) => page.text),
     },
     ...(locale === DEFAULT_LOCALE ? {} : { locale }),
+    ...(isFree ? { skipDailyQuota: true } : {}),
     claimGenerationStatus: pageStart !== undefined && pageEnd !== undefined,
   });
 
@@ -381,7 +574,8 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
 
   // Refund before the slow, best-effort cover step: a Worker that dies in between
   // would otherwise leave the payment "paid" until the daily sweep.
-  if (finalStatus === "partial") {
+  // Free 2-page books took no payment and never enter the refund path.
+  if (finalStatus === "partial" && !isFree) {
     await refundPartialBook(paymentId, bookId);
   }
 
@@ -394,6 +588,21 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
   // The free pre-payment preview is no longer needed once the book exists
   // (review 2026-09-02, P-2). Best effort, like the cover below.
   await purgeInterviewPreview(interviewId);
+
+  // Free 2-page mini-books skip the dedicated cover image (page 1's illustration
+  // is automatically used as the cover via resolveCoverImagePath) to keep free
+  // API cost at strictly 2 images per user.
+  if (isFree) {
+    try {
+      await prisma.book.update({
+        where: { id: bookId },
+        data: { coverStatus: "skipped" },
+      });
+    } catch (error) {
+      console.error("[PROCESS_PAYMENT] Failed to mark free cover as skipped:", error);
+    }
+    return;
+  }
 
   // Cover generation is best effort and never changes the book result.
   await generateAndPersistBookCover({
@@ -434,8 +643,10 @@ async function refundPartialBook(paymentId: string, bookId: string): Promise<voi
     if (!(await isPartialRefundWithinLimit(paymentId))) {
       // RR3-05: Persist the held review on Payment itself so deleting the partial
       // book later cannot drop the payment out of the refund review queue.
+      // A free mini-book also gets "no" from the policy (never auto-refund), but
+      // it took no payment: it is never put under review, whoever calls this.
       await prisma.payment.updateMany({
-        where: { id: paymentId, status: "paid", refundReviewStatus: "none" },
+        where: { id: paymentId, status: "paid", plan: { not: FREE_PLAN_KEY }, refundReviewStatus: "none" },
         data: { refundReviewStatus: "required" },
       });
       return;
@@ -449,6 +660,10 @@ async function refundPartialBook(paymentId: string, bookId: string): Promise<voi
     );
   }
 }
+
+// Pre-Plan-B paid books (4p light, 12p premium, 13-15p custom) may still be
+// in-flight in the Cloudflare Queue across a rolling pricing cutover.
+const LEGACY_QUEUE_PAGE_COUNTS = new Set([4, 12, 13, 14, 15]);
 
 /** Runs one Cloudflare Queue delivery. The consumer handles retries. */
 export async function processBookGenerationQueueJob(
@@ -464,7 +679,8 @@ export async function processBookGenerationQueueJob(
     !job.interviewId ||
     !isValidIllustrationStyle(job.illustrationStyle) ||
     !isSupportedLocale(job.locale) ||
-    !isValidBookPageCount(job.pageCount) ||
+    (!isValidBookPageCount(job.pageCount) &&
+      !LEGACY_QUEUE_PAGE_COUNTS.has(job.pageCount)) ||
     (job.shelfId !== null && typeof job.shelfId !== "string") ||
     (job.sourceBookId !== null && typeof job.sourceBookId !== "string")
   ) {
@@ -481,7 +697,7 @@ export async function processBookGenerationQueueJob(
 
   const payment = await prisma.payment.findUnique({
     where: { id: job.paymentId },
-    select: { status: true, bookId: true },
+    select: { status: true, bookId: true, plan: true },
   });
   if (!payment || payment.status !== "paid" || payment.bookId !== job.bookId) {
     // A refund/failed-generation claim wins over a duplicate queue delivery.
@@ -555,6 +771,7 @@ export async function processBookGenerationQueueJob(
     shelfId: job.shelfId,
     sourceBookId: job.sourceBookId,
     style: job.illustrationStyle,
+    plan: job.plan ?? payment.plan,
     pageCount: job.pageCount,
     locale: job.locale,
     turns,
@@ -666,6 +883,7 @@ export async function finalizeGeneratedBook(params: {
   sourceBookId?: string | null;
   content?: BookTextContent | null;
   locale?: SupportedLocale;
+  skipDailyQuota?: boolean;
   claimGenerationStatus?: boolean;
 }): Promise<void> {
   const {
@@ -676,6 +894,7 @@ export async function finalizeGeneratedBook(params: {
     sourceBookId = null,
     content = null,
     locale = DEFAULT_LOCALE,
+    skipDailyQuota = false,
     claimGenerationStatus = false,
   } = params;
 
@@ -684,7 +903,12 @@ export async function finalizeGeneratedBook(params: {
   }
 
   const publishToShelf = shelfId
-    ? await canPublishToShelf(bookId, content, locale)
+    ? await canPublishToShelf(
+        bookId,
+        content,
+        locale,
+        skipDailyQuota ? { skipDailyQuota: true } : undefined
+      )
     : false;
 
   if (!sourceBookId) {
@@ -799,6 +1023,16 @@ export async function finalizeGeneratedBook(params: {
 
     const current = await tx.book.findUnique({ where: { id: bookId }, include: { pages: { orderBy: { pageIndex: "asc" } } } });
     if (!matchesBookContent(current, content)) return;
+
+    const sourceShelfBook = await tx.shelfBook.findFirst({
+      where: {
+        shelfId,
+        bookId: sourceBookId,
+        book: { shareLinks: { some: { isPublic: true, expiresAt: { gt: new Date() } } } },
+      },
+      select: { id: true },
+    });
+    if (!sourceShelfBook) return;
 
     await tx.shelfBook.deleteMany({
       where: {
@@ -1014,6 +1248,7 @@ export async function processPaymentAndGenerateBook(params: {
             shelfId: interview.shelfId ?? null,
             sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
             illustrationStyle: style,
+            plan,
             pageCount,
             locale,
             pageStart: 0,
@@ -1045,6 +1280,7 @@ export async function processPaymentAndGenerateBook(params: {
         shelfId,
         sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
         illustrationStyle: style,
+        plan,
         pageCount,
         locale,
         pageStart: 0,
@@ -1062,6 +1298,7 @@ export async function processPaymentAndGenerateBook(params: {
           shelfId,
           sourceBookId: type === "regenerate" ? sourceBookId ?? null : null,
           style,
+          plan,
           pageCount,
           locale,
           turns,
@@ -1083,6 +1320,10 @@ export async function processPaymentAndGenerateBook(params: {
       // stay charged with nothing to show for it. Refund it now.
       await failPaymentPreparation(paymentId, stripePaymentIntentId);
     } else {
+      // A free book has no webhook or verify call that would try again, and
+      // handleGenerationFailure only claims `paid`: end a still-pending row
+      // here, or it blocks every later order for this interview.
+      if (plan === FREE_PLAN_KEY) await failPaymentPreparation(paymentId, null);
       await handleGenerationFailure(paymentId);
     }
     return null;

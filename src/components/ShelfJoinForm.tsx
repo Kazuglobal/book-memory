@@ -20,9 +20,13 @@ const STEP_KEYS = [
 export default function ShelfJoinForm({
   shelfName,
   joinToken,
+  groups = [],
+  initialGroup = null,
 }: {
   shelfName: string;
   joinToken: string;
+  groups?: string[];
+  initialGroup?: string | null;
 }) {
   const router = useRouter();
   const t = useTranslations("shelfJoin.form");
@@ -30,6 +34,9 @@ export default function ShelfJoinForm({
   const locale = useLocale();
   const format = useFormatter();
   const [authorName, setAuthorName] = useState("");
+  const [groupName, setGroupName] = useState(
+    initialGroup && groups.includes(initialGroup) ? initialGroup : ""
+  );
   const [consented, setConsented] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const { submitting: loading, acquire, release } = useSubmitLock();
@@ -42,9 +49,11 @@ export default function ShelfJoinForm({
     }
   }, []);
 
+  const hasGroups = groups.length > 0;
+
   const handleStart = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!consented || !termsAccepted) return;
+    if (!consented || !termsAccepted || (hasGroups && !groupName)) return;
     const lock = acquire();
     if (!lock) return;
     setError(null);
@@ -57,6 +66,7 @@ export default function ShelfJoinForm({
         body: JSON.stringify({
           shelfToken: joinToken,
           authorName,
+          ...(hasGroups ? { groupName } : {}),
         }),
       });
       const json = await readApiResponse(response);
@@ -87,6 +97,7 @@ export default function ShelfJoinForm({
 
   const missing = [
     !authorName.trim() && t("missing.name"),
+    hasGroups && !groupName && t("missing.group"),
     !consented && t("missing.consent"),
     !termsAccepted && t("missing.terms"),
   ].filter((item): item is string => Boolean(item));
@@ -153,6 +164,39 @@ export default function ShelfJoinForm({
           className="w-full sm:max-w-sm px-4 py-3 rounded-xl border border-ink/15 bg-white focus:outline-hidden focus:border-accent focus:ring-[3px] focus:ring-accent-soft transition-shadow"
         />
       </div>
+
+      {hasGroups && (
+        <fieldset className="space-y-2.5">
+          <legend className="text-sm font-bold text-ink">{t("groupLabel")}</legend>
+          <p className="text-xs text-ink-2 leading-relaxed">{t("groupHint")}</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("groupLabel")}>
+            {groups.map((option) => {
+              const selected = groupName === option;
+              return (
+                <label
+                  key={option}
+                  className={[
+                    "inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-4 py-2 text-sm font-bold transition-colors",
+                    selected
+                      ? "border-[#1f3fb0] bg-[#1f3fb0] text-white"
+                      : "border-ink/15 bg-white text-ink hover:border-[#1f3fb0]/60",
+                  ].join(" ")}
+                >
+                  <input
+                    type="radio"
+                    name="shelf-group"
+                    value={option}
+                    checked={selected}
+                    onChange={() => setGroupName(option)}
+                    className="sr-only"
+                  />
+                  <span>{option}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="bg-paper-deep rounded-xl border border-line px-4 py-4 space-y-3">
         <legend className="sr-only">{t("consentDetails")}</legend>

@@ -186,6 +186,7 @@ describe("/book/[bookId] ownership gating", () => {
     expect(mocks.regenerateCardProps).toHaveBeenCalledWith({
       bookId: completedBook.id,
       illustrationStyle: completedBook.illustrationStyle,
+      isFreeBook: false,
     });
     // 棚と関係ない本には本棚への導線も、巻数の札も出さない。
     expect(mocks.shelfReturnProps).not.toHaveBeenCalled();
