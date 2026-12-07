@@ -117,10 +117,13 @@ export function assertCloudflareRuntimeConfig(envValue: CloudflareEnv): void {
   if (!Number.isInteger(dailyLimit) || dailyLimit <= 0) {
     throw new Error("GEMINI_DAILY_CALL_LIMIT must be a positive integer");
   }
-  if (typeof env.FREE_BOOK_DAILY_LIMIT === "string" && env.FREE_BOOK_DAILY_LIMIT.trim()) {
-    const freeLimit = Number(env.FREE_BOOK_DAILY_LIMIT.trim());
-    if (!Number.isInteger(freeLimit) || freeLimit <= 0) {
-      throw new Error("FREE_BOOK_DAILY_LIMIT must be a positive integer");
+  for (const name of ["GEMINI_INTERVIEW_DAILY_CALL_LIMIT", "FREE_BOOK_DAILY_LIMIT"]) {
+    const raw = env[name];
+    if (typeof raw === "string" && raw.trim()) {
+      const limit = Number(raw);
+      if (!Number.isSafeInteger(limit) || limit <= 0) {
+        throw new Error(`${name} must be a positive integer`);
+      }
     }
   }
   if (tier === "production") {

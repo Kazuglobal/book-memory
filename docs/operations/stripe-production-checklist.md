@@ -13,8 +13,8 @@ Use this checklist before enabling paid production traffic.
 ## Products and Prices
 
 - Live Products and Prices for the light, standard, and premium plans are recorded in `docs/operations/stripe-account-audit.md`.
-- Set `STRIPE_PRICE_LIGHT`, `STRIPE_PRICE_STANDARD`, and `STRIPE_PRICE_PREMIUM` to the production values recorded in `docs/operations/stripe-account-audit.md`.
-- Run `npm run stripe:verify:live` in the production environment before enabling paid traffic.
+- Set `STRIPE_PRICE_LIGHT`, `STRIPE_PRICE_STANDARD`, and `STRIPE_PRICE_PREMIUM` to the live IDs that match the current application prices. Update `docs/operations/stripe-account-audit.md` after confirming the new IDs.
+- Inject those same production values and a live key with Prices read access into the release runner for the production preflight. See `docs/operations/cloudflare-deployment.md`.
 - Confirm the custom plan's inline Checkout price uses the intended currency and tax treatment.
 - Confirm receipts, invoice branding, support contact, refund policy, and dispute notification settings.
 

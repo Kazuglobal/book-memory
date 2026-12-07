@@ -31,12 +31,14 @@ describe("geminiText locale passthrough (geminiClient mocked)", () => {
 
     await generateFirstQuestion("en");
     expect(mocks.generateText).toHaveBeenCalledWith(
-      buildFirstQuestionPrompt("en")
+      buildFirstQuestionPrompt("en"),
+      { quota: "interview" }
     );
 
     await generateFirstQuestion();
     expect(mocks.generateText).toHaveBeenLastCalledWith(
-      buildFirstQuestionPrompt("ja")
+      buildFirstQuestionPrompt("ja"),
+      { quota: "interview" }
     );
   });
 
@@ -48,12 +50,14 @@ describe("geminiText locale passthrough (geminiClient mocked)", () => {
 
     await generateNextQuestion(turns, "en");
     expect(mocks.generateText).toHaveBeenCalledWith(
-      buildNextQuestionPrompt(turns, "en")
+      buildNextQuestionPrompt(turns, "en"),
+      { quota: "interview" }
     );
 
     await generateNextQuestion(turns);
     expect(mocks.generateText).toHaveBeenLastCalledWith(
-      buildNextQuestionPrompt(turns, "ja")
+      buildNextQuestionPrompt(turns, "ja"),
+      { quota: "interview" }
     );
   });
 

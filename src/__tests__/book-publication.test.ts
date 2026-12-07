@@ -110,20 +110,34 @@ describe("D1 publication SQL executed against SQLite", () => {
     } finally { sqlite.close(); }
   });
 
-  it.each([false, true])("regeneration retains the safe shelf book if content changed (changed=%s)", async changed => {
+  it.each([
+    { source: "public", changed: false, publishes: true },
+    { source: "public", changed: true, publishes: false },
+    { source: "revoked", changed: false, publishes: false },
+    { source: "expired", changed: false, publishes: false },
+    { source: "not on the shelf", changed: false, publishes: false },
+    { source: "never shared", changed: false, publishes: false },
+  ])("regeneration respects $source source sharing and reviewed content (changed=$changed)", async ({ source, changed, publishes }) => {
     const sqlite = database();
     try {
       sqlite.exec(`ALTER TABLE Book ADD COLUMN interviewId TEXT;
         ALTER TABLE Book ADD COLUMN isLatest INTEGER;
         UPDATE Book SET interviewId='interview',isLatest=0,status='generating';
         INSERT INTO Book VALUES ('source','Old book','completed','2026-01-01','interview',1);
-        DELETE FROM ShareLink;
+        UPDATE ShareLink SET bookId='source';
         INSERT INTO ShelfBook VALUES ('old-shelf','shelf','source','2026-01-01');`);
       if (changed) sqlite.exec("UPDATE Page SET text='Private edit'");
+      if (source === "revoked") sqlite.exec("UPDATE ShareLink SET isPublic=0");
+      if (source === "expired") sqlite.exec("UPDATE ShareLink SET expiresAt='2000-01-01T00:00:00.000Z'");
+      if (source === "not on the shelf") sqlite.exec("DELETE FROM ShelfBook");
+      if (source === "never shared") sqlite.exec("DELETE FROM ShareLink");
+
       const { finalizeRegeneratedBookD1 } = await import("@/lib/d1Atomic");
       await finalizeRegeneratedBookD1({ bookId: "book", sourceBookId: "source", interviewId: "interview", shelfId: "shelf", generationStatus: "completed", publishToShelf: true, shareExpiresAt: new Date("2126-01-01"), reviewedContent: { title: "Original", pageTexts: ["Original body"] } });
-      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM ShareLink").get().n).toBe(changed ? 0 : 1);
-      expect(sqlite.prepare("SELECT bookId FROM ShelfBook").get().bookId).toBe(changed ? "source" : "book");
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM ShareLink WHERE bookId='book'").get().n).toBe(publishes ? 1 : 0);
+      expect(sqlite.prepare("SELECT bookId FROM ShelfBook").get()?.bookId).toBe(
+        publishes ? "book" : source === "not on the shelf" ? undefined : "source"
+      );
       expect(sqlite.prepare("SELECT status,isLatest FROM Book WHERE id='book'").get()).toMatchObject({ status: "completed", isLatest: 1 });
     } finally { sqlite.close(); }
   });

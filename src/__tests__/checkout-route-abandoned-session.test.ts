@@ -128,6 +128,8 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
       status: "open",
       payment_status: "unpaid",
       url: "https://checkout.stripe.com/c/old",
+      amount_total: 980,
+      currency: "jpy",
       expires_at: FUTURE,
       ...session,
     });
@@ -136,6 +138,8 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_new",
       url: "https://checkout.stripe.com/c/new",
+      amount_total: 980,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_new" });
   }
@@ -165,6 +169,12 @@ describe("checkout route: retry after an abandoned Stripe Checkout (UX-01)", () 
 
   it("expires the old session and starts a new one when the buyer changed the plan", async () => {
     givenAbandonedCheckout({});
+    mocks.checkoutCreate.mockResolvedValueOnce({
+      id: "cs_test_new",
+      url: "https://checkout.stripe.com/c/new",
+      amount_total: 1480,
+      currency: "jpy",
+    });
     const { POST } = await import("@/app/api/checkout/route");
 
     const response = await POST(checkoutRequest({ plan: "premium" }));

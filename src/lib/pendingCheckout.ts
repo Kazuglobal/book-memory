@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { checkoutTotalMatches, checkoutUsesInclusivePrice } from "./checkout";
 import { FREE_PLAN_KEY } from "./constants";
 import { DEFAULT_LOCALE, type SupportedLocale } from "./i18n";
 import { prisma } from "./prisma";
@@ -82,7 +83,7 @@ function isAbandonedFreePayment(payment: BlockingPayment, now: number): boolean 
 
 /** The two calls this module makes on `stripe.checkout.sessions`. */
 interface CheckoutSessions {
-  retrieve(id: string): Promise<Stripe.Checkout.Session>;
+  retrieve(id: string, params?: { expand: string[] }): Promise<Stripe.Checkout.Session>;
   expire(id: string): Promise<Stripe.Checkout.Session>;
 }
 
@@ -102,6 +103,9 @@ function isSamePurchase(
     payment.plan === requested.plan &&
     payment.pageCount === requested.pageCount &&
     payment.amountYen === requested.amountYen &&
+    checkoutTotalMatches(session, requested.amountYen) &&
+    (!session.automatic_tax?.enabled || checkoutUsesInclusivePrice(session)) &&
+    session.adaptive_pricing?.enabled !== true &&
     (payment.sourceBookId ?? null) === (requested.sourceBookId ?? null) &&
     sessionLocale === requested.locale
   );
@@ -201,7 +205,9 @@ export async function resolveBlockingPayment(input: {
 
   let session: Stripe.Checkout.Session;
   try {
-    session = await sessions.retrieve(payment.stripeSessionId);
+    session = requested
+      ? await sessions.retrieve(payment.stripeSessionId, { expand: ["line_items"] })
+      : await sessions.retrieve(payment.stripeSessionId);
   } catch (error) {
     console.error(`[pendingCheckout] could not read Stripe session for payment ${payment.id}:`, error);
     return { kind: "busy" };

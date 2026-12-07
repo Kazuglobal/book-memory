@@ -10,8 +10,9 @@ Connected account:
 > Pricing change 2026-12-02 (Plan B + 無料2ページミニ絵本): 定額3プランを light ¥680 (6p) /
 > standard ¥980 (10p) / premium ¥1,480 (16p)、カスタムを ¥200 + ¥80 × ページ数 (17–30p) に改定。
 > アプリのコード(`constants.ts`)と `stripe:verify` は新価格を前提とする。
-> 新しい Stripe Price は `tax_behavior:inclusive` で作成すること(`STRIPE_TAX_MODE=automatic` 時に
-> 必須。怠ると整合チェックで全決済が自動返金)。作成は `node scripts/create-stripe-prices.mjs (--test|--live)`。
+> `STRIPE_TAX_MODE=automatic` の場合は税込の Stripe Price が必要。作成は
+> `node scripts/create-stripe-prices.mjs (--test|--live)` を使う。本番のリリース前検査と決済開始時に価格を照合する。
+> 既に支払い済みのセッションで金額の不一致が見つかった場合は手動返金の審査に回る。
 
 ## Production (LIVE) Price IDs — Plan B 未反映 (要再作成)
 

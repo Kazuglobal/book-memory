@@ -85,6 +85,8 @@ function setupInitialCheckoutMocks() {
   mocks.checkoutCreate.mockResolvedValue({
     id: "cs_test_locale",
     url: "https://checkout.stripe.com/locale",
+    amount_total: 980,
+    currency: "jpy",
   });
   mocks.paymentCreate.mockResolvedValue({ id: "pay_locale" });
   mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
@@ -187,6 +189,8 @@ describe("checkout route: metadata.locale propagation (D3)", () => {
     mocks.checkoutCreate.mockResolvedValue({
       id: "cs_test_regen_locale",
       url: "https://checkout.stripe.com/regen-locale",
+      amount_total: 1480,
+      currency: "jpy",
     });
     mocks.paymentCreate.mockResolvedValue({ id: "pay_regen_locale" });
     mocks.createCheckoutClaimToken.mockReturnValue("claim-token");

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   bookFindUnique: vi.fn(),
   bookFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   stripeSessionCreate: vi.fn(),
+  stripeSessionExpire: vi.fn(),
   processPaymentAndGenerateBook: vi.fn(),
 }));
 
@@ -242,9 +243,10 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
     return `${cookie.name}=${cookie.value}`;
   }
 
-  it("creates a pending pack and returns the checkout URL for the owner", async () => {
+  async function startPackCheckout(session: Record<string, unknown> = {}, taxMode = "manual") {
     // same-origin チェックとの整合のため、リクエストのオリジンに合わせる
     vi.stubEnv("NEXT_PUBLIC_BASE_URL", "http://localhost");
+    vi.stubEnv("STRIPE_TAX_MODE", taxMode);
     mocks.shelfFindUnique.mockResolvedValue({
       id: SHELF_ID,
       shareUuid: "660e8400-e29b-41d4-a716-446655440000",
@@ -253,11 +255,17 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
     mocks.stripeSessionCreate.mockResolvedValue({
       id: "cs_pack_1",
       url: "https://checkout.stripe.com/pack",
+      amount_total: 9800,
+      currency: "jpy",
+      ...session,
     });
+    mocks.stripeSessionExpire.mockResolvedValue(undefined);
     mocks.shelfPackCreate.mockResolvedValue({ id: "pack_1" });
 
     vi.doMock("@/lib/stripe", () => ({
-      getStripe: () => ({ checkout: { sessions: { create: mocks.stripeSessionCreate } } }),
+      getStripe: () => ({
+        checkout: { sessions: { create: mocks.stripeSessionCreate, expire: mocks.stripeSessionExpire } },
+      }),
       getStripePrices: () => ({
         light: "price_light",
         standard: "price_standard",
@@ -266,7 +274,7 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
     }));
 
     const { POST } = await import("@/app/api/shelves/[shelfId]/pack/route");
-    const response = await POST(
+    return POST(
       new Request(`http://localhost/api/shelves/${SHELF_ID}/pack`, {
         method: "POST",
         headers: {
@@ -277,6 +285,10 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
       }),
       { params: Promise.resolve({ shelfId: SHELF_ID }) }
     );
+  }
+
+  it("creates a pending pack and returns the checkout URL for the owner", async () => {
+    const response = await startPackCheckout();
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -302,6 +314,19 @@ describe("POST /api/shelves/[shelfId]/pack", () => {
         status: "pending",
       }),
     });
+  });
+
+  it.each([
+    { session: { amount_total: 24800 }, taxMode: "manual" },
+    { session: { currency: "usd" }, taxMode: "manual" },
+    { session: { line_items: { data: [{ price: { tax_behavior: "exclusive" } }] } }, taxMode: "automatic" },
+  ])("does not expose a pack session with an invalid price ($session)", async ({ session, taxMode }) => {
+    const response = await startPackCheckout(session, taxMode);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).not.toHaveProperty("data.checkoutUrl");
+    expect(mocks.stripeSessionExpire).toHaveBeenCalledWith("cs_pack_1");
+    expect(mocks.shelfPackCreate).not.toHaveBeenCalled();
   });
 
   it("hides the pack purchase from non-owners", async () => {

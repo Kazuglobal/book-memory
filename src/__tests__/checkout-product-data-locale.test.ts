@@ -71,7 +71,7 @@ vi.mock("@/lib/stripe", () => ({
 
 const INTERVIEW_ID = "clxinterviewabcdefghij";
 
-function setupCheckoutMocks() {
+function setupCheckoutMocks(amountYen = 1800) {
   mocks.interviewFindUnique.mockResolvedValue({
     id: INTERVIEW_ID,
     status: "completed",
@@ -82,6 +82,8 @@ function setupCheckoutMocks() {
   mocks.checkoutCreate.mockResolvedValue({
     id: "cs_test_product_data",
     url: "https://checkout.stripe.com/product-data",
+    amount_total: amountYen,
+    currency: "jpy",
   });
   mocks.paymentCreate.mockResolvedValue({ id: "pay_product_data" });
   mocks.createCheckoutClaimToken.mockReturnValue("claim-token");
@@ -148,7 +150,7 @@ describe("checkout route: custom plan product_data locale", () => {
   });
 
   it("sends no product_data for fixed plans (Stripe Price ID reference)", async () => {
-    setupCheckoutMocks();
+    setupCheckoutMocks(980);
 
     const { POST } = await import("@/app/api/checkout/route");
     const response = await POST(

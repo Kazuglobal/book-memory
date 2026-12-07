@@ -3,6 +3,7 @@ import { apiErrorText } from "@/lib/apiErrors";
 import { prisma } from "@/lib/prisma";
 import { getLocaleFromRequest } from "@/lib/requestLocale";
 import { getBaseUrl, getStripeTaxMode } from "@/lib/appConfig";
+import { checkoutTotalMatches, checkoutUsesInclusivePrice, expireOrphanedCheckout } from "@/lib/checkout";
 import { getStripe, getStripePrices } from "@/lib/stripe";
 import { assertCanManageShelf } from "@/lib/shelfOwnership";
 import {
@@ -79,6 +80,8 @@ export async function POST(
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      currency: "jpy",
+      adaptive_pricing: { enabled: false },
       customer_email: email,
       line_items: [{ price: getStripePrices()[plan], quantity: seats }],
       metadata: {
@@ -89,8 +92,21 @@ export async function POST(
       },
       success_url: `${shelfUrl}?pack=success`,
       cancel_url: `${shelfUrl}?pack=cancel`,
-      ...(taxModeAutomatic ? { automatic_tax: { enabled: true } } : {}),
+      ...(taxModeAutomatic ? { automatic_tax: { enabled: true }, expand: ["line_items"] } : {}),
     });
+
+    if (
+      !session.url ||
+      !checkoutTotalMatches(session, amountYen) ||
+      (taxModeAutomatic && !checkoutUsesInclusivePrice(session))
+    ) {
+      console.error("[ALERT][checkout_price_mismatch]", { sessionId: session.id, plan });
+      await expireOrphanedCheckout(stripe.checkout.sessions, session.id);
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "checkout.startFailed") },
+        { status: 503 }
+      );
+    }
 
     await prisma.shelfPack.create({
       data: {

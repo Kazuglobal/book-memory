@@ -16,10 +16,8 @@ import {
 } from "@/lib/apiSecurity";
 import { checkFreeBookRateLimit, getClientKey } from "@/lib/rateLimit";
 import {
-  consumeFreeBookDailyQuota,
   isFreeBookQuotaExceededError,
-  releaseFreeBookDailyQuota,
-  type FreeBookQuotaSlot,
+  reserveFreeBookDailyQuota,
 } from "@/lib/geminiQuota";
 import {
   FREE_BOOK_PAGES,
@@ -331,9 +329,9 @@ export async function POST(request: Request) {
       if (blocked) return blocked;
     }
 
-    let quotaSlot: FreeBookQuotaSlot;
+    let releaseQuota: () => Promise<void>;
     try {
-      quotaSlot = await consumeFreeBookDailyQuota();
+      releaseQuota = await reserveFreeBookDailyQuota();
     } catch (error) {
       if (isFreeBookQuotaExceededError(error)) {
         return NextResponse.json(
@@ -372,7 +370,7 @@ export async function POST(request: Request) {
       });
       paymentId = payment.id;
     } catch (error) {
-      await releaseFreeBookDailyQuota(quotaSlot);
+      await releaseQuota();
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
           {
@@ -397,7 +395,7 @@ export async function POST(request: Request) {
     });
 
     if (!bookId) {
-      await releaseFreeBookDailyQuota(quotaSlot);
+      await releaseQuota();
       return NextResponse.json(
         {
           success: false,

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   txBookFindFirst: vi.fn(),
   txBookFindUnique: vi.fn(),
   txBookUpdate: vi.fn(),
+  txShelfBookFindFirst: vi.fn(),
   txShelfBookDeleteMany: vi.fn(),
   txShelfBookUpsert: vi.fn(),
   txShareLinkFindFirst: vi.fn(),
@@ -117,6 +118,7 @@ beforeEach(() => {
         updateMany: mocks.bookUpdateMany,
       },
       shelfBook: {
+        findFirst: mocks.txShelfBookFindFirst,
         deleteMany: mocks.txShelfBookDeleteMany,
         upsert: mocks.txShelfBookUpsert,
       },
@@ -697,24 +699,8 @@ describe("processPaymentAndGenerateBook", () => {
 
   it("finalizes regenerate shelf replacement in processPayment helper", async () => {
     mocks.txBookFindUnique.mockResolvedValue({ title: "改訂版", pages: [{ pageIndex: 0, text: "本文" }] });
-    mocks.transaction.mockImplementation(async (callback) =>
-      callback({
-        book: {
-          findFirst: mocks.txBookFindFirst,
-          findUnique: mocks.txBookFindUnique,
-          update: mocks.txBookUpdate,
-        },
-        shelfBook: {
-          deleteMany: mocks.txShelfBookDeleteMany,
-          upsert: mocks.txShelfBookUpsert,
-        },
-        shareLink: {
-          findFirst: mocks.txShareLinkFindFirst,
-          create: mocks.txShareLinkCreate,
-        },
-      })
-    );
     mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.txShelfBookFindFirst.mockResolvedValueOnce({ id: "source_shelf_entry" });
     mocks.txShareLinkFindFirst.mockResolvedValue(null);
     mocks.moderateBookContent.mockResolvedValue({ allowed: true });
 
@@ -744,6 +730,14 @@ describe("processPaymentAndGenerateBook", () => {
       where: { id: "book_regenerated" },
       data: { isLatest: true },
     });
+    expect(mocks.txShelfBookFindFirst).toHaveBeenCalledWith({
+      where: {
+        shelfId: "shelf_1",
+        bookId: "source_book",
+        book: { shareLinks: { some: { isPublic: true, expiresAt: { gt: expect.any(Date) } } } },
+      },
+      select: { id: true },
+    });
     expect(mocks.txShelfBookDeleteMany).toHaveBeenCalledWith({
       where: {
         shelfId: "shelf_1",
@@ -770,6 +764,31 @@ describe("processPaymentAndGenerateBook", () => {
         expiresAt: expect.any(Date),
       },
     });
+  });
+
+  it("keeps the regenerated book private when source sharing is revoked before finalization", async () => {
+    mocks.txBookFindUnique.mockResolvedValue({ title: "改訂版", pages: [{ pageIndex: 0, text: "本文" }] });
+    mocks.txBookFindFirst.mockResolvedValue({ id: "source_book" });
+    mocks.txShelfBookFindFirst.mockResolvedValueOnce(null);
+    mocks.moderateBookContent.mockResolvedValue({ allowed: true });
+
+    const { finalizeGeneratedBook } = await import("@/lib/processPayment");
+    await finalizeGeneratedBook({
+      bookId: "book_regenerated",
+      interviewId: "clxinterviewabcdefghij",
+      shelfId: "shelf_1",
+      status: "completed",
+      sourceBookId: "source_book",
+      content: { title: "改訂版", pageTexts: ["本文"] },
+    });
+
+    expect(mocks.txBookUpdate).toHaveBeenLastCalledWith({
+      where: { id: "book_regenerated" },
+      data: { isLatest: true },
+    });
+    expect(mocks.txShelfBookDeleteMany).not.toHaveBeenCalled();
+    expect(mocks.txShelfBookUpsert).not.toHaveBeenCalled();
+    expect(mocks.txShareLinkCreate).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("does not publish edited content after generation approval (regenerate=%s)", async regenerate => {

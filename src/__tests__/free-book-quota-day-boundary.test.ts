@@ -35,14 +35,14 @@ describe("free-book daily quota across UTC midnight", () => {
     const quota = await loadQuota();
 
     vi.setSystemTime(justBeforeMidnight);
-    const yesterdaySlot = await quota.consumeFreeBookDailyQuota();
+    const yesterdaySlot = await quota.reserveFreeBookDailyQuota();
 
     vi.setSystemTime(justAfterMidnight);
-    await quota.consumeFreeBookDailyQuota(); // today's only slot
+    await quota.reserveFreeBookDailyQuota(); // today's only slot
     expect(await quota.hasFreeBookDailyQuota()).toBe(false);
 
     // Generation for the 23:59 claim fails after midnight.
-    await quota.releaseFreeBookDailyQuota(yesterdaySlot);
+    await yesterdaySlot();
 
     expect(await quota.hasFreeBookDailyQuota()).toBe(false);
   });
@@ -63,12 +63,12 @@ describe("free-book daily quota across UTC midnight", () => {
       const quota = await loadQuota();
 
       vi.setSystemTime(justBeforeMidnight);
-      const yesterdaySlot = await quota.consumeFreeBookDailyQuota();
+      const yesterdaySlot = await quota.reserveFreeBookDailyQuota();
       vi.setSystemTime(justAfterMidnight);
-      await quota.consumeFreeBookDailyQuota();
+      await quota.reserveFreeBookDailyQuota();
       expect([used(DAY), used(DAY + 1)]).toEqual([1, 1]);
 
-      await quota.releaseFreeBookDailyQuota(yesterdaySlot);
+      await yesterdaySlot();
 
       expect([used(DAY), used(DAY + 1)]).toEqual([0, 1]);
     });
@@ -77,8 +77,8 @@ describe("free-book daily quota across UTC midnight", () => {
       const quota = await loadQuota();
 
       vi.setSystemTime(justBeforeMidnight);
-      const slot = await quota.consumeFreeBookDailyQuota();
-      await quota.releaseFreeBookDailyQuota(slot);
+      const slot = await quota.reserveFreeBookDailyQuota();
+      await slot();
 
       expect(used(DAY)).toBe(0);
       expect(await quota.hasFreeBookDailyQuota()).toBe(true);

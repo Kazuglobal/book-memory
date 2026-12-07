@@ -16,10 +16,9 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
   it("defaults to 300 free books per day and isolates free slots from paid GEMINI_DAILY_CALL_LIMIT", async () => {
     const {
       getFreeBookDailyLimit,
-      consumeFreeBookDailyQuota,
+      reserveFreeBookDailyQuota,
       consumeGeminiQuota,
       hasFreeBookDailyQuota,
-      releaseFreeBookDailyQuota,
       isFreeBookQuotaExceededError,
       resetGeminiQuotaForTests,
     } = await import("@/lib/geminiQuota");
@@ -32,12 +31,12 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
     vi.stubEnv("FREE_BOOK_DAILY_LIMIT", "2");
     vi.stubEnv("GEMINI_DAILY_CALL_LIMIT", "1");
 
-    await consumeFreeBookDailyQuota();
-    const secondSlot = await consumeFreeBookDailyQuota();
+    const release = await reserveFreeBookDailyQuota();
+    await reserveFreeBookDailyQuota();
     expect(await hasFreeBookDailyQuota()).toBe(false);
 
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(consumeFreeBookDailyQuota()).rejects.toSatisfy(
+    await expect(reserveFreeBookDailyQuota()).rejects.toSatisfy(
       isFreeBookQuotaExceededError
     );
     errSpy.mockRestore();
@@ -46,9 +45,24 @@ describe("Isolated FreeBookDailyQuota (300/day default)", () => {
     await expect(consumeGeminiQuota()).resolves.toBeUndefined();
 
     // Releasing a slot restores capacity.
-    await releaseFreeBookDailyQuota(secondSlot);
+    await release();
     expect(await hasFreeBookDailyQuota()).toBe(true);
-    await expect(consumeFreeBookDailyQuota()).resolves.toEqual({ dayId: secondSlot.dayId });
+    await reserveFreeBookDailyQuota();
+    await release();
+    expect(await hasFreeBookDailyQuota()).toBe(false);
+  });
+
+  it("does not release a new day's slots when a previous day's request fails", async () => {
+    vi.stubEnv("FREE_BOOK_DAILY_LIMIT", "1");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 3, 23, 59));
+    const { hasFreeBookDailyQuota, reserveFreeBookDailyQuota } = await import("@/lib/geminiQuota");
+
+    const releaseYesterday = await reserveFreeBookDailyQuota();
+    clock.mockReturnValue(Date.UTC(2026, 11, 4));
+    await reserveFreeBookDailyQuota();
+    await releaseYesterday();
+
+    expect(await hasFreeBookDailyQuota()).toBe(false);
   });
 });
 

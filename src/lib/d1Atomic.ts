@@ -244,30 +244,41 @@ export async function finalizeRegeneratedBookD1(input: {
 
   if (input.shelfId && input.publishToShelf) {
     const content = bookContentCondition(input.bookId, input.reviewedContent ?? null);
+    // Resolve sharing during the batch so a revocation after moderation wins.
+    const canReplaceShelfBook = content.sql +
+      ' AND EXISTS (SELECT 1 FROM "ShelfBook" entry ' +
+      'JOIN "ShareLink" link ON link."bookId" = entry."bookId" ' +
+      'WHERE entry."shelfId" = ? AND entry."bookId" = ? ' +
+      'AND link."isPublic" = 1 AND julianday(link."expiresAt") > julianday(\'now\'))';
+    const shareId = createDatabaseId();
+    const createdShare = 'EXISTS (SELECT 1 FROM "ShareLink" WHERE "id" = ?)';
     statements.push(
-      db
-        .prepare('DELETE FROM "ShelfBook" WHERE "shelfId" = ? AND "bookId" = ? AND ' + content.sql)
-        .bind(input.shelfId, input.sourceBookId, ...content.bindings),
-      db
-        .prepare(
-          'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") ' +
-            "SELECT ?, ?, ?, ? WHERE " + content.sql
-        )
-        .bind(createDatabaseId(), input.shelfId, input.bookId, now, ...content.bindings),
       db
         .prepare(
           'INSERT OR IGNORE INTO "ShareLink" ' +
             '("id", "bookId", "uuid", "isPublic", "expiresAt", "createdAt") ' +
-            "SELECT ?, ?, ?, 1, ?, ? WHERE " + content.sql
+            "SELECT ?, ?, ?, 1, ?, ? WHERE " + canReplaceShelfBook
         )
         .bind(
-          createDatabaseId(),
+          shareId,
           input.bookId,
           randomUUID(),
           input.shareExpiresAt.toISOString(),
           now,
-          ...content.bindings
+          ...content.bindings,
+          input.shelfId,
+          input.sourceBookId
+        ),
+      // Replace the shelf entry only if this batch created the authorized link.
+      db
+        .prepare(
+          'INSERT OR IGNORE INTO "ShelfBook" ("id", "shelfId", "bookId", "createdAt") ' +
+            "SELECT ?, ?, ?, ? WHERE " + createdShare
         )
+        .bind(createDatabaseId(), input.shelfId, input.bookId, now, shareId),
+      db
+        .prepare('DELETE FROM "ShelfBook" WHERE "shelfId" = ? AND "bookId" = ? AND ' + createdShare)
+        .bind(input.shelfId, input.sourceBookId, shareId)
     );
   }
 

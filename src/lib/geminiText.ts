@@ -1,6 +1,7 @@
 import type { TurnData, BookContent } from "@/types";
 import type { IllustrationStyle } from "@/lib/constants";
 import { generateJsonFromImage, generateText, generateTextWithJson } from "./geminiClient";
+import { isGeminiQuotaExceededError } from "./geminiQuota";
 import { BookContentSchema } from "./schemas";
 import {
   buildFirstQuestionPrompt,
@@ -64,8 +65,9 @@ export async function generateFirstQuestion(
 ): Promise<string> {
   const prompt = buildFirstQuestionPrompt(locale);
   try {
-    return await generateText(prompt);
+    return await generateText(prompt, { quota: "interview" });
   } catch (error) {
+    if (isGeminiQuotaExceededError(error)) return FALLBACK_FIRST_QUESTIONS[locale];
     if (!shouldUseDevelopmentQuestionFallback()) {
       throw error;
     }
@@ -81,8 +83,9 @@ export async function generateNextQuestion(
 ): Promise<string> {
   const prompt = buildNextQuestionPrompt(turns, locale);
   try {
-    return await generateText(prompt);
+    return await generateText(prompt, { quota: "interview" });
   } catch (error) {
+    if (isGeminiQuotaExceededError(error)) return getFallbackNextQuestion(turns, locale);
     if (!shouldUseDevelopmentQuestionFallback()) {
       throw error;
     }

@@ -66,13 +66,20 @@ export default {
       return;
     }
 
+    const expiredQuotaDay = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) - 2;
     ctx.waitUntil(
       Promise.all([
         env.DB.prepare('DELETE FROM "RateLimitBucket" WHERE "expiresAt" < ?')
           .bind(new Date().toISOString())
           .run(),
         env.DB.prepare('DELETE FROM "GeminiDailyQuota" WHERE "dayId" < ?')
-          .bind(Math.floor(Date.now() / (24 * 60 * 60 * 1000)) - 2)
+          .bind(expiredQuotaDay)
+          .run(),
+        env.DB.prepare('DELETE FROM "GeminiInterviewDailyQuota" WHERE "dayId" < ?')
+          .bind(expiredQuotaDay)
+          .run(),
+        env.DB.prepare('DELETE FROM "FreeBookDailyQuota" WHERE "dayId" < ?')
+          .bind(expiredQuotaDay)
           .run(),
       ])
     );

@@ -57,6 +57,8 @@ function session(overrides: Record<string, unknown>) {
     status: "open",
     payment_status: "unpaid",
     url: "https://checkout.stripe.com/c/old",
+    amount_total: samePurchase.amountYen,
+    currency: "jpy",
     expires_at: Math.floor(NOW / 1000) + 60 * 60,
     ...overrides,
   };
@@ -77,6 +79,44 @@ function sessions(retrieved: unknown[], expire?: () => Promise<unknown>) {
 describe("resolveBlockingPayment", () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    { amount_total: 980, currency: "jpy" },
+    { amount_total: samePurchase.amountYen, currency: "usd" },
+    { automatic_tax: { enabled: true }, line_items: { data: [{ price: { tax_behavior: "exclusive" } }] } },
+    { automatic_tax: { enabled: true } },
+    { adaptive_pricing: { enabled: true } },
+  ])("replaces an open Checkout session whose total can differ from the order (%j)", async (override) => {
+    const stripe = sessions([session(override)]);
+    mocks.paymentUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: samePurchase,
+      sessions: stripe as never,
+      now: NOW,
+    });
+
+    expect(result).toEqual({ kind: "proceed" });
+    expect(stripe.retrieve).toHaveBeenCalledWith(pending.stripeSessionId, { expand: ["line_items"] });
+    expect(stripe.expire).toHaveBeenCalledWith(pending.stripeSessionId);
+  });
+
+  it("resumes an automatic-tax session when Stripe confirms inclusive pricing", async () => {
+    const stripe = sessions([session({
+      automatic_tax: { enabled: true },
+      line_items: { data: [{ price: { tax_behavior: "inclusive" } }] },
+    })]);
+    const result = await resolveBlockingPayment({
+      payment: pending,
+      requested: samePurchase,
+      sessions: stripe as never,
+      now: NOW,
+    });
+
+    expect(result).toMatchObject({ kind: "resume", sessionId: pending.stripeSessionId });
+    expect(stripe.expire).not.toHaveBeenCalled();
   });
 
   it("sends a paid order with a book straight to the book", async () => {

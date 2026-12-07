@@ -17,6 +17,11 @@ const MAX_TIMEOUT_RETRIES = 1;
 
 let clientInstance: GoogleGenAI | null = null;
 
+type TextGenerationOptions = {
+  skipDailyQuota?: boolean;
+  quota?: "interview";
+};
+
 function getClient(): GoogleGenAI {
   if (clientInstance) return clientInstance;
   const apiKey = process.env.GEMINI_API_KEY;
@@ -41,14 +46,13 @@ async function requestTextFromGemini(
   prompt: string,
   config: { responseMimeType?: string },
   attempt: number = 1,
-  options: { skipDailyQuota?: boolean } = {}
+  options: TextGenerationOptions = {}
 ): Promise<string> {
   try {
     // Count every provider attempt, including timeout and JSON-parse retries.
-    // Free books are metered independently via FreeBookDailyQuota so free
-    // spikes never exhaust the paid GEMINI_DAILY_CALL_LIMIT budget.
+    // Free books have a per-book cap. Interviews have a separate per-call cap.
     if (!options.skipDailyQuota) {
-      await consumeGeminiQuota();
+      await consumeGeminiQuota(options.quota);
     }
     const response = await ai.models.generateContent({
       model: TEXT_MODEL,
@@ -76,7 +80,7 @@ async function requestTextFromGemini(
 
 export async function generateText(
   prompt: string,
-  options?: { skipDailyQuota?: boolean }
+  options?: TextGenerationOptions
 ): Promise<string> {
   const ai = getClient();
   const text = await requestTextFromGemini(ai, prompt, {}, 1, options);

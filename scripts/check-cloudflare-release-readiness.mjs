@@ -18,6 +18,7 @@ import {
 } from "./lib/cloudflare-evidence.mjs";
 import { parseCliArgs } from "./lib/cloudflare-migration.mjs";
 import { assertNoPrivateAssets } from "./lib/private-assets.mjs";
+import { readStripePriceConfig, verifyStripePrices } from "./lib/stripe-price-verification.mjs";
 
 assertNoPrivateAssets(path.resolve("public"));
 assertNoPrivateAssets(path.resolve(".open-next/assets"));
@@ -51,6 +52,16 @@ if (args["local-only"] === true) {
   }
   console.log("OK   local-only release preflight passed");
   process.exit(0);
+}
+
+if (tier === "production") {
+  // The release runner must receive the production values explicitly. Local
+  // development env files and Wrangler's list of secret names cannot confirm them.
+  const stripeConfig = readStripePriceConfig(process.env, "live");
+  await verifyStripePrices(stripeConfig, {
+    requireInclusiveTax: environment.vars?.STRIPE_TAX_MODE === "automatic",
+  });
+  console.log("OK   supplied production Stripe prices match the three fixed JPY plans");
 }
 
 const d1 = environment.d1_databases.find((binding) => binding.binding === "DB");

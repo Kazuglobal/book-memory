@@ -1024,6 +1024,16 @@ export async function finalizeGeneratedBook(params: {
     const current = await tx.book.findUnique({ where: { id: bookId }, include: { pages: { orderBy: { pageIndex: "asc" } } } });
     if (!matchesBookContent(current, content)) return;
 
+    const sourceShelfBook = await tx.shelfBook.findFirst({
+      where: {
+        shelfId,
+        bookId: sourceBookId,
+        book: { shareLinks: { some: { isPublic: true, expiresAt: { gt: new Date() } } } },
+      },
+      select: { id: true },
+    });
+    if (!sourceShelfBook) return;
+
     await tx.shelfBook.deleteMany({
       where: {
         shelfId,

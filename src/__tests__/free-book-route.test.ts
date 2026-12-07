@@ -15,8 +15,8 @@ const mocks = vi.hoisted(() => ({
   processPaymentAndGenerateBook: vi.fn(),
   verifyTurnstileToken: vi.fn(),
   checkFreeBookRateLimit: vi.fn(),
-  consumeFreeBookDailyQuota: vi.fn(),
-  releaseFreeBookDailyQuota: vi.fn(),
+  reserveFreeBookDailyQuota: vi.fn(),
+  releaseQuota: vi.fn(),
   findRedeemableShelfPackSeat: vi.fn(
     async (): Promise<{ plan: string; seatsLeft: number } | null> => null
   ),
@@ -65,8 +65,7 @@ vi.mock("@/lib/geminiQuota", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/geminiQuota")>();
   return {
     ...original,
-    consumeFreeBookDailyQuota: mocks.consumeFreeBookDailyQuota,
-    releaseFreeBookDailyQuota: mocks.releaseFreeBookDailyQuota,
+    reserveFreeBookDailyQuota: mocks.reserveFreeBookDailyQuota,
   };
 });
 
@@ -98,8 +97,8 @@ function completedInterview(userAnswers = 3, overrides: Record<string, unknown> 
 function setupHappyPath() {
   mocks.verifyTurnstileToken.mockResolvedValue({ ok: true });
   mocks.checkFreeBookRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
-  mocks.consumeFreeBookDailyQuota.mockResolvedValue({ dayId: 20000 });
-  mocks.releaseFreeBookDailyQuota.mockResolvedValue(undefined);
+  mocks.reserveFreeBookDailyQuota.mockResolvedValue(mocks.releaseQuota);
+  mocks.releaseQuota.mockResolvedValue(undefined);
   mocks.interviewFindUnique.mockResolvedValue(completedInterview(5));
   mocks.paymentFindFirst.mockResolvedValue(null);
   mocks.bookFindFirst.mockResolvedValue(null);
@@ -142,7 +141,8 @@ describe("POST /api/books/free", () => {
       remoteIp: expect.any(String),
     });
     expect(mocks.checkFreeBookRateLimit).toHaveBeenCalledOnce();
-    expect(mocks.consumeFreeBookDailyQuota).toHaveBeenCalledOnce();
+    expect(mocks.reserveFreeBookDailyQuota).toHaveBeenCalledOnce();
+    expect(mocks.releaseQuota).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
         interviewId: INTERVIEW_ID,
@@ -194,7 +194,7 @@ describe("POST /api/books/free", () => {
 
     const misconfigured = await makeReq();
     expect(misconfigured.status).toBe(503);
-    expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
   });
 
   it("requires a completed interview with at least 3 user answers", async () => {
@@ -215,7 +215,7 @@ describe("POST /api/books/free", () => {
     );
 
     expect(response.status).toBe(400);
-    expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
   });
 
   it("enforces the 24h IP rate limit with 429 and Retry-After", async () => {
@@ -240,7 +240,7 @@ describe("POST /api/books/free", () => {
 
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("43200");
-    expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
   });
 
   it("enforces 1 free mini-book per interview even after deletion", async () => {
@@ -264,13 +264,13 @@ describe("POST /api/books/free", () => {
     );
 
     expect(response.status).toBe(409);
-    expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
   });
 
   it("returns 503 when the isolated 300/day free book cap is reached", async () => {
     setupHappyPath();
     const { FreeBookQuotaExceededError } = await import("@/lib/geminiQuota");
-    mocks.consumeFreeBookDailyQuota.mockRejectedValueOnce(
+    mocks.reserveFreeBookDailyQuota.mockRejectedValueOnce(
       new FreeBookQuotaExceededError()
     );
 
@@ -310,9 +310,7 @@ describe("POST /api/books/free", () => {
     );
 
     expect(response.status).toBe(500);
-    expect(mocks.releaseFreeBookDailyQuota).toHaveBeenCalledOnce();
-    // The slot it claimed (its day), not "today" at the time of the failure.
-    expect(mocks.releaseFreeBookDailyQuota).toHaveBeenCalledWith({ dayId: 20000 });
+    expect(mocks.releaseQuota).toHaveBeenCalledOnce();
   });
 
   // Review 2026-12-02: a free book made while the organizer's prepaid seat was
@@ -341,7 +339,7 @@ describe("POST /api/books/free", () => {
       cookieHeader: expect.stringContaining("ehon_interview_owner_"),
     });
     expect(mocks.checkFreeBookRateLimit).not.toHaveBeenCalled();
-    expect(mocks.consumeFreeBookDailyQuota).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
     expect(mocks.paymentCreate).not.toHaveBeenCalled();
   });
 });

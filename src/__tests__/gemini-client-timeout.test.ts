@@ -17,6 +17,7 @@ type CapturedRequest = { config?: { abortSignal?: AbortSignal } };
 describe("Gemini text request timeouts", () => {
   afterEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.resetModules();
   });
@@ -106,5 +107,29 @@ describe("Gemini text request timeouts", () => {
     await expect(generateText("prompt")).rejects.toThrow("invalid api key");
 
     expect(mocks.generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts interview retries separately and uses fixed questions at the interview limit", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubEnv("GEMINI_DAILY_CALL_LIMIT", "1");
+    vi.stubEnv("GEMINI_INTERVIEW_DAILY_CALL_LIMIT", "1");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.generateContent
+      .mockRejectedValueOnce(new DOMException("The operation timed out", "TimeoutError"))
+      .mockResolvedValueOnce({ candidates: [{ content: { parts: [{ text: "book content" }] } }] });
+
+    const { generateFirstQuestion, generateNextQuestion } = await import("@/lib/geminiText");
+    const { generateText } = await import("@/lib/geminiClient");
+
+    await expect(generateFirstQuestion("en")).resolves.toBe(
+      "Long time no see! What do you spend most of your time on these days?"
+    );
+    await expect(generateNextQuestion([], "en")).resolves.toBe(
+      "What recent moment from your daily life has stuck with you?"
+    );
+    expect(mocks.generateContent).toHaveBeenCalledTimes(1);
+    await expect(generateText("book prompt")).resolves.toBe("book content");
+    expect(mocks.generateContent).toHaveBeenCalledTimes(2);
   });
 });
