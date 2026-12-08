@@ -16,6 +16,7 @@ describe("LP hero shelf", () => {
     expect(hero).toContain("見本の本棚");
     expect(hero).toContain("みんなの絵本棚");
     expect(hero).toContain("プログラマーの夜");
+    expect(markup.indexOf('data-shelf-archive-mode="demo"')).toBeLessThan(markup.indexOf("<h1"));
     // Pure CSS 3D: no three.js canvas in the HTML.
     expect(markup).not.toContain("<canvas");
     // Only the hero headline is an h1 (embedded demo shelves never add extra h1s).
