@@ -21,6 +21,7 @@ import {
   readBookAnchorImage,
 } from "./geminiImage";
 import { buildBookCoverPrompt } from "./prompts";
+import { BookContentSchema } from "./schemas";
 import { handleGenerationFailure, retryRefundForFailedPayment } from "./refund";
 import { isPartialRefundWithinLimit } from "./partialRefundPolicy";
 import { isValidBookPageCount, isValidIllustrationStyle } from "./validation";
@@ -399,7 +400,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
 
   const isFree = isFreeBookGeneration(plan, pageCount);
   const reusableOpeningPages =
-    !precomputedContent && !isFree && sourceBookId
+    (!precomputedContent || pageStart === 0) && !isFree && sourceBookId
       ? await loadReusableFreeOpeningPages(sourceBookId, style, locale)
       : null;
 
@@ -422,7 +423,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
 
   // Keep the reused opening pages' text verbatim so the copied illustrations
   // always match the narrative on pages 1-2.
-  const bookContent: GeneratedBookContent = reusableOpeningPages
+  let bookContent: GeneratedBookContent = reusableOpeningPages && !precomputedContent
     ? {
         ...rawBookContent,
         pages: rawBookContent.pages.map((page, index) => {
@@ -431,6 +432,26 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
         }),
       }
     : rawBookContent;
+
+  // Save the plan before creating page rows so a retry can reuse it even if
+  // the first delivery stopped partway through setup. The first write wins.
+  if (pageStart !== undefined && !precomputedContent) {
+    const saved = await prisma.book.updateMany({
+      where: { id: bookId, status: "generating", generationContentJson: null },
+      data: { generationContentJson: JSON.stringify(bookContent) },
+    });
+    if (saved.count === 0) {
+      const current = await prisma.book.findUnique({
+        where: { id: bookId },
+        select: { status: true, generationContentJson: true },
+      });
+      if (current?.status !== "generating") return;
+      if (!current.generationContentJson) {
+        throw new Error(`Missing generation content for queued book ${bookId}`);
+      }
+      bookContent = BookContentSchema.parse(JSON.parse(current.generationContentJson));
+    }
+  }
 
   await prisma.book.update({
     where: { id: bookId },
@@ -477,7 +498,7 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     }
   }
 
-  if (reusableOpeningPages) {
+  if (reusableOpeningPages?.every((page) => page.text === bookContent.pages[page.pageIndex]?.text)) {
     await seedReusedOpeningImages(bookId, reusableOpeningPages);
   }
 
@@ -485,19 +506,16 @@ async function runBookGeneration(input: BookGenerationInput): Promise<void> {
     pageStart !== undefined &&
     pageEnd !== undefined &&
     pageEnd < bookContent.pages.length;
-  const imagePages = isBoundedQueueChunk
-    ? bookContent.pages.slice(pageStart, pageEnd)
-    : bookContent.pages;
-
   const status = await generateBookImages(
     bookId,
-    imagePages.map((page, index) => ({
-      pageIndex: isBoundedQueueChunk ? pageStart + index : index,
+    bookContent.pages.map((page, pageIndex) => ({
+      pageIndex,
       imagePrompt: page.imagePrompt,
     })),
     {
       characterSheet: bookContent.characterSheet,
       styleModifier: ILLUSTRATION_STYLES[style].promptModifier,
+      ...(isBoundedQueueChunk ? { pageRange: { start: pageStart, end: pageEnd } } : {}),
       onPageSettled: () => touchGenerationHeartbeat(bookId),
       ...(isFree ? { skipDailyQuota: true } : {}),
       ...(pageStart !== undefined && pageEnd !== undefined
@@ -710,6 +728,7 @@ export async function processBookGenerationQueueJob(
       id: true,
       status: true,
       title: true,
+      generationContentJson: true,
       pages: {
         orderBy: { pageIndex: "asc" },
         select: { pageIndex: true, text: true },
@@ -749,12 +768,11 @@ export async function processBookGenerationQueueJob(
     throw new Error("Invalid book generation queue page range");
   }
 
-  // Once the text rows exist, later chunk deliveries must not call Gemini's
-  // full-book JSON endpoint again (it can exceed the free Worker wall-clock
-  // limit). The stored page text is a safe fallback image prompt; new books
-  // still use the richer generated prompts on their first delivery.
-  const precomputedContent =
-    book.pages.length >= job.pageCount
+  // Preserve the same art direction, character design and scene prompts for
+  // every delivery. Older queued books can still resume from their text rows.
+  const precomputedContent = book.generationContentJson
+    ? BookContentSchema.parse(JSON.parse(book.generationContentJson))
+    : book.pages.length >= job.pageCount
       ? {
           title: book.title,
           pages: book.pages.slice(0, job.pageCount).map((page) => ({
@@ -1085,7 +1103,7 @@ async function generateAndPersistBookCover(params: {
       data: { coverPrompt },
     });
 
-    // 本文1ページ目の画像を視覚的参照として渡し、表紙だけ画風が浮くのを防ぐ。
+    // 最初の完成済み本文画像を参照にし、表紙の画風も本文に揃える。
     const referenceImage = await readBookAnchorImage(bookId);
 
     const saved = await generateBookCoverImage({

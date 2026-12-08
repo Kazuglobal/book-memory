@@ -195,6 +195,7 @@ Before writing the story, define a fixed design in English for every person or a
 - Assign an uppercase fixed token to each recurring person or animal (e.g. MAIN, FRIEND, DOG)
 - Every entry must include: age range / hairstyle and hair color / build / clothing (a specific color for each item) / one or two signature accessories / "always seen from behind or as a silhouette, no visible facial features"
 - End with a "PALETTE:" line fixing 3-5 specific color names used across the whole book
+- Include an "ART DIRECTION:" line defining one rendering medium, edge and texture treatment, contrast and color grading. Keep it consistent with the selected illustration style below. Describe how daytime and nighttime use the same palette and rendering technique
 - Example: "MAIN: a man in his 40s, short black hair, medium build, mustard-yellow cardigan over a white shirt, dark navy trousers, round silver wristwatch, always seen from behind or as a silhouette, no visible facial features. PALETTE: mustard yellow, cream white, sage green, terracotta, soft gray-blue"
 - Never change the appearance, clothing, or colors fixed here at any point in the story
 
@@ -213,7 +214,7 @@ ${styleInfo.promptModifier}
 ## Output format (JSON)
 {
   "title": "Book title",
-  "characterSheet": "English character sheet with fixed tokens and a PALETTE line",
+  "characterSheet": "English character sheet with fixed tokens, ART DIRECTION, and PALETTE",
   "pages": [
     {
       "text": "Page body text",
@@ -261,6 +262,7 @@ ${conversation}
 - 繰り返し登場する人物・動物ごとに、大文字の固定トークンを割り当てる（例: MAIN, FRIEND, DOG）
 - 各エントリに必ず含める: 年齢層 / 髪型と髪色 / 体型 / 服装（アイテムごとに具体的な色） / 特徴的な小物1〜2点 / "always seen from behind or as a silhouette, no visible facial features"
 - 最後に "PALETTE:" 行として、絵本全体で使う3〜5色を具体的な色名で固定する
+- "ART DIRECTION:" 行で、指定されたイラストスタイルに沿って画材、輪郭や質感、コントラスト、色調を一つに決める。昼と夜でも同じパレットと描画技法を使う方法を記述する
 - 記述例: "MAIN: a man in his 40s, short black hair, medium build, mustard-yellow cardigan over a white shirt, dark navy trousers, round silver wristwatch, always seen from behind or as a silhouette, no visible facial features. PALETTE: mustard yellow, cream white, sage green, terracotta, soft gray-blue"
 - ここで決めた外見・服装・色は物語の途中で一切変更しない
 
@@ -279,7 +281,7 @@ ${styleInfo.promptModifier}
 ## 出力形式（JSON）
 {
   "title": "絵本のタイトル",
-  "characterSheet": "English character sheet with fixed tokens and a PALETTE line",
+  "characterSheet": "English character sheet with fixed tokens, ART DIRECTION, and PALETTE",
   "pages": [
     {
       "text": "絵本の本文",

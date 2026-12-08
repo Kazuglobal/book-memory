@@ -28,6 +28,8 @@ export type ImageConsistencyOptions = {
   styleModifier?: string;
   /** Queue chunk jobs keep Book.status=generating until the final chunk. */
   persistStatus?: boolean;
+  /** Restrict generation to this range while composing prompts from the whole book. */
+  pageRange?: { start: number; end: number };
   /**
    * Called after each page settles (success or failure). The queue uses it as
    * a generation heartbeat (generationLiveness.ts). Errors are swallowed.
@@ -37,7 +39,8 @@ export type ImageConsistencyOptions = {
   skipDailyQuota?: boolean;
 };
 
-const CONSISTENCY_RULES = `Keep the art style, brushstroke texture, line weight, color palette and lighting direction identical on every page of this picture book.
+const CONSISTENCY_RULES = `Use one visual treatment throughout this picture book. Preserve the chosen medium, edge treatment, texture, line weight, palette, contrast and color grading. Keep the same photographic treatment for photo styles and the same drawing or painting technique for illustration styles.
+Only the scene changes: vary the location, action, framing and time of day while keeping those visual choices. If the scene wording suggests a different style or character design, follow the shared art direction and character sheet.
 Recurring characters must keep the exact same hairstyle, hair color, body proportions, clothing items, clothing colors and accessories on every page.
 Do not introduce visible facial features — show people from behind, as silhouettes, or at a distance.
 Do not add any new recurring characters that are not in the character sheet.
@@ -55,8 +58,8 @@ Do not render any text, letters, numbers, logos, captions or watermarks anywhere
 // テキスト記述だけでは伝わらない画風・キャラの視覚的特徴を直接引き継がせる。
 export type ReferenceImage = { bytes: Uint8Array; contentType: string };
 
-const REFERENCE_IMAGE_INSTRUCTION = `The attached image is an earlier page of the same picture book.
-Reproduce its art style, rendering technique, color palette, lighting and the exact recurring character design (hairstyle, hair color, clothing items and colors, body proportions, accessories) in the new scene described below.
+const REFERENCE_IMAGE_INSTRUCTION = `Use the attached page as a visual reference for this picture book.
+Match its medium, edge treatment, texture, palette, contrast and color grading, and the exact recurring character design (hairstyle, hair color, clothing items and colors, body proportions, accessories) in the new scene described below.
 Do not copy the scene, composition or background of the reference image — only carry over its style and characters.`;
 
 export function getGeminiImageConcurrency(): number {
@@ -357,22 +360,25 @@ export async function generateBookImages(
     }
   };
 
-  const [anchorPage, ...remainingPages] = anchoredPages;
+  const { pageRange } = options;
+  const pendingPages = anchoredPages.filter(({ pageIndex }) =>
+    !completedPageIndices.has(pageIndex) &&
+    (!pageRange || (pageIndex >= pageRange.start && pageIndex < pageRange.end))
+  );
   const concurrency = getGeminiImageConcurrency();
 
-  // 1ページ目を先に単独生成し、その画像を後続ページの視覚的参照として渡す。
-  // 失敗した場合は参照なし（テキストのみ）で続行する。
-  let anchorReference: ReferenceImage | undefined;
-  if (anchorPage && !completedPageIndices.has(anchorPage.pageIndex)) {
-    anchorReference = (await settlePage(anchorPage)) ?? undefined;
-  } else if (anchorPage) {
-    anchorReference = (await readBookAnchorImage(bookId)) ?? undefined;
+  // Resume with the same opening illustration, including on the first request
+  // of a later queue chunk. A new book establishes its reference on page one.
+  let anchorReference = pendingPages.length && completedPageIndices.size
+    ? (await readBookAnchorImage(bookId)) ?? undefined
+    : undefined;
+  const [firstPendingPage, ...remainingPages] = pendingPages;
+  const pagesToProcess = firstPendingPage?.pageIndex === 0 ? remainingPages : pendingPages;
+  if (firstPendingPage?.pageIndex === 0) {
+    anchorReference = (await settlePage(firstPendingPage, anchorReference)) ?? anchorReference;
   }
 
   const chunks: AnchoredImagePrompt[][] = [];
-  const pagesToProcess = remainingPages.filter(
-    (page) => !completedPageIndices.has(page.pageIndex)
-  );
   for (let i = 0; i < pagesToProcess.length; i += concurrency) {
     chunks.push(pagesToProcess.slice(i, i + concurrency));
   }
@@ -425,15 +431,15 @@ ${CONSISTENCY_RULES}`;
 }
 
 /**
- * 本文1ページ目の生成画像を読み戻し、表紙生成の視覚的な参照として使う。
- * 取得できない場合は null（表紙はテキストのみで生成する）。
+ * 完成済みの本文画像のうち、ページ番号が最も小さいものを参照にする。
  */
 export async function readBookAnchorImage(
   bookId: string
 ): Promise<ReferenceImage | null> {
   try {
     const page = await prisma.page.findFirst({
-      where: { bookId, pageIndex: 0 },
+      where: { bookId, imageStatus: "completed", imageStorageKey: { not: null } },
+      orderBy: { pageIndex: "asc" },
       select: { imageStorageKey: true },
     });
 
