@@ -14,7 +14,7 @@ import {
   readJsonObject,
   sameOriginError,
 } from "@/lib/apiSecurity";
-import { checkFreeBookRateLimit, getClientKey } from "@/lib/rateLimit";
+import { checkFreeBookRateLimit, checkFreeBookVerificationRateLimit, getClientKey } from "@/lib/rateLimit";
 import {
   isFreeBookQuotaExceededError,
   reserveFreeBookDailyQuota,
@@ -35,6 +35,7 @@ import { findActiveBookId } from "@/lib/funnelGate";
 import { findRedeemableShelfPackSeat } from "@/lib/shelfPackEligibility";
 import {
   TURNSTILE_FREE_BOOK_ACTION,
+  isTurnstileTokenCandidate,
   verifyTurnstileToken,
 } from "@/lib/turnstile";
 
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
     const sameOrigin = assertSameOriginRequest(request);
     if (!sameOrigin.ok) return sameOriginError(locale);
 
-    const body = await readJsonObject(request);
+    const body = await readJsonObject(request, 16 * 1024);
     const interviewId =
       typeof body.interviewId === "string" ? body.interviewId : "";
     const illustrationStyle =
@@ -132,7 +133,22 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isTurnstileTokenCandidate(turnstileToken)) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "freeBook.botCheckFailed") },
+        { status: 403 }
+      );
+    }
+
     const clientKey = getClientKey(request);
+    const verificationLimit = await checkFreeBookVerificationRateLimit(clientKey);
+    if (!verificationLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: apiErrorText(locale, "common.tooManyRequests") },
+        { status: 429, headers: { "Retry-After": String(verificationLimit.retryAfterSeconds) } }
+      );
+    }
+
     const turnstile = await verifyTurnstileToken({
       token: turnstileToken,
       expectedAction: TURNSTILE_FREE_BOOK_ACTION,

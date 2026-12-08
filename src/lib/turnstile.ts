@@ -148,6 +148,10 @@ export function isTurnstileConfigured(): boolean {
   return resolveTurnstileServerConfig() !== null && getTurnstileSiteKey() !== null;
 }
 
+export function isTurnstileTokenCandidate(token: unknown): token is string {
+  return typeof token === "string" && token.length > 0 && token.length <= MAX_TURNSTILE_TOKEN_LENGTH;
+}
+
 /**
  * Canonical server-side Cloudflare Turnstile Siteverify check.
  *
@@ -161,11 +165,7 @@ export async function verifyTurnstileToken(params: {
 }): Promise<TurnstileVerifyResult> {
   const { token, expectedAction, remoteIp } = params;
 
-  if (
-    typeof token !== "string" ||
-    token.length === 0 ||
-    token.length > MAX_TURNSTILE_TOKEN_LENGTH
-  ) {
+  if (!isTurnstileTokenCandidate(token)) {
     return { ok: false, reason: "invalid_token" };
   }
 

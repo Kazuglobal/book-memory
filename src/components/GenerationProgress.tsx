@@ -23,6 +23,7 @@ type GenerationTranslator = ReturnType<typeof useTranslations<"generation">>;
 
 /** The status API's answers that mean the book is gone or not this browser's. */
 const PERMANENT_STATUS_CODES = new Set([401, 403, 404, 410]);
+const POLL_INTERVAL_MS = 2500;
 
 function initialGenerationStatus(
   initialStatus: "generating" | "failed"
@@ -57,17 +58,20 @@ export default function GenerationProgress({
 
   useEffect(() => {
     let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let stopped = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
     let redirectId: ReturnType<typeof setTimeout> | null = null;
 
     const stopPolling = () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
+      stopped = true;
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
       }
     };
 
     const poll = async () => {
+      let nextDelay = POLL_INTERVAL_MS;
       try {
         const res = await fetch(`/api/books/${bookId}/status`, {
           cache: "no-store",
@@ -79,6 +83,12 @@ export default function GenerationProgress({
 
         if (!json.success) {
           setError(json.error ?? t("errors.statusCheck"));
+          if (res.status === 429 || res.status === 503) {
+            const seconds = Number(res.headers.get("Retry-After"));
+            nextDelay = Number.isFinite(seconds) && seconds > 0
+              ? Math.max(POLL_INTERVAL_MS, Math.min(3600, seconds) * 1000)
+              : 10_000;
+          }
           // Our API saying the book is missing or not this browser's will not
           // fix itself; asking every 2.5s forever only burns requests. A rate
           // limit or an edge's HTML error page (no `error` from us) can pass.
@@ -110,11 +120,14 @@ export default function GenerationProgress({
         if (!cancelled) {
           setError(tCommon("errors.network"));
         }
+      } finally {
+        if (!cancelled && !stopped) {
+          pollTimer = setTimeout(poll, nextDelay);
+        }
       }
     };
 
     void poll();
-    intervalId = setInterval(poll, 2500);
 
     return () => {
       cancelled = true;

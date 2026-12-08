@@ -16,6 +16,11 @@
     "html_handling": "none",
     "not_found_handling": "none"
   },
+  // Separate read buckets leave room for polling and images on shared IPs.
+  "ratelimits": [
+    { "name": "API_READ_LIMITER", "namespace_id": "4411", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "API_WRITE_LIMITER", "namespace_id": "4401", "simple": { "limit": 300, "period": 60 } }
+  ],
   "vars": {
     "DEPLOYMENT_PLATFORM": "cloudflare",
     "DEPLOYMENT_TIER": "staging",
@@ -95,6 +100,10 @@
     "staging": {
       "name": "omoide-ehon-staging",
       "workers_dev": true,
+      "ratelimits": [
+        { "name": "API_READ_LIMITER", "namespace_id": "4412", "simple": { "limit": 1200, "period": 60 } },
+        { "name": "API_WRITE_LIMITER", "namespace_id": "4402", "simple": { "limit": 300, "period": 60 } }
+      ],
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",
@@ -183,6 +192,10 @@
     "production": {
       "name": "omoide-ehon",
       "workers_dev": false,
+      "ratelimits": [
+        { "name": "API_READ_LIMITER", "namespace_id": "4413", "simple": { "limit": 1200, "period": 60 } },
+        { "name": "API_WRITE_LIMITER", "namespace_id": "4403", "simple": { "limit": 300, "period": 60 } }
+      ],
       // Approved production domain (2026-09-28, service renamed to おもいだな).
       // Exactly one custom domain: www.omoidana.com and omoidana.app are 301
       // redirected to it at the Cloudflare zone level (Redirect Rules), not here,

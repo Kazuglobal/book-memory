@@ -4,6 +4,7 @@ import type {
   Fetcher as WorkerFetcher,
   R2Bucket as WorkerR2Bucket,
   SendEmail as WorkerSendEmail,
+  RateLimit as WorkerRateLimit,
 } from "@cloudflare/workers-types";
 
 declare global {
@@ -18,6 +19,8 @@ declare global {
     BOOK_ASSETS: R2Bucket;
     ASSETS: Fetcher;
     BOOK_GENERATION_QUEUE: Queue<unknown>;
+    API_READ_LIMITER?: WorkerRateLimit;
+    API_WRITE_LIMITER?: WorkerRateLimit;
     EMAIL?: SendEmail;
     EMAIL_DRIVER?: string;
     EMAIL_FROM?: string;

@@ -10,12 +10,13 @@ import type { SupportedLocale } from "@/lib/i18n";
 import {
   buildRecoveryEmail,
   findRecoverableBooks,
+  getRecoveryRecipientKey,
   issueRecoveryToken,
   normalizeRecoveryEmail,
   verifyRecoveryToken,
 } from "@/lib/bookRecovery";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
-import { checkBookRecoveryRateLimit, getClientKey } from "@/lib/rateLimit";
+import { checkBookRecoveryRateLimit, checkRecoveryEmailSendRateLimit, getClientKey } from "@/lib/rateLimit";
 import {
   assertSameOriginRequest,
   internalServerError,
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await readJsonObject(request);
+    const body = await readJsonObject(request, 8 * 1024);
     const rawEmail = typeof body.email === "string" ? body.email.trim() : "";
 
     if (
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     const email = normalizeRecoveryEmail(rawEmail);
     const books = await findRecoverableBooks(email);
 
-    if (books.length > 0) {
+    if (books.length > 0 && (await checkRecoveryEmailSendRateLimit(getRecoveryRecipientKey(email)))) {
       const token = await issueRecoveryToken(email, locale);
       const recoveryUrl = `${getBaseUrl(request.url)}/api/books/recover?token=${encodeURIComponent(token)}`;
       const mail = buildRecoveryEmail({ recoveryUrl }, locale);
