@@ -12169,12 +12169,29 @@ body:has(.share-reader-shell) > footer {
     background: #f3f0ea;
   }
 
-  /* 4:3 at most, and never more than 45% of the page: the text keeps room. */
+  /* Keep a stable frame for pages whose artwork is still being prepared. */
   .mobile-book-page__art {
     position: relative;
     flex: none;
     height: min(75cqw, 45cqh);
     overflow: hidden;
+  }
+
+  /* Let the illustration set the frame height. Reserve space for the caption
+     and keep tall originals whole, with paper showing on either side. */
+  .mobile-book-page__art:has(.page-photo__image),
+  .mobile-book-page__art .page-photo {
+    height: auto;
+    background: #f3f0ea;
+  }
+
+  .mobile-book-page__art .page-photo__image {
+    height: auto;
+    max-height: min(110cqw, 68cqh);
+  }
+
+  .mobile-book-page__art .page-photo__backdrop {
+    display: none;
   }
 
   .mobile-book-page__caption {

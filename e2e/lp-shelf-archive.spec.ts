@@ -87,12 +87,19 @@ test("the shared-shelf section switches classes on the curved shelf archive", as
   await expect(caption).toContainText("ITエンジニアの日々");
 });
 
-test("keeps the LP curved shelves inside the viewport on mobile without overflow", async ({ browser }) => {
+test("keeps the LP curved shelves inside the viewport on mobile without overflow", async ({
+  browser,
+  baseURL,
+  ignoreHTTPSErrors,
+}) => {
   const context = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors,
     locale: "ja-JP",
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
+    reducedMotion: "reduce",
   });
   const page = await context.newPage();
   try {
@@ -105,10 +112,31 @@ test("keeps the LP curved shelves inside the viewport on mobile without overflow
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
-    // Tap the play ring to open the sample book sheet on mobile.
+    const slider = hero.getByRole("slider");
+    await slider.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuenow", "1");
+    await slider.press("PageUp");
+    await expect(slider).toHaveAttribute("aria-valuenow", "6");
+    await slider.press("ArrowLeft");
+    await expect(hero.getByTestId("shelf-archive-caption")).toContainText("花屋を始めた朝");
+
+    // Open the illustrated sample and check all four page turns.
     await hero.getByTestId("shelf-archive-open").tap();
     const sheet = hero.getByTestId("shelf-archive-sheet");
     await expect(sheet).toHaveAttribute("open", "");
+    await sheet.getByTestId("shelf-archive-read").tap();
+    const next = sheet.getByRole("button", { name: "つぎ", exact: true });
+    const art = sheet.locator(".book-viewer__stage .mobile-book-page__art");
+    const picture = art.locator(".page-photo__image");
+    for (let pageNumber = 1; pageNumber <= 4; pageNumber++) {
+      await next.tap();
+      await expect(sheet.locator(".book-viewer__page")).toHaveText(`${pageNumber} / 4`);
+      await expect(picture).toHaveCSS("object-fit", "contain");
+      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      await expect(art.locator(".page-photo__backdrop")).toBeHidden();
+      await expect(sheet.locator(".book-viewer__stage .mobile-book-page__caption")).toBeInViewport();
+      await expect(next).toBeInViewport();
+    }
     await sheet.getByTestId("shelf-archive-sheet-close").tap();
     await expect(sheet).not.toHaveAttribute("open", "", { timeout: 5_000 });
   } finally {

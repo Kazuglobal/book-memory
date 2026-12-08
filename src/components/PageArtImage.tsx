@@ -1,11 +1,9 @@
 /**
  * A page's picture inside its frame (phone page, desktop spread, the leaf being turned).
  *
- * Every picture is shown whole, and the space around it is filled by the same picture
- * blurred. No frame matches the pictures: the phone frame is wide and short, a desktop
- * half-spread is tall, and the image model returns landscape, portrait and 4:3 pictures
- * at random. Cropping to fill the frame cut off the owner's portrait photos (2026-11-26)
- * and then the heads of people in generated pictures (2026-12-05).
+ * Every picture is shown whole. On a phone the frame follows the image up to the
+ * space reserved for the caption. Desktop spreads have a fixed frame and fill
+ * the space around the image with a blurred copy.
  *
  * The blurred copy is decoration only (empty alt, aria-hidden) and uses the same URL, so
  * the browser fetches the image once.
