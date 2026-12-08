@@ -714,18 +714,6 @@ body:has(.omoide-root) > main {
     transform: scaleX(1);
   }
 }
-@keyframes lpLivePulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(212, 177, 93, 0.72);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(212, 177, 93, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(212, 177, 93, 0);
-  }
-}
-
 .omoide .omoide-hero-top {
   position: relative;
   padding: 26px 56px 24px;
@@ -877,48 +865,15 @@ body:has(.omoide-root) > main {
   position: relative;
 }
 .omoide .omoide-hero-shelf-cue {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 32px;
-  padding: 6px 20px;
+  margin: 0;
+  padding: 7px 14px;
   background: var(--ink);
   color: var(--paper);
   font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-}
-.omoide .omoide-hero-live-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: var(--gold);
-  flex-shrink: 0;
-}
-.omoide .omoide-hero-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 0 rgba(212, 177, 93, 0.72);
-  animation: lpLivePulse 2.2s ease-out infinite;
-}
-.omoide .omoide-hero-cue-sep {
-  width: 1px;
-  height: 12px;
-  background: rgba(243, 240, 234, 0.28);
-  flex-shrink: 0;
-}
-.omoide .omoide-hero-cue-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: 0.04em;
+  text-align: center;
 }
 
 /* responsive: collapse the desktop grids on small screens */
@@ -1121,21 +1076,6 @@ body:has(.omoide-root) > main {
   .omoide .omoide-hero-accent-line {
     white-space: normal !important;
   }
-  .omoide .omoide-hero-shelf-cue {
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
-    padding: 7px 14px;
-    gap: 8px;
-    line-height: 1.35;
-  }
-  .omoide .omoide-hero-cue-text {
-    white-space: normal;
-    text-align: center;
-  }
-  .omoide .omoide-hero-live-badge,
-  .omoide .omoide-hero-cue-sep {
-    display: none;
-  }
   .omoide .omoide-plans {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -1187,7 +1127,7 @@ body:has(.omoide-root) > main {
   border-top: 0;
   border-bottom: 1px solid rgba(20, 20, 20, 0.18);
   background: radial-gradient(66% 74% at 50% 42%, #f4f0e8 0%, #e7e2d7 58%, #dcd6c9 100%);
-  height: clamp(425px, calc(100svh - 292px), 555px);
+  height: clamp(425px, calc(100svh - 245px), 555px);
   --H: min(45cqh, 32cqw);
   --cy: 39.5%;
   --arrow-x: min(31cqw, 360px);
@@ -1197,7 +1137,7 @@ body:has(.omoide-root) > main {
 }
 @media (max-width: 767px) {
   .omoide .omoide-hero-archive[data-shelf-archive] {
-    height: 470px;
+    height: clamp(380px, calc(100svh - 270px), 470px);
     --H: min(60cqw, 41cqh);
     --cy: 41%;
   }

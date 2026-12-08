@@ -40,7 +40,19 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
       <LPNav copy={copy} lang={lang} setLang={setLang} variant="solid" />
 
       <section className="omoide-hero-section" style={{ position: "relative", overflow: "clip" }}>
-        {/* Upper Hero Poster Stage */}
+        <div className="omoide-hero-shelf">
+          <p className="omoide-hero-shelf-cue">
+            {ja ? "表紙をタップして試し読み" : "Select a cover to read a sample"}
+          </p>
+          <LandingShelfArchive
+            books={heroBooks(lang)}
+            locale={lang}
+            shelfName={ja ? "見本の本棚" : "Sample shelf"}
+            autoAdvanceMs={autoFlip ? 2800 : undefined}
+            className="omoide-hero-archive"
+          />
+        </div>
+
         <div className="omoide-pad omoide-hero-top">
           <div style={{ maxWidth: 1280, margin: "0 auto", position: "relative", zIndex: 1 }}>
             <div className="omoide-hero-masthead">
@@ -126,29 +138,6 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Full-bleed curved bookshelf stage — stretches edge-to-edge just like /shelf/[shareUuid] */}
-        <div className="omoide-hero-shelf">
-          <div className="omoide-hero-shelf-cue" aria-hidden="true">
-            <span className="omoide-hero-live-badge">
-              <span className="omoide-hero-live-dot" />
-              <span>LIVE ARCHIVE</span>
-            </span>
-            <span className="omoide-hero-cue-sep" />
-            <span className="omoide-hero-cue-text">
-              {ja
-                ? "実際の本棚プレビュー — 表紙を押してそのまま試し読みできます"
-                : "LIVE SHELF PREVIEW — CLICK ANY COVER TO OPEN AND READ IN PLACE"}
-            </span>
-          </div>
-          <LandingShelfArchive
-            books={heroBooks(lang)}
-            locale={lang}
-            shelfName={ja ? "見本の本棚" : "Sample shelf"}
-            autoAdvanceMs={autoFlip ? 2800 : undefined}
-            className="omoide-hero-archive"
-          />
         </div>
       </section>
 
