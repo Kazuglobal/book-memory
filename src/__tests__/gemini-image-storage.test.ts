@@ -85,6 +85,11 @@ describe("generateBookImages storage write path", () => {
       generateBookImages("book_1", [{ pageIndex: 0, imagePrompt: "prompt" }])
     ).resolves.toBe("completed");
 
+    expect(mocks.generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      config: expect.objectContaining({ imageConfig: { aspectRatio: "4:3" } }),
+      contents: [{ parts: [{ text: expect.stringContaining("comfortably inside the frame") }] }],
+    }));
+
     expect(mocks.savePageImage).toHaveBeenCalledWith({
       bookId: "book_1",
       pageId: "page_1",

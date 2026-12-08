@@ -43,6 +43,8 @@ Do not introduce visible facial features — show people from behind, as silhoue
 Do not add any new recurring characters that are not in the character sheet.
 Do not render text, captions, watermarks or speech bubbles.`;
 
+const PAGE_COMPOSITION_RULES = `Compose this interior illustration on a landscape 4:3 canvas. Keep important subjects, especially heads and faces when visible, comfortably inside the frame with breathing room on all sides. Continue the setting into that space. Avoid tight crops or cutting off important details at an edge.`;
+
 // 専用表紙の構図ルール。本文ページと同じ骨格に、表紙固有の制約だけを足す。
 const COVER_COMPOSITION_RULES = `This image is the front cover of the picture book above, not one of its inner pages.
 Use one single strong focal composition in a portrait 2:3 frame (taller than wide).
@@ -81,12 +83,16 @@ async function sleep(ms: number): Promise<void> {
 
 async function generateSingleImage(
   prompt: string,
-  referenceImage?: ReferenceImage,
-  attempt: number = 1,
-  options: { skipDailyQuota?: boolean } = {}
+  options: {
+    referenceImage?: ReferenceImage;
+    skipDailyQuota?: boolean;
+    aspectRatio?: "4:3";
+  } = {},
+  attempt: number = 1
 ): Promise<GeminiImageResult> {
+  const { referenceImage, skipDailyQuota, aspectRatio } = options;
   try {
-    if (!options.skipDailyQuota) {
+    if (!skipDailyQuota) {
       await consumeGeminiQuota();
     }
     const ai = getClient();
@@ -106,6 +112,7 @@ async function generateSingleImage(
       contents: [{ parts: requestParts }],
       config: {
         responseModalities: [Modality.IMAGE, Modality.TEXT],
+        ...(aspectRatio && { imageConfig: { aspectRatio } }),
         abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
       },
     });
@@ -132,7 +139,7 @@ async function generateSingleImage(
         `[geminiImage] Attempt ${attempt} failed: ${errorMessage}. Retrying in ${delayMs}ms...`
       );
       await sleep(delayMs);
-      return generateSingleImage(prompt, referenceImage, attempt + 1, options);
+      return generateSingleImage(prompt, options, attempt + 1);
     }
 
     console.error("[geminiImage] All attempts failed to produce image bytes");
@@ -295,10 +302,8 @@ export async function generateBookImages(
         throw new Error(`[FAULT_INJECTION] forced image failure for pageIndex=${page.pageIndex}`);
       }
       const result = await generateSingleImage(
-        page.finalPrompt,
-        referenceImage,
-        1,
-        options.skipDailyQuota ? { skipDailyQuota: true } : {}
+        `${page.finalPrompt}\n\n[Page composition rules]\n${PAGE_COMPOSITION_RULES}`,
+        { referenceImage, aspectRatio: "4:3", skipDailyQuota: options.skipDailyQuota }
       );
 
       if (result.success && result.imageBytes) {
@@ -457,7 +462,7 @@ export async function generateBookCoverImage(
   const finalPrompt = buildBookCoverImagePrompt(params);
 
   try {
-    const result = await generateSingleImage(finalPrompt, params.referenceImage);
+    const result = await generateSingleImage(finalPrompt, { referenceImage: params.referenceImage });
 
     if (!result.success || !result.imageBytes) {
       console.error(
