@@ -261,7 +261,7 @@ function TermsJa() {
           {TERMS_LAST_UPDATED.ja}
         </p>
       </header>
-      <ClauseList clauses={buildJaClauses(legal.sellerName)} />
+      <ClauseList clauses={buildJaClauses(legal.discloseOnRequest ? "本サービスの運営者" : legal.sellerName)} />
       <p className="text-sm">
         お問合せ先:{" "}
         <a
@@ -302,7 +302,7 @@ function TermsEn() {
           prevail.
         </p>
       </div>
-      <ClauseList clauses={buildEnClauses(legal.sellerName)} />
+      <ClauseList clauses={buildEnClauses(legal.discloseOnRequest ? "the operator of Omoidana" : legal.sellerName)} />
       <p className="text-sm leading-7 text-[#3f4a52]">
         Contact:{" "}
         <a href={`mailto:${legal.contactEmail}`} className="underline">

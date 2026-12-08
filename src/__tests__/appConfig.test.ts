@@ -532,6 +532,31 @@ describe("appConfig", () => {
     expect(markup).toContain(LEGAL_ENV.LEGAL_CONTACT_EMAIL);
   });
 
+  it("requests disclosure by email without publishing the private details", async () => {
+    stubRequiredEnv();
+    vi.stubEnv("LEGAL_DISCLOSURE_ON_REQUEST", "true");
+
+    const { default: LegalPage } = await import("@/app/legal/page");
+    const { default: EnglishLegalPage } = await import("@/app/en/legal/page");
+    const { default: TermsPage } = await import("@/app/legal/terms/page");
+    const ja = renderToStaticMarkup(LegalPage());
+    const en = renderToStaticMarkup(EnglishLegalPage());
+
+    for (const markup of [ja, en, renderToStaticMarkup(TermsPage())]) {
+      expect(markup).not.toContain(LEGAL_ENV.LEGAL_SELLER_NAME);
+      expect(markup).not.toContain(LEGAL_ENV.LEGAL_OPERATOR_NAME);
+      expect(markup).not.toContain(LEGAL_ENV.LEGAL_ADDRESS);
+    }
+    expect(ja).toContain("遅滞なく電子メールで開示します");
+    expect(en).toContain("before placing an order");
+    for (const markup of [ja, en]) {
+      expect(markup).toContain(`href="mailto:${LEGAL_ENV.LEGAL_CONTACT_EMAIL}"`);
+      expect(markup).toContain("680");
+    }
+    expect(ja).toContain("返品・キャンセル");
+    expect(en).toContain("Refunds and Cancellations");
+  });
+
   it("renders Japanese and English support pages with contact and response target", async () => {
     stubRequiredEnv();
     vi.stubEnv("SUPPORT_RESPONSE_TARGET_HOURS", "24");

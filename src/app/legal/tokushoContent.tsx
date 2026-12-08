@@ -21,30 +21,41 @@ function TokushoJa() {
       </h1>
 
       <div className="flex flex-col gap-4 text-base text-charcoal">
-        <section>
-          <h2 className="font-bold text-lg mb-2">販売業者</h2>
-          <p>{legalDisclosure.sellerName}</p>
-        </section>
+        {legalDisclosure.discloseOnRequest ? (
+          <section>
+            <h2 className="font-bold text-lg mb-2">販売業者の氏名・住所・電話番号</h2>
+            <p>ご請求があった場合、購入のお申し込み前に確認できるよう、遅滞なく電子メールで開示します。</p>
+          </section>
+        ) : (
+          <>
+            <section>
+              <h2 className="font-bold text-lg mb-2">販売業者</h2>
+              <p>{legalDisclosure.sellerName}</p>
+            </section>
 
-        <section>
-          <h2 className="font-bold text-lg mb-2">運営責任者</h2>
-          <p>{legalDisclosure.operatorName}</p>
-        </section>
+            <section>
+              <h2 className="font-bold text-lg mb-2">運営責任者</h2>
+              <p>{legalDisclosure.operatorName}</p>
+            </section>
 
-        <section>
-          <h2 className="font-bold text-lg mb-2">所在地</h2>
-          <p>{legalDisclosure.address}</p>
-          {legalDisclosure.addressNote ? (
-            <p className="text-sm text-sumi-light mt-1">
-              {legalDisclosure.addressNote}
-            </p>
-          ) : null}
-        </section>
+            <section>
+              <h2 className="font-bold text-lg mb-2">所在地</h2>
+              <p>{legalDisclosure.address}</p>
+              {legalDisclosure.addressNote ? (
+                <p className="text-sm text-sumi-light mt-1">
+                  {legalDisclosure.addressNote}
+                </p>
+              ) : null}
+            </section>
+          </>
+        )}
 
         <section>
           <h2 className="font-bold text-lg mb-2">連絡先</h2>
-          <p>{legalDisclosure.contactEmail}</p>
-          {legalDisclosure.phoneNote ? (
+          {legalDisclosure.discloseOnRequest ? (
+            <a className="underline" href={`mailto:${legalDisclosure.contactEmail}`}>{legalDisclosure.contactEmail}</a>
+          ) : <p>{legalDisclosure.contactEmail}</p>}
+          {!legalDisclosure.discloseOnRequest && legalDisclosure.phoneNote ? (
             <p className="text-sm text-sumi-light mt-1">
               {legalDisclosure.phoneNote}
             </p>
@@ -102,30 +113,39 @@ function TokushoEn() {
       </div>
 
       <dl className="grid gap-4 rounded-lg border border-[#e5e5e5] bg-white p-6">
-        <div>
-          <dt className="text-sm font-bold text-[#707072]">Seller</dt>
-          <dd className="text-base text-[#111111]">{legal.sellerName}</dd>
-        </div>
-        <div>
-          <dt className="text-sm font-bold text-[#707072]">Operator</dt>
-          <dd className="text-base text-[#111111]">{legal.operatorName}</dd>
-        </div>
-        <div>
-          <dt className="text-sm font-bold text-[#707072]">Address</dt>
-          <dd className="text-base text-[#111111]">
-            {legal.address}
-            {legal.addressNote ? (
-              <span className="block text-sm text-[#707072]">{legal.addressNote}</span>
-            ) : null}
-          </dd>
-        </div>
+        {legal.discloseOnRequest ? (
+          <div>
+            <dt className="text-sm font-bold text-[#707072]">Seller name, address and telephone number</dt>
+            <dd className="text-base text-[#111111]">We will disclose these details promptly by email upon request, in time for you to review them before placing an order.</dd>
+          </div>
+        ) : (
+          <>
+            <div>
+              <dt className="text-sm font-bold text-[#707072]">Seller</dt>
+              <dd className="text-base text-[#111111]">{legal.sellerName}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-bold text-[#707072]">Operator</dt>
+              <dd className="text-base text-[#111111]">{legal.operatorName}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-bold text-[#707072]">Address</dt>
+              <dd className="text-base text-[#111111]">
+                {legal.address}
+                {legal.addressNote ? (
+                  <span className="block text-sm text-[#707072]">{legal.addressNote}</span>
+                ) : null}
+              </dd>
+            </div>
+          </>
+        )}
         <div>
           <dt className="text-sm font-bold text-[#707072]">Contact</dt>
           <dd className="text-base text-[#111111]">
             <a href={`mailto:${legal.contactEmail}`} className="underline">
               {legal.contactEmail}
             </a>
-            {legal.phoneNote ? (
+            {!legal.discloseOnRequest && legal.phoneNote ? (
               <span className="block text-sm text-[#707072]">{legal.phoneNote}</span>
             ) : null}
           </dd>

@@ -105,6 +105,7 @@
       "vars": {
         "DEPLOYMENT_PLATFORM": "cloudflare",
         "DEPLOYMENT_TIER": "staging",
+        "LEGAL_DISCLOSURE_ON_REQUEST": "true",
         "BOOK_STORAGE_DRIVER": "r2",
         "RATELIMIT_TRUSTED_PROXY": "cloudflare",
         "CSP_MODE": "enforce",

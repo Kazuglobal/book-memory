@@ -9,6 +9,7 @@ export interface LegalDisclosure {
   contactEmail: string;
   addressNote?: string;
   phoneNote?: string;
+  discloseOnRequest?: true;
 }
 
 export interface SupportConfig {
@@ -268,6 +269,7 @@ export function getLegalDisclosure(): LegalDisclosure {
     contactEmail: requireEnv("LEGAL_CONTACT_EMAIL"),
     addressNote: optionalEnv("LEGAL_ADDRESS_NOTE"),
     phoneNote: optionalEnv("LEGAL_PHONE_NOTE"),
+    ...(optionalEnv("LEGAL_DISCLOSURE_ON_REQUEST") === "true" ? { discloseOnRequest: true } : {}),
   };
 }
 
