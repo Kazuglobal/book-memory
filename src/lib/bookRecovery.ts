@@ -68,6 +68,12 @@ export function normalizeRecoveryEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function getRecoveryRecipientKey(email: string): string {
+  return createHmac("sha256", getRecoverySecret())
+    .update(`recovery-rate-limit:${normalizeRecoveryEmail(email)}`)
+    .digest("hex");
+}
+
 export function createRecoveryToken(
   email: string,
   now = Date.now(),

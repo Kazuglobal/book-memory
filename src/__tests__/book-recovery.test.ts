@@ -214,6 +214,25 @@ describe("book recovery API (audit H-1)", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("limits a normalized recipient without changing the response", async () => {
+    vi.stubEnv("RATELIMIT_TRUSTED_PROXY", "cloudflare");
+    mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
+    const { POST } = await import("@/app/api/books/recover/route");
+    const submit = (email: string, client: string) => POST(new Request("http://localhost:3000/api/books/recover", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000", "cf-connecting-ip": client },
+      body: JSON.stringify({ email }),
+    }));
+
+    const first = await submit("user@example.com", "192.0.2.1");
+    await submit("USER@example.com", "192.0.2.2");
+    const capped = await submit(" user@example.com ", "192.0.2.3");
+    expect(capped.status).toBe(first.status);
+    expect(await capped.json()).toEqual(await first.json());
+    expect(mocks.recoveryTokenCreate).toHaveBeenCalledTimes(2);
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps delivery failures indistinguishable from a non-match", async () => {
     mocks.paymentFindMany.mockResolvedValue([PAID_BOOK]);
     mocks.sendEmail.mockRejectedValue(new Error("provider unavailable"));

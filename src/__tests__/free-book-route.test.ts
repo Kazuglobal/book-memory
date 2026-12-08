@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   processPaymentAndGenerateBook: vi.fn(),
   verifyTurnstileToken: vi.fn(),
   checkFreeBookRateLimit: vi.fn(),
+  checkFreeBookVerificationRateLimit: vi.fn(),
   reserveFreeBookDailyQuota: vi.fn(),
   releaseQuota: vi.fn(),
   findRedeemableShelfPackSeat: vi.fn(
@@ -58,6 +59,7 @@ vi.mock("@/lib/rateLimit", async (importOriginal) => {
   return {
     ...original,
     checkFreeBookRateLimit: mocks.checkFreeBookRateLimit,
+    checkFreeBookVerificationRateLimit: mocks.checkFreeBookVerificationRateLimit,
   };
 });
 
@@ -96,6 +98,7 @@ function completedInterview(userAnswers = 3, overrides: Record<string, unknown> 
 
 function setupHappyPath() {
   mocks.verifyTurnstileToken.mockResolvedValue({ ok: true });
+  mocks.checkFreeBookVerificationRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
   mocks.checkFreeBookRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
   mocks.reserveFreeBookDailyQuota.mockResolvedValue(mocks.releaseQuota);
   mocks.releaseQuota.mockResolvedValue(undefined);
@@ -111,6 +114,34 @@ describe("POST /api/books/free", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+  });
+
+  it("stops a rate-limited verification before Turnstile, DB lookups or generation", async () => {
+    setupHappyPath();
+    mocks.checkFreeBookVerificationRateLimit.mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 30 });
+    const { POST } = await import("@/app/api/books/free/route");
+    const response = await POST(new Request("http://localhost/api/books/free", {
+      method: "POST",
+      body: JSON.stringify({ interviewId: INTERVIEW_ID, illustrationStyle: "watercolor", turnstileToken: "valid-token" }),
+    }));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect(mocks.verifyTurnstileToken).not.toHaveBeenCalled();
+    expect(mocks.interviewFindUnique).not.toHaveBeenCalled();
+    expect(mocks.reserveFreeBookDailyQuota).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized body before using the verification budget", async () => {
+    const { POST } = await import("@/app/api/books/free/route");
+    const response = await POST(new Request("http://localhost/api/books/free", {
+      method: "POST",
+      body: JSON.stringify({ text: "あ".repeat(6000) }),
+    }));
+
+    expect(response.status).toBe(413);
+    expect(mocks.checkFreeBookVerificationRateLimit).not.toHaveBeenCalled();
+    expect(mocks.verifyTurnstileToken).not.toHaveBeenCalled();
   });
 
   it("creates a free 2-page mini-book after Turnstile, interview, rate-limit, and 300/day quota checks", async () => {

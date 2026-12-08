@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test-utils/intl";
 import GenerationProgress from "@/components/GenerationProgress";
 
@@ -10,7 +10,7 @@ const navigationMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: navigationMocks.push }),
+  useRouter: () => navigationMocks,
 }));
 
 describe("GenerationProgress", () => {
@@ -144,7 +144,7 @@ describe("GenerationProgress", () => {
         bookId: "clxbookidvalidabcde12345",
         retryHref: "/style-select/clxinterviewabcdefghij",
       }));
-      await vi.advanceTimersByTimeAsync(10_000);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(screen.getByText("絵本が見つかりません")).toBeTruthy();
@@ -174,9 +174,30 @@ describe("GenerationProgress", () => {
         bookId: "clxbookidvalidabcde12345",
         retryHref: "/style-select/clxinterviewabcdefghij",
       }));
-      await vi.advanceTimersByTimeAsync(10_000);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
 
       expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("honors Retry-After before polling again", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(
+        { success: false, error: "混み合っています" },
+        { status: 429, headers: { "Retry-After": "20" } }
+      )));
+      vi.stubGlobal("fetch", fetchMock);
+      renderWithIntl(React.createElement(GenerationProgress, {
+        bookId: "clxbookidvalidabcde12345",
+        retryHref: "/style-select/clxinterviewabcdefghij",
+      }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(19_999); });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

@@ -46,11 +46,41 @@ export function parseStringField(
   return trimmed;
 }
 
-export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
+class RequestBodyTooLargeError extends Error {}
+
+async function readLimitedJson(request: Request, maxBytes: number): Promise<unknown> {
+  if (Number(request.headers.get("content-length")) > maxBytes) {
+    throw new RequestBodyTooLargeError();
+  }
+  if (!request.body) return null;
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
   try {
-    const body = await request.json();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxBytes) {
+        void reader.cancel().catch(() => undefined);
+        throw new RequestBodyTooLargeError();
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function readJsonObject(request: Request, maxBytes?: number): Promise<Record<string, unknown>> {
+  try {
+    const body = maxBytes === undefined ? await request.json() : await readLimitedJson(request, maxBytes);
     return body && typeof body === "object" && !Array.isArray(body) ? body : {};
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) throw error;
     return {};
   }
 }
@@ -164,6 +194,12 @@ export function internalServerError(
   context: string,
   locale: SupportedLocale = DEFAULT_LOCALE
 ) {
+  if (error instanceof RequestBodyTooLargeError) {
+    return NextResponse.json(
+      { success: false, error: apiErrorText(locale, "common.invalidRequest") },
+      { status: 413 }
+    );
+  }
   if (isGeminiQuotaExceededError(error)) {
     // Review 2026-09-02, F-2: the daily AI budget is a known, temporary state —
     // tell the user plainly instead of a generic "contact support" 500.

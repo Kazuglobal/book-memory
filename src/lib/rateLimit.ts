@@ -41,6 +41,8 @@ type RateLimitScope =
   | "interview:turn"
   | "interview:preview"
   | "free:book"
+  | "free:verify:client"
+  | "free:verify:total"
   | "checkout"
   | "checkout:verify"
   | "share:comment"
@@ -48,6 +50,8 @@ type RateLimitScope =
   | "share:engagement"
   | "share:view"
   | "book:recover"
+  | "book:recover:recipient"
+  | "book:recover:send"
   | "book:publication";
 
 const attemptsByScope = new Map<RateLimitScope, Map<string, number[]>>();
@@ -171,23 +175,20 @@ async function checkD1RateLimit(
       'INSERT INTO "RateLimitBucket" ("key", "attempts", "expiresAt", "updatedAt") ' +
         "VALUES (?, 1, ?, ?) " +
         'ON CONFLICT("key") DO UPDATE SET "attempts" = "attempts" + 1, ' +
-        '"updatedAt" = excluded."updatedAt" RETURNING "attempts"'
+        '"updatedAt" = excluded."updatedAt" WHERE "attempts" < ? RETURNING "attempts"'
     )
-    .bind(key, expiresAt, updatedAt)
+    .bind(key, expiresAt, updatedAt, options.limit)
     .first<{ attempts: number }>();
 
-  const attempts = Number(row?.attempts);
-  if (!Number.isFinite(attempts)) {
+  // SQLite returns no row when the guarded update leaves a saturated bucket alone.
+  if (row === null) {
+    return { allowed: false, retryAfterSeconds: getFixedWindowRetryAfterSeconds(now, options.windowMs) };
+  }
+  if (!Number.isFinite(row.attempts)) {
     throw new Error("D1 rate limit store returned a non-numeric counter");
   }
 
-  return {
-    allowed: attempts <= options.limit,
-    retryAfterSeconds:
-      attempts <= options.limit
-        ? 0
-        : getFixedWindowRetryAfterSeconds(now, options.windowMs),
-  };
+  return { allowed: true, retryAfterSeconds: 0 };
 }
 
 function checkMemoryRateLimit(
@@ -289,6 +290,13 @@ export function checkFreeBookRateLimit(clientKey: string) {
   });
 }
 
+export async function checkFreeBookVerificationRateLimit(clientKey: string) {
+  // A failed challenge does not consume the existing two-book allowance.
+  const client = await checkRateLimit("free:verify:client", clientKey, { limit: 60, windowMs: 600_000 });
+  if (!client.allowed) return client;
+  return checkRateLimit("free:verify:total", "all", { limit: 120, windowMs: 60_000 });
+}
+
 export function checkCheckoutRateLimit(clientKey: string) {
   return checkRateLimit("checkout", clientKey, {
     limit: CHECKOUT_LIMIT,
@@ -329,6 +337,13 @@ export function checkBookRecoveryRateLimit(clientKey: string) {
     limit: BOOK_RECOVER_LIMIT,
     windowMs: BOOK_RECOVER_WINDOW_MS,
   });
+}
+
+export async function checkRecoveryEmailSendRateLimit(recipientKey: string): Promise<boolean> {
+  const recipient = await checkRateLimit("book:recover:recipient", recipientKey, { limit: 2, windowMs: 600_000 });
+  if (!recipient.allowed) return false;
+  const total = await checkRateLimit("book:recover:send", "all", { limit: 30, windowMs: 60_000 });
+  return total.allowed;
 }
 
 // Only authenticated owners reach the content-review boundary. Bound review

@@ -8,6 +8,7 @@ import { runWithCloudflareRequestContext } from "./.open-next/cloudflare/init.js
 import { assertCloudflareRuntimeConfig } from "./src/lib/cloudflareRuntimeConfig";
 import { isInternalOnlyPath } from "./src/lib/internalRoutes";
 import { isPrivateAssetPath } from "./src/lib/privateAssetPaths";
+import { rejectOverloadedApiRequest } from "./src/lib/workerApiRateLimit";
 import type { BookGenerationQueueJob } from "./src/lib/bookGenerationQueue";
 
 const CRON_ROUTES: Record<string, string> = {
@@ -45,7 +46,8 @@ export default {
         headers: { "Cache-Control": "no-store" },
       });
     }
-    return handler.fetch(request, env, ctx);
+    const rejection = await rejectOverloadedApiRequest(request, env);
+    return rejection ?? handler.fetch(request, env, ctx);
   },
 
   async scheduled(event, env, ctx) {
