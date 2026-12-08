@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   generateBookContent: vi.fn(),
   moderateBookContent: vi.fn(),
   generateBookImages: vi.fn(),
+  enqueueBookGenerationJob: vi.fn(async () => undefined),
   // 専用表紙の生成経路（失敗しても本編の生成は止めない）
   generateBookCoverImage: vi.fn(async () => ({
     storageKey: "books/book_new/cover.png",
@@ -88,6 +89,10 @@ vi.mock("@/lib/geminiImage", () => ({
   readBookAnchorImage: mocks.readBookAnchorImage,
 }));
 
+vi.mock("@/lib/bookGenerationQueue", () => ({
+  enqueueBookGenerationJob: mocks.enqueueBookGenerationJob,
+}));
+
 vi.mock("@/lib/geminiClient", () => ({
   generateText: mocks.generateText,
 }));
@@ -134,6 +139,46 @@ describe("processPaymentAndGenerateBook", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+  });
+
+  it("saves the original visual plan and uses it in later queue chunks", async () => {
+    const content = {
+      title: "港の思い出",
+      characterSheet: "MAIN: navy coat. ART DIRECTION: matte gouache. PALETTE: navy, cream.",
+      pages: Array.from({ length: 10 }, (_, index) => ({ text: `本文${index}`, imagePrompt: `Scene ${index}` })),
+    };
+    const job = {
+      type: "generate", paymentId: "pay_1", bookId: "book_new", interviewId: "int_1",
+      shelfId: null, sourceBookId: null, illustrationStyle: "watercolor", pageCount: 10,
+      locale: "ja", pageStart: 0, pageEnd: 3,
+    } as const;
+    const book = { id: job.bookId, status: "generating", title: content.title, pages: [] };
+    mocks.interviewFindUnique.mockResolvedValue({ turns: [] });
+    mocks.paymentFindUnique.mockResolvedValue({ status: "paid", bookId: job.bookId, plan: "standard" });
+    mocks.bookFindUnique.mockResolvedValue(book);
+    mocks.bookUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.generateBookContent.mockResolvedValue(content);
+    mocks.generateBookImages.mockResolvedValue("completed");
+
+    const { processBookGenerationQueueJob } = await import("@/lib/processPayment");
+    await processBookGenerationQueueJob(job);
+    expect(mocks.bookUpdateMany).toHaveBeenCalledWith({
+      where: { id: job.bookId, status: "generating", generationContentJson: null },
+      data: { generationContentJson: JSON.stringify(content) },
+    });
+
+    mocks.bookFindUnique.mockResolvedValue({
+      ...book,
+      generationContentJson: JSON.stringify(content),
+      pages: content.pages.map(({ text }, pageIndex) => ({ text, pageIndex })),
+    });
+    await processBookGenerationQueueJob({ ...job, pageStart: 3, pageEnd: 6 });
+    expect(mocks.generateBookContent).toHaveBeenCalledTimes(1);
+    expect(mocks.generateBookImages).toHaveBeenLastCalledWith(
+      job.bookId,
+      content.pages.map(({ imagePrompt }, pageIndex) => ({ pageIndex, imagePrompt })),
+      expect.objectContaining({ characterSheet: content.characterSheet, pageRange: { start: 3, end: 6 } })
+    );
   });
 
   it("copies Interview.authorName for initial generation", async () => {

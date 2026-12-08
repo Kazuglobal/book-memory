@@ -59,6 +59,7 @@ model Book {
   coverStorageKey   String?
   coverStatus       String        @default("pending") // pending | generating | completed | failed
   coverPrompt       String? // 生成に使った英語プロンプト（再生成・デバッグ用）
+  generationContentJson String? // 生成ジョブ間で共有する本文・人物設定・挿絵プロンプト
   // 生成キューの生存確認（review 2026-09-02 I-3）。生成処理だけが書く専用の心拍。
   // updatedAt はタイトル編集などでも動くため、取り残し判定には使わない。
   generationHeartbeatAt DateTime?

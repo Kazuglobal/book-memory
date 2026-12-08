@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   bookUpdate: vi.fn(),
   bookUpdateMany: vi.fn(),
+  pageFindMany: vi.fn(),
   pageFindFirst: vi.fn(),
   pageUpdate: vi.fn(),
   savePageImage: vi.fn(),
+  readPageImage: vi.fn(),
   generateContent: vi.fn(),
 }));
 
@@ -16,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: mocks.bookUpdateMany,
     },
     page: {
+      findMany: mocks.pageFindMany,
       findFirst: mocks.pageFindFirst,
       update: mocks.pageUpdate,
     },
@@ -25,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/storage", () => ({
   bookAssetStorage: {
     savePageImage: mocks.savePageImage,
+    readPageImage: mocks.readPageImage,
   },
 }));
 
@@ -41,6 +45,7 @@ describe("generateBookImages storage write path", () => {
   const originalConcurrency = process.env.GEMINI_IMAGE_CONCURRENCY;
 
   beforeEach(() => {
+    mocks.pageFindMany.mockResolvedValue([]);
     mocks.pageFindFirst.mockResolvedValue({ id: "page_1" });
     mocks.pageUpdate.mockResolvedValue({});
     mocks.bookUpdate.mockResolvedValue({});
@@ -246,6 +251,38 @@ describe("generateBookImages storage write path", () => {
         "Do not copy the scene, composition or background"
       );
     }
+  });
+
+  it("uses the original illustration and full-book prompts from the first page of a later chunk", async () => {
+    const anchorKey = "books/book_1/pages/page_0.png";
+    const anchorBytes = Buffer.from("original illustration");
+    mocks.pageFindMany.mockResolvedValue([
+      { pageIndex: 0, imageStatus: "completed", imageStorageKey: anchorKey },
+    ]);
+    mocks.pageFindFirst.mockImplementation(({ where }) =>
+      Promise.resolve(where.pageIndex === undefined ? { imageStorageKey: anchorKey } : { id: `page_${where.pageIndex}` })
+    );
+    mocks.readPageImage.mockResolvedValue({ bytes: anchorBytes, contentType: "image/png" });
+
+    const { generateBookImages } = await import("@/lib/geminiImage");
+    const pages = Array.from({ length: 6 }, (_, pageIndex) => ({
+      pageIndex,
+      imagePrompt: `Scene ${pageIndex + 1}`,
+    }));
+    await generateBookImages("book_1", pages, {
+      pageRange: { start: 3, end: 5 },
+      characterSheet: "ART DIRECTION: warm paper and soft gouache edges",
+      persistStatus: false,
+    });
+
+    expect(mocks.generateContent).toHaveBeenCalledTimes(2);
+    expect(mocks.readPageImage).toHaveBeenCalledWith(anchorKey);
+    expect(mocks.generateContent.mock.calls[0][0].contents[0].parts).toEqual([
+      { inlineData: { mimeType: "image/png", data: anchorBytes.toString("base64") } },
+      { text: expect.stringContaining("[Scene — page 4 of 6 of the same picture book]\nScene 4") },
+    ]);
+    expect(mocks.generateContent.mock.calls[1][0].contents[0].parts[1].text)
+      .toContain("ART DIRECTION: warm paper and soft gouache edges");
   });
 
   it("continues without a reference image when the anchor page fails to persist", async () => {
