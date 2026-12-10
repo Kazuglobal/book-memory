@@ -18,13 +18,13 @@ describe("D1 publication SQL executed against SQLite", () => {
   function database() {
     const sqlite = new DatabaseSync(":memory:");
     sqlite.exec(`
-      CREATE TABLE Book (id TEXT PRIMARY KEY, title TEXT, status TEXT, updatedAt TEXT);
+      CREATE TABLE Book (id TEXT PRIMARY KEY, title TEXT, status TEXT, updatedAt TEXT, profileJson TEXT);
       CREATE TABLE Page (id TEXT PRIMARY KEY, bookId TEXT, pageIndex INTEGER, text TEXT, UNIQUE(bookId,pageIndex));
       CREATE TABLE ShareLink (id TEXT PRIMARY KEY, bookId TEXT, uuid TEXT, isPublic INTEGER, expiresAt TEXT, createdAt TEXT);
       CREATE UNIQUE INDEX public_book ON ShareLink(bookId) WHERE isPublic=1;
       CREATE TABLE ShelfBook (id TEXT PRIMARY KEY, shelfId TEXT, bookId TEXT, createdAt TEXT, UNIQUE(shelfId,bookId));
       CREATE TABLE AtomicGuard (id TEXT PRIMARY KEY, ok INTEGER CHECK(ok=1));
-      INSERT INTO Book VALUES ('book','Original','completed','2026-01-01');
+      INSERT INTO Book (id,title,status,updatedAt) VALUES ('book','Original','completed','2026-01-01');
       INSERT INTO Page VALUES ('page','book',0,'Original body');
       INSERT INTO ShareLink VALUES ('link','book','uuid',1,'2126-01-01','2026-01-01');
     `);
@@ -56,12 +56,13 @@ describe("D1 publication SQL executed against SQLite", () => {
     } finally { sqlite.close(); }
   });
 
-  it.each(["body", "title", "visibility"])("rolls back a stale approval after concurrent %s change", async field => {
+  it.each(["body", "title", "profile", "visibility"])("rolls back a stale approval after concurrent %s change", async field => {
     const sqlite = database();
     try {
       mocks.moderate.mockImplementationOnce(async () => {
         if (field === "body") sqlite.exec("UPDATE Page SET text='Other body'");
         else if (field === "title") sqlite.exec("UPDATE Book SET title='Other title'");
+        else if (field === "profile") sqlite.exec("UPDATE Book SET profileJson='{}'");
         else sqlite.exec("UPDATE ShareLink SET isPublic=0");
         return { allowed: true };
       });
@@ -123,7 +124,7 @@ describe("D1 publication SQL executed against SQLite", () => {
       sqlite.exec(`ALTER TABLE Book ADD COLUMN interviewId TEXT;
         ALTER TABLE Book ADD COLUMN isLatest INTEGER;
         UPDATE Book SET interviewId='interview',isLatest=0,status='generating';
-        INSERT INTO Book VALUES ('source','Old book','completed','2026-01-01','interview',1);
+        INSERT INTO Book (id,title,status,updatedAt,interviewId,isLatest) VALUES ('source','Old book','completed','2026-01-01','interview',1);
         UPDATE ShareLink SET bookId='source';
         INSERT INTO ShelfBook VALUES ('old-shelf','shelf','source','2026-01-01');`);
       if (changed) sqlite.exec("UPDATE Page SET text='Private edit'");
@@ -180,6 +181,32 @@ describe("book publication boundary", () => {
     await editBookPage("book", "page", "Private body", "ja");
     expect(mocks.moderate).not.toHaveBeenCalled();
     expect(mocks.pageUpdate).toHaveBeenCalled();
+  });
+
+  it("stores a private profile and reviews it when publishing the book", async () => {
+    const profile = { bio: "卒業後のこと", position: "start" as const, links: { x: "https://x.com/alumni" } };
+    const profileJson = JSON.stringify(profile);
+    mocks.findUnique.mockResolvedValue(snapshot(false));
+    const { editBookProfile, setBookShareVisibility } = await import("@/lib/bookPublication");
+    await editBookProfile("book", profile, "ja");
+    expect(mocks.moderate).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({ where: { id: "book" }, data: { profileJson } });
+
+    mocks.findUnique.mockResolvedValue({ ...snapshot(false), profileJson });
+    await setBookShareVisibility("book", true, true, "ja");
+    expect(mocks.moderate).toHaveBeenCalledWith({
+      title: "Original", pageTexts: ["Original body"], profile: { bio: profile.bio, links: profile.links },
+    }, "ja");
+  });
+
+  it("preserves a published profile when an edit is rejected and lets its owner clear it", async () => {
+    mocks.moderate.mockResolvedValue({ allowed: false });
+    const { editBookProfile } = await import("@/lib/bookPublication");
+    await expect(editBookProfile("book", { bio: "Blocked", position: "end", links: {} }, "ja"))
+      .rejects.toMatchObject({ status: 403 });
+    expect(mocks.update).not.toHaveBeenCalled();
+    await editBookProfile("book", null, "ja");
+    expect(mocks.update).toHaveBeenCalledWith({ where: { id: "book" }, data: { profileJson: null } });
   });
 
   it.each([true, false])("checks the full content for manual publication (create=%s)", async create => {

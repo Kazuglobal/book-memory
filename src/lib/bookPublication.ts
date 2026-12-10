@@ -11,6 +11,7 @@ import { apiErrorText, type ApiErrorKey } from "./apiErrors";
 import type { SupportedLocale } from "./i18n";
 import { bookContentCondition, matchesBookContent } from "./bookContentGuard";
 import { createDatabaseId } from "./d1Atomic";
+import { readBookProfile, type BookProfile } from "./bookProfile";
 
 const include = { pages: { orderBy: { pageIndex: "asc" as const } }, shareLinks: { orderBy: { createdAt: "desc" as const } } };
 type Snapshot = Prisma.BookGetPayload<{ include: typeof include }>;
@@ -24,7 +25,7 @@ export function bookPublicationErrorResponse(error: unknown, locale: SupportedLo
     : null;
 }
 const conflict = () => new BookPublicationError(409, "book.contentChanged");
-const textOf = (book: Snapshot) => ({ title: book.title, pageTexts: book.pages.map(page => page.text) });
+const textOf = (book: Snapshot) => ({ title: book.title, pageTexts: book.pages.map(page => page.text), profileJson: book.profileJson ?? null });
 const visibilityOf = (book: Snapshot) => JSON.stringify(book.shareLinks.map(link => [link.id, link.isPublic]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
 async function load(bookId: string) {
@@ -38,7 +39,13 @@ function requireFinished(book: Snapshot) {
 async function review(bookId: string, content: ReturnType<typeof textOf>, locale: SupportedLocale) {
   if (!(await checkBookPublicationRateLimit(bookId)).allowed) throw new BookPublicationError(429, "book.tooManyReviews");
   let allowed: boolean;
-  try { allowed = (await moderateBookContent(content, locale)).allowed === true; }
+  const profile = readBookProfile(content.profileJson);
+  const submission = {
+    title: content.title,
+    pageTexts: content.pageTexts,
+    ...(profile ? { profile: { bio: profile.bio, links: profile.links } } : {}),
+  };
+  try { allowed = (await moderateBookContent(submission, locale)).allowed === true; }
   catch { throw new BookPublicationError(503, "book.moderationUnavailable"); }
   if (!allowed) throw new BookPublicationError(403, "book.contentRejected");
 }
@@ -95,6 +102,19 @@ export async function editBookPage(bookId: string, pageId: string, text: string,
     db => [db.prepare('UPDATE "Page" SET "text" = ? WHERE "id" = ? AND "bookId" = ?').bind(text, pageId, bookId)],
     tx => tx.page.update({ where: { id: pageId }, data: { text } }),
     async () => ({ ...page, text }));
+}
+
+export async function editBookProfile(bookId: string, profile: BookProfile | null, locale: SupportedLocale) {
+  const book = await load(bookId);
+  requireFinished(book);
+  const profileJson = profile ? JSON.stringify(profile) : null;
+  if (profile && book.shareLinks.some(link => link.isPublic)) {
+    await review(bookId, { ...textOf(book), profileJson }, locale);
+  }
+  return commit(book,
+    db => [db.prepare('UPDATE "Book" SET "profileJson" = ?, "updatedAt" = ? WHERE "id" = ?').bind(profileJson, new Date().toISOString(), bookId)],
+    tx => tx.book.update({ where: { id: bookId }, data: { profileJson } }),
+    async () => ({ profileJson }));
 }
 
 export async function setBookShareVisibility(bookId: string, isPublic: boolean, create: boolean, locale: SupportedLocale) {

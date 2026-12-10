@@ -5,11 +5,15 @@ import { useTranslations } from "next-intl";
 import BookViewer from "@/components/BookViewer";
 import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import { ChevronLeftIcon, HeartIcon } from "@/components/Icons";
+import type { BookProfile } from "@/lib/bookProfile";
 import type { PageData } from "@/types";
 
 interface Props {
   title: string;
   pages: PageData[];
+  profile?: BookProfile | null;
+  profileShared?: boolean;
+  onProfileSaved?(profile: BookProfile | null): void;
   /** いいね・かんそうを書ける共有ページ。まだ無い本ではリンクを出さない。 */
   shareHref: string | null;
   onClose(): void;
@@ -42,6 +46,9 @@ interface Props {
 export default function ShelfInlineReader({
   title,
   pages,
+  profile,
+  profileShared,
+  onProfileSaved,
   shareHref,
   onClose,
   variant = "inline",
@@ -152,6 +159,9 @@ export default function ShelfInlineReader({
       <BookViewer
         title={title}
         pages={pages}
+        profile={profile}
+        profileShared={profileShared}
+        onProfileSaved={onProfileSaved}
         showShareButton={false}
         bookId={bookId}
         editable={editable}

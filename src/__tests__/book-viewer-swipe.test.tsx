@@ -107,6 +107,22 @@ describe("BookViewer swipe on a phone", () => {
     expect(document.querySelector(".page-turn-overlay")).toBeNull();
   });
 
+  it("opens a front profile by swiping and keeps story page numbers", () => {
+    renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false}
+      profile={{ bio: "卒業後は仙台へ。", position: "start", links: { x: "https://x.com/taro" } }} />);
+
+    act(() => swipe(shell(), [320, 300], [60, 300]));
+    expect(pageLabel()).toBe("プロフィール");
+    expect(screen.getByText("卒業後は仙台へ。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "X" }).getAttribute("href")).toBe("https://x.com/taro");
+    expect(screen.queryByRole("link", { name: "Instagram" })).toBeNull();
+
+    act(() => swipe(shell(), [320, 300], [60, 300]));
+    expect(pageLabel()).toBe("1 / 3");
+    act(() => swipe(shell(), [60, 300], [320, 300]));
+    expect(pageLabel()).toBe("プロフィール");
+  });
+
   it("lets a short, slow nudge fall back instead of turning", () => {
     renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false} />);
     act(() => swipe(shell(), [320, 300], [60, 300]));

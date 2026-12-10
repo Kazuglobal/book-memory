@@ -3,6 +3,9 @@ import { ILLUSTRATION_STYLES } from "./constants";
 import type { IllustrationStyle } from "./constants";
 import { DEFAULT_LOCALE } from "./i18n";
 import type { SupportedLocale } from "./i18n";
+import type { BookProfile } from "./bookProfile";
+
+export type BookProfileModerationInput = Pick<BookProfile, "bio" | "links">;
 
 function buildInterviewSystemPromptEn(): string {
   return `You are an old friend meeting again at a class reunion after many years. Ask questions so that classmates who later read the answers can naturally picture the path this person's life has taken since graduation, and what they are doing now.
@@ -426,7 +429,8 @@ ${characterBlock}
 // （公開ゲートの安全性を弱めない — 判定カテゴリの内容を省略しない）。
 function buildBookModerationPromptEn(
   title: string,
-  pageTexts: string[]
+  pageTexts: string[],
+  profile?: BookProfileModerationInput
 ): string {
   return `You are the moderator of a memory picture book service. Below is the body text of a picture book generated from a user's life updates and memories. Decide whether this book may be published on the shared reunion shelf (viewable by everyone who knows the URL).
 
@@ -447,7 +451,11 @@ function buildBookModerationPromptEn(
 ${JSON.stringify(title)}
 
 ## Book body (per page)
-${JSON.stringify(pageTexts)}
+${JSON.stringify(pageTexts)}${profile ? `
+
+## Optional profile supplied by the book owner
+Apply the same criteria. A self-introduction and links to the owner's own social profiles are allowed.
+${JSON.stringify(profile)}` : ""}
 
 ## Output format
 {
@@ -501,10 +509,11 @@ export function buildImageModerationPrompt(): string {
 export function buildBookModerationPrompt(
   title: string,
   pageTexts: string[],
-  locale: SupportedLocale = DEFAULT_LOCALE
+  locale: SupportedLocale = DEFAULT_LOCALE,
+  profile?: BookProfileModerationInput
 ): string {
   if (locale === "en") {
-    return buildBookModerationPromptEn(title, pageTexts);
+    return buildBookModerationPromptEn(title, pageTexts, profile);
   }
   return `あなたは思い出絵本サービスのモデレーターです。以下は、ユーザーの近況や人生の思い出から生成された絵本の本文です。この絵本を、同窓会の共有本棚（URLを知っている人全員が閲覧可能）に公開してよいか判定してください。
 
@@ -525,7 +534,11 @@ export function buildBookModerationPrompt(
 ${JSON.stringify(title)}
 
 ## 絵本本文（ページごと）
-${JSON.stringify(pageTexts)}
+${JSON.stringify(pageTexts)}${profile ? `
+
+## 持ち主が追加した任意のプロフィール
+同じ判定基準を適用してください。自己紹介文と持ち主本人のSNSプロフィールへのリンクは許可します。
+${JSON.stringify(profile)}` : ""}
 
 ## 出力形式
 {

@@ -151,7 +151,7 @@ export default function OwnerImageTools({
           <circle cx="8.5" cy="10.5" r="1.5" />
           <path d="M21 16l-5-5-8 8" />
         </svg>
-        <span>{t("toggle")}</span>
+        <span>{t(target.kind === "cover" ? "replaceCover" : "replacePage")}</span>
       </button>
 
       {open && !disabled && (

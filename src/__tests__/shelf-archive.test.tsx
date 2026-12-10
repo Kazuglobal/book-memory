@@ -212,7 +212,7 @@ describe("ShelfArchive (curved shelf)", () => {
         "体育館のうしろの扉から、夕陽が差しこんでいました。"
       )
     );
-    expect(fetchMock).toHaveBeenCalledWith("/api/share/share-new");
+    expect(fetchMock).toHaveBeenCalledWith("/api/share/share-new", { cache: "no-store" });
     expect(within(sheet).getByText("2ページ")).toBeTruthy();
     expect(within(sheet).getByText("佐藤花子さんの思い出から生まれた絵本")).toBeTruthy();
 
@@ -318,8 +318,12 @@ describe("ShelfArchive (curved shelf)", () => {
     expect(sheet.getAttribute("aria-label")).toBe("夕暮れの体育館");
   });
 
-  it("does not fetch again when the same book is reopened", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(SHARE_RESPONSE));
+  it("checks the share again when the same book is reopened", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse(SHARE_RESPONSE))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, error: "非公開に変更されました" }), {
+        status: 403, headers: { "content-type": "application/json" },
+      }));
     renderShelf();
 
     fireEvent.click(screen.getByTestId("shelf-archive-open"));
@@ -330,8 +334,9 @@ describe("ShelfArchive (curved shelf)", () => {
     );
 
     fireEvent.click(screen.getByTestId("shelf-archive-open"));
-    await waitFor(() => expect(isDisabled(screen.getByTestId("shelf-archive-read"))).toBe(false));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await screen.findByText("非公開に変更されました");
+    expect(isDisabled(screen.getByTestId("shelf-archive-read"))).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("explains a book whose share link is not ready instead of failing silently", async () => {

@@ -7,6 +7,7 @@ import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import { BookOpenIcon, ChatBubbleIcon, HeartIcon } from "@/components/Icons";
 import ShelfInlineReader from "@/components/shelf3d/ShelfInlineReader";
 import { ILLUSTRATION_STYLES } from "@/lib/constants";
+import type { BookProfile } from "@/lib/bookProfile";
 import { pickText, type SupportedLocale } from "@/lib/i18n";
 import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import { isValidIllustrationStyle } from "@/lib/validation";
@@ -21,16 +22,21 @@ const SHEET_EASE = "cubic-bezier(.76,0,.18,1)";
 const RISE_MS = 900;
 const EXCERPT_LIMIT = 150;
 
+export type BookReaderContent = { pages: PageData[]; profile?: BookProfile | null };
+
 /** どの本のページか、を必ず組にして持つ（開き直したときに前の本のページを使わない）。 */
 type PagesState =
   | { bookId: string | null; status: "loading" }
-  | { bookId: string; status: "ready"; pages: PageData[] }
+  | { bookId: string; status: "ready"; content: BookReaderContent }
   | { bookId: string; status: "error"; message: string };
 
 /** シートの中のリーダーへそのまま渡すもの（持ち主のページ /book だけが使う）。 */
 export interface SheetReaderOptions {
   bookId?: string;
   editable?: boolean;
+  profile?: BookProfile | null;
+  profileShared?: boolean;
+  onProfileSaved?(profile: BookProfile | null): void;
   onTitleSaved?(title: string): void;
   onPageSaved?(pageId: string, text: string): void;
   coverUploaded?: boolean;
@@ -63,7 +69,7 @@ interface Props {
   demo?: boolean;
   /** 紙が広がり始める（閉じるときは戻っていく）表紙の矩形。 */
   getOriginRect(): DOMRect | null;
-  loadPages(book: ArchiveBook): Promise<PageData[]>;
+  loadContent(book: ArchiveBook): Promise<BookReaderContent>;
   onRead?(book: ArchiveBook): void;
   onRemove?(book: ArchiveBook): void;
   /** 閉じるアニメーションが終わったとき。 */
@@ -123,7 +129,7 @@ export default function BookDetailSheet({
   removeError = null,
   demo = false,
   getOriginRect,
-  loadPages,
+  loadContent,
   onRead,
   onRemove,
   onClosed,
@@ -151,7 +157,7 @@ export default function BookDetailSheet({
     bookId !== null &&
     pagesForBook.status === "ready" &&
     // 「よむ」と同じく、ページの無い本はリーダーを開かない（詳細のまま）。
-    (readerBookId === bookId || (openInReader && pagesForBook.pages.length > 0));
+    (readerBookId === bookId || (openInReader && pagesForBook.content.pages.length > 0));
 
   const latest = useRef({ getOriginRect, onClosed, reducedMotion });
   latest.current = { getOriginRect, onClosed, reducedMotion };
@@ -245,10 +251,10 @@ export default function BookDetailSheet({
     let cancelled = false;
     const id = book.id;
     setPagesState({ bookId: id, status: "loading" });
-    loadPages(book)
-      .then((pages) => {
+    loadContent(book)
+      .then((content) => {
         if (!cancelled) {
-          setPagesState({ bookId: id, status: "ready", pages });
+          setPagesState({ bookId: id, status: "ready", content });
         }
       })
       .catch((error: unknown) => {
@@ -396,7 +402,8 @@ export default function BookDetailSheet({
     book && isValidIllustrationStyle(book.illustrationStyle)
       ? pickText(ILLUSTRATION_STYLES[book.illustrationStyle].label, locale)
       : null;
-  const pages = pagesForBook.status === "ready" ? pagesForBook.pages : [];
+  const content = pagesForBook.status === "ready" ? pagesForBook.content : null;
+  const pages = content?.pages ?? [];
   const excerpt = excerptOf(pages);
   const shareMissing = pagesViaShareLink && Boolean(book && !book.publicShareUuid);
 
@@ -433,6 +440,9 @@ export default function BookDetailSheet({
                 variant="sheet"
                 title={book.title}
                 pages={pages}
+                profile={readerOptions?.profile ?? content?.profile}
+                profileShared={readerOptions?.profileShared}
+                onProfileSaved={readerOptions?.onProfileSaved}
                 shareHref={book.publicShareUuid ? `/share/${book.publicShareUuid}` : null}
                 onClose={requestClose}
                 coverImagePath={book.coverImagePath}

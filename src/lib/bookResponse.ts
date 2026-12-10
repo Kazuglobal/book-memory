@@ -2,6 +2,7 @@ import {
   isUploadedAssetStorageKey,
   parsePageImageStorageKey,
 } from "@/lib/storage/storageKey";
+import { readBookProfile } from "@/lib/bookProfile";
 
 type ImageLike = {
   imagePath: string | null;
@@ -26,6 +27,7 @@ type BookLike = {
   pages: PageLike[];
   authorName?: string | null;
   isLatest?: boolean;
+  profileJson?: string | null;
 };
 
 export function resolveImagePath(image: ImageLike): string | null {
@@ -56,6 +58,7 @@ export function toPageResponse(page: PageLike) {
 }
 
 export function toBookResponse<T extends BookLike>(book: T) {
+  const profile = readBookProfile(book.profileJson);
   return {
     id: book.id,
     title: book.title,
@@ -64,6 +67,7 @@ export function toBookResponse<T extends BookLike>(book: T) {
     createdAt: book.createdAt,
     authorName: book.authorName ?? null,
     isLatest: book.isLatest ?? false,
+    ...(profile ? { profile } : {}),
     pages: book.pages.map(toPageResponse),
   };
 }

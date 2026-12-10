@@ -10,6 +10,7 @@ import {
   buildBookModerationPrompt,
   buildCommentModerationPrompt,
   buildImageModerationPrompt,
+  type BookProfileModerationInput,
   type ExistingOpeningPage,
 } from "./prompts";
 import { CommentModerationSchema } from "./schemas";
@@ -152,11 +153,12 @@ export async function moderateBookContent(
   content: {
     title: string;
     pageTexts: string[];
+    profile?: BookProfileModerationInput;
   },
   locale: SupportedLocale = DEFAULT_LOCALE,
   options?: { skipDailyQuota?: boolean }
 ): Promise<{ allowed: boolean; reason?: string }> {
-  const prompt = buildBookModerationPrompt(content.title, content.pageTexts, locale);
+  const prompt = buildBookModerationPrompt(content.title, content.pageTexts, locale, content.profile);
   const raw = options?.skipDailyQuota
     ? await generateTextWithJson<unknown>(prompt, { skipDailyQuota: true })
     : await generateTextWithJson<unknown>(prompt);

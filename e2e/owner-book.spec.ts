@@ -238,10 +238,10 @@ for (const phone of PHONES) {
       await openHero(page, "?edit=1");
 
       // スクロールせずに、最初の画面にボタンがまるごと入っている（表紙を縮めて場所を空ける）。
-      const edit = page.getByRole("button", { name: "タイトル・本文を編集する" });
+      const edit = page.getByRole("button", { name: "絵本を編集" });
       await expect(edit).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      const note = page.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。");
+      const note = page.getByText("タイトル・本文・プロフィールを編集できます。表紙や本文のイラストは、自分の写真に差し替えられます。");
       await expect(note).toBeVisible();
       // 説明は、背の低い 320x640 では下端にかかってよい（ボタンが先）。
       if (phone.height >= 800) {
@@ -307,7 +307,7 @@ test.describe("replacing the cover with your own photo", () => {
     await page.getByTestId("owner-book-open").tap();
     await startReading(page, "tap");
 
-    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    await page.getByRole("button", { name: "表紙を写真に差し替え" }).tap();
     const panel = page.getByRole("group", { name: "表紙を自分の写真にかえる" });
     await expect(panel).toBeVisible();
     await expect(panel.getByText(/写っている人の了承を得た写真/)).toBeVisible();
@@ -337,7 +337,7 @@ test.describe("replacing the cover with your own photo", () => {
       "src",
       /^\/style-previews\/watercolor\.png\?v=\d+$/
     );
-    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    await page.getByRole("button", { name: "表紙を写真に差し替え" }).tap();
     await expect(page.getByRole("button", { name: "AIの絵にもどす" })).toBeVisible();
     await expect(page.getByText("あなたの写真")).toBeVisible();
     await shot(page, "owner-375-photo-replaced");
@@ -456,9 +456,9 @@ test.describe("desktop", () => {
     test(`shows where to edit on the first screen (1280x${height})`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height });
       await openHero(page, "?edit=1");
-      await expect(page.getByRole("button", { name: "タイトル・本文を編集する" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "絵本を編集" })).toBeInViewport({ ratio: 1 });
       await expect(
-        page.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。")
+        page.getByText("タイトル・本文・プロフィールを編集できます。表紙や本文のイラストは、自分の写真に差し替えられます。")
       ).toBeInViewport({ ratio: 1 });
       await shot(page, `owner-1280x${height}-edit-guide`);
     });
@@ -610,7 +610,7 @@ test.describe("a portrait picture on a phone page", () => {
     await startReading(page, "tap");
     await page.getByRole("button", { name: "つぎ" }).tap();
 
-    await page.getByRole("button", { name: "絵をかえる" }).tap();
+    await page.getByRole("button", { name: "このページの絵を写真に差し替え" }).tap();
     const panel = page.getByRole("group", { name: "1ページ目の絵を自分の写真にかえる" });
     await panel.locator('input[type="file"]').setInputFiles(PORTRAIT_IMAGE_FILE);
     await expect(panel).toHaveCount(0, { timeout: 30_000 });

@@ -20,7 +20,7 @@ import { isValidIllustrationStyle } from "@/lib/validation";
 import type { ApiResponse, PageData, ShareData } from "@/types";
 import ArcCursor from "./ArcCursor";
 import ArcStage, { type ArcFrame, type ArcStageHandle } from "./ArcStage";
-import BookDetailSheet from "./BookDetailSheet";
+import BookDetailSheet, { type BookReaderContent } from "./BookDetailSheet";
 import MaskSwap from "./MaskSwap";
 import VolumeRuler from "./VolumeRuler";
 import styles from "./shelfArchive.module.css";
@@ -175,7 +175,6 @@ export default function ShelfArchive({
   const dotRef = useRef<HTMLSpanElement>(null);
   const coverHotRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
-  const pagesCache = useRef(new Map<string, PageData[]>());
   const autoDirectionRef = useRef<1 | -1>(1);
   const autoSteppedRef = useRef(false);
 
@@ -357,41 +356,21 @@ export default function ShelfArchive({
     }
   }, []);
 
-  const loadPages = useCallback(
-    async (book: ArchiveBook): Promise<PageData[]> => {
-      const cached = pagesCache.current.get(book.id);
-      if (cached) {
-        return cached;
-      }
-      let pages: PageData[];
+  const loadContent = useCallback(
+    async (book: ArchiveBook): Promise<BookReaderContent> => {
       if (loadPagesOverride) {
-        pages = await loadPagesOverride(book);
-      } else {
-        if (!book.publicShareUuid) {
-          throw new Error(t("card.sharePreparing"));
-        }
-        let json: ApiResponse<ShareData>;
-        try {
-          const response = await fetch(`/api/share/${book.publicShareUuid}`);
-          json = (await readApiResponse(response)) as ApiResponse<ShareData>;
-        } catch {
-          throw new Error(tCommon("errors.network"));
-        }
-        if (!json.success) {
-          // HTML のエラーページには文言が無い。黙って失敗させない。
-          throw new Error(json.error ?? t("card.loadFailed"));
-        }
-        pages = json.data.book.pages.map((page) => ({
-          id: page.id,
-          pageIndex: page.pageIndex,
-          text: page.text,
-          imagePath: page.imagePath,
-          imageStatus: page.imageStatus,
-          imageUploaded: page.imageUploaded,
-        }));
+        return { pages: await loadPagesOverride(book) };
       }
-      pagesCache.current.set(book.id, pages);
-      return pages;
+      if (!book.publicShareUuid) throw new Error(t("card.sharePreparing"));
+      let json: ApiResponse<ShareData>;
+      try {
+        const response = await fetch(`/api/share/${book.publicShareUuid}`, { cache: "no-store" });
+        json = (await readApiResponse(response)) as ApiResponse<ShareData>;
+      } catch {
+        throw new Error(tCommon("errors.network"));
+      }
+      if (!json.success) throw new Error(json.error ?? t("card.loadFailed"));
+      return { pages: json.data.book.pages, profile: json.data.book.profile };
     },
     [loadPagesOverride, t, tCommon]
   );
@@ -801,7 +780,7 @@ export default function ShelfArchive({
         removing={removing}
         removeError={removeError && detailBook && removeError.bookId === detailBook.id ? removeError.message : null}
         getOriginRect={() => stageRef.current?.coverRect() ?? null}
-        loadPages={loadPages}
+        loadContent={loadContent}
         onRead={handleRead}
         onRemove={(book) => void handleRemove(book)}
         onClosed={handleClosed}

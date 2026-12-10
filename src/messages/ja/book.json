@@ -60,8 +60,23 @@
     "onShelfLead": "絵本ができあがりました。みんなの本棚に並んでいます。",
     "notOnShelf": "この本は本棚には並んでいません。"
   },
+  "profile": {
+    "heading": "プロフィール",
+    "edit": "プロフィールを編集",
+    "bio": "近況や経歴（任意）",
+    "placeholder": "卒業後のこと、今の仕事や趣味などを自由に",
+    "position": "掲載位置",
+    "start": "表紙の次",
+    "end": "本文の最後",
+    "links": "SNSプロフィール",
+    "privateNote": "プロフィールとSNSは、絵本を共有するとリンクを知っている人が閲覧できます。公開時に Google Gemini で内容を確認します。",
+    "sharedNote": "保存前に Google Gemini で内容を確認し、公開中の絵本にも反映します。",
+    "invalidLink": "{network} のプロフィールURLを https:// から入力してください。",
+    "saving": "保存しています…"
+  },
   "photo": {
-    "toggle": "絵をかえる",
+    "replaceCover": "表紙を写真に差し替え",
+    "replacePage": "このページの絵を写真に差し替え",
     "panelAria": "{target}を自分の写真にかえる",
     "targetCover": "表紙",
     "targetPage": "{pageNumber}ページ目の絵",
@@ -85,8 +100,8 @@
     "kanjiRight": "の一冊",
     "openBook": "『{title}』をひらく",
     "openHint": "表紙をおすと、ひらきます",
-    "editButton": "タイトル・本文を編集する",
-    "editNote": "ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。",
+    "editButton": "絵本を編集",
+    "editNote": "タイトル・本文・プロフィールを編集できます。表紙や本文のイラストは、自分の写真に差し替えられます。",
     "settingsHeading": "この絵本の設定"
   }
 }

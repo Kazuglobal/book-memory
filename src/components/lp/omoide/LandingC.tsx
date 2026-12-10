@@ -7,6 +7,7 @@ import { useState, type CSSProperties } from "react";
 import { type Locale, OMOIDE_COPY } from "./copy";
 import { LPNav, SHELF_NEW_HREF } from "./Nav";
 import { HowItWorks, StylesSection, CtaBand, Footer } from "./Sections";
+import { ArchiveReveal } from "./ArchiveMotion";
 import { InterviewDemo } from "./InterviewDemo";
 import { ShelfSection } from "./ShelfScene";
 import { PlanPicker } from "./Pricing";
@@ -142,6 +143,15 @@ export function LandingC({ initialLang = "ja", autoFlip = true }: { initialLang?
       </section>
 
       <HowItWorks copy={copy} />
+      <section className="omoide-pad omoide-personalization" aria-labelledby="omoide-personalization-title">
+        <ArchiveReveal className="omoide-personalization__inner">
+          <h2 id="omoide-personalization-title">{copy.personalization.title}</h2>
+          <div>
+            <p>{copy.personalization.profile}</p>
+            <p><strong>{copy.personalization.photos}</strong></p>
+          </div>
+        </ArchiveReveal>
+      </section>
       <InterviewDemo copy={copy} />
       <ShelfSection copy={copy} />
       <StylesSection copy={copy} />

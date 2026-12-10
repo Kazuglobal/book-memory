@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { FREE_PLAN_KEY } from "@/lib/constants";
 import { canEditBookById } from "@/lib/bookOwnership";
 import { resolveImagePath } from "@/lib/bookResponse";
+import { readBookProfile } from "@/lib/bookProfile";
 import { resolveCoverImagePath } from "@/lib/bookCover";
 import { getShelfVolumeNumber } from "@/lib/shelfVolume";
 import { isUploadedAssetStorageKey } from "@/lib/storage/storageKey";
@@ -123,6 +124,7 @@ export default async function BookPage({ params }: Props) {
           id: book.id,
           title: book.title,
           authorName: book.authorName ?? null,
+          profile: readBookProfile(book.profileJson),
           illustrationStyle: book.illustrationStyle,
           status: book.status as BookStatus,
           createdAt: book.createdAt.toISOString(),

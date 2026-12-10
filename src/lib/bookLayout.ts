@@ -112,6 +112,26 @@ export function getPrevViewerPage(
   return Math.max(currentPage - decrement, 0);
 }
 
+export const PROFILE_PAGE = -2;
+
+export function getViewerPageStep(
+  current: number, direction: 1 | -1, totalPages: number, isMobile: boolean, profilePosition?: "start" | "end"
+): number {
+  const lastStoryPage = isMobile ? totalPages - 1 : Math.floor((totalPages - 1) / 2) * 2;
+  if (current === PROFILE_PAGE) {
+    if (profilePosition === "start") return direction === -1 ? -1 : totalPages > 0 ? 0 : current;
+    return direction === -1 ? Math.max(-1, lastStoryPage) : current;
+  }
+  if (profilePosition === "start" && ((current === -1 && direction === 1) || (current === 0 && direction === -1))) {
+    return PROFILE_PAGE;
+  }
+  if (profilePosition === "end" && direction === 1 && current >= lastStoryPage) return PROFILE_PAGE;
+  if (profilePosition === "start" && direction === 1 && current >= lastStoryPage && current >= 0) return current;
+  return direction === 1
+    ? getNextViewerPage(current, totalPages, isMobile)
+    : getPrevViewerPage(current, isMobile);
+}
+
 export function getViewerPageLabel(
   currentPage: number,
   totalPages: number,

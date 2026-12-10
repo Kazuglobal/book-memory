@@ -58,6 +58,7 @@ export interface Copy {
     microcopy: string;
   };
   how: { eyebrow: string; title: string; steps: { n: string; t: string; d: string }[] };
+  personalization: { title: string; profile: string; photos: string };
   demo: {
     eyebrow: string;
     title: string;
@@ -122,7 +123,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1A: ["みんなの記憶を、", "一冊の絵本にする。"],
       h1B: ["話したこと、それは", "ぜんぶ絵本になる。"],
       h1C: ["みんなの人生を、", "一冊の絵本にする。"],
-      sub: "5問のAIインタビューに答えるだけで、一人ひとりの「今」がイラスト付き絵本に。URLを配るだけで、同窓会や帰省のまえに仲間の本棚ができあがります。",
+      sub: "5問のAIインタビューで、卒業してからの歩みがイラスト付き絵本に。絵本とプロフィールを本棚で読み合えば、再会の日に話したいことが見つかります。",
       ctaPrimary: "本棚をつくる（無料）",
       ctaSecondary: "見本イメージを見る",
       microcopy: "幹事は本棚を、参加者は自分の絵本を。アカウント登録なし。",
@@ -135,6 +136,11 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { n: "02", t: "AIがインタビュー", d: "基本5問・約3分。旧友に話すように、いまの近況を答えるだけ。" },
         { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後、数分で読めるようになり、共有リンクで仲間にも届きます。" },
       ],
+    },
+    personalization: {
+      title: "会う前に、あの人の卒業後を知る。",
+      profile: "卒業してからの歩みや、今の仕事、最近夢中になっていること。絵本のはじめやおわりに、自分の言葉でプロフィールを添えられます。SNSも、載せたいものだけ。",
+      photos: "表紙や本文のイラストは、当時の写真や今の一枚に差し替えられます。",
     },
     demo: {
       eyebrow: "AIインタビュー",
@@ -240,7 +246,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1A: ["Every story, every life,", "beautifully illustrated."],
       h1B: ["The stories you shared", "deserve a book."],
       h1C: ["Every life story,", "beautifully illustrated."],
-      sub: "Answer five quick questions about your life right now. AI turns your update into an illustrated book — yours to keep, shareable with one link.",
+      sub: "Answer five quick questions to turn your life since graduation into an illustrated book. Read each other’s books and profiles before the reunion and find something to talk about when you meet.",
       ctaPrimary: "Start your shelf — free",
       ctaSecondary: "See a sample preview",
       microcopy: "The organizer creates the shelf. Each guest makes their own book. No account needed.",
@@ -253,6 +259,11 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { n: "02", t: "Answer a few questions", d: "Five quick prompts, about three minutes. Feels like catching up over coffee." },
         { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready a few minutes after checkout — share the link whenever you like." },
       ],
+    },
+    personalization: {
+      title: "Catch up before you see each other.",
+      profile: "Write about life after graduation, your work, or what you love doing now. Add a profile in your own words at the start or end of the book, along with any social links you’d like to share.",
+      photos: "You can replace the cover or any story illustration with a photo from then or now.",
     },
     demo: {
       eyebrow: "AI interview",

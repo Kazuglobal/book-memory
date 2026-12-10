@@ -265,6 +265,7 @@ export default function ShareBookView() {
           <BookViewer
             title={book.title}
             pages={pages}
+            profile={book.profile}
             showShareButton={false}
             authorName={book.authorName}
             coverImagePath={book.coverImagePath}

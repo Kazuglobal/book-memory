@@ -11950,6 +11950,13 @@ body:has(.share-reader-shell) > footer {
   position: relative;
 }
 
+.book-profile-page {
+  width: 100%;
+  max-height: 32rem;
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+}
+
 /* A page's picture in its frame (PageArtImage), generated or the owner's
    photo: the whole picture, never cropped — the pictures come landscape,
    portrait or 4:3, and filling the phone's wide frame cut off faces and
@@ -12128,6 +12135,11 @@ body:has(.share-reader-shell) > footer {
     height: 100%;
     align-items: center;
     justify-content: center;
+  }
+
+  .book-viewer__stage > .book-profile-page {
+    height: 100%;
+    max-height: none;
   }
 
   /* The cover keeps its 3:4.2 shape inside whatever box is left, at rest and

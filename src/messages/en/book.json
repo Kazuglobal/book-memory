@@ -60,8 +60,23 @@
     "onShelfLead": "Your picture book is ready and is now on the shelf.",
     "notOnShelf": "This book isn't displayed on the shelf."
   },
+  "profile": {
+    "heading": "Profile",
+    "edit": "Edit profile",
+    "bio": "About you (optional)",
+    "placeholder": "Write about life after graduation, work, or what you enjoy now",
+    "position": "Profile placement",
+    "start": "After the cover",
+    "end": "After the story",
+    "links": "Social profiles",
+    "privateNote": "When you share the book, anyone with its link can see your profile and social links. Google Gemini checks the content when you publish.",
+    "sharedNote": "Google Gemini will check the content before it is saved. Your changes will appear in the shared book.",
+    "invalidLink": "Enter a {network} profile URL starting with https://.",
+    "saving": "Saving…"
+  },
   "photo": {
-    "toggle": "Change picture",
+    "replaceCover": "Replace the cover with a photo",
+    "replacePage": "Replace this illustration with a photo",
     "panelAria": "Replace {target} with your own photo",
     "targetCover": "the cover",
     "targetPage": "the picture on page {pageNumber}",
@@ -85,8 +100,8 @@
     "kanjiRight": "の一冊",
     "openBook": "Open “{title}”",
     "openHint": "Press the cover to open the book",
-    "editButton": "Edit the title and text",
-    "editNote": "In the open book, use “Edit title” on the cover and “Edit text” on each page.",
+    "editButton": "Edit book",
+    "editNote": "Edit the title, story text, and profile. You can replace the cover and illustrations with your own photos.",
     "settingsHeading": "Settings for this book"
   }
 }

@@ -1,3 +1,5 @@
+import type { BookProfile } from "@/lib/bookProfile";
+
 // --- Re-export from constants (Single Source of Truth) ---
 export type { IllustrationStyle, PricingPlan, CheckoutPlan, FreePlanKey } from "@/lib/constants";
 
@@ -36,6 +38,7 @@ export interface BookWithPages {
   status: BookStatus;
   createdAt: string;
   pages: PageData[];
+  profile?: BookProfile | null;
   /** 表紙の絵（専用表紙、無ければ1ページ目）。共有 API が返す。 */
   coverImagePath?: string | null;
 }

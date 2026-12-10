@@ -191,7 +191,7 @@ export async function GET(
         navigation,
         shelf,
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return internalServerError(error, "api.share.book.GET", locale);
   }

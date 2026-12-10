@@ -10,6 +10,7 @@ import type { OwnerImageChange } from "@/components/OwnerImageTools";
 import BookDetailSheet from "@/components/shelfArchive/BookDetailSheet";
 import type { ArchiveBook } from "@/components/shelfArchive/types";
 import { ILLUSTRATION_STYLES } from "@/lib/constants";
+import type { BookProfile } from "@/lib/bookProfile";
 import { pickText, type SupportedLocale } from "@/lib/i18n";
 import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import { isValidIllustrationStyle } from "@/lib/validation";
@@ -20,6 +21,7 @@ export interface OwnerBook {
   id: string;
   title: string;
   authorName: string | null;
+  profile?: BookProfile | null;
   illustrationStyle: string;
   status: BookStatus;
   /** ISO 8601 */
@@ -84,6 +86,7 @@ export default function OwnerBookView({
   const reducedMotion = usePrefersReducedMotion();
 
   const [title, setTitle] = useState(book.title);
+  const [profile, setProfile] = useState(book.profile ?? null);
   // The reader is rebuilt every time the sheet opens, from these pages. Edits
   // saved while reading come back here, or reopening showed the old text and
   // the next save overwrote the earlier fix with it.
@@ -111,6 +114,9 @@ export default function OwnerBookView({
   useEffect(() => {
     setCurrentPages(pages);
   }, [pages]);
+  useEffect(() => {
+    setProfile(book.profile ?? null);
+  }, [book.profile]);
   useEffect(() => {
     setCover({ path: book.coverImagePath, uploaded: book.coverUploaded === true });
   }, [book.coverImagePath, book.coverUploaded]);
@@ -175,7 +181,7 @@ export default function OwnerBookView({
 
   // The sheet loads the pages each time it opens (closing sets its book to
   // null), so it always gets the latest saved text.
-  const loadPages = useCallback(() => Promise.resolve(currentPages), [currentPages]);
+  const loadContent = useCallback(() => Promise.resolve({ pages: currentPages }), [currentPages]);
   const handlePageSaved = useCallback((pageId: string, text: string) => {
     setCurrentPages((previous) =>
       previous.map((page) => (page.id === pageId ? { ...page, text } : page))
@@ -204,13 +210,16 @@ export default function OwnerBookView({
     () => ({
       bookId: book.id,
       editable,
+      profile,
+      profileShared: Boolean(publicShareUuid),
+      onProfileSaved: setProfile,
       onTitleSaved: setTitle,
       onPageSaved: handlePageSaved,
       coverUploaded: cover.uploaded,
       onPageImageChanged: handlePageImageChanged,
       onCoverImageChanged: handleCoverImageChanged,
     }),
-    [book.id, editable, handlePageSaved, cover.uploaded, handlePageImageChanged, handleCoverImageChanged]
+    [book.id, editable, profile, publicShareUuid, handlePageSaved, cover.uploaded, handlePageImageChanged, handleCoverImageChanged]
   );
 
   // Making the book public or private changes more than the link: whether it
@@ -352,7 +361,7 @@ export default function OwnerBookView({
         showReactions={false}
         pagesViaShareLink={false}
         getOriginRect={() => coverRef.current?.getBoundingClientRect() ?? null}
-        loadPages={loadPages}
+        loadContent={loadContent}
         onClosed={handleClosed}
         readerOptions={readerOptions}
         openInReader={openTo === "reader"}

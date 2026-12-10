@@ -3,6 +3,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { BookProfileEditor, BookProfilePage } from "./BookProfilePage";
 import CoverFace from "./CoverFace";
 import OwnerImageTools, { type OwnerImageChange, type OwnerImageTarget } from "./OwnerImageTools";
 import MobileBookPage from "./MobileBookPage";
@@ -17,12 +18,12 @@ import {
 } from "@/components/Icons";
 import type { PageData } from "@/types";
 import {
-  getNextViewerPage,
-  getPrevViewerPage,
   getSpreadSheets,
   getViewerPageLabel,
+  getViewerPageStep,
   getViewerSpread,
   getViewerTurnSpec,
+  PROFILE_PAGE,
   type ViewerSheetPair,
   type ViewerTurnSpec,
 } from "@/lib/bookLayout";
@@ -36,10 +37,14 @@ import {
   type ReaderFontSize,
 } from "@/lib/readerFontSize";
 import { readApiResponse } from "@/lib/clientApi";
+import type { BookProfile } from "@/lib/bookProfile";
 
 interface Props {
   title: string;
   pages: PageData[];
+  profile?: BookProfile | null;
+  profileShared?: boolean;
+  onProfileSaved?(profile: BookProfile | null): void;
   showShareButton?: boolean;
   bookId?: string;
   editable?: boolean;
@@ -85,6 +90,9 @@ function LineArrow({ direction }: { direction: -1 | 1 }) {
 export default function BookViewer({
   title,
   pages,
+  profile = null,
+  profileShared = false,
+  onProfileSaved,
   showShareButton = true,
   bookId,
   editable = false,
@@ -99,6 +107,7 @@ export default function BookViewer({
   onCoverImageChanged,
 }: Props) {
   const t = useTranslations("book.viewer");
+  const tProfile = useTranslations("book.profile");
   const tCommon = useTranslations("common");
   const [displayPage, setDisplayPage] = useState(-1); // -1 = cover
   const [isMobile, setIsMobile] = useState(false);
@@ -171,6 +180,8 @@ export default function BookViewer({
   const [editTitleValue, setEditTitleValue] = useState(title);
   const [savingPage, setSavingPage] = useState(false);
   const [savingTitle, setSavingTitle] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => { setLocalPages(pages); }, [pages]);
@@ -185,14 +196,17 @@ export default function BookViewer({
   // A photo upload in flight locks the reader like an open edit does: no page
   // turns (its result belongs to the picture on screen) and no Esc-to-close.
   const [imageBusy, setImageBusy] = useState(false);
-  const editingText = editingPageId !== null || editingTitle;
+  const editingText = editingPageId !== null || editingTitle || editingProfile;
   const isEditing = editingText || imageBusy;
 
   const totalPages = localPages.length;
+  const nextPage = getViewerPageStep(displayPage, 1, totalPages, isMobile, profile?.position);
+  const prevPage = getViewerPageStep(displayPage, -1, totalPages, isMobile, profile?.position);
+  const onProfilePage = displayPage === PROFILE_PAGE;
   const visiblePage = turnSpec ? turnSpec.underlayPage : displayPage;
   const displaySpread = getViewerSpread(displayPage, totalPages, isMobile);
   const visibleSpread = getViewerSpread(visiblePage, totalPages, isMobile);
-  const isOnCover = displaySpread.kind === "cover";
+  const isOnCover = displayPage === -1;
   const visibleIsOnCover = visibleSpread.kind === "cover";
   const visibleSheets: ViewerSheetPair | null =
     !isMobile && visibleSpread.kind === "spread"
@@ -223,6 +237,11 @@ export default function BookViewer({
         return;
       }
 
+      if (displayPage === PROFILE_PAGE || newPage === PROFILE_PAGE) {
+        setDisplayPage(newPage);
+        return;
+      }
+
       const spec = getViewerTurnSpec(displayPage, newPage, totalPages, isMobile);
       if (!spec) {
         return;
@@ -235,13 +254,9 @@ export default function BookViewer({
   );
 
   const goNext = () => {
-    if (isEditing) return;
-    const nextPage = getNextViewerPage(displayPage, totalPages, isMobile);
     if (nextPage !== displayPage) goToPage(nextPage);
   };
   const goPrev = () => {
-    if (isEditing) return;
-    const prevPage = getPrevViewerPage(displayPage, isMobile);
     if (prevPage !== displayPage) goToPage(prevPage);
   };
 
@@ -275,11 +290,28 @@ export default function BookViewer({
     captureOnShell = false,
     pressed: EventTarget | null = null
   ): boolean => {
-    const targetPage =
-      direction === 1
-        ? getNextViewerPage(displayPage, totalPages, isMobile)
-        : getPrevViewerPage(displayPage, isMobile);
+    const targetPage = direction === 1 ? nextPage : prevPage;
     if (targetPage === displayPage) return false;
+
+    // The profile is its own reading stop. Keep the illustrated spreads and
+    // their page indices intact when entering or leaving it.
+    if (onProfilePage || targetPage === PROFILE_PAGE) {
+      const distance = Math.max(SWIPE_SLOP, (shellRef.current?.clientWidth ?? 360) * 0.16);
+      const finish = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) return;
+        cleanup();
+        if (event.type === "pointerup" && (startX - event.clientX) * direction >= distance) goToPage(targetPage);
+      };
+      const cleanup = () => {
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+        dragCleanupRef.current = null;
+      };
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      dragCleanupRef.current = cleanup;
+      return true;
+    }
 
     const spec = getViewerTurnSpec(displayPage, targetPage, totalPages, isMobile);
     if (!spec) return false;
@@ -461,6 +493,38 @@ export default function BookViewer({
     setErrorMessage(null);
   };
 
+  const closeProfileEditor = () => {
+    pendingFocusRef.current = "profile";
+    setEditingProfile(false);
+    setErrorMessage(null);
+  };
+
+  const saveProfile = async (draft: BookProfile) => {
+    if (!bookId || savingProfile) return;
+    setSavingProfile(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(`/api/books/${bookId}/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      const json = await readApiResponse(res);
+      if (!json.success) {
+        setErrorMessage(json.error ?? t("saveFailed"));
+        return;
+      }
+      const saved: BookProfile | null = json.data.profile;
+      onProfileSaved?.(saved);
+      setDisplayPage((page) => saved ? PROFILE_PAGE : page === PROFILE_PAGE ? -1 : page);
+      closeProfileEditor();
+    } catch {
+      setErrorMessage(tCommon("errors.network"));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   useEffect(() => {
     const target = pendingFocusRef.current;
     if (isEditing || !target) {
@@ -478,6 +542,13 @@ export default function BookViewer({
   // sheet, which closes on Esc and would throw the typed text away; the sheet
   // also checks data-editing for focus that left the reader.
   const handleReaderKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isEditing && profile && !event.altKey && !event.ctrlKey && !event.metaKey &&
+      (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      event.preventDefault();
+      if (event.key === "ArrowRight") goNext();
+      else goPrev();
+      return;
+    }
     if (event.key !== "Escape" || !isEditing || event.nativeEvent.isComposing) {
       return;
     }
@@ -485,9 +556,10 @@ export default function BookViewer({
     event.stopPropagation();
     // While the save is on its way (page text waits for moderation, seconds),
     // 取消 is disabled; Esc must not slip past that and drop the text.
-    if (savingTitle || savingPage) return;
+    if (savingTitle || savingPage || savingProfile) return;
     if (editingTitle) cancelEditTitle();
     if (editingPageId !== null) cancelEditPage();
+    if (editingProfile) closeProfileEditor();
   };
 
   const saveTitleEdit = async () => {
@@ -581,8 +653,8 @@ export default function BookViewer({
       </div>
     );
 
-  const canGoNext = totalPages > 0 && displayPage < totalPages - 1;
-  const canGoPrev = !isOnCover;
+  const canGoNext = nextPage !== displayPage;
+  const canGoPrev = prevPage !== displayPage;
   // The cover never borrows a page's current picture: which picture stands in
   // for a missing cover is the server's call (resolveCoverImagePath).
   const coverArt = (coverOverride ? coverOverride.path : coverImagePath) ?? null;
@@ -648,7 +720,14 @@ export default function BookViewer({
       data-editing={isEditing ? "true" : undefined}
       onKeyDown={handleReaderKeyDown}
     >
-      <div className="book-viewer__toolbar flex items-center justify-end gap-2">
+      <div className="book-viewer__toolbar flex flex-wrap items-center justify-end gap-2">
+        {editable && bookId && (
+          <button type="button" className="edit-affordance" data-edit-target="profile" disabled={!!turnSpec || isEditing}
+            onClick={() => { setErrorMessage(null); setEditingProfile(true); }}>
+            <PencilIcon size={14} />
+            {tProfile("edit")}
+          </button>
+        )}
         {editable && bookId && (
           <OwnerImageTools
             bookId={bookId}
@@ -658,23 +737,25 @@ export default function BookViewer({
             onBusyChange={setImageBusy}
           />
         )}
-        <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
-        <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label={t("fontSizeGroupAria")}>
-          {READER_FONT_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => changeFontSize(size)}
-              aria-pressed={fontSize === size}
-              className={`rounded-full px-3 py-1 text-sm font-bold transition-colors ${
-                fontSize === size
-                  ? "bg-charcoal text-white"
-                  : "text-charcoal-light hover:text-charcoal"
-              }`}
-            >
-              {t(`fontSize.${size}`)}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-charcoal-light">{t("fontSizeLabel")}</span>
+          <div className="inline-flex rounded-full border border-charcoal/15 bg-white p-0.5" role="group" aria-label={t("fontSizeGroupAria")}>
+            {READER_FONT_SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => changeFontSize(size)}
+                aria-pressed={fontSize === size}
+                className={`rounded-full px-3 py-1 text-sm font-bold transition-colors ${
+                  fontSize === size
+                    ? "bg-charcoal text-white"
+                    : "text-charcoal-light hover:text-charcoal"
+                }`}
+              >
+                {t(`fontSize.${size}`)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <div
@@ -683,7 +764,11 @@ export default function BookViewer({
         onPointerDown={handleSwipeStart}
       >
         <div className="book-viewer__stage h-auto">
-          {visibleIsOnCover ? (
+          {editingProfile ? (
+            <BookProfileEditor profile={profile} shared={profileShared} saving={savingProfile} onSave={saveProfile} onCancel={closeProfileEditor} />
+          ) : onProfilePage && profile ? (
+            <BookProfilePage profile={profile} authorName={authorName} textClassName={textClassName} />
+          ) : visibleIsOnCover ? (
             <CoverFace
               title={localTitle}
               coverImagePath={coverArt}
@@ -778,7 +863,7 @@ export default function BookViewer({
           type="button"
           onClick={goPrev}
           aria-label={t("prev")}
-          disabled={isOnCover || turnSpec !== null || isEditing}
+          disabled={!canGoPrev || turnSpec !== null || isEditing}
           className="btn-secondary book-viewer__turn px-6 py-3 disabled:opacity-30"
         >
           <ChevronLeftIcon className="book-viewer__chevron w-5 h-5" />
@@ -787,8 +872,8 @@ export default function BookViewer({
         </button>
 
         <span className="book-viewer__label text-charcoal-light text-sm sm:text-base font-bold bg-lavender/10 px-4 py-1 rounded-full">
-          <span className="book-viewer__page">{isOnCover ? t("coverLabel") : pageLabel}</span>
-          {isOnCover && totalPages > 0 && (
+          <span className="book-viewer__page">{onProfilePage ? tProfile("heading") : isOnCover ? t("coverLabel") : pageLabel}</span>
+          {isOnCover && canGoNext && (
             <span className="book-viewer__hint">{t("swipeHint")}</span>
           )}
         </span>
@@ -797,7 +882,7 @@ export default function BookViewer({
           type="button"
           onClick={goNext}
           aria-label={t("next")}
-          disabled={displayPage >= totalPages - 1 || turnSpec !== null || totalPages === 0 || isEditing}
+          disabled={!canGoNext || turnSpec !== null || isEditing}
           className="btn-secondary book-viewer__turn px-6 py-3 disabled:opacity-30"
         >
           <span className="book-viewer__turn-label">{t("next")}</span>

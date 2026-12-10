@@ -314,11 +314,11 @@ describe("OwnerBookView", () => {
     renderOwner();
 
     expect(
-      screen.getByText("ひらいた絵本の、表紙の「タイトルを編集」と各ページの「本文を編集」で直せます。")
+      screen.getByText("タイトル・本文・プロフィールを編集できます。表紙や本文のイラストは、自分の写真に差し替えられます。")
     ).toBeTruthy();
     // 表紙を縮めて案内を 1 画面目に入れる印（ownerBook.module.css）。
     expect(screen.getByTestId("owner-book").getAttribute("data-editable")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "タイトル・本文を編集する" }));
+    fireEvent.click(screen.getByRole("button", { name: "絵本を編集" }));
 
     expect(sheet().hasAttribute("open")).toBe(true);
     // 詳細（「この絵本をよむ」）を飛ばして、編集できるリーダーが開く。
@@ -376,7 +376,7 @@ describe("OwnerBookView", () => {
   it("offers no editing on a read-only view", () => {
     renderOwner({ editable: false });
 
-    expect(screen.queryByRole("button", { name: "タイトル・本文を編集する" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "絵本を編集" })).toBeNull();
     expect(screen.getByTestId("owner-book").hasAttribute("data-editable")).toBe(false);
     fireEvent.click(screen.getByTestId("owner-book-open"));
     expect(screen.queryByTestId("shelf-archive-edit-hint")).toBeNull();

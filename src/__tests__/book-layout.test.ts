@@ -6,7 +6,9 @@ import {
   getViewerSpread,
   getNextViewerPage,
   getPrevViewerPage,
+  getViewerPageStep,
   getViewerTurnSpec,
+  PROFILE_PAGE,
 } from "@/lib/bookLayout";
 
 describe("Book viewer desktop spreads", () => {
@@ -47,6 +49,13 @@ describe("Book viewer navigation", () => {
     expect(getNextViewerPage(-1, 6, true)).toBe(0);
     expect(getNextViewerPage(0, 6, true)).toBe(1);
     expect(getPrevViewerPage(1, true)).toBe(0);
+  });
+
+  it.each([true, false])("puts an end profile after every story page (mobile=%s)", (mobile) => {
+    const lastStoryPage = mobile ? 5 : 4;
+    expect(getViewerPageStep(lastStoryPage, 1, 6, mobile, "end")).toBe(PROFILE_PAGE);
+    expect(getViewerPageStep(PROFILE_PAGE, -1, 6, mobile, "end")).toBe(lastStoryPage);
+    expect(getViewerPageStep(PROFILE_PAGE, 1, 6, mobile, "end")).toBe(PROFILE_PAGE);
   });
 
   it("formats page labels for spreads and mobile pages", () => {

@@ -6,7 +6,7 @@
 import { getLegalDisclosure } from "@/lib/appConfig";
 import type { SupportedLocale } from "@/lib/i18n";
 
-function buildSections(contactEmail: string): Array<{ heading: string; body: string }> {
+function buildSections(contactEmail: string): Array<{ heading: string; body: string; profileNote?: string }> {
   return [
   {
     heading: "1. 取得する情報",
@@ -18,6 +18,7 @@ function buildSections(contactEmail: string): Array<{ heading: string; body: str
   },
   {
     heading: "3. 生成AIへの入力",
+    profileNote: "絵本に任意で追加したプロフィール文とSNSのURLを保存します。絵本を公開するときや、公開中の絵本の内容を更新するときは、掲載内容の審査のために Google Gemini API に送信します。公開中は共有リンクを知っている人が閲覧できます。プロフィール欄を空にして保存すると削除できます。",
     body: "絵本の文章・イラスト生成にあたり、入力いただいた思い出テキストを Google Gemini API に送信します。また、共有ページに投稿されたコメントは公開前の内容チェックのために、作成者がアップロードした写真は公開・非公開の設定を問わず利用ルール違反の有無を確認する審査のために、いずれも同APIに送信されます。Gemini API は米国の Google LLC が提供するサービスで、当社は有料プランを利用しています。同プランの規約により、Google は送信内容を同社の製品改善に利用せず、利用ルール違反の検知・防止のためにのみ一定期間記録します。また Google は、データ処理者として同社のデータ処理補遺（Data Processing Addendum）に従って処理します。当社はこの契約に基づき、同社を個人情報保護法第28条の基準に適合する体制を整備している外国の事業者として取り扱っています。同社が講じる措置と米国の個人情報保護制度に関する情報は、ご請求に応じてお知らせします。",
   },
   {
@@ -55,6 +56,7 @@ function PrivacyJa() {
           <article key={section.heading} className="space-y-2">
             <h2 className="text-lg font-semibold text-[#111111]">{section.heading}</h2>
             <p className="text-sm leading-7 text-[#4A4A5A]">{section.body}</p>
+            {section.profileNote && <p className="text-sm leading-7 text-[#4A4A5A]">{section.profileNote}</p>}
           </article>
         ))}
       </div>
@@ -127,6 +129,12 @@ function PrivacyEn() {
           measures Google takes and about the personal information protection
           system in the United States. Do not submit secrets or information you
           do not want processed for book generation.
+        </p>
+        <p className="leading-8 text-[#3f4a52]">
+          We store any profile text and social links you add to a book. Google Gemini
+          checks this content when you publish the book or edit its published content.
+          While sharing is on, anyone with the book link can see the profile. You can
+          remove it by clearing the profile fields and saving.
         </p>
       </section>
 

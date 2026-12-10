@@ -48,7 +48,7 @@ function pickPhoto() {
 }
 
 function openPanel() {
-  fireEvent.click(screen.getByRole("button", { name: "絵をかえる" }));
+  fireEvent.click(screen.getByRole("button", { name: /写真に差し替え/ }));
 }
 
 describe("replacing a picture with your own photo", () => {
@@ -68,11 +68,11 @@ describe("replacing a picture with your own photo", () => {
 
   it("is offered to the owner only", () => {
     renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false} />);
-    expect(screen.queryByRole("button", { name: "絵をかえる" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /写真に差し替え/ })).toBeNull();
     cleanup();
     // bookId が無い（保存先が無い）ときも出さない。
     renderWithIntl(<BookViewer title="北へ" pages={PAGES} showShareButton={false} editable />);
-    expect(screen.queryByRole("button", { name: "絵をかえる" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /写真に差し替え/ })).toBeNull();
   });
 
   it("uploads a converted photo for the cover and shows it", async () => {
@@ -276,7 +276,7 @@ describe("replacing a picture with your own photo", () => {
 
     expect(screen.queryByRole("button", { name: "写真をえらぶ" })).toBeNull();
     expect(outer).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "絵をかえる" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /写真に差し替え/ }));
   });
 });
 

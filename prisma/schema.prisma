@@ -49,6 +49,7 @@ model Book {
   interviewId       String
   title             String
   authorName        String?
+  profileJson       String?
   ownerTokenSalt    String?
   isLatest          Boolean       @default(true)
   illustrationStyle String        @default("watercolor") // watercolor | storybook | showa_retro
