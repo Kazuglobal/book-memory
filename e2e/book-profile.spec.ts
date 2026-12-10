@@ -21,6 +21,12 @@ test("an owner can save a profile and readers can open it through a live share",
       .update(`${book.bookId}:${ownerTokenSalt}`).digest("hex");
     await page.context().addCookies([{ name: `ehon_owner_${book.bookId}`, value: ownerToken, url: baseURL! }]);
 
+    const denied = await viewer.request.patch(new URL(profileApi, baseURL!).href, {
+      headers: { Origin: new URL(baseURL!).origin },
+      data: { bio: "visitor", position: "end", links: {} },
+    });
+    expect(denied.status()).toBe(404);
+
     await page.goto(`/book/${book.bookId}`);
     await page.getByRole("button", { name: "絵本を編集", exact: true }).click();
     await page.getByRole("button", { name: "プロフィールを編集" }).click();
@@ -32,16 +38,16 @@ test("an owner can save a profile and readers can open it through a live share",
       page.getByRole("button", { name: "保存", exact: true }).click(),
     ]);
     expect(saved.status()).toBe(200);
+
+    // Reopen the book to verify the saved profile is loaded from D1.
+    await page.reload();
+    await page.getByRole("button", { name: "絵本を編集", exact: true }).click();
+    await page.getByRole("button", { name: "つぎ", exact: true }).click();
     const ownerProfile = page.getByRole("region", { name: "プロフィール", exact: true });
     await expect(ownerProfile.getByText(bio)).toBeVisible();
     await expect(ownerProfile.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/alumni/");
 
     const viewerPage = await viewer.newPage();
-    const denied = await viewer.request.patch(new URL(profileApi, baseURL!).href, {
-      headers: { Origin: new URL(baseURL!).origin },
-      data: { bio: "visitor", position: "end", links: {} },
-    });
-    expect(denied.status()).toBe(404);
     const privateShare = await viewer.request.get(new URL(`/api${sharePage}`, baseURL!).href);
     expect(privateShare.status()).toBe(403);
     expect(await privateShare.text()).not.toContain(bio);
