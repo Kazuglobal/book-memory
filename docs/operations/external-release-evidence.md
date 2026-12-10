@@ -1,5 +1,13 @@
 # External Release Evidence
 
+## Book profiles and dependency fixes staging release — 2026-12-10
+
+- Deployed source commit `80e8bc3` to `omoide-ehon-staging` at 100%. The active Worker version is `e9d4a3fe-f3df-41fe-b20a-5003687b28ce` and the rollback version is `0125beb6-dd9e-461d-8d38-0371195ccbc8`.
+- Cloudflare account `64a7afb6120cc316b618480f4a17cc21`. Applied `0011_book_profile.sql` to staging D1 `omoide-ehon-staging-db` (`73778563-4b38-4b61-a9f5-8689a4195b0b`). Authenticated release preflight verified D1, private R2 bucket `omoide-ehon-staging-assets`, required Worker secret names, and migration status. The version upload used `--keep-vars`.
+- `npm audit --audit-level=high` passed with zero Critical and High findings. All 1,883 unit and route tests, the staging Worker build and type checks, and the local Chromium profile flow passed.
+- The version preview and the active [staging URL](https://omoide-ehon-staging.globalbunny.workers.dev/) served the Japanese and English profile copy with HTTP 200. `/api/books`, `/legal`, `/legal/privacy`, and `/support` returned 200. The home page carried the expected security headers. A private-asset probe, a non-owner book request, and the disabled QA route returned 404.
+- On both URLs, a synthetic book returned its profile and SNS URL with `Cache-Control: private, no-store` while sharing was active. Revoking it returned 403, and expiring its link returned 410. The fixtures were deleted after each check.
+
 ## Dependency advisory cleanup staging release — 2026-10-04
 
 - Active version: `1f1ceddb-e1e0-4032-93ab-3049e9e1da92` at https://omoide-ehon-staging.globalbunny.workers.dev/; rollback target: `455d1400-0b44-406e-8e0b-3fe896820cb6` (includes original security fixes). Existing secrets retained with --keep-vars.
