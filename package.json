@@ -96,12 +96,13 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5",
     "vitest": "^4.1.12",
-    "wrangler": "^4.161.0"
+    "wrangler": "^4.171.0"
   },
   "overrides": {
     "postcss": "$postcss",
     "@prisma/config": {
-      "deepmerge-ts": "^8.0.2"
+      "deepmerge-ts": "^8.0.2",
+      "effect": "3.22.1"
     }
   }
 }
