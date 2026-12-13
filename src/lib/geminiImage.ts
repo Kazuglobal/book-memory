@@ -1,5 +1,5 @@
 import { Modality } from "@google/genai";
-import { getClient, IMAGE_MODEL } from "./geminiClient";
+import { getImageClient, IMAGE_MODEL } from "./vertexImageClient.mjs";
 import { getForcedImageFailurePages } from "./faultInjection";
 import { consumeGeminiQuota } from "./geminiQuota";
 import { prisma } from "./prisma";
@@ -98,7 +98,7 @@ async function generateSingleImage(
     if (!skipDailyQuota) {
       await consumeGeminiQuota();
     }
-    const ai = getClient();
+    const ai = getImageClient();
     const requestParts = referenceImage
       ? [
           {
@@ -112,10 +112,10 @@ async function generateSingleImage(
       : [{ text: prompt }];
     const response = await ai.models.generateContent({
       model: IMAGE_MODEL,
-      contents: [{ parts: requestParts }],
+      contents: [{ role: "user", parts: requestParts }],
       config: {
         responseModalities: [Modality.IMAGE, Modality.TEXT],
-        ...(aspectRatio && { imageConfig: { aspectRatio } }),
+        imageConfig: { aspectRatio, imageOutputOptions: { mimeType: "image/png" } },
         abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
       },
     });
@@ -123,7 +123,7 @@ async function generateSingleImage(
     const parts = response.candidates?.[0]?.content?.parts ?? [];
 
     for (const part of parts) {
-      if (part.inlineData?.data) {
+      if (!part.thought && part.inlineData?.data && part.inlineData.mimeType === "image/png") {
         return {
           success: true,
           imageBytes: Buffer.from(part.inlineData.data, "base64"),

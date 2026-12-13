@@ -28,6 +28,7 @@
     "RATELIMIT_TRUSTED_PROXY": "cloudflare",
     "CSP_MODE": "enforce",
     "GEMINI_DAILY_CALL_LIMIT": "100",
+    "VERTEX_IMAGE_PROJECT_ID": "gen-lang-client-0224823401",
     "GEMINI_INTERVIEW_DAILY_CALL_LIMIT": "100",
     "FREE_BOOK_DAILY_LIMIT": "30",
     "TURNSTILE_HOSTNAMES": "localhost,127.0.0.1",
@@ -37,6 +38,7 @@
   "secrets": {
     "required": [
       "GEMINI_API_KEY",
+      "VERTEX_IMAGE_SERVICE_ACCOUNT_JSON",
       "BOOK_OWNER_SECRET",
       "INTERVIEW_OWNER_SECRET",
       "BOOK_ENGAGEMENT_SECRET",
@@ -118,6 +120,7 @@
         "RATELIMIT_TRUSTED_PROXY": "cloudflare",
         "CSP_MODE": "enforce",
         "GEMINI_DAILY_CALL_LIMIT": "100",
+        "VERTEX_IMAGE_PROJECT_ID": "gen-lang-client-0224823401",
         "GEMINI_INTERVIEW_DAILY_CALL_LIMIT": "100",
         "FREE_BOOK_DAILY_LIMIT": "30",
         "TURNSTILE_HOSTNAMES": "omoide-ehon-staging.globalbunny.workers.dev",
@@ -127,6 +130,7 @@
       "secrets": {
         "required": [
           "GEMINI_API_KEY",
+          "VERTEX_IMAGE_SERVICE_ACCOUNT_JSON",
           "BOOK_OWNER_SECRET",
           "INTERVIEW_OWNER_SECRET",
           "BOOK_ENGAGEMENT_SECRET",
@@ -215,6 +219,7 @@
         "RATELIMIT_TRUSTED_PROXY": "cloudflare",
         "CSP_MODE": "enforce",
         "GEMINI_DAILY_CALL_LIMIT": "1000",
+        "VERTEX_IMAGE_PROJECT_ID": "gen-lang-client-0224823401",
         "GEMINI_INTERVIEW_DAILY_CALL_LIMIT": "1000",
         "FREE_BOOK_DAILY_LIMIT": "300",
         "TURNSTILE_HOSTNAMES": "omoidana.com",
@@ -224,6 +229,7 @@
       "secrets": {
         "required": [
           "GEMINI_API_KEY",
+          "VERTEX_IMAGE_SERVICE_ACCOUNT_JSON",
           "BOOK_OWNER_SECRET",
           "INTERVIEW_OWNER_SECRET",
           "BOOK_ENGAGEMENT_SECRET",

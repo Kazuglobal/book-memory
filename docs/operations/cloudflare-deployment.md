@@ -28,9 +28,12 @@ Declare each secret without printing it to the terminal or committing it:
 
 ```bash
 npx wrangler secret put GEMINI_API_KEY --env staging
+npx wrangler secret put VERTEX_IMAGE_SERVICE_ACCOUNT_JSON --env staging
 npx wrangler secret put BOOK_OWNER_SECRET --env staging
 # Repeat for every env.staging.secrets.required entry.
 ```
+
+Text generation and photo review use the AI Studio key. Book illustrations, covers and previews use Nano Banana 3 on the global Vertex AI endpoint. The Worker variable `VERTEX_IMAGE_PROJECT_ID` directs those requests to the billed project `gen-lang-client-0224823401`. In that project, link the intended billing account, enable `aiplatform.googleapis.com`, and grant the image service account `roles/aiplatform.user`. Store that account's JSON key as `VERTEX_IMAGE_SERVICE_ACCOUNT_JSON` in the target Worker's Secrets. For a local test with those settings, `node scripts/verify-gemini-config.mjs --image-only` generates one billable image.
 
 Staging requires a test `sk_test_`/`rk_test_` key. Production requires a live `sk_live_`/`rk_live_` key. Both require HTTPS site URLs, R2, enforced nonce CSP, trusted Cloudflare client identity, independent owner/recovery/shelf/cron secrets, a positive D1-backed `GEMINI_DAILY_CALL_LIMIT`, legal values, and monitoring ownership. `DEPLOYMENT_TIER` is explicit in each environment. The outer Worker entry validates bindings and secrets before serving static or application traffic and returns 503 when configuration is invalid.
 

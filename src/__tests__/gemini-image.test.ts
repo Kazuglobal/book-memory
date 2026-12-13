@@ -22,8 +22,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/lib/geminiClient", () => ({
-  getClient: vi.fn(),
+vi.mock("@/lib/vertexImageClient.mjs", () => ({
+  getImageClient: vi.fn(),
   IMAGE_MODEL: "test-model",
 }));
 

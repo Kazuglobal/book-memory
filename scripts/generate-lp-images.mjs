@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { GoogleGenAI, Modality } from "@google/genai";
+import { Modality } from "@google/genai";
+import { getImageClient, IMAGE_MODEL } from "../src/lib/vertexImageClient.mjs";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "..");
 
-const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 2500;
 const CONCURRENCY = 2;
@@ -79,15 +79,16 @@ async function generateOne(ai, job, attempt = 1) {
   try {
     const response = await ai.models.generateContent({
       model: IMAGE_MODEL,
-      contents: [{ parts: [{ text: job.prompt }] }],
+      contents: [{ role: "user", parts: [{ text: job.prompt }] }],
       config: {
         responseModalities: [Modality.IMAGE, Modality.TEXT],
+        imageConfig: { imageOutputOptions: { mimeType: "image/png" } },
       },
     });
 
     const parts = response.candidates?.[0]?.content?.parts ?? [];
     for (const part of parts) {
-      if (part.inlineData?.data) {
+      if (!part.thought && part.inlineData?.data && part.inlineData.mimeType === "image/png") {
         const dir = path.dirname(outputPath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         const buf = Buffer.from(part.inlineData.data, "base64");
@@ -122,12 +123,6 @@ async function runInChunks(items, worker, concurrency) {
 }
 
 async function main() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error("GEMINI_API_KEY is not set. Run with: node --env-file=.env.local scripts/generate-lp-images.mjs");
-    process.exit(1);
-  }
-
   const targetJobs = ONLY ? JOBS.filter((job) => job.name === ONLY) : JOBS;
   if (targetJobs.length === 0) {
     console.error(`No job matched --only=${ONLY}. Available: ${JOBS.map((j) => j.name).join(", ")}`);
@@ -137,7 +132,7 @@ async function main() {
   console.log(`[start] generating ${targetJobs.length} image(s) with model ${IMAGE_MODEL}`);
   console.log(`[start] concurrency=${CONCURRENCY}, force=${FORCE}`);
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = getImageClient();
   const results = await runInChunks(targetJobs, (job) => generateOne(ai, job), CONCURRENCY);
 
   const failed = results.filter((r) => !r.ok);

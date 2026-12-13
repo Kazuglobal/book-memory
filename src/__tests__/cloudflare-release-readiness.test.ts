@@ -7,6 +7,7 @@ const readiness = await import("../../scripts/lib/cloudflare-release-readiness.m
 function validConfig() {
   const baseSecrets = [
     "GEMINI_API_KEY",
+    "VERTEX_IMAGE_SERVICE_ACCOUNT_JSON",
     "BOOK_OWNER_SECRET",
     "INTERVIEW_OWNER_SECRET",
     "BOOK_ENGAGEMENT_SECRET",
@@ -232,6 +233,7 @@ describe("Cloudflare release readiness", () => {
   it("builds a staging-only secret payload without exposing unrelated env values", () => {
     const source = {
       GEMINI_API_KEY: "gemini-secret",
+      VERTEX_IMAGE_SERVICE_ACCOUNT_JSON: "test-service-account",
       STRIPE_SECRET_KEY: "sk_test_secret",
       STRIPE_WEBHOOK_SECRET: "whsec_secret",
       STRIPE_PRICE_LIGHT: "price_light",
@@ -258,12 +260,14 @@ describe("Cloudflare release readiness", () => {
     expect(payload.BOOK_OWNER_SECRET).toHaveLength(48);
     expect(payload).not.toHaveProperty("OPENAI_API_KEY");
     expect(payload).not.toHaveProperty("DIRECT_URL");
-    expect(Object.keys(payload)).toHaveLength(21);
+    expect(payload.VERTEX_IMAGE_SERVICE_ACCOUNT_JSON).toBe(source.VERTEX_IMAGE_SERVICE_ACCOUNT_JSON);
+    expect(Object.keys(payload)).toHaveLength(22);
   });
 
   it("rejects live Stripe credentials and an unrelated staging hostname", () => {
     const source = {
       GEMINI_API_KEY: "gemini-secret",
+      VERTEX_IMAGE_SERVICE_ACCOUNT_JSON: "test-service-account",
       STRIPE_SECRET_KEY: "sk_live_secret",
       STRIPE_WEBHOOK_SECRET: "whsec_secret",
       STRIPE_PRICE_LIGHT: "price_light",

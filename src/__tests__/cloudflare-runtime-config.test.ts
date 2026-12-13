@@ -13,6 +13,7 @@ function env(overrides: Record<string, unknown> = {}): CloudflareEnv {
     RATELIMIT_TRUSTED_PROXY: "cloudflare",
     CSP_MODE: "enforce",
     GEMINI_API_KEY: "gemini-key",
+    VERTEX_IMAGE_SERVICE_ACCOUNT_JSON: "test-service-account",
     GEMINI_DAILY_CALL_LIMIT: "100",
     BOOK_OWNER_SECRET: "b".repeat(40),
     INTERVIEW_OWNER_SECRET: "i".repeat(40),

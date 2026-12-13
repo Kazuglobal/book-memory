@@ -152,6 +152,7 @@ export default function OwnerImageTools({
           <path d="M21 16l-5-5-8 8" />
         </svg>
         <span>{t(target.kind === "cover" ? "replaceCover" : "replacePage")}</span>
+        <span className="reader-edit-arrow" aria-hidden="true">↓</span>
       </button>
 
       {open && !disabled && (

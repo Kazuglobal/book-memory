@@ -27,6 +27,7 @@ const PRODUCTION_ENV = {
   DATABASE_URL: "",
   DIRECT_URL: "",
   GEMINI_API_KEY: "gemini-production-key",
+  VERTEX_IMAGE_SERVICE_ACCOUNT_JSON: "test-service-account",
   GEMINI_DAILY_CALL_LIMIT: "1000",
   BOOK_STORAGE_DRIVER: "r2",
   BOOK_STORAGE_BASE_URL: "",

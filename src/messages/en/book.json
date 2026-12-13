@@ -63,6 +63,7 @@
   "profile": {
     "heading": "Profile",
     "edit": "Edit profile",
+    "editGuide": "Edit your profile or replace pictures with photos here",
     "bio": "About you (optional)",
     "placeholder": "Write about life after graduation, work, or what you enjoy now",
     "position": "Profile placement",

@@ -32,8 +32,8 @@ vi.mock("@/lib/storage", () => ({
   },
 }));
 
-vi.mock("@/lib/geminiClient", () => ({
-  getClient: () => ({
+vi.mock("@/lib/vertexImageClient.mjs", () => ({
+  getImageClient: () => ({
     models: {
       generateContent: mocks.generateContent,
     },
@@ -58,8 +58,10 @@ describe("generateBookImages storage write path", () => {
         {
           content: {
             parts: [
+              { thought: true, inlineData: { mimeType: "image/png", data: "ZHJhZnQ=" } },
               {
                 inlineData: {
+                  mimeType: "image/png",
                   data: Buffer.from("png-bytes").toString("base64"),
                 },
               },
@@ -91,8 +93,8 @@ describe("generateBookImages storage write path", () => {
     ).resolves.toBe("completed");
 
     expect(mocks.generateContent).toHaveBeenCalledWith(expect.objectContaining({
-      config: expect.objectContaining({ imageConfig: { aspectRatio: "4:3" } }),
-      contents: [{ parts: [{ text: expect.stringContaining("comfortably inside the frame") }] }],
+      config: expect.objectContaining({ imageConfig: { aspectRatio: "4:3", imageOutputOptions: { mimeType: "image/png" } } }),
+      contents: [{ role: "user", parts: [{ text: expect.stringContaining("comfortably inside the frame") }] }],
     }));
 
     expect(mocks.savePageImage).toHaveBeenCalledWith({
@@ -336,6 +338,7 @@ describe("generateBookImages storage write path", () => {
               parts: [
                 {
                   inlineData: {
+                    mimeType: "image/png",
                     data: Buffer.from("png-bytes").toString("base64"),
                   },
                 },

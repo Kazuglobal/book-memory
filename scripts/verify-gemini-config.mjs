@@ -3,17 +3,17 @@
 import fs from "node:fs";
 import nextEnv from "@next/env";
 import { GoogleGenAI } from "@google/genai";
+import { getImageClient, IMAGE_MODEL } from "../src/lib/vertexImageClient.mjs";
 
 const { loadEnvConfig } = nextEnv;
 
 // Keep these in sync with src/lib/geminiClient.ts
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
-const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 
 const args = new Set(process.argv.slice(2));
 
 function printHelp() {
-  console.log(`Usage: npm run gemini:verify -- [--local-only] [--image]
+  console.log(`Usage: node scripts/verify-gemini-config.mjs [--local-only] [--image | --image-only]
 
 Diagnoses whether picture-book generation failures come from the code or from
 the GEMINI_API_KEY itself. By default it loads .env.local, masks the key, then
@@ -21,7 +21,8 @@ makes one minimal text generation call and classifies the result.
 
 Options:
   --local-only  Validate the key is present and well-formed without calling Gemini.
-  --image       Also probe the image model (${IMAGE_MODEL}).
+  --image       Also generate one billable test image with ${IMAGE_MODEL} on Vertex AI.
+  --image-only  Check only the image configuration, independently of AI Studio.
   --help        Show this help message.`);
 }
 
@@ -153,31 +154,54 @@ function classifyError(error) {
   console.error(error);
 }
 
-async function probeModel(ai, model, label) {
-  console.log(`\nProbing ${label} (${model})`);
+async function probeText(ai) {
+  console.log(`\nProbing text model (${TEXT_MODEL})`);
   const response = await ai.models.generateContent({
-    model,
+    model: TEXT_MODEL,
     contents: [{ parts: [{ text: "ping" }] }],
   });
   const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (text === undefined && label === "text model") {
-    fail(`${model} responded but contained no text part.`);
+  if (!text) {
+    fail(`${TEXT_MODEL} responded but contained no text part.`);
     return;
   }
-  pass(`${model} responded successfully.`);
+  pass(`${TEXT_MODEL} responded successfully.`);
 }
 
-const apiKey = validateLocalConfig();
+if (!args.has("--image-only")) {
+  const apiKey = validateLocalConfig();
+  if (apiKey && !args.has("--local-only")) {
+    try {
+      await probeText(new GoogleGenAI({ vertexai: false, apiKey }));
+    } catch (error) {
+      classifyError(error);
+    }
+  }
+}
 
-if (process.exitCode !== 1 && !args.has("--local-only")) {
-  const ai = new GoogleGenAI({ apiKey });
+if (args.has("--image") || args.has("--image-only")) {
   try {
-    await probeModel(ai, TEXT_MODEL, "text model");
-    if (args.has("--image")) {
-      await probeModel(ai, IMAGE_MODEL, "image model");
+    const ai = getImageClient();
+    if (args.has("--local-only")) {
+      pass("Vertex AI image credentials configured locally.");
+    } else {
+      const response = await ai.models.generateContent({
+        model: IMAGE_MODEL,
+        contents: [{ role: "user", parts: [{ text: "Draw a single green leaf on white." }] }],
+        config: {
+          responseModalities: ["TEXT", "IMAGE"],
+          imageConfig: { imageOutputOptions: { mimeType: "image/png" } },
+          abortSignal: AbortSignal.timeout(90_000),
+        },
+      });
+      const parts = response.candidates?.[0]?.content?.parts ?? [];
+      if (!parts.some(part => !part.thought && part.inlineData?.data && part.inlineData.mimeType === "image/png")) {
+        throw new Error("Response did not contain a PNG image");
+      }
+      pass(`Vertex AI returned a PNG from ${IMAGE_MODEL}.`);
     }
   } catch (error) {
-    classifyError(error);
+    fail(`Vertex AI image probe failed: ${error.message}`);
   }
 }
 
@@ -186,4 +210,4 @@ if (process.exitCode === 1) {
   process.exit(1);
 }
 
-console.log("\nGemini configuration verification passed. The code and key are working.");
+console.log("\nGemini configuration verification passed.");

@@ -2,7 +2,6 @@ import { GoogleGenAI } from "@google/genai";
 import { consumeGeminiQuota } from "./geminiQuota";
 
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
-const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 
 // Bounds how long a single Gemini text request can hang. Without this, a
 // stalled request never resolves or rejects, leaving book generation stuck
@@ -28,7 +27,7 @@ function getClient(): GoogleGenAI {
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY environment variable is not set");
   }
-  clientInstance = new GoogleGenAI({ apiKey });
+  clientInstance = new GoogleGenAI({ vertexai: false, apiKey });
   return clientInstance;
 }
 
@@ -232,5 +231,3 @@ export async function generateJsonFromImage<T>(
   }
   return parseGeminiJson(text) as T;
 }
-
-export { getClient, IMAGE_MODEL };

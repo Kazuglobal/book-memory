@@ -353,6 +353,7 @@ export function assertProductionRuntimeConfig(): void {
     requireEnv("BOOK_STORAGE_WRITE_TOKEN");
   }
   requireEnv("GEMINI_API_KEY");
+  requireEnv("VERTEX_IMAGE_SERVICE_ACCOUNT_JSON");
   requireGeminiDailyCallLimit();
   requireHttpsPublicUrl("NEXT_PUBLIC_BASE_URL");
   requireHttpsPublicUrl("NEXT_PUBLIC_SITE_URL");
