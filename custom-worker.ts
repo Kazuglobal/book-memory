@@ -5,6 +5,7 @@ import type { ExportedHandler } from "@cloudflare/workers-types";
 import handler from "./.open-next/worker.js";
 // @ts-ignore generated at build time and absent in a clean checkout before the first Worker build
 import { runWithCloudflareRequestContext } from "./.open-next/cloudflare/init.js";
+import { serveFilm } from "./src/lib/serveFilm.mjs";
 import { assertCloudflareRuntimeConfig } from "./src/lib/cloudflareRuntimeConfig";
 import { isInternalOnlyPath } from "./src/lib/internalRoutes";
 import { isPrivateAssetPath } from "./src/lib/privateAssetPaths";
@@ -45,6 +46,10 @@ export default {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       });
+    }
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        new URL(request.url).pathname === "/lp/film/omoidana.mp4") {
+      return serveFilm(request, env.ASSETS);
     }
     const rejection = await rejectOverloadedApiRequest(request, env);
     return rejection ?? handler.fetch(request, env, ctx);

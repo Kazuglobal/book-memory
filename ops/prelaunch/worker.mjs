@@ -1,3 +1,4 @@
+import { serveFilm } from "../../src/lib/serveFilm.mjs";
 import cover from "../../public/lp/covers/life/featured-flower-shop.webp";
 
 const origin = "https://omoidana.com";
@@ -60,37 +61,6 @@ function legal(env) {
 <dt>支払方法・支払時期</dt><dd>購入受付開始後は、購入手続きの完了時にクレジットカード（Stripe経由）で一括決済します。引き落とし日はカード会社により異なります。</dd>
 <dt>商品の引渡し時期</dt><dd>決済完了後、数分以内にデジタル絵本を生成し、ブラウザで閲覧できるようになります。</dd>
 <dt>返品・キャンセル</dt><dd>デジタルコンテンツの性質上、生成完了後のお客様都合による返品はお受けできません。決済後に絵本の生成が完了しなかった場合（一部のページの挿絵が生成できなかった場合を含みます）、または当方の責に帰すべき重複請求が確認された場合は、全額返金します。返金のお問い合わせは上記のメールアドレスで受け付けます。</dd></dl>`);
-}
-
-// Browsers use a single byte range for MP4 playback and scrubbing. Some
-// ASSETS implementations return the full file even when a range was sent.
-async function serveFilm(request, assets) {
-  const response = await assets.fetch(request);
-  if (response.status !== 200) return response;
-  const headers = new Headers(response.headers);
-  headers.set("Accept-Ranges", "bytes");
-  const range = request.headers.get("range");
-  const validator = request.headers.get("if-range");
-  const size = Number(headers.get("content-length"));
-  const match = range?.match(/^bytes=(\d*)-(\d*)$/i);
-  if (request.method !== "GET" || !size || !match || (!match[1] && !match[2]) ||
-      (validator && validator !== headers.get("etag") && validator !== headers.get("last-modified"))) {
-    return new Response(response.body, { headers });
-  }
-  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  if (start > end || start >= size) {
-    await response.body.cancel();
-    return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-  }
-  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
-  headers.set("Content-Length", String(end - start + 1));
-  // Stream the common initial bytes=0- request. Only partial reads need
-  // a slice of the public film.
-  const body = start === 0 && end === size - 1
-    ? response.body
-    : new Uint8Array(await response.arrayBuffer(), start, end - start + 1);
-  return new Response(body, { status: 206, headers });
 }
 
 export default {
