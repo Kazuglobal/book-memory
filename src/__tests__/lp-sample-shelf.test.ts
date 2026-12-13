@@ -1,6 +1,7 @@
 // LP 3D shelf queue 2026-09-28, #3: sample books shared by the CSS and 3D shelves.
 import { existsSync } from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   classRows,
@@ -39,7 +40,7 @@ describe("LP sample shelf data", () => {
       title: "看護師になった私",
       authorName: "ユキ",
       publicShareUuid: null,
-      coverImagePath: "/lp/covers/life/featured-nurse-dawn.webp",
+      coverImagePath: "/lp/wide/featured-nurse-dawn.webp",
     });
   });
 
@@ -49,11 +50,22 @@ describe("LP sample shelf data", () => {
 
     expect(pages).toHaveLength(4);
     expect(pages.map((page) => page.index)).toEqual([0, 1, 2, 3]);
-    expect(pages[0].imagePath).toBe("/lp/covers/life/featured-ramen-shop.webp");
+    expect(pages[0].imagePath).toBe("/lp/wide/featured-ramen-shop.webp");
     expect(pages[2].text).toContain("三代目のラーメン屋");
     expect(samplePages("lp-featured-ramen-shop", featuredBooks("en"), "en")[2].text).toContain(
       "Third-Generation Ramen"
     );
+  });
+
+  it("shares landscape cover art across languages and the first spread", async () => {
+    expect(allEn.map(book => book.cover)).toEqual(allJa.map(book => book.cover));
+    for (const book of toArchiveBooks(allJa)) {
+      const file = book.coverImagePath!;
+      const { width, height } = await sharp(path.join(process.cwd(), "public", file)).metadata();
+      expect(width / height, file).toBeCloseTo(1.5, 2);
+      const pages = sampleArchivePages(book.id, allJa, "ja");
+      expect(pages.slice(0, 2).map(page => page.imagePath)).toEqual([file, file]);
+    }
   });
 
   it("only points at image files that exist under public/ (never at the API)", () => {

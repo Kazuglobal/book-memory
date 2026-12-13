@@ -24,7 +24,7 @@ export interface ClassRowData {
   books: BookData[];
 }
 
-const COVERS_DIR = "/lp/covers/life";
+const COVERS_DIR = "/lp/wide";
 
 export const FEATURED_BOOKS_JA: BookData[] = [
   { title: "看護師になった私", subtitle: "夜勤明けの空", paletteIdx: 0, pages: 6, author: "ユキ", authorColor: "#D97757", cover: `${COVERS_DIR}/featured-nurse-dawn.webp` },
@@ -130,12 +130,6 @@ export const CLASS_ROWS_EN: ClassRowData[] = [
 
 // --- 見本の曲面の本棚・3D 本棚用 ----------------------------------------------
 
-// 見本のページに使う挿絵。表紙と同じ絵ばかりにならないよう、全体から順に回す。
-const PAGE_ILLUSTRATIONS = [
-  ...FEATURED_BOOKS_JA.map((book) => book.cover),
-  ...CLASS_ROWS_JA.flatMap((row) => row.books.map((book) => book.cover)),
-];
-
 const SAMPLE_STYLES = [
   "watercolor",
   "storybook",
@@ -150,7 +144,7 @@ const SAMPLE_STYLES = [
 ] as const;
 
 /** 表紙の画像名から、言語に依らない安定した id を作る（布の色・寸法はここから決まる）。 */
-function sampleBookId(book: BookData): string {
+export function sampleBookId(book: BookData): string {
   const file = book.cover.split("/").pop() ?? book.title;
   return `lp-${file.replace(/\.[a-z]+$/, "")}`;
 }
@@ -210,14 +204,12 @@ function pageTexts(book: BookData, locale: Locale): string[] {
 export function samplePages(bookId: string, books: readonly BookData[], locale: Locale): PageSource[] {
   const index = books.findIndex((book) => sampleBookId(book) === bookId);
   const book = books[Math.max(0, index)];
-  const start = PAGE_ILLUSTRATIONS.indexOf(book.cover);
+  // Desktop shows the second illustration of each pair. Keep the story on topic.
+  const art = [book.cover, book.cover, "/lp/memory/1.webp", "/lp/memory/7.webp"];
   return pageTexts(book, locale).map((text, page) => ({
     index: page,
     text,
-    imagePath:
-      page === 0
-        ? book.cover
-        : PAGE_ILLUSTRATIONS[(start + page * 5) % PAGE_ILLUSTRATIONS.length],
+    imagePath: art[page],
   }));
 }
 

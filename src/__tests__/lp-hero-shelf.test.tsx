@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// The LP hero renders the real curved shelf archive (ShelfArchive in embedded
-// demo mode) straight in the SSR HTML — no WebGL, no three.js, no duplicate h1.
+// The cinematic intro has a server-rendered fallback and precedes the working demo.
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -14,10 +13,13 @@ describe("LP hero shelf", () => {
     const hero = markup.slice(markup.indexOf("omoide-hero-shelf"));
     expect(hero).toContain('data-shelf-archive-mode="demo"');
     expect(hero).toContain("見本の本棚");
-    expect(hero).toContain("みんなの絵本棚");
+    expect(markup).toContain("みんなの絵本棚");
     expect(hero).toContain("プログラマーの夜");
-    expect(markup.indexOf('data-shelf-archive-mode="demo"')).toBeLessThan(markup.indexOf("<h1"));
-    // Pure CSS 3D: no three.js canvas in the HTML.
+    expect(markup.indexOf('data-shelf-archive-mode="demo"')).toBeGreaterThan(markup.indexOf("<h1"));
+    expect(markup).toContain("/lp/memory/1.webp");
+    expect(markup).toContain("卒業から、再会まで。");
+    expect(markup).toContain('href="#how"');
+    // WebGL is hydrated only on supported devices.
     expect(markup).not.toContain("<canvas");
     // Only the hero headline is an h1 (embedded demo shelves never add extra h1s).
     expect(markup.match(/<h1\b/g)).toHaveLength(1);

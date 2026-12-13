@@ -6,227 +6,33 @@
 
 import { type CSSProperties, memo, useEffect, useState } from "react";
 import type { Copy, Locale } from "./copy";
-import { COVER_PALETTES } from "./CoverScene";
+import { ShelfBookCover } from "@/components/shelfArchive/ShelfBookCover";
+import { volumeNumber } from "@/components/shelfArchive/types";
+import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import { LandingShelfArchive } from "./LandingShelfArchive";
 import { useReducedMotion } from "./useReducedMotion";
 import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
 import {
   classRows as selectClassRows,
   featuredBooks as selectFeaturedBooks,
+  sampleBookId,
   type BookData,
   type ClassRowData,
 } from "./sampleShelf";
 
-type Size = "sm" | "md" | "lg";
-
-// Ink for the small subtitle / page count on a sample cover's page colour
-// (COVER_PALETTES[i][2]); design-token-contrast.test.ts checks it on each.
 export const COVER_META_INK = "rgba(31,27,22,.7)";
 
-function BookCover({
-  title,
-  subtitle,
-  paletteIdx = 0,
-  pages,
-  size = "md",
-  cover,
-  volume,
-  locale = "ja",
-  style = {},
-}: {
-  title: string;
-  subtitle?: string;
-  paletteIdx?: number;
-  pages?: number | null;
-  size?: Size;
-  glow?: boolean;
-  cover: string;
-  volume?: string;
-  locale?: Locale;
-  style?: CSSProperties;
-}) {
-  const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
-  const dims = {
-    sm: { w: 112, h: 156, titleFs: 12, subFs: 9, pad: 7 },
-    md: { w: 170, h: 238, titleFs: 14.5, subFs: 10, pad: 10 },
-    lg: { w: 230, h: 320, titleFs: 18, subFs: 11, pad: 12 },
-  }[size];
-  const brand = locale === "en" ? "Omoidana" : "おもいだな";
-
+function SampleCover({ book, index, locale }: { book: BookData; index: number; locale: Locale }) {
+  const { cloth } = clothPaletteFor(sampleBookId(book));
   return (
-    <div
-      style={{
-        width: dims.w,
-        height: dims.h,
-        borderRadius: 2,
-        overflow: "hidden",
-        position: "relative",
-        flexShrink: 0,
-        background: p[0],
-        boxShadow: "0 20px 36px -22px rgba(20, 16, 10, 0.55), 0 2px 6px rgba(20, 16, 10, 0.12)",
-        transition: "transform 0.35s var(--ease)",
-        ...style,
-      }}
-    >
-      <img
-        src={cover}
-        alt=""
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+    <div className="sample-binding" style={{ "--cloth": cloth } as CSSProperties}>
+      <ShelfBookCover
+        title={book.title}
+        author={book.author}
+        cover={book.cover}
+        volume={volumeNumber(index)}
+        brand={locale === "en" ? "Omoidana" : "おもいだな"}
       />
-      {/* Spine crease echoing CoverFace & ShelfArchive .cover::before */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: "0 auto 0 0",
-          width: "7%",
-          background: "linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.12) 42%, transparent)",
-          pointerEvents: "none",
-        }}
-      />
-      {volume && (
-        <span
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-            padding: "2px 6px",
-            background: "var(--paper)",
-            color: "var(--cobalt)",
-            border: "1px solid var(--cobalt)",
-            fontFamily: "var(--font-mono)",
-            fontSize: 9.5,
-            fontWeight: 600,
-            letterSpacing: "0.1em",
-            lineHeight: 1.25,
-          }}
-        >
-          NO.{volume}
-        </span>
-      )}
-      {/* White archival label echoing CoverFace .coverLabel */}
-      <div
-        style={{
-          position: "absolute",
-          left: "9%",
-          right: "7%",
-          bottom: "6%",
-          padding: `${dims.pad * 0.75}px ${dims.pad * 0.85}px`,
-          background: "var(--paper)",
-          color: "var(--ink)",
-          boxShadow: "0 6px 18px -10px rgba(20, 16, 10, 0.5)",
-          display: "grid",
-          gap: 2,
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
-          <span
-            style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: 8.5,
-              fontWeight: 600,
-              letterSpacing: "0.14em",
-              color: "var(--cobalt)",
-              textTransform: "uppercase",
-            }}
-          >
-            {brand}
-          </span>
-          {pages != null && (
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                color: "var(--ink-3)",
-                letterSpacing: "0.06em",
-              }}
-            >
-              {pages}p
-            </span>
-          )}
-        </div>
-        <div
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: dims.titleFs,
-            fontWeight: 700,
-            lineHeight: 1.25,
-            color: "var(--ink)",
-          }}
-        >
-          {title}
-        </div>
-        {subtitle && (
-          <div
-            style={{
-              fontSize: dims.subFs,
-              color: "var(--ink-3)",
-              lineHeight: 1.3,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {subtitle}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AuthorChip({ name }: { name: string; color?: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
-      <span
-        style={{
-          width: 18,
-          height: 18,
-          borderRadius: 2,
-          border: "1px solid var(--cobalt)",
-          color: "var(--cobalt)",
-          background: "var(--paper)",
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "var(--font-display)",
-          fontSize: 10,
-          fontWeight: 700,
-          flexShrink: 0,
-        }}
-      >
-        {name[0]}
-      </span>
-      <span style={{ fontSize: 12, color: "var(--ink-2)", fontWeight: 500, letterSpacing: "0.04em" }}>
-        {name}
-      </span>
-    </div>
-  );
-}
-
-function EmptySlot({ size = "md", state = "empty" }: { size?: Size; state?: "empty" | "pulsing" }) {
-  const dims = { sm: { w: 112, h: 156 }, md: { w: 170, h: 238 }, lg: { w: 230, h: 320 } }[size];
-  return (
-    <div
-      style={{
-        width: dims.w,
-        height: dims.h,
-        borderRadius: 2,
-        flexShrink: 0,
-        border: "1px dashed " + (state === "pulsing" ? "var(--cobalt)" : "var(--line)"),
-        background: state === "pulsing" ? "var(--accent-soft)" : "var(--bg)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        transition: "all 0.3s var(--ease)",
-        color: state === "pulsing" ? "var(--cobalt)" : "var(--ink-3)",
-        fontFamily: "var(--font-mono)",
-        fontSize: 11,
-        letterSpacing: "0.12em",
-        animation: state === "pulsing" ? "slotPulse 1.4s ease-in-out infinite" : "none",
-      }}
-    >
-      {state === "pulsing" ? "..." : "—"}
     </div>
   );
 }
@@ -234,12 +40,10 @@ function EmptySlot({ size = "md", state = "empty" }: { size?: Size; state?: "emp
 function FeaturedRow({
   books,
   filledCount,
-  activeIdx,
   locale = "ja",
 }: {
   books: BookData[];
   filledCount: number;
-  activeIdx: number;
   locale?: Locale;
 }) {
   const en = locale === "en";
@@ -274,31 +78,21 @@ function FeaturedRow({
         role="region"
         tabIndex={0}
         aria-label={locale === "en" ? "Shared bookshelf" : "みんなの本棚"}
-        style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 6 }}
+        className="featured-volumes"
       >
-        {books.map((b, i) => {
-          const placed = i < filledCount;
-          const isNewest = i === filledCount - 1;
-          if (!placed) {
-            return <EmptySlot key={i} size="md" state={i === filledCount ? "pulsing" : "empty"} />;
-          }
-          return (
-            <div key={i} style={{ animation: isNewest ? "bookLand 0.65s cubic-bezier(.2,.8,.2,1)" : "none" }}>
-              <BookCover
-                title={b.title}
-                subtitle={b.subtitle}
-                paletteIdx={b.paletteIdx}
-                size="md"
-                pages={b.pages}
-                glow={i === activeIdx}
-                cover={b.cover}
-                volume={String(i + 1).padStart(2, "0")}
-                locale={locale}
-              />
-              <AuthorChip name={b.author} color={b.authorColor} />
-            </div>
-          );
-        })}
+        {books.map((book, i) => i < filledCount ? (
+          <figure key={book.cover} className="featured-volume">
+            <SampleCover book={book} index={i} locale={locale} />
+            <figcaption style={{ color: COVER_META_INK }}>
+              <span>{book.subtitle}</span>
+              {book.pages != null && <span>{book.pages}p</span>}
+            </figcaption>
+          </figure>
+        ) : (
+          <div key={book.cover} aria-hidden="true" className="featured-slot" data-next={i === filledCount}>
+            <span>No.{volumeNumber(i)}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -367,26 +161,21 @@ const ClassShelves = memo(function ClassShelves({ rows, locale }: { rows: ClassR
 });
 
 function Workshop({
-  title,
+  book,
+  index,
   stage,
   stages,
-  paletteIdx,
   progress,
-  cover,
-  locale = "ja",
+  locale,
 }: {
-  title: string;
+  book: BookData;
+  index: number;
   stage: number;
   stages: string[];
-  paletteIdx: number;
   progress: number;
-  cover: string;
-  locale?: Locale;
+  locale: Locale;
 }) {
   const en = locale === "en";
-  const p = COVER_PALETTES[paletteIdx % COVER_PALETTES.length];
-  const shown = stage >= 1;
-  const finished = stage >= 5;
   return (
     <div
       style={{
@@ -416,114 +205,8 @@ function Workshop({
         </h3>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          height: 272,
-          position: "relative",
-          background: "var(--paper)",
-          borderRadius: 2,
-          border: "1px solid var(--line)",
-        }}
-      >
-        <div
-          style={{
-            width: 156,
-            height: 218,
-            position: "relative",
-            zIndex: 2,
-            transform: shown ? "scale(1) translateY(0)" : "scale(0.86) translateY(14px)",
-            opacity: shown ? 1 : 0,
-            transition: "all 0.6s var(--ease)",
-          }}
-        >
-          {!finished && (
-            <div
-              className="shimmer"
-              style={{
-                position: "absolute",
-                inset: 0,
-                borderRadius: 2,
-                border: "1px solid var(--line)",
-                background: `linear-gradient(155deg, ${p[0]}, ${p[1]})`,
-                boxShadow: "0 18px 34px -20px rgba(20, 16, 10, 0.45)",
-              }}
-            />
-          )}
-          {finished && (
-            <div style={{ animation: "bookPop 0.5s cubic-bezier(.2,.8,.2,1)" }}>
-              <BookCover
-                title={title}
-                subtitle={en ? "In progress" : "制作中"}
-                paletteIdx={paletteIdx}
-                pages={null}
-                size="md"
-                cover={cover}
-                locale={locale}
-                style={{ width: 156, height: 218 }}
-              />
-            </div>
-          )}
-          {!finished && (
-            <>
-              <div
-                style={{
-                  position: "absolute",
-                  left: 14,
-                  right: 14,
-                  top: 14,
-                  height: 82,
-                  borderRadius: 2,
-                  background: p[2],
-                  opacity: stage >= 2 ? 0.85 : 0,
-                  transition: "opacity 0.5s",
-                  backgroundImage: `repeating-linear-gradient(${(paletteIdx * 23) % 180}deg, rgba(0,0,0,.12) 0 1px, transparent 1px ${5 + (paletteIdx % 4)}px)`,
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  left: 14,
-                  right: 14,
-                  top: 112,
-                  height: 9,
-                  background: p[4],
-                  opacity: stage >= 3 ? 0.85 : 0,
-                  borderRadius: 1,
-                  transition: "opacity 0.5s",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  left: 14,
-                  top: 130,
-                  width: "60%",
-                  height: 7,
-                  background: p[4],
-                  opacity: stage >= 3 ? 0.6 : 0,
-                  borderRadius: 1,
-                  transition: "opacity 0.5s 0.1s",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  left: 14,
-                  bottom: 14,
-                  width: 34,
-                  height: 14,
-                  borderRadius: 1,
-                  background: "var(--cobalt)",
-                  opacity: stage >= 4 ? 0.9 : 0,
-                  transition: "opacity 0.5s",
-                }}
-              />
-            </>
-          )}
-        </div>
+      <div className="workshop-desk" data-stage={stage}>
+        <SampleCover key={book.cover} book={book} index={index} locale={locale} />
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
@@ -610,10 +293,10 @@ function Workshop({
   );
 }
 
-const STAGES_JA = ["シナリオ要約", "下絵スケッチ", "本文の生成", "配色と装丁", "印刷データ", "完成・配本"];
-const STAGES_EN = ["Summarizing your story", "Sketching illustrations", "Writing the text", "Layout & design", "Print-ready files", "Done"];
+const STAGES_JA = ["シナリオ要約", "下絵スケッチ", "本文の生成", "配色と装丁", "ページの確認", "本棚で共有"];
+const STAGES_EN = ["Summarizing your story", "Sketching illustrations", "Writing the text", "Layout & design", "Checking pages", "Sharing on the shelf"];
 
-export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boolean; locale?: Locale }) {
+export function ShelfScene({ embedded = false, locale = "ja", paused = false }: { embedded?: boolean; locale?: Locale; paused?: boolean }) {
   const en = locale === "en";
   const stages = en ? STAGES_EN : STAGES_JA;
   const featuredBooks = selectFeaturedBooks(locale);
@@ -628,6 +311,7 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
       setStage(stages.length);
       return;
     }
+    if (paused) return;
     const stageMs = 950;
     const id = setInterval(() => {
       setStage((prev) => {
@@ -639,14 +323,14 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
       });
     }, stageMs);
     return () => clearInterval(id);
-  }, [stages.length, featuredBooks.length, reducedMotion]);
+  }, [stages.length, featuredBooks.length, reducedMotion, paused]);
 
   const progress = Math.min(1, stage / stages.length);
-  const currentBook = featuredBooks[filled % featuredBooks.length];
+  const currentIndex = filled % featuredBooks.length;
 
   return (
     <div
-      className="omoide"
+      className={embedded ? "shelf-workshop" : "omoide shelf-workshop"}
       style={{
         width: "100%",
         minHeight: "100%",
@@ -669,17 +353,16 @@ export function ShelfScene({ embedded = false, locale = "ja" }: { embedded?: boo
         }}
       >
         <Workshop
-          title={currentBook.title}
+          book={featuredBooks[currentIndex]}
+          index={currentIndex}
           stage={stage}
           stages={stages}
-          paletteIdx={currentBook.paletteIdx}
           progress={progress}
-          cover={currentBook.cover}
           locale={locale}
         />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 32, minWidth: 0 }}>
-          <FeaturedRow books={featuredBooks} filledCount={filled} activeIdx={-1} locale={locale} />
+          <FeaturedRow books={featuredBooks} filledCount={filled} locale={locale} />
           <ClassShelves rows={classRows} locale={locale} />
         </div>
       </div>

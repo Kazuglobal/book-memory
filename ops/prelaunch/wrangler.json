@@ -1,0 +1,21 @@
+{
+  "name": "omoidana-review-site",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "account_id": "64a7afb6120cc316b618480f4a17cc21",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".public-front",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "routes": [
+    { "pattern": "omoidana.com", "custom_domain": true },
+    { "pattern": "omoidana.app", "custom_domain": true },
+    { "pattern": "www.omoidana.com", "custom_domain": true }
+  ],
+  "rules": [{ "type": "Data", "globs": ["**/*.webp"], "fallthrough": false }]
+}

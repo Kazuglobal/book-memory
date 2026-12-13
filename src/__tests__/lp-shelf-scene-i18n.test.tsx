@@ -100,6 +100,23 @@ describe("LP shelf scene decorative titles (i18n)", () => {
     expect(html).not.toContain("看護師になった私");
   });
 
+  it("keeps the illustrated binding through every workshop step and onto the shelf", () => {
+    vi.useFakeTimers();
+    const { container } = render(<ShelfScene locale="ja" />);
+    const desk = container.querySelector(".workshop-desk")!;
+    const binding = desk.querySelector(".sample-binding")!;
+    expect(binding.querySelector(".shelf-binding__title")?.textContent).toBe("看護師になった私");
+    expect(binding.querySelector(".shelf-binding__author")?.textContent).toBe("ユキ");
+    expect(binding.querySelector("img")?.getAttribute("src")).toBe("/lp/wide/featured-nurse-dawn.webp");
+    for (let stage = 0; stage < 7; stage++) {
+      expect(desk.getAttribute("data-stage")).toBe(String(stage));
+      expect(desk.querySelector(".sample-binding")).toBe(binding);
+      act(() => { vi.advanceTimersByTime(950); });
+    }
+    expect(container.querySelector("[data-scroll-shelf] .sample-binding")?.outerHTML).toBe(binding.outerHTML);
+    expect(desk.querySelector(".shelf-binding__title")?.textContent).toBe("三代目のラーメン屋");
+  });
+
   it("lands the unchanged Japanese featured book on the shelf after one workshop cycle", () => {
     vi.useFakeTimers();
     const { container } = render(<ShelfScene locale="ja" />);

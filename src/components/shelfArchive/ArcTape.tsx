@@ -1,5 +1,6 @@
 "use client";
 
+import { ShelfBookCover } from "./ShelfBookCover";
 import { memo, type CSSProperties } from "react";
 import { clothPaletteFor } from "@/lib/shelf3d/palette";
 import styles from "./shelfArchive.module.css";
@@ -105,18 +106,7 @@ function ArcTape({ slot, book, brand, anonymous, register }: Props) {
       </div>
       <div className={`${styles.face} ${styles.cover}`} data-face="cover">
         {book.coverImagePath ? (
-          <>
-            {/* 表紙の絵はそのまま <img>。canvas に描かないので、署名付き URL への
-                リダイレクト（別オリジン）でも問題にならない。 */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.coverArt} src={book.coverImagePath} alt="" draggable={false} decoding="async" />
-            <span className={`${styles.lbl} ${styles.box} ${styles.coverBadge}`}>No.{volume}</span>
-            <span className={styles.coverLabel}>
-              <span className={`${styles.lbl} ${styles.coverBrand}`}>{brand}</span>
-              <span className={styles.coverTitle}>{book.title}</span>
-              <span className={styles.coverAuthor}>{author}</span>
-            </span>
-          </>
+          <ShelfBookCover cover={book.coverImagePath} volume={volume} brand={brand} title={book.title} author={author} />
         ) : (
           <span className={styles.coverPlain}>
             <span className={`${styles.lbl} ${styles.coverBrand}`} style={{ color: "inherit" }}>

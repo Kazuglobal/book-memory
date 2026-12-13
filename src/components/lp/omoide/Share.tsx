@@ -17,7 +17,7 @@ function CommentIcon() {
 
 export function ShareSection({ copy }: { copy: Copy }) {
   const ja = copy.locale === "ja";
-  const [likes, setLikes] = useState(47);
+  const [likes, setLikes] = useState(0);
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState<ShareComment[]>(copy.share.comments);
 
@@ -47,7 +47,7 @@ export function ShareSection({ copy }: { copy: Copy }) {
     >
       <div style={{ maxWidth: 1240, margin: "0 auto" }}>
         <ArchiveReveal>
-          <ArchiveEyebrow index="06" label={copy.share.eyebrow} />
+          <ArchiveEyebrow index="03" label={copy.share.eyebrow} />
           <h2 style={{ fontSize: 40, margin: "0 0 12px", textWrap: "balance", maxWidth: 700 }}>
             {copy.share.title}
           </h2>
@@ -68,13 +68,13 @@ export function ShareSection({ copy }: { copy: Copy }) {
               style={{
                 display: "flex",
                 justifyContent: "center",
-                padding: "44px 48px 54px",
+                padding: "36px clamp(12px, 4vw, 52px) 56px",
                 background: "var(--paper)",
                 borderRadius: 4,
                 border: "1px solid var(--line)",
               }}
             >
-              <Book width={460} height={300} locale={copy.locale} initialLeaf={2} controls={true} />
+              <Book width={460} height={300} locale={copy.locale} initialLeaf={1} controls={true} />
             </div>
           </ArchiveReveal>
 

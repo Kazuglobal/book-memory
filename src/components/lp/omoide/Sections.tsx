@@ -4,6 +4,7 @@
 // HowItWorks (cobalt volume-ruler ledger), StylesSection (CoverFace specimen
 // plates), CtaBand (halftone kanji bookend), and Footer (editorial colophon).
 
+import PrintedArt from "../../PrintedArt";
 import { useState, type CSSProperties } from "react";
 import { localizedPathname } from "@/lib/localeResolution";
 import type { Copy } from "./copy";
@@ -41,20 +42,9 @@ export function HowItWorks({ copy }: { copy: Copy }) {
                 {copy.how.title}
               </h2>
             </div>
-            <span className="lp-box">
-              {ja ? "NO.01 — NO.03" : "STEPS 01 — 03"}
-            </span>
+
           </div>
         </ArchiveReveal>
-
-        {/* Cobalt ruler mirroring ShelfArchive VolumeRuler */}
-        <div className="lp-step-ruler" aria-hidden="true">
-          {copy.how.steps.map((s) => (
-            <div key={s.n} className="lp-step-tick">
-              NO.{s.n}
-            </div>
-          ))}
-        </div>
 
         <div className="lp-step-ledger">
           {copy.how.steps.map((s, i) => (
@@ -90,14 +80,11 @@ export function HowItWorks({ copy }: { copy: Copy }) {
   );
 }
 
-// Style sample tiles — same shiba motif rendered in six illustration styles.
 const STYLE_TILE_IMAGES = [
-  "/lp/styles/01-watercolor.webp",
-  "/lp/styles/02-storybook.webp",
-  "/lp/styles/03-showa-retro.webp",
-  "/lp/styles/04-ukiyoe.webp",
-  "/lp/styles/05-manga.webp",
-  "/lp/styles/06-oil.webp",
+  "/lp/wide/01-watercolor.webp", "/lp/wide/02-storybook.webp",
+  "/lp/wide/03-showa-retro.webp", "/lp/wide/04-ukiyoe.webp", "/lp/wide/05-manga.webp",
+  "/lp/wide/06-oil.webp", ...["pencil-sketch", "pixel-art", "anime-fantasy", "ink-wash", "crayon", "pop-art"]
+    .map(name => "/style-previews/" + name + ".png"),
 ];
 
 export function StylesSection({ copy }: { copy: Copy; variant?: "light" | "dark" }) {
@@ -130,8 +117,8 @@ export function StylesSection({ copy }: { copy: Copy; variant?: "light" | "dark"
           <h2 style={{ fontSize: 40, margin: "0 0 16px", textWrap: "balance" }}>{copy.styles.title}</h2>
           <p style={{ fontSize: 15, color: "var(--ink-2)", maxWidth: 420, lineHeight: 1.8, margin: "0 0 12px" }}>
             {ja
-              ? "あなたの思い出のトーンに合わせて、12のタッチから選べます。同じ物語でも、絵が変わると、別の記憶になる。"
-              : "Pick from twelve illustration styles to match the mood. The same story changes color, depending on which brush you reach for."}
+              ? "12種類の絵柄から選べます。写真がなくても、語った場面をAIが描きます。"
+              : "Choose from 12 illustration styles. AI can illustrate your memories even if you have no photos."}
           </p>
           <div
             style={{
@@ -142,7 +129,7 @@ export function StylesSection({ copy }: { copy: Copy; variant?: "light" | "dark"
               marginBottom: 24,
             }}
           >
-            {ja ? "見本は代表的な6スタイルを掲載" : "Shown: 6 of the 12 sample styles"}
+            {ja ? "選んだ絵柄を表紙の見本に反映します" : "Select a style to preview it on the cover."}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxWidth: 420 }}>
             {copy.styles.items.map((s, i) => {
@@ -176,96 +163,14 @@ export function StylesSection({ copy }: { copy: Copy; variant?: "light" | "dark"
         </ArchiveReveal>
 
         <ArchiveReveal delayMs={100}>
-          <div
-            className="omoide-style-tiles"
-            style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}
-          >
-            {copy.styles.items.slice(0, 6).map((s, i) => {
-              const active = sel === i;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSel(i)}
-                  className="lp-plate"
-                  data-selected={active ? "true" : "false"}
-                >
-                  <img
-                    src={STYLE_TILE_IMAGES[i]}
-                    alt={s}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                      display: "block",
-                    }}
-                  />
-                  {/* Cobalt volume tag mirroring CoverFace .coverBadge */}
-                  <span
-                    style={{
-                      position: "absolute",
-                      zIndex: 3,
-                      top: 10,
-                      right: 10,
-                      padding: "2px 6px",
-                      background: active ? "var(--cobalt)" : "var(--paper)",
-                      color: active ? "var(--paper)" : "var(--cobalt)",
-                      border: "1px solid var(--cobalt)",
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 10,
-                      fontWeight: 600,
-                      letterSpacing: "0.1em",
-                      lineHeight: 1.3,
-                      transition: "background-color 0.25s var(--ease), color 0.25s var(--ease)",
-                    }}
-                  >
-                    NO.{String(i + 1).padStart(2, "0")}
-                  </span>
-                  {/* White archival label mirroring CoverFace .coverLabel */}
-                  <span
-                    style={{
-                      position: "absolute",
-                      zIndex: 3,
-                      left: 10,
-                      right: 10,
-                      bottom: 10,
-                      padding: "8px 10px",
-                      background: "var(--paper)",
-                      color: "var(--ink)",
-                      boxShadow: "0 6px 18px -10px rgba(20, 16, 10, 0.45)",
-                      display: "grid",
-                      gap: 2,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: "var(--font-sans)",
-                        fontSize: 9,
-                        fontWeight: 600,
-                        letterSpacing: "0.14em",
-                        color: "var(--cobalt)",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {copy.brand}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: "var(--font-display)",
-                        fontSize: 15,
-                        fontWeight: 700,
-                        lineHeight: 1.25,
-                      }}
-                    >
-                      {s}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          <div className="omoide-style-tiles" aria-live="polite">
+            <div className="shelf-binding reunion-cover" style={{ width: "min(80%, 325px)", margin: "0 auto" }}>
+              <PrintedArt cover src={STYLE_TILE_IMAGES[sel]} alt={copy.styles.items[sel]} loading="lazy" />
+              <div className="shelf-binding__label">
+                <p className="shelf-binding__brand">{copy.brand}</p>
+                <p className="shelf-binding__title">{ja ? "卒業から、今日まで。" : "Since Graduation"}</p>
+              </div>
+            </div>
           </div>
         </ArchiveReveal>
       </div>

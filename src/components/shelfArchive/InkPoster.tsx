@@ -112,7 +112,7 @@ export default function InkPoster({ imagePath, title, label, cloth, foil, playKe
             y={0}
             width={WIDTH}
             height={HEIGHT}
-            preserveAspectRatio="xMidYMid slice"
+            preserveAspectRatio="xMidYMid meet"
           />
         ) : (
           <>

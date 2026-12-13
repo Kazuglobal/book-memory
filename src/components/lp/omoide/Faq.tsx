@@ -20,7 +20,7 @@ export function Faq({ copy }: { copy: Copy }) {
     >
       <div style={{ maxWidth: 920, margin: "0 auto" }}>
         <ArchiveReveal>
-          <ArchiveEyebrow index="07" label={copy.faq.eyebrow} />
+          <ArchiveEyebrow index="06" label={copy.faq.eyebrow} />
           <h2 style={{ fontSize: 40, margin: "0 0 40px", textWrap: "balance" }}>{copy.faq.title}</h2>
         </ArchiveReveal>
         <div style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid var(--line)" }}>

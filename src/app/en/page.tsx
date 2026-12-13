@@ -1,4 +1,5 @@
 import "@/components/lp/omoide/omoide.css";
+import "@/components/lp/omoide/reunion.css";
 import { LandingC } from "@/components/lp/omoide/LandingC";
 import { publicPageMetadata } from "@/lib/seo";
 

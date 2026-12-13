@@ -123,18 +123,21 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1A: ["みんなの記憶を、", "一冊の絵本にする。"],
       h1B: ["話したこと、それは", "ぜんぶ絵本になる。"],
       h1C: ["みんなの人生を、", "一冊の絵本にする。"],
-      sub: "5問のAIインタビューで、卒業してからの歩みがイラスト付き絵本に。絵本とプロフィールを本棚で読み合えば、再会の日に話したいことが見つかります。",
+      sub: "5問のAIインタビューに答えるだけで、一人ひとりの「今」がイラスト付き絵本に。URLを配るだけで、同窓会や帰省のまえに仲間の本棚ができあがります。",
       ctaPrimary: "本棚をつくる（無料）",
       ctaSecondary: "見本イメージを見る",
       microcopy: "幹事は本棚を、参加者は自分の絵本を。アカウント登録なし。",
     },
     how: {
       eyebrow: "つくりかた",
-      title: "3ステップでできあがり",
+      title: "話したことが、一冊になるまで",
       steps: [
         { n: "01", t: "本棚をつくる", d: "幹事が本棚名を入力し、参加URLを配るだけ。アカウント登録はいりません。" },
         { n: "02", t: "AIがインタビュー", d: "基本5問・約3分。旧友に話すように、いまの近況を答えるだけ。" },
-        { n: "03", t: "絵本になる", d: "AIが本文とイラストを生成。決済後、数分で読めるようになり、共有リンクで仲間にも届きます。" },
+        { n: "03", t: "原稿と挿絵をつくる", d: "好きな絵のタッチとページ数を選ぶと、AIが回答をもとに本文と挿絵をつくります。" },
+        { n: "04", t: "写真を選ぶ", d: "手元に残したい一枚があれば、表紙や挿絵を自分の写真に差し替えられます。" },
+        { n: "05", t: "自分の言葉に直す", d: "できあがった絵本を読み返し、題名や本文を編集。事実や言い回しを確かめます。" },
+        { n: "06", t: "再会の日にひらく", d: "デジタル絵本を本棚で共有。会場でも、来られなかった友人とも、同じURLから読めます。" },
       ],
     },
     personalization: {
@@ -161,7 +164,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     plans: {
       eyebrow: "料金プラン",
       title: "まずは2ページ無料で。もっと残すならページ数で選ぶ",
-      sub: "2ページの無料ミニ絵本はカード登録もメールも不要。有料プランの決済はStripeです。",
+      sub: "2ページの無料ミニ絵本はカード登録もメールも不要。有料プランはStripeでの決済後、約2〜5分で読めます。紙の本の印刷・配送はありません。",
       freeBanner: {
         badge: "無料お試し",
         title: "2ページ ミニ絵本（そのまま本棚公開OK）",
@@ -170,7 +173,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       },
       fixed: [
         { id: "light", name: "ライト", pages: 6, price: 680, tag: "気軽に1冊" },
-        { id: "standard", name: "スタンダード", pages: 10, price: 980, tag: "いちばん人気", featured: true },
+        { id: "standard", name: "スタンダード", pages: 10, price: 980, tag: "10ページで綴る", featured: true },
         { id: "premium", name: "プレミアム", pages: 16, price: 1480, tag: "じっくり1冊" },
       ],
       customLabel: "カスタム",
@@ -183,7 +186,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     styles: {
       eyebrow: "イラストスタイル",
-      title: "12のタッチから選べる",
+      title: "絵柄を選んで、表紙を見比べる",
       items: ["水彩", "絵本風", "昭和レトロ", "浮世絵", "マンガ", "油絵", "鉛筆", "ドット絵", "アニメ", "水墨画", "クレヨン", "ポップアート"],
     },
     progress: {
@@ -194,22 +197,20 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     share: {
       eyebrow: "共有・コメント",
-      title: "あの日の仲間と、もう一度読む",
+      title: "「卒業から、今日まで。」を読む",
       sub: "公開リンクは無期限。いいねとコメント、AIモデレーション付き。",
       reactions: { like: "いいね", comment: "コメント" },
-      comments: [
-        { who: "ユキ", when: "2分前", txt: "屋上の倉庫、すっかり忘れてた…！絵もそっくり。" },
-        { who: "ナオ", when: "12分前", txt: "あの犬、結局おばあちゃんの家にもらわれたんだよね。なつかしい。" },
-        { who: "ミカ", when: "1時間前", txt: "文化祭のジャージ姿でだいたい合ってる気がする🐕" },
-      ],
+      comments: [],
       input: "コメントを書く…",
       send: "コメントを送信",
-      sampleNote: "※ 見本はイメージです。いいね・コメントは操作を試せるデモで、実際には保存・公開されません。",
+      sampleNote: "※ 見本はイメージです。物語は架空で、写真風の画像はAIで生成しています。いいね・コメントは操作を試せるデモで、実際には保存・公開されません。",
     },
     faq: {
       eyebrow: "よくある質問",
       title: "もうすこし知りたい方へ",
       items: [
+        { q: "文章を書くのが苦手でも作れますか？", a: "はい。質問に短い言葉で答えるだけでも始められます。AIがまとめた文章は、共有する前に自分で書き直せます。" },
+        { q: "写真がほとんど残っていません。", a: "写真がなくても、回答をもとにAIが挿絵を描きます。あとから一枚だけ写真に替えることもできます。" },
         { q: "アカウント登録は必要ですか？", a: "いりません。所有者の証はブラウザのCookieで保持されます。" },
         { q: "共有リンクはいつまで有効ですか？", a: "期限はありません。いつでも見返せます。" },
         { q: "コメントの誹謗中傷が心配です。", a: "コメントは公開前にAIで内容をチェックします。絵本の持ち主と本棚の幹事は、共有ページからコメントを削除できます。通報を受けたコメントはサポートでも削除します。" },
@@ -246,18 +247,21 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       h1A: ["Every story, every life,", "beautifully illustrated."],
       h1B: ["The stories you shared", "deserve a book."],
       h1C: ["Every life story,", "beautifully illustrated."],
-      sub: "Answer five quick questions to turn your life since graduation into an illustrated book. Read each other’s books and profiles before the reunion and find something to talk about when you meet.",
+      sub: "Answer five quick questions about your life right now. AI turns your update into an illustrated book — yours to keep, shareable with one link.",
       ctaPrimary: "Start your shelf — free",
       ctaSecondary: "See a sample preview",
       microcopy: "The organizer creates the shelf. Each guest makes their own book. No account needed.",
     },
     how: {
       eyebrow: "How it works",
-      title: "Three steps. One beautiful book.",
+      title: "From conversation to picture book",
       steps: [
         { n: "01", t: "Create your shelf", d: "Name the shelf and share the invite link. No account needed — anyone with the URL can join." },
         { n: "02", t: "Answer a few questions", d: "Five quick prompts, about three minutes. Feels like catching up over coffee." },
-        { n: "03", t: "Get your illustrated book", d: "AI writes and illustrates your story, page by page. Ready a few minutes after checkout — share the link whenever you like." },
+        { n: "03", t: "Make a draft", d: "Choose an art style and length. AI turns your answers into a story with illustrations." },
+        { n: "04", t: "Pick photos", d: "Replace the cover or any illustration with a photo from your collection if you like." },
+        { n: "05", t: "Read and revise", d: "Check the details, edit the text and choose a title that feels like yours." },
+        { n: "06", t: "Open at the reunion", d: "Share the digital book on the shelf. Send the link to friends who couldn’t make it, too." },
       ],
     },
     personalization: {
@@ -284,7 +288,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     plans: {
       eyebrow: "Pricing",
       title: "Start with 2 free pages, then pick your length",
-      sub: "No card or email needed for your free 2-page mini-book. Paid upgrades use Stripe.",
+      sub: "No card or email needed for your free 2-page mini-book. Paid books are usually ready 2–5 minutes after Stripe checkout. Digital only, with no printing or shipping.",
       freeBanner: {
         badge: "Free trial",
         title: "2-page mini-book (shelf publishing included)",
@@ -293,7 +297,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
       },
       fixed: [
         { id: "light", name: "Light", pages: 6, price: 680, tag: "Just the highlights" },
-        { id: "standard", name: "Standard", pages: 10, price: 980, tag: "Most popular", featured: true },
+        { id: "standard", name: "Standard", pages: 10, price: 980, tag: "10 pages", featured: true },
         { id: "premium", name: "Premium", pages: 16, price: 1480, tag: "The full story" },
       ],
       customLabel: "Custom",
@@ -306,7 +310,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     styles: {
       eyebrow: "Illustration styles",
-      title: "Twelve different looks",
+      title: "Try a cover style",
       items: ["Watercolor", "Storybook", "Showa retro", "Ukiyo-e", "Manga", "Oil paint", "Pencil", "Pixel", "Anime", "Sumi-e", "Crayon", "Pop art"],
     },
     progress: {
@@ -317,22 +321,20 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     },
     share: {
       eyebrow: "Share & comment",
-      title: "Read it together — with the people who were there",
+      title: "Read a sample of “Since Graduation”",
       sub: "Shareable links never expire. Reactions and comments, AI-moderated.",
       reactions: { like: "Like", comment: "Comment" },
-      comments: [
-        { who: "Yuki", when: "2m ago", txt: "I'd completely forgotten the storage shed… and the drawing is spot on." },
-        { who: "Nao", when: "12m ago", txt: "Wasn't that dog adopted by your grandma? Such a sweet memory." },
-        { who: "Mika", when: "1h ago", txt: "Pretty sure we were all wearing that ugly track jacket 🐕" },
-      ],
+      comments: [],
       input: "Leave a comment…",
       send: "Send comment",
-      sampleNote: "* This is a sample for illustration. The likes and comments here are a demo you can try; nothing is saved or published.",
+      sampleNote: "* This is a sample for illustration. The story is fictional and the images are AI-generated. The likes and comments here are a demo you can try; nothing is saved or published.",
     },
     faq: {
       eyebrow: "FAQ",
       title: "Got questions?",
       items: [
+        { q: "What if writing is hard for me?", a: "Short answers are enough. You can edit the AI draft before sharing." },
+        { q: "Do I need photos?", a: "No. AI illustrates your story. You can swap in a photo later." },
         { q: "Do I need an account?", a: "No. Your book is tied to your browser — no sign-up, no login, ever." },
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
         { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. The book's owner and the shelf organizer can delete comments from the share page, and our support team also removes reported comments." },

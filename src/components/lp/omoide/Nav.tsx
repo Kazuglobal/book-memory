@@ -19,10 +19,8 @@ const navLinkStyle: CSSProperties = {
 
 export function Logo() {
   return (
-    <svg width="20" height="20" viewBox="0 0 22 22" fill="none" aria-hidden>
-      <rect x="2" y="3" width="9" height="16" rx="1" fill="var(--ink)" />
-      <rect x="11" y="3" width="9" height="16" rx="1" fill="var(--cobalt)" />
-      <line x1="11" y1="3" x2="11" y2="19" stroke="var(--paper)" strokeWidth="0.7" />
+    <svg width="34" height="29" viewBox="0 0 36 30" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
+      <path d="M18 7Q12 2 4 3v19q8-1 14 4 6-5 14-4V3Q24 2 18 7v19M1 7v18q9-1 17 2 8-3 17-2V7" />
     </svg>
   );
 }

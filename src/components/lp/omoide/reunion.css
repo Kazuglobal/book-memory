@@ -1,0 +1,834 @@
+.omoide.reunion {
+  --bg: #ede7dc;
+  --paper: #f8f5ed;
+  --paper-2: #ded5c3;
+  --ink: #28221c;
+  --ink-2: #463b32;
+  --cobalt: #735029;
+  --accent: #735029;
+  --accent-strong: #54381f;
+  --accent-soft: #ebdfcb;
+  --accent-2: #342619;
+  --ivory: #fff9ed;
+  --gold: #efd29c;
+  --indent: clamp(22px, 5.2vw, 105px);
+}
+.reunion .omoide-lp-header {
+  position: absolute !important;
+  width: 100%;
+  padding: 24px var(--indent) !important;
+  border: none !important;
+  flex-wrap: nowrap;
+  color: var(--ivory);
+  --ink: var(--ivory);
+  --ink-2: var(--ivory);
+  --cobalt: var(--ivory);
+  text-shadow: 0 1px 6px #22190fc2;
+}
+.reunion .omoide-lp-header > a > span:first-of-type {
+  font: 600 22px var(--font-display) !important;
+}
+.reunion .omoide-lp-header .omoide-hide-md {
+  display: none;
+}
+.reunion .omoide-lp-nav {
+  gap: clamp(20px, 2.5vw, 50px) !important;
+}
+.reunion .omoide-lp-nav a {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+.reunion .omoide-lp-nav .btn {
+  background: #2e211845;
+  border: 1px solid #fff9edbd;
+  padding: 11px 23px !important;
+  border-radius: 2px;
+}
+.reunion .omoide-lp-nav .btn:hover {
+  background: #2e211899;
+}
+.reunion .omoide-lp-language > div {
+  background: none !important;
+  border: 0 !important;
+}
+.reunion .omoide-lp-language button {
+  color: var(--ivory) !important;
+  font:
+    14px Georgia,
+    serif !important;
+  background: none !important;
+  text-shadow: 0 1px 4px #2a2017;
+  padding: 6px 8px !important;
+}
+.reunion .omoide-lp-language button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.reunion .omoide-lp-language button + button {
+  border-left: 1px solid #fff6 !important;
+}
+.reunion :is(.omoide-lp-header, .memory-frame, .reunion-invite) :is(a, button):focus-visible {
+  outline-color: var(--ivory);
+}
+
+.memory-track {
+  height: 780svh;
+  background: #201c18;
+}
+.memory-frame {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 420px;
+  overflow: hidden;
+  color: var(--ivory);
+  font-family: var(--font-display);
+  background: #2f2318;
+}
+.memory-still,
+.memory-frame canvas,
+.memory-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -3;
+  object-fit: cover;
+  object-position: var(--focus, 73%) center;
+}
+.memory-frame canvas {
+  z-index: -2;
+}
+.memory-shade {
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(16, 12, 7, 0.55), transparent 22%, transparent 68%, rgba(15, 10, 6, 0.79)),
+    linear-gradient(90deg, rgba(17, 14, 9, 0.74), rgba(24, 18, 12, 0.51) 39%, transparent 74%);
+}
+.memory-board {
+  position: absolute;
+  visibility: hidden;
+  transform-origin: left center;
+}
+.memory-frame[data-last="true"][data-static="true"] .memory-board {
+  visibility: visible !important;
+  width: min(42vw, 33svh) !important;
+  top: 50% !important;
+  left: 70% !important;
+  transform: translate(-50%, -50%) !important;
+}
+.memory-lead,
+.memory-question {
+  position: absolute;
+  left: 9%;
+  top: 47%;
+  transform: translateY(-50%);
+  text-shadow: 0 2px 16px #1a110b70;
+  max-width: 85%;
+}
+.reunion .memory-lead h1 {
+  color: inherit;
+  font-size: clamp(36px, min(4.22vw, 7.4svh), 86px);
+  letter-spacing: 0.058em;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.memory-lead p,
+.reunion-invite p:not(.shelf-binding__brand, .shelf-binding__title) {
+  margin: clamp(18px, 3svh, 40px) 0 clamp(25px, 4.6svh, 56px);
+  font: 500 clamp(15px, 1.16vw, 21px) / 2 var(--font-body);
+  letter-spacing: 0.065em;
+}
+.memory-start {
+  display: inline-flex;
+  gap: 30px;
+  padding: 15px 25px;
+  min-height: 52px;
+  align-items: center;
+  background: var(--ivory);
+  color: var(--ink);
+  font: 600 15px/1.5 var(--font-body);
+  letter-spacing: 0.085em;
+  text-decoration: none;
+  border-radius: 2px;
+  text-shadow: none;
+}
+.memory-start span {
+  font:
+    22px/1 Georgia,
+    serif;
+}
+.memory-start:hover {
+  background: var(--gold);
+}
+.memory-film-link {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  margin-left: 25px;
+  color: var(--ivory);
+  font: 500 15px var(--font-body);
+  text-shadow: 0 1px 5px #160e09;
+}
+.memory-film-link span, .reunion-play span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding-left: 2px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+}
+.memory-film-link:hover, .reunion-play:hover { color: var(--gold); }
+.reunion-film {
+  padding: clamp(42px, 6vw, 96px) var(--indent) clamp(50px, 7vw, 110px);
+  background: radial-gradient(ellipse at 50% 80%, #493222, #211812 74%);
+  color: var(--ivory);
+  text-align: center;
+}
+.omoide.reunion .reunion-film h2 {
+  margin: 0 0 clamp(22px, 3vw, 46px);
+  font: 500 clamp(19px, 3.1vw, 46px)/1.55 var(--font-display);
+  letter-spacing: .06em;
+  text-wrap: balance;
+}
+.reunion-screen {
+  max-width: 1080px;
+  margin: auto;
+  position: relative;
+  background: #160e09;
+  box-shadow: 0 24px 52px -18px #0e0906bf;
+}
+.reunion-screen video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.reunion-play {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 13px;
+  padding-bottom: 5%;
+  background: linear-gradient(transparent 60%, #120b06e0);
+  color: var(--ivory);
+  cursor: pointer;
+  font: 500 clamp(14px, 1.5vw, 20px)/30px var(--font-body);
+  letter-spacing: .08em;
+}
+.reunion-play time { font: 15px/30px Georgia, serif; color: var(--gold); }
+.reunion-film :focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
+@media (max-width: 700px) {
+  .memory-film-link { display: flex; width: fit-content; margin: 8px 0 0; font-size: 14px; }
+  .reunion-play { padding-bottom: 3%; }
+}
+@media (max-height: 510px) and (max-width: 700px) {
+  .memory-film-link { display: none; }
+}
+.memory-question {
+  word-break: auto-phrase;
+  font-size: clamp(30px, 3.25vw, 66px);
+  max-width: min(43%, 13em);
+  line-height: 1.75;
+  text-wrap: balance;
+  letter-spacing: 0.07em;
+  text-shadow: 0 1px 10px #18120c;
+}
+.memory-footer {
+  position: absolute;
+  bottom: 5.4%;
+  left: var(--indent);
+  right: var(--indent);
+  display: flex;
+  gap: 5vw;
+  align-items: center;
+  justify-content: space-between;
+}
+.memory-current {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  letter-spacing: 0.14em;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.memory-current i {
+  font:
+    italic 28px Georgia,
+    serif;
+  color: var(--gold);
+}
+.memory-timeline {
+  display: flex;
+  position: relative;
+  width: min(59vw, 1050px);
+}
+.memory-timeline::before,
+.memory-timeline::after {
+  content: "";
+  height: 1px;
+  background: #fff6;
+  position: absolute;
+  width: 100%;
+  top: 10px;
+  pointer-events: none;
+}
+.memory-timeline::after {
+  background: var(--gold);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+}
+.memory-timeline button {
+  position: relative;
+  flex: 1;
+  min-height: 48px;
+  padding-top: 23px;
+  cursor: pointer;
+  color: #fff9ede0;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 4px #251608;
+}
+.memory-timeline button::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  background: var(--ivory);
+  border-radius: 50%;
+}
+.memory-timeline button:is(:hover, [aria-current]) {
+  color: var(--gold);
+}
+.memory-timeline button:is(:hover, [aria-current])::before {
+  outline: 1px solid var(--gold);
+  outline-offset: 4px;
+  background: var(--gold);
+}
+.memory-skip,
+.memory-scroll {
+  font: 500 13px/1.6 var(--font-body);
+  text-decoration: none;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+  padding-block: 12px;
+}
+.memory-skip span,
+.memory-scroll span {
+  color: var(--gold);
+  margin-left: 8px;
+}
+.memory-scroll {
+  position: absolute;
+  left: 9%;
+  bottom: 17%;
+  cursor: pointer;
+  text-shadow: 0 1px 5px #211;
+}
+.reunion .lp-reveal[data-reveal] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.reunion .lp-step-cell:nth-child(3) {
+  border-right: 0;
+}
+.reunion .lp-step-cell:nth-child(n + 4) {
+  border-top: 1px solid var(--line);
+}
+.reunion-classes {
+  padding: 0 var(--indent) 24px;
+  background: var(--paper);
+}
+.reunion-classes summary {
+  cursor: pointer;
+  text-align: center;
+  padding: 24px 0;
+  font-size: 16px;
+}
+.reunion [data-shelf-archive] {
+  --cobalt: #735029;
+}
+.reunion .memory-board {
+  pointer-events: none;
+}
+.reunion-invite {
+  padding: clamp(64px, 9vw, 154px) 5%;
+  background:
+    linear-gradient(90deg, #261b11a1, #21170ee0),
+    url(/lp/memory/1.webp) center / cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7vw;
+  color: var(--ivory);
+}
+.reunion .reunion-invite h2 {
+  font-size: clamp(25px, 2.7vw, 50px);
+  line-height: 1.7;
+  font-weight: 500;
+}
+.reunion-invite .reunion-cover {
+  width: clamp(175px, 21vw, 370px);
+  transform: rotate(-5deg);
+}
+.reunion-invite a + a {
+  display: inline-block;
+  margin: 18px;
+  text-underline-offset: 6px;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.reunion-cover {
+  aspect-ratio: 1/1.4;
+  width: 100%;
+}
+@media (max-width: 980px) {
+  .reunion .omoide-lp-nav {
+    width: auto;
+    margin-left: auto;
+    gap: 18px !important;
+  }
+  .reunion .omoide-lp-nav a:not(.btn) {
+    display: none;
+  }
+  .reunion .omoide-lp-language {
+    order: 2;
+    margin: 0;
+  }
+  .memory-timeline button span {
+    display: none;
+  }
+  .memory-timeline {
+    align-self: flex-end;
+  }
+  .memory-timeline button {
+    min-height: 42px;
+  }
+  .memory-timeline button::before {
+    top: 18px;
+  }
+  .memory-timeline::before,
+  .memory-timeline::after {
+    top: 20px;
+  }
+}
+@media (max-width: 700px), (max-aspect-ratio: 19/20) {
+  .reunion .omoide-lp-header {
+    padding: 16px var(--indent) !important;
+    gap: 6px;
+  }
+  .reunion .omoide-lp-header > a > span:first-of-type {
+    font-size: 17px !important;
+  }
+  .reunion .omoide-lp-header svg {
+    width: 25px;
+  }
+  .reunion .omoide-lp-nav .btn {
+    font-size: 12px !important;
+    padding: 7px 11px !important;
+  }
+  .memory-shade {
+    background: linear-gradient(180deg, #1b130dd9, #1c18128c 43%, #17100b28 68%, #150f0bc9 97%);
+  }
+  .memory-lead,
+  .memory-question {
+    left: 6%;
+    top: 20%;
+    transform: none;
+    max-width: 90%;
+  }
+  .reunion .memory-lead h1 {
+    font-size: min(7.3vw, 5svh);
+    letter-spacing: 0.025em;
+    line-height: 1.65;
+  }
+  .memory-lead p {
+    font-size: clamp(14px, 3.4vw, 18px);
+    max-width: 24em;
+    line-height: 1.85;
+    margin: 2.5svh 0 3.5svh;
+  }
+  .memory-start {
+    font-size: 14px;
+    padding: 12px 20px;
+    min-height: 46px;
+  }
+  .memory-question {
+    font-size: clamp(23px, 5.5vw, 34px);
+    top: 14%;
+  }
+  .memory-frame[data-last="true"][data-static="true"] .memory-board {
+    left: 50% !important;
+    top: 56% !important;
+  }
+  .memory-footer {
+    flex-wrap: wrap;
+    gap: 0;
+    bottom: 2%;
+  }
+  .memory-current {
+    font-size: 15px;
+    gap: 9px;
+  }
+  .memory-timeline {
+    order: 3;
+    width: 100%;
+  }
+  .memory-scroll {
+    bottom: 16%;
+    left: 6%;
+    font-size: 12px;
+  }
+  .reunion-invite {
+    flex-direction: column;
+    text-align: center;
+  }
+  .reunion .reunion-invite h2:not([data-shelf-archive] *) {
+    font-size: min(5.2vw, 30px) !important;
+  }
+  .reunion-invite a {
+    display: flex;
+    width: fit-content;
+    margin-inline: auto;
+  }
+}
+@media (max-height: 640px) {
+  .memory-scroll {
+    display: none;
+  }
+  .memory-lead p {
+    margin: 12px 0 18px;
+    font-size: 14px;
+  }
+  .memory-footer {
+    bottom: 2%;
+  }
+  .reunion .omoide-lp-header {
+    padding-block: 9px !important;
+  }
+}
+@media (max-width: 374px) {
+  .reunion .omoide-lp-nav {
+    display: none !important;
+  }
+  .reunion .omoide-lp-language {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-track {
+    height: 550svh;
+  }
+}
+
+.reunion .book-stage {
+  container-type: inline-size;
+}
+.reunion .book-nav {
+  z-index: 12;
+}
+.reunion .book-spread {
+  perspective: 1450px;
+  transition: transform .9s ease-in-out;
+  box-shadow: 0 0 0 4px #1c3544, 0 3px 0 4px #0c1e29, 0 20px 30px -12px #301e13a0;
+}
+.reunion .book-stage[data-closed] .book-spread {
+  background: transparent;
+  box-shadow: none;
+  transform: translateX(-25%);
+}
+.reunion .book-stage[data-closed="back"] .book-spread { transform: translateX(25%); }
+.reunion .book-stage[data-closed] .book-spread::before,
+.reunion .book-stage[data-closed] .book-spread::after { display: none; }
+.reunion .book-stage[data-closed] .book-leaf { box-shadow: 0 12px 20px -8px #140c077d; }
+.reunion .book-leaf-face > .paper-tex {
+  background: linear-gradient(#fff9eacc,#fff9eacc), url(/book-grain.svg), #f7eddb;
+  padding: 4cqw !important;
+}
+.reunion .book-leaf-face > .paper-tex::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  background: linear-gradient(90deg,#3b291e38,transparent 12%,#fff9ea1a 89%,#83572c0a);
+}
+.reunion .book-leaf-face.back > .paper-tex::after,
+.reunion .sample-turn-overlay--anchor-left .sample-leaf__face--back .paper-tex::after,
+.reunion .sample-turn-overlay--anchor-right .sample-leaf__face--front .paper-tex::after {
+  transform: scaleX(-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reunion .book-spread { transition: none; }
+}
+.reunion .book-leaf-face .paper-tex > div {
+  min-height: 0;
+}
+.reunion .book-leaf-face > .sample-art {
+  padding-inline: 1.8cqw !important;
+}
+.reunion .sample-plate {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  /* Let the diffuse ink extend into the margins. Only the leaf clips the ink. */
+  overflow: visible;
+}
+.reunion .sample-art > div:last-child { padding-inline: 2.2cqw; }
+.reunion .sample-text > div:first-child {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.reunion .book-leaf-face .shelf-binding__label {
+  gap: 1.2cqw;
+}
+@media (max-width: 600px) {
+  .reunion .book-stage {
+    aspect-ratio: 1.22 !important;
+  }
+  .reunion .book-nav {
+    top: calc(100% + 27px);
+  }
+  .reunion .book-nav.prev {
+    left: 0;
+  }
+  .reunion .book-nav.next {
+    right: 0;
+  }
+  .reunion .book-leaf-face > .paper-tex {
+    gap: 1cqw !important;
+  }
+
+}
+
+@media (min-width: 701px) and (min-aspect-ratio: 1/1) {
+  .memory-frame[data-last="true"] .memory-question { max-width: 38%; }
+}
+
+/* The overlay is a static stage; all motion lives on the segmented leaf
+   inside it, driven per-frame by useTurnMotion through CSS custom
+   properties (--turn-angle / --turn-joint / --turn-lift / --turn-glow /
+   --turn-shade / --turn-fade) — no keyframes. */
+.sample-turn-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  pointer-events: none;
+  perspective: 1550px;
+  transform-style: preserve-3d;
+}
+
+.sample-turn-overlay--anchor-left { perspective-origin: 0 42%; }
+.sample-turn-overlay--anchor-right { perspective-origin: 100% 42%; }
+.sample-turn-overlay--right {
+  right: 0;
+  width: 50%;
+}
+
+.sample-turn-overlay--left {
+  left: 0;
+  width: 50%;
+}
+
+.sample-turn-overlay--full,
+.sample-turn-overlay--mobile {
+  left: 0;
+  width: 100%;
+}
+
+/* Light catching the turn area while the leaf stands */
+.sample-turn-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 253, 246, 0) 0%,
+    rgba(255, 253, 246, 0.18) 40%,
+    rgba(255, 253, 246, 0.45) 50%,
+    rgba(255, 253, 246, 0.18) 60%,
+    rgba(255, 253, 246, 0) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(var(--turn-glow, 0) * 0.55);
+  z-index: 2;
+}
+
+/* Shadow the standing leaf casts toward the fore-edge */
+.sample-turn-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3% 0 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(52, 38, 24, 0.02),
+    rgba(52, 38, 24, 0.14) 55%,
+    rgba(52, 38, 24, 0.24)
+  );
+  filter: blur(10px);
+  transform: translateX(var(--turn-shadow-x, 0%));
+  opacity: var(--turn-shade, 0);
+  z-index: 1;
+}
+
+.sample-turn-overlay--anchor-right::after {
+  inset: 0 0 0 -3%;
+  background: linear-gradient(
+    270deg,
+    rgba(52, 38, 24, 0.02),
+    rgba(52, 38, 24, 0.14) 55%,
+    rgba(52, 38, 24, 0.24)
+  );
+}
+
+/* --- Segmented paper mesh --- */
+.sample-leaf__seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.sample-turn-overlay--anchor-left .sample-leaf__seg {
+  transform-origin: left center;
+}
+
+.sample-turn-overlay--anchor-right .sample-leaf__seg {
+  transform-origin: right center;
+}
+
+/* Root strip carries the main spine rotation and the lift off the surface */
+.sample-leaf__seg--root {
+  transform: translateZ(var(--turn-lift, 0px)) rotateY(var(--turn-angle, 0deg));
+}
+
+.sample-turn-overlay--anchor-left .sample-leaf__seg--root {
+  left: 0;
+}
+
+.sample-turn-overlay--anchor-right .sample-leaf__seg--root {
+  right: 0;
+}
+
+/* Each joint adds a small relative rotation — the paper bows as it turns */
+.sample-leaf__seg--joint {
+  width: 100%;
+  transform: rotateY(var(--turn-joint, 0deg));
+}
+
+.sample-turn-overlay--anchor-left .sample-leaf__seg--joint {
+  left: 100%;
+}
+
+.sample-turn-overlay--anchor-right .sample-leaf__seg--joint {
+  right: 100%;
+}
+
+/* Clips the strip's slice out of the full-size faces. Slight horizontal
+   overhang hides hairline seams between neighbouring strips. */
+.sample-leaf__clip {
+  position: absolute;
+  inset: 0 -1.5px;
+  overflow: hidden;
+}
+
+/* The paper is lit continuously across the whole arc, including its reverse. */
+.sample-leaf__clip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--shade-direction, 90deg),
+    rgb(49 31 14 / var(--shade-start, 0)), rgb(49 31 14 / var(--shade-end, 0)));
+  z-index: 3;
+}
+.sample-turn-overlay--anchor-right { --shade-direction: 270deg; }
+
+/* The paper's free fore-edge: a crisp line + soft shadow so the moving
+   leaf reads against the identically-coloured page beneath it. */
+.sample-leaf__seg--tip .sample-leaf__clip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: clamp(8px, 18%, 18px);
+  pointer-events: none;
+  background: linear-gradient(
+    270deg,
+    rgba(52, 38, 24, 0.32),
+    rgba(52, 38, 24, 0.1) 45%,
+    rgba(52, 38, 24, 0) 100%
+  );
+  opacity: calc(var(--turn-shade, 0) * 0.9);
+  z-index: 4;
+}
+
+.sample-turn-overlay--anchor-right .sample-leaf__seg--tip .sample-leaf__clip::before {
+  right: auto;
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(52, 38, 24, 0.32),
+    rgba(52, 38, 24, 0.1) 45%,
+    rgba(52, 38, 24, 0) 100%
+  );
+}
+
+.sample-leaf__face {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: var(--turn-fade, 1);
+}
+
+.sample-turn-overlay--anchor-left .sample-leaf__face {
+  left: 0;
+}
+
+.sample-turn-overlay--anchor-right .sample-leaf__face {
+  right: 0;
+}
+
+.sample-leaf__face > * {
+  height: 100%;
+}
+
+/* Each strip swaps its own faces at 90° */
+.sample-leaf__face--back {
+  visibility: hidden;
+}
+
+.sample-leaf__clip--reverse .sample-leaf__face--front {
+  visibility: hidden;
+}
+
+.sample-leaf__clip--reverse .sample-leaf__face--back {
+  visibility: visible;
+}
+
+/* Keep the landscape sample intact above the reader’s title plate. */
+.reunion .shelf-inline-reader .archive-cover__art {
+  inset: 9% 7% auto 9%;
+  width: 84%;
+  height: 48%;
+  object-fit: contain;
+}

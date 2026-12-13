@@ -8,14 +8,14 @@ describe("english home page", () => {
     vi.resetModules();
   });
 
-  it("renders the variant C 'Storybook Shelf' landing page in English", async () => {
+  it("renders the graduation journey and sample shelf in English", async () => {
     const { default: EnglishHomePage } = await import("@/app/en/page");
     const markup = renderToStaticMarkup(React.createElement(EnglishHomePage));
 
     // brand + hero (English copy)
     expect(markup).toContain("omoide");
-    expect(markup).toContain("The years between, finally written down");
-    expect(markup).toContain("beautifully illustrated.");
+    expect(markup).toContain("From graduation");
+    expect(markup).toContain("to reunion.");
     expect(markup).toContain("Start your shelf");
 
     // CTAs wired to real app routes
@@ -38,7 +38,7 @@ describe("english home page", () => {
     expect(markup).toContain("omoide-root");
 
     // must NOT fall back to the Japanese hero copy
-    expect(markup).not.toContain("あの頃は、そして今は");
+    expect(markup).not.toContain("卒業から、再会まで。");
   });
 
   it("exposes canonical + hreflang metadata for the /en route", async () => {

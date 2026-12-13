@@ -20,16 +20,19 @@ describe("home page", () => {
     vi.resetModules();
   });
 
-  it("renders the variant C 'Storybook Shelf' landing page from the design handoff", async () => {
+  it("renders the graduation journey, sample shelf and publishing flow", async () => {
     const { default: HomePage } = await import("@/app/page");
     const markup = renderToStaticMarkup(await HomePage());
 
     // brand + hero
     expect(markup).toContain("omoide");
-    expect(markup).toContain("あの頃は、そして今は");
-    expect(markup).toContain("みんなの人生を、");
-    expect(markup).toContain("一冊の絵本にする。");
-    expect(markup).toContain("本棚をつくる（無料）");
+    expect(markup).toContain("卒業から、再会まで。");
+    expect(markup).toContain("あなたの歩みを、一冊に。");
+    expect(markup).toContain("12種類の絵柄");
+    expect(markup).not.toContain("フィルム写真風");
+    expect(markup).toContain("自分の言葉でプロフィールを添えられます");
+    expect(markup).toContain("/lp/film/omoidana.mp4");
+    expect(markup).toContain("無料で本棚をつくる");
 
     // CTAs wired to real app routes
     expect(markup).toContain('href="/shelf/new"');
@@ -62,6 +65,6 @@ describe("home page", () => {
 
     expect(markup).toContain("Start your shelf");
     expect(markup).toContain("Taking Over the Farm");
-    expect(markup).not.toContain("本棚をつくる（無料）");
+    expect(markup).not.toContain("無料で本棚をつくる");
   });
 });

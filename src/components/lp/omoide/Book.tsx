@@ -5,7 +5,11 @@
 // and back (left page once flipped). Click leaf or use arrows to navigate.
 // Ported from the Claude Design handoff (components/book.jsx).
 
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import PrintedArt from "../../PrintedArt";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { buildMesh } from "../../TurningLeaf";
+import { easePageTurn, paintLeaf } from "./sampleTurn";
+import { sceneUrl } from "./sceneUrl";
 import { useReducedMotion } from "./useReducedMotion";
 import type { Locale } from "./copy";
 
@@ -23,38 +27,24 @@ type SamplePage =
     }
   | { kind: "back"; title: string; line: string; style?: string };
 
-// "Where everyone is now" — life-update illustrations from
-// scripts/generate-lp-book-images.mjs (reused from the shelf scene set).
-const COVERS_DIR = "/lp/covers/life";
-const BOOK_IMG = {
-  cover: `${COVERS_DIR}/classA-bakery-morning.webp`,
-  nurse: `${COVERS_DIR}/featured-nurse-dawn.webp`,
-  ramen: `${COVERS_DIR}/featured-ramen-shop.webp`,
-  nursery: `${COVERS_DIR}/featured-nursery-teacher.webp`,
-  programmer: `${COVERS_DIR}/featured-programmer-night.webp`,
-  flowershop: `${COVERS_DIR}/featured-flower-shop.webp`,
-};
-
-// Storybook content for the demo: "あの教室のみんなは、今" — a reunion picture
-// book that reveals what each old classmate is up to today.
+// Fictional copy for the same photo sequence as the opening, in reading order.
 const SAMPLE_PAGES_JA: SamplePage[] = [
-  { kind: "cover", title: "あの教室のみんなは、今", subtitle: "2026年・同窓会の前に", author: "ユキ・ナオ・ミカ・ケン・サキ", img: BOOK_IMG.cover },
-  { kind: "spread", lTxt: "来月は、十年ぶりの同窓会。あの頃の仲間は、今どこで何をしているんだろう。", rIllo: "夜勤明けのナースステーション", rImg: BOOK_IMG.nurse },
-  { kind: "spread", lIllo: "湯気の向こうの厨房", lImg: BOOK_IMG.ramen, rTxt: "ユキは今、夜勤明けの看護師。ナオは三代目として、父の味を継いだラーメン屋の店主になっていた。" },
-  { kind: "spread", lTxt: "ミカは保育士になって、毎日子どもたちと園庭を走りまわっている。ケンは画面の向こうでコードを書く、夜型のエンジニアに。", rIllo: "園庭でのひととき", rImg: BOOK_IMG.nursery },
-  { kind: "spread", lIllo: "モニターの灯り", lImg: BOOK_IMG.programmer, rTxt: "サキは小さな花屋をオープンしたばかり。「今度の同窓会には、お祝いの花を持っていくね」と書いてあった。" },
-  { kind: "spread", lTxt: "知らなかった「今」が、絵本になって届く。会場で会ったとき、もう話したいことだらけだ。", rIllo: "開店前の花屋", rImg: BOOK_IMG.flowershop },
-  { kind: "back", title: "つづきは、当日に", line: "あの頃の仲間の「今」を知って、再会はもっと話したいことだらけになる。" },
+  { kind: "cover", title: "卒業から、今日まで。", subtitle: "", author: "見本", img: sceneUrl(1) },
+  { kind: "spread", lTxt: "卒業式が終わっても、しばらく窓際の席に座っていた。", rIllo: "教室の机の上の卒業証書", rImg: sceneUrl(1) },
+  { kind: "spread", lIllo: "朝のホームと鞄", lImg: sceneUrl(2), rTxt: "東京へ発つ朝。駅まで父が持ってくれた鞄は、思ったより重かった。" },
+  { kind: "spread", lTxt: "出版社の机には、いつも飲みかけのコーヒー。気づけば、また終電だ。", rIllo: "初めての机", rImg: sceneUrl(3) },
+  { kind: "spread", lIllo: "実家の台所", lImg: sceneUrl(6), rTxt: "父のパン屋を継いで五年。いまは朝四時に、私が台所の明かりをつける。" },
+  { kind: "spread", lTxt: "「明日の朝、店に寄るよ」。乾杯の前に、もう次の約束ができた。", rIllo: "同窓会の乾杯", rImg: sceneUrl(7) },
+  { kind: "back", title: "おしまい", line: "卒業から、今日まで。" },
 ];
-
 const SAMPLE_PAGES_EN: SamplePage[] = [
-  { kind: "cover", title: "Where Everyone Is Now", subtitle: "Before the reunion, 2026", author: "Yuki, Nao, Mika, Ken, Saki", img: BOOK_IMG.cover },
-  { kind: "spread", lTxt: "Next month: our 10-year reunion. I wonder where everyone ended up, and what they're doing now.", rIllo: "Nurses' station at dawn", rImg: BOOK_IMG.nurse },
-  { kind: "spread", lIllo: "Steam over the kitchen", lImg: BOOK_IMG.ramen, rTxt: "Yuki's a nurse now, just off a night shift. Nao took over his father's ramen shop as the third-generation owner." },
-  { kind: "spread", lTxt: "Mika became a nursery teacher, chasing kids around the playground every day. Ken codes through the night now, a screen-lit engineer.", rIllo: "A morning in the schoolyard", rImg: BOOK_IMG.nursery },
-  { kind: "spread", lIllo: "Glow of the monitor", lImg: BOOK_IMG.programmer, rTxt: "Saki just opened a tiny flower shop. \"I'll bring flowers to the reunion,\" she wrote." },
-  { kind: "spread", lTxt: "Everyone's \"now\" arrives as a picture book before we even meet. By the time we're face to face, there's already so much to talk about.", rIllo: "Before opening", rImg: BOOK_IMG.flowershop },
-  { kind: "back", title: "To be continued, in person", line: "Knowing everyone's \"now\" means there's even more to talk about when we finally meet again." },
+  { kind: "cover", title: "Since Graduation", subtitle: "", author: "Sample", img: sceneUrl(1) },
+  { kind: "spread", lTxt: "After graduation, I sat by the window for a while.", rIllo: "A diploma on a school desk", rImg: sceneUrl(1) },
+  { kind: "spread", lIllo: "Bag at the station", lImg: sceneUrl(2), rTxt: "Dad carried my bag to the station. I never knew how heavy it was until he handed it back." },
+  { kind: "spread", lTxt: "In Tokyo I worked in publishing. Half a cup of coffee left on my desk. The last train home, again.", rIllo: "My first desk", rImg: sceneUrl(3) },
+  { kind: "spread", lIllo: "Kitchen at home", lImg: sceneUrl(6), rTxt: "Five years since I took over Dad’s bakery. Now I turn the kitchen lights on at four." },
+  { kind: "spread", lTxt: "“I’ll drop in tomorrow.” Before the first toast, we already had plans to meet again.", rIllo: "Raising a glass", rImg: sceneUrl(7) },
+  { kind: "back", title: "The end", line: "Since Graduation" },
 ];
 
 function getSamplePages(locale: Locale, style: string): SamplePage[] {
@@ -63,63 +53,20 @@ function getSamplePages(locale: Locale, style: string): SamplePage[] {
 }
 
 function CoverFace({
-  page,
-  accent,
-  brand,
+  page, brand,
 }: {
   page: Extract<SamplePage, { kind: "cover" }>;
   accent?: string;
   brand: string;
 }) {
   return (
-    <div
-      className="paper-tex"
-      style={{
-        width: "100%",
-        height: "100%",
-        padding: 22,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        background: `linear-gradient(160deg, ${accent || "var(--accent-soft)"}, var(--paper-2))`,
-        color: "var(--ink)",
-      }}
-    >
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", opacity: 0.55 }}>
-        {brand}
+    <div className="shelf-binding" style={{ width: "100%", height: "100%" }}>
+      {page.img && <PrintedArt cover src={page.img} alt="" loading="lazy" />}
+      <div className="shelf-binding__label">
+        <p className="shelf-binding__brand">{brand}</p>
+        <p className="shelf-binding__title">{page.title}</p>
+        <p className="shelf-binding__author">{page.author}</p>
       </div>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
-        {page.img ? (
-          <img
-            src={page.img}
-            alt={page.title}
-            style={{
-              width: "70%",
-              aspectRatio: "1.2/1",
-              objectFit: "cover",
-              borderRadius: 8,
-              border: "1px solid rgba(31,27,22,.12)",
-              alignSelf: "center",
-              display: "block",
-              boxShadow: "0 4px 14px -6px rgba(31,27,22,.35)",
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              width: "70%",
-              aspectRatio: "1.2/1",
-              background: "repeating-linear-gradient(135deg, rgba(31,27,22,0.12) 0 1px, transparent 1px 8px), rgba(255,255,255,0.45)",
-              borderRadius: 8,
-              border: "1px solid rgba(31,27,22,.12)",
-              alignSelf: "center",
-            }}
-          />
-        )}
-        <h3 style={{ fontFamily: "var(--font-display)", fontSize: 22, margin: 0, textAlign: "center" }}>{page.title}</h3>
-        <div style={{ fontSize: 10, textAlign: "center", color: "var(--ink-3)", letterSpacing: ".05em" }}>{page.subtitle}</div>
-      </div>
-      <div style={{ fontSize: 10, textAlign: "center", color: "var(--ink-2)", fontFamily: "var(--font-display)" }}>{page.author}</div>
     </div>
   );
 }
@@ -138,7 +85,7 @@ function SpreadHalf({
   const isText = !!content.txt;
   return (
     <div
-      className="paper-tex"
+      className={isText ? "paper-tex sample-text" : "paper-tex sample-art"}
       style={{
         width: "100%",
         height: "100%",
@@ -155,7 +102,7 @@ function SpreadHalf({
         <div
           style={{
             fontFamily: "var(--font-display)",
-            fontSize: 11,
+            fontSize: "clamp(11px, 2.75cqw, 17px)",
             lineHeight: 1.85,
             color: "var(--ink)",
             letterSpacing: ".02em",
@@ -168,21 +115,9 @@ function SpreadHalf({
           {content.txt}
         </div>
       ) : (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="sample-plate">
           {content.img ? (
-            <img
-              src={content.img}
-              alt={content.illo ?? ""}
-              style={{
-                flex: 1,
-                width: "100%",
-                minHeight: 0,
-                objectFit: "cover",
-                borderRadius: 4,
-                border: "1px solid rgba(31,27,22,.08)",
-                display: "block",
-              }}
-            />
+            <PrintedArt src={content.img} alt={content.illo ?? ""} loading="lazy" />
           ) : (
             <div
               style={{
@@ -268,6 +203,42 @@ function buildLeaves(
   return leaves;
 }
 
+function MovingPage({ leaf, board, forward, done }: {
+  leaf: Leaf;
+  board: boolean;
+  forward: boolean;
+  done: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const segments = board ? 1 : 9;
+  const anchor = forward ? "left" : "right";
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    let frame: number;
+    const start = performance.now();
+    const tick = (time: number) => {
+      const t = Math.min(1, Math.max(0, (time - start) / 900));
+      paintLeaf(node, easePageTurn(t), {
+        direction: forward ? -1 : 1, segments, bendMaxDeg: board ? 0 : 54,
+        liftPx: 3, fade: false, durationMs: 900,
+      });
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else done();
+    };
+    tick(start);
+    return () => cancelAnimationFrame(frame);
+  }, [board, done, forward, segments]);
+
+  const face = (content: ReactNode) => <div className="book-leaf-face">{content}</div>;
+  return (
+    <div aria-hidden="true" ref={ref}
+      className={`sample-turn-overlay sample-turn-overlay--${forward ? "right" : "left"} sample-turn-overlay--anchor-${anchor}`}>
+      {buildMesh(segments, anchor, face(forward ? leaf.front : leaf.back), face(forward ? leaf.back : leaf.front))}
+    </div>
+  );
+}
+
 export interface BookProps {
   width?: number;
   height?: number;
@@ -284,7 +255,7 @@ export function Book({
   height = 360,
   locale = "ja",
   accentColor,
-  style = "Watercolor / 水彩",
+  style = "",
   autoFlip = false,
   controls = true,
   initialLeaf = 0,
@@ -298,10 +269,18 @@ export function Book({
   const [flipped, setFlipped] = useState(initialLeaf);
   const max = leaves.length;
 
-  const next = useCallback(() => setFlipped((f) => Math.min(f + 1, max)), [max]);
-  const prev = useCallback(() => setFlipped((f) => Math.max(f - 1, 0)), []);
-
   const reducedMotion = useReducedMotion();
+  const [moving, setMoving] = useState<{ index: number; forward: boolean } | null>(null);
+  const finishTurn = useCallback(() => setMoving(null), []);
+  const go = (target: number) => {
+    if (target === flipped || target < 0 || target > max) return;
+    setMoving(reducedMotion || Math.abs(target - flipped) > 1
+      ? null
+      : { index: Math.min(target, flipped), forward: target > flipped });
+    setFlipped(target);
+  };
+  const next = () => go(flipped + 1);
+  const prev = () => go(flipped - 1);
 
   useEffect(() => {
     // 「動きを減らす」設定では勝手にめくらない。
@@ -321,7 +300,7 @@ export function Book({
   }, [autoFlip, max, reducedMotion]);
 
   return (
-    <div className="book-stage" style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
+    <div className="book-stage" data-closed={flipped === 0 ? "front" : flipped === max ? "back" : undefined} style={{ width: "100%", maxWidth: width, aspectRatio: `${width} / ${height}`, position: "relative" }}>
       {controls && (
         <>
           <button className="book-nav prev" onClick={prev} disabled={flipped === 0} aria-label={locale === "ja" ? "前のページ" : "Previous page"}>
@@ -340,7 +319,7 @@ export function Book({
             <div
               key={i}
               className={"book-leaf" + (isFlipped ? " flipped" : "")}
-              style={{ zIndex: z }}
+              style={{ zIndex: z, visibility: moving?.index === i && !reducedMotion ? "hidden" : undefined }}
               onClick={() => {
                 if (isFlipped) prev();
                 else next();
@@ -352,13 +331,18 @@ export function Book({
             </div>
           );
         })}
+        {moving && !reducedMotion && (
+          <MovingPage key={moving.index + String(moving.forward)}
+            leaf={leaves[moving.index]} board={moving.index === 0 || moving.index === max - 1}
+            forward={moving.forward} done={finishTurn} />
+        )}
       </div>
       {controls && (
         <div style={{ position: "absolute", bottom: -34, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 0 }}>
           {leaves.map((_, i) => (
             <button
               key={i}
-              onClick={() => setFlipped(i)}
+              onClick={() => go(i)}
               // A 24px target (WCAG 2.5.8) that still draws the 6px dot: the
               // padding is clickable, the background is clipped to the content box.
               style={{
@@ -368,7 +352,7 @@ export function Book({
                 padding: 9,
                 border: 0,
                 cursor: "pointer",
-                backgroundColor: i < flipped ? "var(--cobalt)" : "var(--line)",
+                backgroundColor: i === Math.min(flipped, max - 1) ? "var(--cobalt)" : "var(--line)",
                 backgroundClip: "content-box",
                 transition: "background-color .15s",
               }}

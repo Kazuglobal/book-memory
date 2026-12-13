@@ -38,6 +38,17 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<Phase>("q-typing");
   const [paused, setPaused] = useState(false);
+  const [onscreen, setOnscreen] = useState(false);
+  const demo = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!demo.current || typeof IntersectionObserver === "undefined") {
+      setOnscreen(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setOnscreen(entry.isIntersecting));
+    observer.observe(demo.current);
+    return () => observer.disconnect();
+  }, []);
   // "Reduce motion" readers get a still demo they can start themselves (UX-08).
   const reducedMotion = useReducedMotion();
   useEffect(() => {
@@ -49,7 +60,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
   const settleMs = 1100;
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || !onscreen) return;
     const cur = turns[step];
     let t: ReturnType<typeof setTimeout>;
     if (phase === "q-typing") {
@@ -77,7 +88,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
       }, settleMs + 200);
     }
     return () => clearTimeout(t);
-  }, [step, phase, paused, total, turns]);
+  }, [step, phase, paused, total, turns, onscreen]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -109,7 +120,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
 
   return (
     <section
-      id="demo"
+      id="demo" ref={demo}
       className="omoide-pad"
       style={{
         padding: "88px 56px",
@@ -220,7 +231,7 @@ export function InterviewDemo({ copy }: { copy: Copy }) {
                   height: 7,
                   borderRadius: "50%",
                   background: "var(--cobalt)",
-                  animation: paused ? "none" : "float-y 1.4s ease-in-out infinite",
+
                 }}
               />
               <span

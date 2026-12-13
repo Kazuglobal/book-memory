@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="560" viewBox="0 0 400 560" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold" x2="1" y2=".35">
+      <stop stop-color="#947044"/><stop offset=".24" stop-color="#ffe3a2"/><stop offset=".52" stop-color="#c79a50"/><stop offset=".78" stop-color="#fff1b7"/><stop offset="1" stop-color="#a77938"/>
+    </linearGradient>
+    <path id="ridge" d="M0 462 Q45 460 115 504 T242 526 T400 454"/>
+    <path id="sea" d="M0 490 C100 590 225 432 400 529"/>
+    <path id="swallow" d="M0 5 Q18 5 25 13 Q35 1 58 0 Q38 6 27 22 L24 18 18 24 20 16 Q15 10 0 5"/>
+    <path id="ray" d="M210 477v-10"/>
+    <g id="rays">
+      <use href="#ray"/><use href="#ray" transform="rotate(9 210 499)"/><use href="#ray" transform="rotate(18 210 499)"/>
+      <use href="#ray" transform="rotate(27 210 499)"/><use href="#ray" transform="rotate(36 210 499)"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="url(#gold)" stroke-width="1">
+    <path d="M42 498V22H378V498 M51 492V31H153 M268 31H369V492" opacity=".72"/>
+    <path d="M43 49L69 23M351 23L378 50M51 107v167M369 107v167" stroke-width="2"/>
+    <path d="M155 44h35M230 44h35M61 305h298" opacity=".7"/>
+    <g stroke-width=".95">
+      <use href="#ridge"/><use href="#ridge" y="5"/><use href="#ridge" y="10"/><use href="#ridge" y="15"/><use href="#ridge" y="20"/>
+      <use href="#ridge" y="25"/><use href="#ridge" y="30"/><use href="#ridge" y="35"/><use href="#ridge" y="40"/><use href="#ridge" y="45"/>
+    </g>
+    <g opacity=".8" stroke-width=".8">
+      <use href="#sea"/><use href="#sea" y="4"/><use href="#sea" y="8"/><use href="#sea" y="12"/><use href="#sea" y="16"/><use href="#sea" y="20"/>
+      <use href="#sea" y="24"/><use href="#sea" y="28"/><use href="#sea" y="32"/><use href="#sea" y="36"/><use href="#sea" y="40"/><use href="#sea" y="44"/>
+    </g>
+  </g>
+  <g fill="url(#gold)">
+    <use href="#swallow" transform="translate(194 37) scale(.6)"/>
+    <path d="M210 299l6 6-6 6-6-6zM191 498a19 19 0 0 1 38-3z"/>
+  </g>
+  <g stroke="#e3c382" stroke-width=".84"><use href="#rays" transform="rotate(-81 210 499)"/><use href="#rays" transform="rotate(-36 210 499)"/><use href="#rays" transform="rotate(9 210 499)"/><use href="#rays" transform="rotate(54 210 499)"/></g>
+</svg>

@@ -458,8 +458,7 @@
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform 0.9s cubic-bezier(0.4, 0.05, 0.25, 1);
-  will-change: transform;
+  cursor: pointer;
 }
 .omoide .book-leaf-face {
   position: absolute;
@@ -599,20 +598,6 @@
   align-self: flex-end;
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-.omoide .shimmer {
-  background: linear-gradient(90deg, var(--paper-2) 0%, var(--paper) 50%, var(--paper-2) 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
-}
-
 @keyframes msgIn {
   0% {
     opacity: 0;
@@ -646,23 +631,91 @@
   }
 }
 
-/* shelf-scene animations */
+/* The workshop and the row use the same foil, cloth and plate as the curved shelf. */
+.sample-binding .shelf-binding {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+}
+.sample-binding .shelf-binding__badge { font-size: 4.5cqw; }
+.sample-binding .shelf-binding__brand { font-size: 4.2cqw; }
+.sample-binding .shelf-binding__author { font-size: 5.4cqw; }
+.sample-binding .shelf-binding__label { gap: 1cqw; }
+.workshop-desk {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  padding: 18px 12px 26px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: radial-gradient(ellipse at 35% 20%, #fffdf6aa, transparent 80%),
+    url(/book-grain.svg), var(--paper);
+}
+.workshop-desk .sample-binding { width: min(100%, 166px); }
+.workshop-desk .printed-art {
+  transition: filter .85s var(--ease);
+}
+.workshop-desk:is([data-stage="0"], [data-stage="1"]) .printed-art {
+  filter: grayscale(.85) sepia(.48);
+}
+.workshop-desk[data-stage="2"] .printed-art {
+  filter: grayscale(.45) sepia(.2);
+}
+.workshop-desk[data-stage="4"] .shelf-binding::before {
+  animation: foil-light .9s ease-in-out;
+}
+@keyframes foil-light {
+  50% { filter: brightness(1.55) drop-shadow(0 0 2px #edb97480); }
+}
+.featured-volumes {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  gap: 22px;
+  padding: 8px 12px 12px;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #967c5759 transparent;
+}
+.featured-volume, .featured-slot {
+  flex: 0 0 170px;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.featured-volume { animation: bookLand .65s var(--ease); }
+.featured-volume figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 21px;
+  font: 500 12px/1.5 var(--font-display);
+}
+.featured-volume figcaption span + span { font: 11px var(--font-mono); }
+.featured-slot {
+  aspect-ratio: 5 / 7;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px 2px 2px 6px;
+  outline: 1px solid var(--line-2);
+  outline-offset: -8px;
+  color: var(--ink-3);
+  font: 12px Georgia, serif;
+  letter-spacing: .12em;
+}
+.featured-slot[data-next="true"] { animation: slotPulse 2.4s ease-in-out infinite; }
+@media (max-width: 480px) {
+  .featured-volume, .featured-slot { flex-basis: clamp(135px, 40vw, 170px); }
+  .featured-volumes { gap: 14px; padding-inline: 5px; scroll-padding-inline: 5px; }
+}
 @keyframes bookLand {
   0% {
     transform: translateY(-20px) scale(0.95);
   }
   100% {
     transform: translateY(0) scale(1);
-  }
-}
-@keyframes bookPop {
-  0% {
-    transform: translateY(10px) scale(0.95);
-    opacity: 0;
-  }
-  100% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
   }
 }
 @keyframes sparkle {

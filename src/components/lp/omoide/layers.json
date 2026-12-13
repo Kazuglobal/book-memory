@@ -1,0 +1,686 @@
+[
+  {
+    "scene": "S1",
+    "coordinates": [480,270],
+    "focus": 0.73,
+    "light": {
+      "direction": [
+        1,
+        1,
+        1
+      ],
+      "color_temp_k": 5200
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_desk",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [142,190],
+          [150,184],
+          [386,169],
+          [480,186],
+          [480,270],
+          [233,270]
+        ],
+        "bbox": [
+          142,
+          169,
+          338,
+          101
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "box"
+      },
+      {
+        "id": "fg_tube",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [271,197],
+          [277,192],
+          [412,170],
+          [424,176],
+          [425,198],
+          [410,210],
+          [300,248],
+          [260,251],
+          [235,235],
+          [235,220],
+          [271,214]
+        ],
+        "bbox": [
+          235,
+          170,
+          190,
+          81
+        ],
+        "occludes": [
+          "mid_desk",
+          "bg"
+        ],
+        "proxy3d": "cylinder"
+      }
+    ]
+  },
+  {
+    "scene": "S2",
+    "coordinates": [480,270],
+    "focus": 0.68,
+    "light": {
+      "direction": [
+        -1,
+        1,
+        1
+      ],
+      "color_temp_k": 4850
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_platform",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,270],
+          [306,118],
+          [480,128],
+          [480,270]
+        ],
+        "bbox": [
+          0,
+          118,
+          480,
+          152
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "fg_bag",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [227,270],
+          [240,220],
+          [251,160],
+          [264,152],
+          [285,150],
+          [303,125],
+          [316,120],
+          [332,125],
+          [350,154],
+          [391,159],
+          [405,224],
+          [480,252],
+          [480,270]
+        ],
+        "bbox": [
+          227,
+          120,
+          253,
+          150
+        ],
+        "occludes": [
+          "mid_platform",
+          "bg"
+        ],
+        "proxy3d": "box"
+      }
+    ]
+  },
+  {
+    "scene": "S3",
+    "coordinates": [480,270],
+    "focus": 0.72,
+    "light": {
+      "direction": [
+        1,
+        1,
+        1
+      ],
+      "color_temp_k": 5000
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_desktop",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [98,165],
+          [362,122],
+          [480,145],
+          [480,270],
+          [255,270]
+        ],
+        "bbox": [
+          98,
+          122,
+          382,
+          148
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "box"
+      },
+      {
+        "id": "fg_coffee",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [209,210],
+          [246,175],
+          [304,182],
+          [311,193],
+          [314,131],
+          [326,122],
+          [380,123],
+          [388,141],
+          [404,143],
+          [416,159],
+          [410,187],
+          [386,199],
+          [399,231],
+          [378,270],
+          [263,270],
+          [281,232],
+          [208,218]
+        ],
+        "bbox": [
+          208,
+          122,
+          208,
+          148
+        ],
+        "occludes": [
+          "mid_desktop",
+          "bg"
+        ],
+        "proxy3d": "cylinder"
+      }
+    ]
+  },
+  {
+    "scene": "S4",
+    "coordinates": [480,270],
+    "focus": 0.67,
+    "light": {
+      "direction": [
+        1,
+        1,
+        1
+      ],
+      "color_temp_k": 5100
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_tiles",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,156],
+          [480,152],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          152,
+          480,
+          118
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "fg_shoes",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [226,207],
+          [234,161],
+          [249,157],
+          [301,157],
+          [313,141],
+          [331,137],
+          [368,137],
+          [405,174],
+          [425,216],
+          [403,227],
+          [308,219]
+        ],
+        "bbox": [
+          226,
+          137,
+          199,
+          90
+        ],
+        "occludes": [
+          "mid_tiles",
+          "bg"
+        ],
+        "proxy3d": "plane"
+      }
+    ]
+  },
+  {
+    "scene": "S5",
+    "coordinates": [480,270],
+    "focus": 0.81,
+    "light": {
+      "direction": [
+        1,
+        0.6,
+        1
+      ],
+      "color_temp_k": 3450
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_glass",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,0],
+          [72,0],
+          [60,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          72,
+          270
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "fg_reflection",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [301,42],
+          [445,36],
+          [454,198],
+          [324,208]
+        ],
+        "bbox": [
+          301,
+          36,
+          153,
+          172
+        ],
+        "occludes": [
+          "mid_glass",
+          "bg"
+        ],
+        "proxy3d": "plane"
+      }
+    ]
+  },
+  {
+    "scene": "S6",
+    "coordinates": [480,270],
+    "focus": 0.69,
+    "light": {
+      "direction": [
+        1,
+        1,
+        1
+      ],
+      "color_temp_k": 5150
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_kitchen",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,160],
+          [480,194],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          160,
+          480,
+          110
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "fg_pot",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [270,148],
+          [256,76],
+          [293,53],
+          [345,82],
+          [366,118],
+          [395,138],
+          [399,149],
+          [420,153],
+          [404,216],
+          [374,221],
+          [281,218]
+        ],
+        "bbox": [
+          256,
+          53,
+          164,
+          168
+        ],
+        "occludes": [
+          "mid_kitchen",
+          "bg"
+        ],
+        "proxy3d": "cylinder"
+      }
+    ]
+  },
+  {
+    "scene": "S7",
+    "coordinates": [480,270],
+    "focus": 0.5,
+    "light": {
+      "direction": [
+        -1,
+        1,
+        1
+      ],
+      "color_temp_k": 4200
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_table",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,119],
+          [480,83],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          83,
+          480,
+          187
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "box"
+      },
+      {
+        "id": "fg_toast",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [0,139],
+          [34,136],
+          [110,95],
+          [146,96],
+          [150,9],
+          [248,7],
+          [252,35],
+          [344,29],
+          [349,86],
+          [386,92],
+          [440,132],
+          [480,141],
+          [480,270],
+          [435,270],
+          [444,231],
+          [333,225],
+          [279,233],
+          [266,222],
+          [242,98],
+          [215,217],
+          [159,235],
+          [57,239],
+          [23,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          7,
+          480,
+          263
+        ],
+        "occludes": [
+          "mid_table",
+          "bg"
+        ],
+        "proxy3d": "cylinder"
+      }
+    ]
+  },
+  {
+    "scene": "S8",
+    "coordinates": [480,270],
+    "focus": 0.54,
+    "light": {
+      "direction": [
+        -1,
+        1,
+        1
+      ],
+      "color_temp_k": 4900
+    },
+    "layers": [
+      {
+        "id": "bg",
+        "role": "background",
+        "depth": 0.96,
+        "mask_polygon": [
+          [0,0],
+          [480,0],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          0,
+          480,
+          270
+        ],
+        "occludes": [],
+        "proxy3d": "plane"
+      },
+      {
+        "id": "mid_walnut",
+        "role": "middle",
+        "depth": 0.55,
+        "mask_polygon": [
+          [0,107],
+          [90,86],
+          [480,95],
+          [480,270],
+          [0,270]
+        ],
+        "bbox": [
+          0,
+          86,
+          480,
+          184
+        ],
+        "occludes": [
+          "bg"
+        ],
+        "proxy3d": "box"
+      },
+      {
+        "id": "fg_books",
+        "role": "foreground",
+        "depth": 0.15,
+        "mask_polygon": [
+          [397,106],
+          [421,48],
+          [480,48],
+          [480,137],
+          [396,129]
+        ],
+        "bbox": [
+          396,
+          48,
+          84,
+          89
+        ],
+        "occludes": [
+          "mid_walnut",
+          "bg"
+        ],
+        "proxy3d": "box"
+      }
+    ]
+  }
+]

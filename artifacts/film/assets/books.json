@@ -1,0 +1,262 @@
+[
+  {
+    "title": "看護師になった私",
+    "subtitle": "夜勤明けの空",
+    "paletteIdx": 0,
+    "pages": 6,
+    "author": "ユキ",
+    "authorColor": "#D97757",
+    "cover": "/lp/wide/featured-nurse-dawn.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "三代目のラーメン屋",
+    "subtitle": "父の味を継いで",
+    "paletteIdx": 1,
+    "pages": 8,
+    "author": "ナオ",
+    "authorColor": "#3F6F4F",
+    "cover": "/lp/wide/featured-ramen-shop.webp",
+    "cloth": "#4a4239"
+  },
+  {
+    "title": "保育士の毎日",
+    "subtitle": "園庭でのひととき",
+    "paletteIdx": 2,
+    "pages": 5,
+    "author": "ミカ",
+    "authorColor": "#A9774D",
+    "cover": "/lp/wide/featured-nursery-teacher.webp",
+    "cloth": "#4a4239"
+  },
+  {
+    "title": "プログラマーの夜",
+    "subtitle": "画面の向こうの世界",
+    "paletteIdx": 3,
+    "pages": 10,
+    "author": "ケン",
+    "authorColor": "#7A5AE0",
+    "cover": "/lp/wide/featured-programmer-night.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "花屋を始めた朝",
+    "subtitle": "小さな店からのスタート",
+    "paletteIdx": 4,
+    "pages": 6,
+    "author": "サキ",
+    "authorColor": "#C7565E",
+    "cover": "/lp/wide/featured-flower-shop.webp",
+    "cloth": "#7c6034"
+  },
+  {
+    "title": "農家を継いで",
+    "subtitle": "実家の畑に立つ",
+    "paletteIdx": 5,
+    "pages": 4,
+    "author": "ハル",
+    "authorColor": "#7A5AE0",
+    "cover": "/lp/wide/classA-farmer-field.webp",
+    "cloth": "#4a4239"
+  },
+  {
+    "title": "旅行会社で働く",
+    "subtitle": "空港のロビーにて",
+    "paletteIdx": 6,
+    "pages": 6,
+    "author": "リョウ",
+    "authorColor": "#C99C42",
+    "cover": "/lp/wide/classA-travel-agent.webp",
+    "cloth": "#6d5a86"
+  },
+  {
+    "title": "獣医になった",
+    "subtitle": "動物病院の朝",
+    "paletteIdx": 7,
+    "pages": 5,
+    "author": "アヤ",
+    "authorColor": "#4D7BB6",
+    "cover": "/lp/wide/classA-veterinarian.webp",
+    "cloth": "#4a4239"
+  },
+  {
+    "title": "消防士の出動",
+    "subtitle": "夜のサイレン",
+    "paletteIdx": 8,
+    "pages": 5,
+    "author": "ジン",
+    "authorColor": "#B85478",
+    "cover": "/lp/wide/classA-firefighter.webp",
+    "cloth": "#5f7f8c"
+  },
+  {
+    "title": "パン屋の朝",
+    "subtitle": "焼きたての香り",
+    "paletteIdx": 9,
+    "pages": 4,
+    "author": "ノブ",
+    "authorColor": "#3F6F4F",
+    "cover": "/lp/wide/classA-bakery-morning.webp",
+    "cloth": "#4a4239"
+  },
+  {
+    "title": "美容師になって",
+    "subtitle": "鏡の前のお客様",
+    "paletteIdx": 0,
+    "pages": 6,
+    "author": "ミナ",
+    "authorColor": "#D97757",
+    "cover": "/lp/wide/classA-hairdresser.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "工務店の二代目",
+    "subtitle": "現場での一日",
+    "paletteIdx": 2,
+    "pages": 5,
+    "author": "タツ",
+    "authorColor": "#A9774D",
+    "cover": "/lp/wide/classA-construction.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "タクシー運転手の夜",
+    "subtitle": "街の灯りを乗せて",
+    "paletteIdx": 3,
+    "pages": 6,
+    "author": "コウ",
+    "authorColor": "#7A5AE0",
+    "cover": "/lp/wide/classB-taxi-driver.webp",
+    "cloth": "#5f7f8c"
+  },
+  {
+    "title": "中学校の音楽教師",
+    "subtitle": "放課後の音楽室",
+    "paletteIdx": 6,
+    "pages": 4,
+    "author": "ハナ",
+    "authorColor": "#C99C42",
+    "cover": "/lp/wide/classB-music-teacher.webp",
+    "cloth": "#8c3f4a"
+  },
+  {
+    "title": "図書館司書になって",
+    "subtitle": "静かな書架のあいだ",
+    "paletteIdx": 1,
+    "pages": 5,
+    "author": "ユイ",
+    "authorColor": "#3F6F4F",
+    "cover": "/lp/wide/classB-librarian.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "自動車整備士",
+    "subtitle": "工場でのひととき",
+    "paletteIdx": 5,
+    "pages": 8,
+    "author": "シン",
+    "authorColor": "#7A5AE0",
+    "cover": "/lp/wide/classB-mechanic.webp",
+    "cloth": "#3f5a55"
+  },
+  {
+    "title": "漁師になった",
+    "subtitle": "夜明けの港",
+    "paletteIdx": 7,
+    "pages": 4,
+    "author": "ナル",
+    "authorColor": "#4D7BB6",
+    "cover": "/lp/wide/classB-fisherman.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "介護の仕事",
+    "subtitle": "朝の見守り",
+    "paletteIdx": 9,
+    "pages": 5,
+    "author": "テル",
+    "authorColor": "#3F6F4F",
+    "cover": "/lp/wide/classB-caregiver.webp",
+    "cloth": "#3f5a55"
+  },
+  {
+    "title": "パティシエの朝",
+    "subtitle": "ケーキの仕上げ",
+    "paletteIdx": 4,
+    "pages": 6,
+    "author": "アキ",
+    "authorColor": "#C7565E",
+    "cover": "/lp/wide/classB-patissier.webp",
+    "cloth": "#7c6034"
+  },
+  {
+    "title": "イラストレーターの仕事部屋",
+    "subtitle": "締め切り前の一枚",
+    "paletteIdx": 4,
+    "pages": 5,
+    "author": "リン",
+    "authorColor": "#C7565E",
+    "cover": "/lp/wide/classC-illustrator.webp",
+    "cloth": "#6d5a86"
+  },
+  {
+    "title": "地元に戻って農業",
+    "subtitle": "田んぼに立つ朝",
+    "paletteIdx": 2,
+    "pages": 4,
+    "author": "サト",
+    "authorColor": "#A9774D",
+    "cover": "/lp/wide/classC-rice-farmer.webp",
+    "cloth": "#6d5a86"
+  },
+  {
+    "title": "助産師になった",
+    "subtitle": "産院の夜勤",
+    "paletteIdx": 8,
+    "pages": 6,
+    "author": "マイ",
+    "authorColor": "#B85478",
+    "cover": "/lp/wide/classC-midwife.webp",
+    "cloth": "#8c3f4a"
+  },
+  {
+    "title": "ITエンジニアの日々",
+    "subtitle": "在宅勤務の窓辺",
+    "paletteIdx": 1,
+    "pages": 4,
+    "author": "ヨウ",
+    "authorColor": "#3F6F4F",
+    "cover": "/lp/wide/classC-it-engineer.webp",
+    "cloth": "#5f7f8c"
+  },
+  {
+    "title": "雑貨店をひらく",
+    "subtitle": "開店準備の朝",
+    "paletteIdx": 0,
+    "pages": 8,
+    "author": "エミ",
+    "authorColor": "#D97757",
+    "cover": "/lp/wide/classC-zakka-shop.webp",
+    "cloth": "#5f7f8c"
+  },
+  {
+    "title": "高校の体育教師",
+    "subtitle": "グラウンドの朝礼",
+    "paletteIdx": 6,
+    "pages": 5,
+    "author": "リカ",
+    "authorColor": "#C99C42",
+    "cover": "/lp/wide/classC-pe-teacher.webp",
+    "cloth": "#8f4a35"
+  },
+  {
+    "title": "市役所で働く",
+    "subtitle": "窓口のある一日",
+    "paletteIdx": 3,
+    "pages": 6,
+    "author": "イチ",
+    "authorColor": "#7A5AE0",
+    "cover": "/lp/wide/classC-city-hall.webp",
+    "cloth": "#8c3f4a"
+  }
+]
