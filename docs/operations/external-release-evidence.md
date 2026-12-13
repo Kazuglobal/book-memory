@@ -1,5 +1,12 @@
 # External Release Evidence
 
+## Reunion film and staging sync — 2026-12-13
+
+- The staging release on December 12 had Next build ID `ELixVaZUweptj0iIrqBhF`. Its matching checkout included Vertex image generation changes beyond the December 10 Git record. Commit `015c581` captures those changes. Use `a223f87` on `codex/reunion-staging-sync` for the app with the reunion LP, film and byte-range support.
+- [Staging](https://omoide-ehon-staging.globalbunny.workers.dev/) runs `omoide-ehon-staging` version `1276f8c7-97cf-4b99-a058-ce546437d5b3` at 100%. Previous version `63a44852-e85d-4a80-9faf-cbbbc7a193ec`. All 41 binding names matched. D1 migrations were current. The rendered Japanese and English terms, privacy, disclosures, support and Japanese shelf creation text matched the previous release.
+- [Public site](https://omoidana.com/) runs `omoidana-review-site` version `09651469-c2ab-4493-8ce4-f4b2ba530e74` at 100%. Previous version `f747c7d3-ddf8-43d4-a899-ec4edb8a9f1d`. Exported eight public pages from the production build using `ops/prelaunch/build-public-front.mjs`. Japanese and English terms, privacy and support matched staging. The production disclosure on request remained unchanged. Both alternate domains preserved the path and query on redirect. Both environments returned 206 for a partial MP4 request.
+- Production app launch remains pending. The public site still returns 503 for shelf creation and 404 for the books API. The separate `omoide-ehon` Worker had four of 23 required secret names. Production Stripe verification lacked a live key in the release process. No live payments, external generation requests or recovery email deliveries were tested.
+
 ## Book profiles and dependency fixes staging release — 2026-12-10
 
 - Deployed source commit `80e8bc3` to `omoide-ehon-staging` at 100%. The active Worker version is `e9d4a3fe-f3df-41fe-b20a-5003687b28ce` and the rollback version is `0125beb6-dd9e-461d-8d38-0371195ccbc8`.
