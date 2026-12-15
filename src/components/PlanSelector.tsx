@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useSubmitLock } from "@/hooks/useSubmitLock";
 import {
   PRICING_PLANS,
@@ -14,6 +14,8 @@ import { pickText } from "@/lib/i18n";
 import PurchaseLegalNotice from "@/components/PurchaseLegalNotice";
 import type { PricingPlan, CheckoutPlan } from "@/lib/constants";
 import { readApiResponse } from "@/lib/clientApi";
+import { formatApproxUsd } from "@/lib/fxRate";
+import { useUsdPerJpy } from "@/hooks/useUsdPerJpy";
 
 const PLAN_ORDER: CheckoutPlan[] = [...Object.keys(PRICING_PLANS) as PricingPlan[], "custom"];
 
@@ -31,6 +33,7 @@ export default function PlanSelector({
   const t = useTranslations("planSelect");
   const tCommon = useTranslations("common");
   const locale = useLocale();
+  const format = useFormatter();
   const recommended = recommendPlan(answerCount);
   const [selected, setSelected] = useState<CheckoutPlan>(recommended);
   const [customPageCount, setCustomPageCount] = useState<number>(
@@ -41,6 +44,17 @@ export default function PlanSelector({
   const [error, setError] = useState<string | null>(null);
 
   const customPrice = calculateCustomPriceYen(customPageCount);
+  // English readers get an approximate dollar amount beside each yen price;
+  // checkout still charges yen.
+  const usdRate = useUsdPerJpy(locale === "en");
+  const approxUsd = (yen: number) => {
+    const amount = formatApproxUsd(yen, usdRate?.usdPerJpy);
+    return amount ? (
+      <span className="plan-card__approx-usd" data-testid="approx-usd">
+        {t("approxUsd", { amount })}
+      </span>
+    ) : null;
+  };
 
   const handlePlanKeyDown = (event: React.KeyboardEvent, plan: CheckoutPlan) => {
     const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
@@ -157,6 +171,7 @@ export default function PlanSelector({
               <span className="plan-card__price app-display">
                 ¥{plan.priceYen.toLocaleString()}
               </span>
+              {approxUsd(plan.priceYen)}
               <span className="plan-card__pages">
                 {t("pagesBook", { pages: plan.pages })}
               </span>
@@ -214,6 +229,7 @@ export default function PlanSelector({
             <span className="plan-card__price app-display">
               ¥{customPrice.toLocaleString()}
             </span>
+            {approxUsd(customPrice)}
             <span className="plan-card__formula">
               {t("customFormula", {
                 base: CUSTOM_PLAN_CONFIG.basePriceYen,
@@ -302,6 +318,24 @@ export default function PlanSelector({
           {t("secureNote")}
         </p>
         <p className="mt-2 text-center text-xs text-ink-2">{t("refundNote")}</p>
+        {locale === "en" && (
+          <p className="mt-2 text-center text-xs text-ink-2" data-testid="jpy-note">
+            {t("jpyNote")}
+            {usdRate && (
+              <>
+                {" "}
+                {t("usdNote", {
+                  date: format.dateTime(new Date(`${usdRate.date}T00:00:00Z`), {
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }),
+                })}
+              </>
+            )}
+          </p>
+        )}
         <PurchaseLegalNotice className="mt-1" />
       </div>
     </div>
