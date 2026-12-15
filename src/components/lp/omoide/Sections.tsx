@@ -336,12 +336,16 @@ export function CtaBand({
       }}
     >
       {/* Halftone vertical kanji bookend echoing the hero ShelfArchive */}
-      <p className="lp-kanji" aria-hidden="true" style={{ top: 28, left: "3%" }}>
-        思い出
-      </p>
-      <p className="lp-kanji" aria-hidden="true" style={{ top: 18, right: "3%" }}>
-        の本棚
-      </p>
+      {ja && (
+        <>
+          <p className="lp-kanji" aria-hidden="true" style={{ top: 28, left: "3%" }}>
+            思い出
+          </p>
+          <p className="lp-kanji" aria-hidden="true" style={{ top: 18, right: "3%" }}>
+            の本棚
+          </p>
+        </>
+      )}
 
       <ArchiveReveal style={{ maxWidth: 680, margin: "0 auto", position: "relative", zIndex: 1 }}>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 18, color: "var(--cobalt)" }}>

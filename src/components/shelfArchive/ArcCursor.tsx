@@ -12,7 +12,8 @@ interface Props {
   /** 詳細シートを開いている間は出さない。 */
   disabled: boolean;
   label: string;
-  subLabel: string;
+  /** Small second line under the label (Japanese only); omitted when absent. */
+  subLabel?: string;
 }
 
 const FINE_POINTER = "(pointer: fine) and (hover: hover)";
@@ -142,7 +143,7 @@ export default function ArcCursor({ rootRef, coverHotRef, reducedMotion, disable
       <span className={styles.cursorDot} />
       <span className={styles.cursorLabel}>
         <span>{label}</span>
-        <span>{subLabel}</span>
+        {subLabel ? <span>{subLabel}</span> : null}
       </span>
     </div>
   );
