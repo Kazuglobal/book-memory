@@ -22,7 +22,7 @@
   "emailHint": "After purchase, you can restore your book in another browser using the email address entered at checkout. Answers before purchase do not transfer, so stay in this browser until checkout.",
   "cta": "Continue to payment",
   "emailRequiredHint": "Enter your email address to continue to payment.",
-  "secureNote": "You'll be taken to Stripe's secure checkout page",
+  "secureNote": "You'll be taken to Stripe's secure checkout page. Prices are in Japanese yen (JPY), tax included, and your card provider converts the charge to your currency.",
   "refundNote": "If your book can't be fully generated, including when any page's illustration fails, you'll be refunded automatically.",
   "errors": {
     "checkoutStartFailed": "We couldn't start the checkout",

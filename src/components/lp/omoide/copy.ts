@@ -273,7 +273,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
     plans: {
       eyebrow: "Pricing",
       title: "Start with 2 free pages, then pick your length",
-      sub: "No card or email needed for your free 2-page mini-book. Paid upgrades use Stripe.",
+      sub: "No card or email needed for your free 2-page mini-book. Paid upgrades use Stripe. Prices are in Japanese yen (JPY), tax included; your card provider converts the charge to your currency.",
       freeBanner: {
         badge: "Free trial",
         title: "2-page mini-book (shelf publishing included)",
@@ -326,7 +326,7 @@ export const OMOIDE_COPY: Record<Locale, Copy> = {
         { q: "How long do shared links last?", a: "Forever. Come back and read it any time." },
         { q: "What if someone leaves a rude comment?", a: "Every comment is checked by AI before it goes live. The book's owner and the shelf organizer can delete comments from the share page, and our support team also removes reported comments." },
         { q: "How do I pay?", a: "Stripe checkout — credit or debit card. Just your email. No account needed." },
-        { q: "How much does it cost?", a: "Creating a shelf, the interview, and a 2-page mini-book are all free (subject to a daily cap). For a full book, paid plans run from Light ¥680 (6 pages) to Premium ¥1,480 (16 pages), or Custom at 17–30 pages (¥200 + ¥80 × pages)." },
+        { q: "How much does it cost?", a: "Creating a shelf, the interview, and a 2-page mini-book are all free (subject to a daily cap). For a full book, paid plans run from Light ¥680 (6 pages) to Premium ¥1,480 (16 pages), or Custom at 17–30 pages (¥200 + ¥80 × pages). Prices are in Japanese yen (JPY), tax included. You're charged in yen, and your card provider converts it to your currency and may add its own foreign transaction fee." },
         { q: "Do I get a refund if generation fails?", a: "Yes. If your book fails to generate, you're automatically refunded in full — there's no risk in trying." },
         { q: "How long until my book is ready?", a: "About 2–5 minutes after checkout. You can safely close the tab while it generates and open it later from My Library." },
       ],
