@@ -13,6 +13,7 @@ import { CommentRequestSchema } from "@/lib/schemas";
 import { moderateShareComment } from "@/lib/geminiText";
 import { isValidUuid } from "@/lib/validation";
 import { checkShareCommentRateLimit, getClientKey } from "@/lib/rateLimit";
+import { ANONYMOUS_COMMENT_AUTHOR } from "@/lib/commentAuthor";
 
 export async function POST(
   request: Request,
@@ -90,7 +91,7 @@ export async function POST(
     const comment = await prisma.bookComment.create({
       data: {
         bookId: publicShare.bookId,
-        displayName: displayName ?? "匿名",
+        displayName: displayName ?? ANONYMOUS_COMMENT_AUTHOR,
         body: parsed.data.body,
       },
       select: {

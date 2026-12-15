@@ -242,12 +242,17 @@ export default function OwnerBookView({
         data-editable={editable ? "true" : undefined}
       >
         <div className={styles.grain} aria-hidden="true" />
-        <p className={`${styles.kanji} ${styles.kanjiLeft}`} aria-hidden="true">
-          {t("kanjiLeft")}
-        </p>
-        <p className={`${styles.kanji} ${styles.kanjiRight}`} aria-hidden="true">
-          {t("kanjiRight")}
-        </p>
+        {/* Japanese lettering by design; left out for English readers. */}
+        {locale === "ja" && (
+          <>
+            <p className={`${styles.kanji} ${styles.kanjiLeft}`} aria-hidden="true">
+              {t("kanjiLeft")}
+            </p>
+            <p className={`${styles.kanji} ${styles.kanjiRight}`} aria-hidden="true">
+              {t("kanjiRight")}
+            </p>
+          </>
+        )}
 
         <header className={styles.topbar}>
           <p className={`${styles.lbl} ${styles.brand}`}>

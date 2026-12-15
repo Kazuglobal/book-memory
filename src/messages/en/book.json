@@ -81,8 +81,8 @@
   "owner": {
     "eyebrow": "Your picture book",
     "brand": "Omoidana",
-    "kanjiLeft": "思い出",
-    "kanjiRight": "の一冊",
+    "kanjiLeft": "Memory",
+    "kanjiRight": "book",
     "openBook": "Open “{title}”",
     "openHint": "Press the cover to open the book",
     "editButton": "Edit the title and text",

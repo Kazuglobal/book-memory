@@ -22,6 +22,7 @@ import {
 import type { SupportedLocale } from "@/lib/i18n";
 import { localizedPathname } from "@/lib/localeResolution";
 import { safeGetLocalStorage, safeSetLocalStorage } from "@/lib/browserStorage";
+import { localizedCommentAuthor } from "@/lib/commentAuthor";
 import { getStoredDisplayName, storeDisplayName } from "@/lib/displayName";
 import type { BookCommentData, BookEngagementData } from "@/types";
 import { readApiResponse } from "@/lib/clientApi";
@@ -495,17 +496,21 @@ export default function ShareEngagementPanel({
           {comments.length === 0 && !loading ? (
             <p className="share-comment-list__empty">{t("noComments")}</p>
           ) : (
-            comments.map((comment) => (
+            comments.map((comment) => {
+              const authorName = localizedCommentAuthor(
+                comment.displayName,
+                t("anonymousPlaceholder"),
+              );
+              return (
               <article key={comment.id} className="share-comment">
                 <span className="share-comment__avatar" aria-hidden="true">
-                  {getCommentAvatarLabel(
-                    comment.displayName,
-                    t("anonymousInitial"),
-                  )}
+                  {authorName === comment.displayName
+                    ? getCommentAvatarLabel(comment.displayName, t("anonymousInitial"))
+                    : t("anonymousInitial")}
                 </span>
                 <div className="share-comment__content">
                   <div className="share-comment__heading">
-                    <strong>{comment.displayName}</strong>
+                    <strong>{authorName}</strong>
                     <time dateTime={comment.createdAt}>
                       {format.dateTime(new Date(comment.createdAt), {
                         month: "numeric",
@@ -521,7 +526,7 @@ export default function ShareEngagementPanel({
                       onClick={() => setConfirmingCommentId(comment.id)}
                       disabled={deletingCommentId !== null}
                       aria-label={t("deleteCommentAria", {
-                        name: comment.displayName,
+                        name: authorName,
                       })}
                     >
                       {deletingCommentId === comment.id
@@ -540,7 +545,8 @@ export default function ShareEngagementPanel({
                   )}
                 </div>
               </article>
-            ))
+              );
+            })
           )}
         </div>
 

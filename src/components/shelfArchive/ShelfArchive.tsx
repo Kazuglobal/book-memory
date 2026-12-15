@@ -641,12 +641,18 @@ export default function ShelfArchive({
           </div>
         </header>
 
-        <p className={`${styles.kanji} ${styles.kanjiLeft}`} aria-hidden="true">
-          {t("archive.kanjiLeft")}
-        </p>
-        <p className={`${styles.kanji} ${styles.kanjiRight}`} aria-hidden="true">
-          {t("archive.kanjiRight")}
-        </p>
+        {/* The vertical kanji bookends are Japanese lettering by design; English
+            readers get the shelf without them rather than untranslated text. */}
+        {locale === "ja" && (
+          <>
+            <p className={`${styles.kanji} ${styles.kanjiLeft}`} aria-hidden="true">
+              {t("archive.kanjiLeft")}
+            </p>
+            <p className={`${styles.kanji} ${styles.kanjiRight}`} aria-hidden="true">
+              {t("archive.kanjiRight")}
+            </p>
+          </>
+        )}
         <div className={styles.floor} aria-hidden="true" />
 
         <ArcStage
@@ -773,7 +779,7 @@ export default function ShelfArchive({
           reducedMotion={reducedMotion}
           disabled={detailOpen}
           label={t("archive.cursorOpen")}
-          subLabel={t("archive.cursorOpenSub")}
+          subLabel={locale === "ja" ? t("archive.cursorOpenSub") : undefined}
         />
 
         <p className="sr-only" role="status" aria-live="polite" data-testid="shelf-archive-announce">

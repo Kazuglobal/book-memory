@@ -284,16 +284,19 @@ export function Book({
   height = 360,
   locale = "ja",
   accentColor,
-  style = "Watercolor / 水彩",
+  style,
   autoFlip = false,
   controls = true,
   initialLeaf = 0,
 }: BookProps) {
-  const pages = useMemo(() => getSamplePages(locale, style), [locale, style]);
+  // The style tag printed on the sample pages: bilingual in Japanese, English only
+  // for English readers.
+  const styleTag = style ?? (locale === "en" ? "Watercolor" : "Watercolor / 水彩");
+  const pages = useMemo(() => getSamplePages(locale, styleTag), [locale, styleTag]);
   const brand = locale === "en" ? "Omoidana" : "おもいだな";
   const leaves = useMemo(
-    () => buildLeaves(pages, accentColor, style, brand),
-    [pages, accentColor, style, brand]
+    () => buildLeaves(pages, accentColor, styleTag, brand),
+    [pages, accentColor, styleTag, brand]
   );
   const [flipped, setFlipped] = useState(initialLeaf);
   const max = leaves.length;
