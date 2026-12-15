@@ -23,6 +23,9 @@
   "cta": "Continue to payment",
   "emailRequiredHint": "Enter your email address to continue to payment.",
   "secureNote": "You'll be taken to Stripe's secure checkout page",
+  "approxUsd": "≈ {amount}",
+  "jpyNote": "Prices are in Japanese yen (JPY), tax included. You're charged in yen, and your card provider converts it and may add its own fee.",
+  "usdNote": "Dollar amounts are estimates at the European Central Bank rate for {date}.",
   "refundNote": "If your book can't be fully generated, including when any page's illustration fails, you'll be refunded automatically.",
   "errors": {
     "checkoutStartFailed": "We couldn't start the checkout",

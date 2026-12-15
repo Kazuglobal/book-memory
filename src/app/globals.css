@@ -9887,6 +9887,14 @@ body:has(.booklp) {
   font-variant-numeric: tabular-nums;
 }
 
+.plan-card__approx-usd {
+  display: block;
+  margin-top: -2px;
+  color: var(--app-ink-3);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .plan-card__pages {
   display: block;
   color: var(--app-ink-2);

@@ -4,10 +4,39 @@
 
 import { useState } from "react";
 import { calculateCustomPriceYen, CUSTOM_PLAN_CONFIG } from "@/lib/constants";
+import { formatApproxUsd } from "@/lib/fxRate";
+import { useUsdPerJpy } from "@/hooks/useUsdPerJpy";
 import type { Copy } from "./copy";
 import { ArchiveEyebrow, ArchiveReveal } from "./ArchiveMotion";
 
+const RATE_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "≈ $6.37" under a yen price on English screens; nothing when no rate. */
+function ApproxUsd({ yen, usdPerJpy, muted }: { yen: number; usdPerJpy: number | null; muted: string }) {
+  const usd = formatApproxUsd(yen, usdPerJpy);
+  if (!usd) return null;
+  return (
+    <div
+      data-testid="approx-usd"
+      style={{ fontSize: 12.5, color: muted, fontVariantNumeric: "tabular-nums", marginTop: -2 }}
+    >
+      ≈ {usd}
+    </div>
+  );
+}
+
 export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
+  const rate = useUsdPerJpy(copy.locale === "en" && Boolean(copy.plans.usdNote));
+  const usdPerJpy = rate?.usdPerJpy ?? null;
+  const usdNote =
+    rate && copy.plans.usdNote
+      ? copy.plans.usdNote.replace("{date}", RATE_DATE_FORMAT.format(new Date(`${rate.date}T00:00:00Z`)))
+      : null;
   const [selected, setSelected] = useState("standard");
   const [customPages, setCustomPages] = useState<number>(CUSTOM_PLAN_CONFIG.minPages);
   const customPrice = calculateCustomPriceYen(customPages);
@@ -154,6 +183,11 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                   >
                     ¥{p.price.toLocaleString()}
                   </div>
+                  <ApproxUsd
+                    yen={p.price}
+                    usdPerJpy={usdPerJpy}
+                    muted={sel ? "rgba(243,240,234,0.88)" : "var(--ink-3)"}
+                  />
                   <div style={{ fontSize: 13, color: sel ? "rgba(243,240,234,0.9)" : "var(--ink-2)" }}>
                     {p.pages} {copy.plans.pagesLabel}
                   </div>
@@ -226,6 +260,11 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
                 >
                   ¥{customPrice.toLocaleString()}
                 </div>
+                <ApproxUsd
+                  yen={customPrice}
+                  usdPerJpy={usdPerJpy}
+                  muted={isCustom ? "rgba(243,240,234,0.88)" : "var(--ink-3)"}
+                />
                 <div style={{ fontSize: 13, color: isCustom ? "rgba(243,240,234,0.9)" : "var(--ink-2)" }}>
                   {customPages} {copy.plans.pagesLabel}
                 </div>
@@ -321,6 +360,7 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
               >
                 ¥{selectedPlan.price.toLocaleString()}
               </div>
+              <ApproxUsd yen={selectedPlan.price} usdPerJpy={usdPerJpy} muted="var(--ink-3)" />
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
               <a
@@ -335,6 +375,14 @@ export function PlanPicker({ copy, ctaHref }: { copy: Copy; ctaHref: string }) {
               </p>
             </div>
           </div>
+          {usdNote && (
+            <p
+              data-testid="approx-usd-note"
+              style={{ margin: "14px 0 0", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.65 }}
+            >
+              {usdNote}
+            </p>
+          )}
         </ArchiveReveal>
       </div>
     </section>

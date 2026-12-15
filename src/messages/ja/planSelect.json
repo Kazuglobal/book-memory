@@ -23,6 +23,9 @@
   "cta": "お支払いへ進む",
   "emailRequiredHint": "メールアドレスを入力すると、お支払いへ進めます。",
   "secureNote": "Stripeの安全な決済ページに移動します",
+  "approxUsd": "約{amount}",
+  "jpyNote": "料金は日本円（税込）です。請求は円で行われ、カード会社が各国の通貨に換算します。",
+  "usdNote": "ドル表示は{date}の欧州中央銀行レートによる目安です。",
   "refundNote": "生成に失敗した場合や、一部のページの挿絵が作れなかった場合は、自動的に全額返金されます。",
   "errors": {
     "checkoutStartFailed": "決済開始に失敗しました",
