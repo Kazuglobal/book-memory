@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Zen_Kaku_Gothic_New, Zen_Old_Mincho } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { getLegalDisclosure } from "@/lib/appConfig";
 import { localizedPathname } from "@/lib/localeResolution";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { NOT_INDEXABLE, SITE_URL } from "@/lib/seo";
+import "@fontsource/zen-kaku-gothic-new/300.css";
+import "@fontsource/zen-kaku-gothic-new/400.css";
+import "@fontsource/zen-kaku-gothic-new/500.css";
+import "@fontsource/zen-kaku-gothic-new/700.css";
+import "@fontsource/zen-old-mincho/400.css";
+import "@fontsource/zen-old-mincho/500.css";
+import "@fontsource/zen-old-mincho/700.css";
 import "./globals.css";
 
 const siteSans = localFont({
@@ -18,20 +24,6 @@ const siteSans = localFont({
     },
   ],
   variable: "--font-noto-sans-jp",
-});
-
-const zenKaku = Zen_Kaku_Gothic_New({
-  weight: ["300", "400", "500", "700"],
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-zen-kaku-gothic",
-});
-
-const zenOldMincho = Zen_Old_Mincho({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-zen-old-mincho",
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -98,7 +90,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${siteSans.variable} ${zenKaku.variable} ${zenOldMincho.variable}`}
+      className={siteSans.variable}
     >
       <body className="font-sans antialiased bg-paper text-ink min-h-screen">
         <NextIntlClientProvider messages={clientMessages}>
