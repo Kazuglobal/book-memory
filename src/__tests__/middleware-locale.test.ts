@@ -91,6 +91,15 @@ describe("middleware locale resolution", () => {
     expect(forwardedLocale(response)).toBe("en");
   });
 
+  it("leaves only the standalone admin route to its own policy", () => {
+    vi.stubEnv("CSP_MODE", "enforce");
+    const admin = middleware(requestFor("/admin/usage?days=7"));
+    expect(admin.headers.get("Content-Security-Policy")).toBeNull();
+    expect(forwardedLocale(admin)).toBeNull();
+    const other = middleware(requestFor("/admin/usage-other"));
+    expect(other.headers.get("Content-Security-Policy")).toContain("'strict-dynamic'");
+  });
+
   it("reports without enforcing in report-only mode", () => {
     vi.stubEnv("CSP_MODE", "report-only");
     const response = middleware(requestFor("/"));

@@ -80,6 +80,7 @@ model Book {
   @@index([interviewId])
   @@index([status, generationHeartbeatAt])
   @@index([generationHeartbeatAt])
+  @@index([createdAt])
 }
 
 model Page {
@@ -260,4 +261,18 @@ model PendingAssetDeletion {
 
   @@unique([kind, target])
   @@index([updatedAt])
+}
+
+// Operational rollups. One row per JST day and AI SDK operation/model.
+model AiApiDailyUsage {
+  day              String
+  provider         String
+  model            String
+  operation        String
+  succeeded        Int    @default(0)
+  failed           Int    @default(0)
+  firstObservedAt  String // ISO 8601 UTC; lexical order matches chronological order.
+
+  @@id([day, provider, model, operation])
+  @@index([firstObservedAt])
 }

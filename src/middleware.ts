@@ -42,6 +42,10 @@ export function middleware(request: NextRequest) {
   const cookieHeader = request.headers.get("cookie");
   const { pathname } = request.nextUrl;
 
+  // 管理画面は単独のHTML応答で、独自のCSP・キャッシュ禁止・認証を適用する。
+  // 公開画面用のCSPやロケールCookieをこのルートには付けない。
+  if (pathname === "/admin/usage") return NextResponse.next();
+
   // Locale resolution lives here because this is the only place that can see the
   // pathname: server components can't read it, so the `/en...` URL rule would be
   // unenforceable further down. The result is forwarded on `x-locale`, which
