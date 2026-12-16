@@ -2,7 +2,8 @@ import { generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminAiBilling } from "../lib/adminAiBilling";
 
-vi.mock("../lib/cloudflare", () => ({ getCloudflareEnv: () => null }));
+const runtime = vi.hoisted(() => ({ env: null as Record<string, unknown> | null }));
+vi.mock("../lib/cloudflare", () => ({ getCloudflareEnv: () => runtime.env }));
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const env = {
   OMO_IDANA_BILLING_PROJECT_EXCLUSIVE: "true",
@@ -28,6 +29,7 @@ const now = new Date("2026-12-16T14:00:00Z");
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  runtime.env = null;
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
@@ -104,5 +106,73 @@ describe("actual Gemini costs via billing export", () => {
     expect(data).toMatchObject({ available: true, currency: "USD", period: { grossMinor: 13070, creditsMinor: -3020, netMinor: 10050 } });
     expect(fetchMock.mock.calls[2][0]).toContain("/queries/synthetic_job?location=asia-northeast1");
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("keyless BigQuery access via Cloudflare", () => {
+  function useFederation(binding: unknown = undefined, legacyKey?: string) {
+    runtime.env = {
+      ...env,
+      OMO_IDANA_BILLING_AUTH: "federated",
+      OMO_IDANA_BILLING_READER_JSON: legacyKey,
+      OMOIDANA_BILLING_GCP: binding,
+    };
+  }
+
+  it("uses a keyless runtime binding, never global fetch or an Authorization header", async () => {
+    const request = vi.fn().mockResolvedValueOnce(amounts());
+    const binding = { fetch: request };
+    useFederation(binding);
+    await expect(getAdminAiBilling(7, now)).resolves.toMatchObject({
+      available: true, currency: "JPY", period: { netMinor: 101 },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.contexts[0]).toBe(binding);
+    const [url, init] = request.mock.calls[0];
+    expect(url).toBe("https://bigquery.googleapis.com/bigquery/v2/projects/billing-query-prod/queries");
+    expect(init.headers.has("Authorization")).toBe(false);
+    expect(init.redirect).toBe("error");
+    expect(JSON.parse(init.body)).toMatchObject({ useLegacySql: false, maximumBytesBilled: "1073741824" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the same binding to read a completed job, but rejects another project's job", async () => {
+    const ref = { projectId: "billing-query-prod", location: "asia-northeast1", jobId: "test_job" };
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ jobComplete: false, jobReference: ref }))
+      .mockResolvedValueOnce(amounts());
+    useFederation({ fetch: request });
+    await expect(getAdminAiBilling(7, now)).resolves.toMatchObject({ available: true });
+    expect(request.mock.calls[1][0]).toContain("/queries/test_job?location=asia-northeast1");
+    expect(request.mock.calls[1][1].headers.has("Authorization")).toBe(false);
+
+    const foreign = vi.fn().mockResolvedValueOnce(Response.json({
+      jobComplete: false, jobReference: { ...ref, projectId: "unrelated-example" },
+    }));
+    useFederation({ fetch: foreign });
+    await expect(getAdminAiBilling(7, now)).resolves.toMatchObject({ available: false, reason: "unavailable" });
+    expect(foreign).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("never falls back to JSON credentials for missing or denied federation", async () => {
+    useFederation(undefined, env.OMO_IDANA_BILLING_READER_JSON);
+    await expect(getAdminAiBilling(7, now)).resolves.toMatchObject({ available: false, reason: "not_configured" });
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ message: "private detail" }, { status: 403 }));
+    useFederation({ fetch: request }, env.OMO_IDANA_BILLING_READER_JSON);
+    const denied = await getAdminAiBilling(7, now);
+    expect(denied).toMatchObject({ available: false, reason: "unavailable" });
+    expect(JSON.stringify(denied)).not.toContain("private detail");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("requires exclusive billing scope even with a working federation", async () => {
+    const request = vi.fn().mockResolvedValueOnce(amounts());
+    useFederation({ fetch: request });
+    delete runtime.env!.OMO_IDANA_BILLING_PROJECT_EXCLUSIVE;
+    await expect(getAdminAiBilling(7, now)).resolves.toMatchObject({ available: false, reason: "not_configured" });
+    expect(request).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
