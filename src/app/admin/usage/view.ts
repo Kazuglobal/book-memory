@@ -1,6 +1,9 @@
 import type { getAdminUsageMetrics } from "@/lib/adminUsageMetrics";
+import type { getAdminAiBilling } from "@/lib/adminAiBilling";
+import type { AdminPayments } from "@/lib/adminPayments";
 
 type Usage = Awaited<ReturnType<typeof getAdminUsageMetrics>>;
+type AiBilling = Awaited<ReturnType<typeof getAdminAiBilling>>;
 
 const number = (value: number) => new Intl.NumberFormat("ja-JP").format(value);
 const formattedTime = (value: string | null) => {
@@ -44,7 +47,50 @@ small{display:block;color:var(--muted)}footer{margin-top:1.25rem;font-size:.85re
 @media(max-width:34rem){table{min-width:0}th,td{padding:.42rem .28rem}thead th{font-size:.73rem}}
 `;
 
-export function renderAdminUsage(report: Usage) {
+function money(minor: number, currency: string) {
+  try {
+    const format = new Intl.NumberFormat("ja-JP", { style: "currency", currency });
+    return html(format.format(minor / (10 ** (format.resolvedOptions().maximumFractionDigits ?? 0))));
+  } catch {
+    return "未確認";
+  }
+}
+function moneyMetric(label: string, amount: number, currency: string) {
+  return `<div class="metric"><dt>${label}</dt><dd>${money(amount, currency)}</dd></div>`;
+}
+
+function billingSection(billing: AiBilling | null, periodDays: number) {
+  const line = billing?.period;
+  const body = billing?.available && billing.currency && line
+    ? `<p class="meta">請求データの対象：${html(line.coveredFrom)} 〜 ${html(line.coveredThrough)}（日本時間）</p>
+<dl class="cards">${moneyMetric("クレジット適用前", line.grossMinor, billing.currency)}
+${moneyMetric("クレジット", line.creditsMinor, billing.currency)}${moneyMetric("適用後の利用額", line.netMinor, billing.currency)}</dl>`
+    : '<p class="notice">AI API消費額は未確認です。おもいだな専用のGeminiプロジェクトの請求データを照合できていません。未計測を¥0とは表示しません。</p>';
+  return `<section aria-labelledby="ai-billing"><h2 id="ai-billing">AI API消費額 <small>直近${periodDays}日の集計</small></h2>
+<p>Google Cloud Billingの利用明細を集計しています。反映には遅れがあります。税・請求書の最終金額や、今日までのリアルタイム費用とは異なります。</p>${body}</section>`;
+}
+
+function paymentsSection(payments: AdminPayments | null, periodDays: number) {
+  const customer = payments?.customers;
+  const deposits = payments?.bankPayouts;
+  const sales = customer?.available
+    ? `<dl class="cards">${moneyMetric("お客さまの決済額", customer.totals.capturedYen, "JPY")}
+${moneyMetric("返金済み", customer.totals.refundedYen, "JPY")}
+${moneyMetric("返金差引後・手数料前", customer.totals.netBeforeFeesYen, "JPY")}</dl>
+<p>${number(customer.totals.capturedCount)}件の決済を確認しました。</p>`
+    : `<p class="notice">${customer?.reason === "limit" ?
+      "この期間は安全に確認できる件数を超えています。短い期間を選んでください。" :
+      "決済額と返金額を照合できません。¥0としては表示していません。"}</p>`;
+  const bank = deposits?.available
+    ? `<dl class="cards">${moneyMetric("Stripe上の振込済み（到着予定日）", deposits.paidYen, "JPY")}</dl>
+<p>${number(deposits.count)}件（Stripeの到着予定日で集計）。銀行の実際の着金日は通帳等で確認してください。</p>`
+    : '<p class="notice">銀行への入金額は未確認です。おもいだな専用と確認できたStripeアカウントの送金のみ表示します。</p>';
+  return `<section aria-labelledby="payments"><h2 id="payments">決済と入金 <small>直近${periodDays}日</small></h2>
+<p>期間中におもいだなで作成され、現在も記録が残る決済受付が対象です。決済確定額とその受付分の確認済み返金を表示し、銀行への入金とは分けています。</p>
+${sales}<h3>銀行への入金</h3>${bank}</section>`;
+}
+
+export function renderAdminUsage(report: Usage, payments: AdminPayments | null, aiBilling: AiBilling | null) {
   const { books, ai, periodDays, periodStartAt, asOf } = report;
   const nav = [7, 30, 90].map(days => `<a href="/admin/usage?days=${days}"${days === periodDays ? ' aria-current="page"' : ""}>${days}日</a>`).join("");
   const rows = ai.byOperation.map(item => `
@@ -63,7 +109,7 @@ ${rows ? `<div class="table-wrap" tabindex="0" role="region" aria-label="処理�
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><title>利用状況 | おもいだな 管理者</title><style>${USAGE_STYLE}</style></head>
 <body><main><header><p class="eyebrow">おもいだな / 管理者専用</p><h1>利用ダッシュボード</h1>
-<p class="meta">集計時点：${formattedTime(asOf)}（日本時間）</p></header>
+<p class="meta">本・API利用回数の集計時点：${formattedTime(asOf)}（日本時間）</p></header>
 <nav aria-label="表示期間">${nav}</nav><p class="meta">表示期間の開始：${formattedTime(periodStartAt)}（日本時間）</p>
 <section aria-labelledby="books"><h2 id="books">本の生成状況</h2><p>現在残っている本のデータを、生成状態ごとに集計しています。再生成分を含み、削除済みの本は含みません。</p>
 <dl class="cards">${metric("全期間・生成完了", books.completed)}${metric("一部未完了", books.partial)}
@@ -71,5 +117,5 @@ ${metric("生成中", books.generating)}${metric("生成失敗", books.failed)}
 ${books.other > 0 ? metric("その他の状態", books.other) : ""}${metric("全期間・記録数", books.total)}${metric(`直近${periodDays}日・作成日で集計`, books.createdInPeriod)}</dl></section>
 <section aria-labelledby="api"><h2 id="api">AI API の利用 <small>直近${periodDays}日</small></h2>
 <p>この仕組みで記録したAI呼び出しのみ。再試行も1回として数えます。成功はAPIが応答した回数で、本の完成件数や請求額ではありません。</p>
-${usage}</section><footer>本のタイトルや本文、画像、メールアドレスは表示していません。管理者の確認はプライベートブラウズで行い、終了時はウィンドウを閉じてください。</footer></main></body></html>`;
+${usage}</section>${billingSection(aiBilling, periodDays)}${paymentsSection(payments, periodDays)}<footer>本のタイトルや本文、画像、メールアドレスは表示していません。管理者の確認はプライベートブラウズで行い、終了時はウィンドウを閉じてください。</footer></main></body></html>`;
 }

@@ -56,7 +56,13 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const { getAdminUsageMetrics } = await import("@/lib/adminUsageMetrics");
     const report = await getAdminUsageMetrics(periodDays);
-    return respond(renderAdminUsage(report), 200, { html: true });
+    const [payments, aiBilling] = await Promise.all([
+      import("@/lib/adminPayments").then(({ getAdminPayments }) =>
+        getAdminPayments(report.periodStartAt, report.asOf)).catch(() => null),
+      import("@/lib/adminAiBilling").then(({ getAdminAiBilling }) =>
+        getAdminAiBilling(periodDays, new Date(report.asOf))).catch(() => null),
+    ]);
+    return respond(renderAdminUsage(report, payments, aiBilling), 200, { html: true });
   } catch {
     // Do not surface query details or return fabricated zeroes on database errors.
     return respond("ただいま集計を読み込めません。時間をおいて再読み込みしてください。", 503);
