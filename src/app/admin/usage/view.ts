@@ -62,12 +62,13 @@ function moneyMetric(label: string, amount: number, currency: string) {
 function billingSection(billing: AiBilling | null, periodDays: number) {
   const line = billing?.period;
   const body = billing?.available && billing.currency && line
-    ? `<p class="meta">請求データの対象：${html(line.coveredFrom)} 〜 ${html(line.coveredThrough)}（日本時間）</p>
+    ? `<p class="meta">集計対象期間：${html(line.coveredFrom)} 〜 ${html(line.coveredThrough)}（日本時間・明細に反映済みの分のみ）</p>
+${billing.reportAt ? `<p class="meta">集計に含まれた明細の最新処理時刻：${html(formattedTime(billing.reportAt))}（日本時間）</p>` : ""}
 <dl class="cards">${moneyMetric("クレジット適用前", line.grossMinor, billing.currency)}
 ${moneyMetric("クレジット", line.creditsMinor, billing.currency)}${moneyMetric("適用後の利用額", line.netMinor, billing.currency)}</dl>`
     : '<p class="notice">AI API消費額は未確認です。おもいだな専用のGeminiプロジェクトの請求データを照合できていません。未計測を¥0とは表示しません。</p>';
   return `<section aria-labelledby="ai-billing"><h2 id="ai-billing">AI API消費額 <small>直近${periodDays}日の集計</small></h2>
-<p>Google Cloud Billingの利用明細を集計しています。反映には遅れがあります。税・請求書の最終金額や、今日までのリアルタイム費用とは異なります。</p>${body}</section>`;
+<p>Google Cloud Billingに反映済みの利用明細を集計しています。対象期間の最終日まで明細が揃ったことを示すものではありません。税・請求書の最終金額やリアルタイム費用とは異なります。</p>${body}</section>`;
 }
 
 function paymentsSection(payments: AdminPayments | null, periodDays: number) {
@@ -86,7 +87,7 @@ ${moneyMetric("返金差引後・手数料前", customer.totals.netBeforeFeesYen
 <p>${number(deposits.count)}件（Stripeの到着予定日で集計）。銀行の実際の着金日は通帳等で確認してください。</p>`
     : '<p class="notice">銀行への入金額は未確認です。おもいだな専用と確認できたStripeアカウントの送金のみ表示します。</p>';
   return `<section aria-labelledby="payments"><h2 id="payments">決済と入金 <small>直近${periodDays}日</small></h2>
-<p>期間中におもいだなで作成され、現在も記録が残る決済受付が対象です。決済確定額とその受付分の確認済み返金を表示し、銀行への入金とは分けています。</p>
+<p>期間中におもいだなで作成され、現在も記録が残る決済受付が対象です。その受付にひもづく決済・返金を表示します。実際に決済や返金が発生した日別の集計ではなく、銀行への入金とも別です。</p>
 ${sales}<h3>銀行への入金</h3>${bank}</section>`;
 }
 
