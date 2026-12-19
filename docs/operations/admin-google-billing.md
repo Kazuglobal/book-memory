@@ -22,3 +22,13 @@
 - 保存されている範囲だけを表示します。未接続、照会失敗、対象行なしは不明とします。API 呼び出し件数や単価から実績額を推測しません。
 
 参考: [標準料金エクスポートの列](https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-tables/standard-usage)、[BigQuery の費用管理](https://docs.cloud.google.com/bigquery/docs/best-practices-costs)、[サービスアカウント OAuth](https://developers.google.com/identity/protocols/oauth2/service-account?hl=ja)。
+
+## 検証環境での鍵なし接続（Cloudflare Beta）
+
+検証用 Worker のみに `OMO_IDANA_BILLING_AUTH=federated` と Google Cloud の `federated_credentials` バインディング `OMOIDANA_BILLING_GCP` を設定します。未指定なら既存のサービスアカウント方式は変わりません。フェデレーションを選んだ場合、バインディングが無い・アクセス拒否でも JSON 鍵へは戻りません。
+
+1. 最初は本番と独立した、請求対象が特定できる検証用データセットまたは許可済みの限定ビューを選びます。帰属と開始日が確認できるまでは専用フラグを付けません。検証用と本番の IAM を混ぜません。
+2. Google Cloud の Workload Identity Federation に Cloudflare の `/federated` 発行元を登録し、検証用 Worker の正確な ID に絞ります。クエリ用プロジェクトで BigQuery Job User、検証用の対象ビューだけに Data Viewer を付けます。課金管理、データ更新、Gemini 呼び出し権限や長期鍵は不要です。
+3. ライブで最初に疎通する際は、同じ限定フィルターを使った BigQuery dry run だけでアクセス・推定スキャン量を確認します。通常の集計はクエリ料金が生じ得るので、上限と合意済みの課金範囲を確認してから実行します。
+
+現時点のテストは模擬バインディングで、鍵・JWT・Authorization ヘッダーをアプリに渡さず、検証済み BigQuery ホストだけに接続することを確認。実際の請求データ・Google Cloud の権限・Cloudflare Beta 環境での疎通は未確認です。設定例と対象 CLI は [Cloudflare 公式手順](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/) を参照してください。

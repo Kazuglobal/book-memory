@@ -28,6 +28,12 @@ export type AdminAiBilling = {
   } | null;
 };
 
+type BillingBinding = { fetch: (input: string | Request, init?: RequestInit) => Promise<Response> };
+
+type BillingAuth =
+  | { kind: "federated"; binding: BillingBinding }
+  | { kind: "service-account"; email: string; privateKey: string };
+
 type BillingConfig = {
   table: string;
   queryProject: string;
@@ -35,11 +41,12 @@ type BillingConfig = {
   service: string;
   location: string;
   exportFrom: string;
-  email: string;
-  privateKey: string;
+  auth: BillingAuth;
 };
 
-const cache = new Map<string, { value: AdminAiBilling; expiresAt: number }>();
+type BillingCache = Map<string, { value: AdminAiBilling; expiresAt: number }>;
+const cache: BillingCache = new Map();
+const federatedCache = new WeakMap<BillingBinding, BillingCache>();
 
 function empty(reason: AdminAiBilling["reason"]): AdminAiBilling {
   return {
@@ -57,7 +64,7 @@ function getConfig(env: Record<string, unknown>): BillingConfig | null {
   const service = input("OMO_IDANA_GEMINI_BILLING_SERVICE_ID");
   const location = input("OMO_IDANA_BILLING_LOCATION");
   const exportFrom = input("OMO_IDANA_BILLING_COVERAGE_START");
-  const keyJson = input("OMO_IDANA_BILLING_READER_JSON");
+
   const project = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
   const parts = table.split(".");
   if (parts.length !== 3 || !project.test(parts[0])
@@ -66,7 +73,18 @@ function getConfig(env: Record<string, unknown>): BillingConfig | null {
     || !project.test(queryProject) || !project.test(appProject)
     || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$/.test(service)
     || !/^[A-Za-z][A-Za-z0-9-]{1,31}$/.test(location)
-    || !validDate(exportFrom) || !keyJson || keyJson.length > 16_384) return null;
+    || !validDate(exportFrom)) return null;
+  const common = { table, queryProject, appProject, service, location, exportFrom };
+  const authMode = input("OMO_IDANA_BILLING_AUTH");
+  if (authMode === "federated") {
+    const binding = env.OMOIDANA_BILLING_GCP;
+    if (!binding || typeof binding !== "object" ||
+      !("fetch" in binding) || typeof binding.fetch !== "function") return null;
+    return { ...common, auth: { kind: "federated", binding: binding as BillingBinding } };
+  }
+  if (authMode && authMode !== "service-account") return null;
+  const keyJson = input("OMO_IDANA_BILLING_READER_JSON");
+  if (!keyJson || keyJson.length > 16_384) return null;
   try {
     const key = JSON.parse(keyJson) as { type?: unknown; client_email?: unknown; private_key?: unknown };
     if (key?.type !== "service_account" || typeof key.client_email !== "string"
@@ -74,7 +92,7 @@ function getConfig(env: Record<string, unknown>): BillingConfig | null {
       || typeof key.private_key !== "string"
       || !/^-----BEGIN PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=\r\n]+-----END PRIVATE KEY-----\s*$/.test(key.private_key))
       return null;
-    return { table, queryProject, appProject, service, location, exportFrom, email: key.client_email, privateKey: key.private_key };
+    return { ...common, auth: { kind: "service-account", email: key.client_email, privateKey: key.private_key } };
   } catch {
     return null;
   }
@@ -92,7 +110,7 @@ function b64Url(input: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function tokenFor(config: BillingConfig): Promise<string> {
+async function tokenFor(config: Extract<BillingAuth, { kind: "service-account" }>): Promise<string> {
   const keyBytes = Uint8Array.from(atob(config.privateKey.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey(
     "pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
@@ -143,9 +161,17 @@ function minorFromDecimal(value: unknown, fractionDigits: number): number {
 }
 
 async function queryBilling(config: BillingConfig, start: string, end: string): Promise<AdminAiBilling> {
-  const token = await tokenFor(config);
+  const auth = config.auth;
   const endpoint = BIGQUERY_ENDPOINT + "/" + config.queryProject;
-  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const headers = new Headers({ "Content-Type": "application/json" });
+  // Worker's binding adds authorization outside application memory. Do not
+  // fall back to a key if federation fails, even if legacy config still exists.
+  const send = auth.kind === "federated"
+    ? (url: string, init: RequestInit) => auth.binding.fetch(url, init)
+    : (url: string, init: RequestInit) => fetch(url, init);
+  if (auth.kind === "service-account") {
+    headers.set("Authorization", "Bearer " + await tokenFor(auth));
+  }
   // Only a validated fixed table identifier is interpolated. All filtering
   // values are bound parameters; no caller-provided SQL or IDs can be queried.
   const query = "WITH amounts AS (SELECT currency,"
@@ -164,7 +190,7 @@ async function queryBilling(config: BillingConfig, start: string, end: string): 
   const bind = (name: string, type: "STRING" | "DATE", value: string) => ({
     name, parameterType: { type }, parameterValue: { value },
   });
-  const response = await fetch(endpoint + "/queries", {
+  const response = await send(endpoint + "/queries", {
     method: "POST", headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(MAX_FETCH_MS),
     body: JSON.stringify({
       query, useLegacySql: false, useQueryCache: true, timeoutMs: 3000, location: config.location,
@@ -184,7 +210,7 @@ async function queryBilling(config: BillingConfig, start: string, end: string): 
     if (job?.projectId !== config.queryProject || !job.jobId || !/^[A-Za-z0-9_-]{1,1024}$/.test(job.jobId)
       || job.location?.toLowerCase() !== config.location.toLowerCase()) return empty("unavailable");
     const params = new URLSearchParams({ location: config.location, timeoutMs: "3000", maxResults: "2" });
-    const followup = await fetch(endpoint + "/queries/" + job.jobId + "?" + params, {
+    const followup = await send(endpoint + "/queries/" + job.jobId + "?" + params, {
       headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(MAX_FETCH_MS),
     });
     if (!followup.ok) return empty("unavailable");
@@ -221,17 +247,23 @@ export async function getAdminAiBilling(periodDays: AdminUsagePeriod, now: Date 
     // still revise older costs, and this is not an invoice or wallet balance.
     const end = jstDay(new Date(now.getTime() - REPORTING_LAG_DAYS * DAY_MS));
     if (start > end) return empty("no_data");
-    const key = [config.table, config.queryProject, config.appProject, config.service, config.location, config.email, start, end].join("|");
+    const identity = config.auth.kind === "federated"
+      ? config.auth.binding
+      : config.auth.email;
+    const bindingCache = typeof identity === "string" ? cache : (federatedCache.get(identity) ?? new Map());
+    if (typeof identity !== "string" && !federatedCache.has(identity)) federatedCache.set(identity, bindingCache);
+    const key = [config.table, config.queryProject, config.appProject, config.service, config.location,
+      typeof identity === "string" ? identity : "federated", start, end].join("|");
     const stamp = Date.now();
-    const hit = cache.get(key);
+    const hit = bindingCache.get(key);
     if (hit && hit.expiresAt > stamp) return hit.value;
     const value = await queryBilling(config, start, end);
     if (value.available) {
-      if (cache.size >= 8) {
-        const first = cache.keys().next().value;
-        if (first !== undefined) cache.delete(first);
+      if (bindingCache.size >= 8) {
+        const first = bindingCache.keys().next().value;
+        if (first !== undefined) bindingCache.delete(first);
       }
-      cache.set(key, { value, expiresAt: stamp + CACHE_MS });
+      bindingCache.set(key, { value, expiresAt: stamp + CACHE_MS });
     }
     return value;
   } catch {
