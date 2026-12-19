@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { consumeGeminiQuota } from "./geminiQuota";
+import { trackGeminiAttempt } from "./aiUsage";
 
 const TEXT_MODEL = "gemini-3.1-flash-lite-preview";
 const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
@@ -54,14 +55,14 @@ async function requestTextFromGemini(
     if (!options.skipDailyQuota) {
       await consumeGeminiQuota(options.quota);
     }
-    const response = await ai.models.generateContent({
+    const response = await trackGeminiAttempt("text", TEXT_MODEL, () => ai.models.generateContent({
       model: TEXT_MODEL,
       contents: [{ parts: [{ text: prompt }] }],
       config: {
         ...config,
         abortSignal: AbortSignal.timeout(TEXT_GENERATION_TIMEOUT_MS),
       },
-    });
+    }));
     const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
       throw new Error("No text in Gemini response");
@@ -206,7 +207,7 @@ export async function generateJsonFromImage<T>(
 ): Promise<T> {
   const ai = getClient();
   await consumeGeminiQuota();
-  const response = await ai.models.generateContent({
+  const response = await trackGeminiAttempt("image_review", TEXT_MODEL, () => ai.models.generateContent({
     model: TEXT_MODEL,
     contents: [
       {
@@ -225,7 +226,7 @@ export async function generateJsonFromImage<T>(
       responseMimeType: "application/json",
       abortSignal: AbortSignal.timeout(IMAGE_REVIEW_TIMEOUT_MS),
     },
-  });
+  }));
   const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) {
     throw new Error("No text in Gemini response");

@@ -60,6 +60,9 @@
   --app-gold: #c8a25f;
   --app-shadow-1: 0 1px 2px rgba(31, 27, 22, 0.04), 0 4px 16px rgba(31, 27, 22, 0.05);
   --app-shadow-2: 0 10px 40px rgba(31, 27, 22, 0.08), 0 2px 6px rgba(31, 27, 22, 0.04);
+  /* Bundle the original font families locally; no build-time Google font fetch. */
+  --font-zen-kaku-gothic: "Zen Kaku Gothic New";
+  --font-zen-old-mincho: "Zen Old Mincho";
   --app-font-display: var(--font-zen-old-mincho), "Hiragino Mincho ProN", "YuMincho", serif;
   --app-font-body: var(--font-zen-kaku-gothic), "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
 }

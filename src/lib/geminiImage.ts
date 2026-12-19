@@ -2,6 +2,7 @@ import { Modality } from "@google/genai";
 import { getClient, IMAGE_MODEL } from "./geminiClient";
 import { getForcedImageFailurePages } from "./faultInjection";
 import { consumeGeminiQuota } from "./geminiQuota";
+import { trackGeminiAttempt } from "./aiUsage";
 import { prisma } from "./prisma";
 import { bookAssetStorage } from "./storage";
 import type { GeminiImageResult } from "@/types";
@@ -110,7 +111,7 @@ async function generateSingleImage(
           { text: `${REFERENCE_IMAGE_INSTRUCTION}\n\n${prompt}` },
         ]
       : [{ text: prompt }];
-    const response = await ai.models.generateContent({
+    const response = await trackGeminiAttempt("image_generation", IMAGE_MODEL, () => ai.models.generateContent({
       model: IMAGE_MODEL,
       contents: [{ parts: requestParts }],
       config: {
@@ -118,7 +119,7 @@ async function generateSingleImage(
         ...(aspectRatio && { imageConfig: { aspectRatio } }),
         abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
       },
-    });
+    }));
 
     const parts = response.candidates?.[0]?.content?.parts ?? [];
 
